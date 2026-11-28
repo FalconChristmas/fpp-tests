@@ -449,6 +449,28 @@ def test_custom_model_nodes_past_its_channels_are_disabled(fppd):
     assert "exceed the model's 9 channels and were disabled" in fppd.log()
 
 
+@pytest.mark.parametrize("orientation", ["horizontal", "vertical"])
+def test_a_model_whose_strings_differ_in_length_reaches_its_last_node(fppd, orientation):
+    """A channel model of 5 nodes on 2 strings (2 + 3, say) fills all five,
+    leaves the channels after it alone, and doesn't warn about the one spare
+    cell its grid rounds up to.
+
+    Regression: f0f5af1d2. The grid was nodes / strings wide, rounded down,
+    so 5 nodes on 2 strings made a 2x2 grid and node 5 could not be drawn
+    through the overlay at all."""
+    model = {"Name": "U", "Type": "Channel", "StartChannel": 1, "ChannelCount": 15,
+             "ChannelCountPerNode": 3, "Orientation": orientation, "StartCorner": "TL",
+             "StringCount": 2, "StrandsPerString": 1}
+    setup(fppd, [model])
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        fill(fppd, "U", [0, 0, 55])
+        wait_output(fppd, rx, lambda f: f[:18] == bytes([0, 0, 55] * 5 + [0, 0, 0]),
+                    "all five nodes, and nothing after them, to fill")
+        keeps_sending(rx)
+    assert "were disabled" not in fppd.log()
+
+
 def test_submodel_outside_its_parent_is_skipped(fppd):
     """A submodel that lies outside its parent (saved before the parent
     shrank) is skipped, and the parent still draws.
