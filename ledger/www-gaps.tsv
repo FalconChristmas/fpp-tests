@@ -181,10 +181,10 @@ www/api/controllers/network.php	WifiHotspotIsActive	568	1	10	todo		auto: not exa
 www/api/controllers/network.php	network_wifi_status	585	1	118	todo		auto: not examined yet
 www/api/controllers/network.php	network_save_dns	937	2	17	todo		auto: not examined yet
 www/api/controllers/network.php	network_save_gateway	1021	2	14	todo		auto: not examined yet
-www/api/controllers/network.php	network_is_valid_wpa_key	1092	1	4	todo		auto: not examined yet
+www/api/controllers/network.php	network_is_valid_wpa_key	1092	1	4	test	web/tests/network-helper-branches.spec.ts	lengths, 64 hex, null and non-strings
 www/api/controllers/network.php	network_add_interface	1275	1	11	todo		auto: not examined yet
 www/api/controllers/network.php	network_delete_interface	1324	4	28	todo		auto: not examined yet
-www/api/controllers/network.php	network_write_file_atomically	1388	4	9	todo		auto: not examined yet
+www/api/controllers/network.php	network_write_file_atomically	1388	4	9	test	web/tests/network-helper-branches.spec.ts	missing directory, rename onto a directory, no temp left, mode 0644
 www/api/controllers/network.php	network_set_interface	1421	3	88	todo		auto: not examined yet
 www/api/controllers/options.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/options.php	GetAudioCurrentCard	8	12	18	untestable	web/tests/options-api.spec.ts	the rest is the MacOS system_profiler branch
