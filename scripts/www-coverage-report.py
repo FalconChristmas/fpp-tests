@@ -106,6 +106,20 @@ def php_report(tree, raws):
     return rows, unreadable, sorted(uncounted)
 
 
+# A page's script can hold its own request's query string, echoed by PHP
+# (config.php's pluginBase/pluginPage take REQUEST_URI on every page), so
+# each URL a test loads would be one more line, run or not; the raw keeps
+# only the path. A quoted "page.php?..." counts as "page.php?" whatever the
+# query.
+ECHOED_QUERY = re.compile(r"""(["'])([^"'\s]*?\.php)\?[^"']*\1""")
+
+
+def inline_text(line):
+    """What an inline script's line is counted as: its text, stripped, with
+    any quoted page.php?query cut to page.php?."""
+    return ECHOED_QUERY.sub(r"\1\2?\1", line.strip())
+
+
 def js_report(tree, raws):
     external, inline = {}, {}
     sources = {}
@@ -126,10 +140,10 @@ def js_report(tree, raws):
                 code = code_lines(source)
                 texts = inline.setdefault(url, (set(), set()))
                 for n in code:
-                    texts[0].add(lines[n].strip())
+                    texts[0].add(inline_text(lines[n]))
                 for n in d["hit"]:
                     if n in code:
-                        texts[1].add(lines[n].strip())
+                        texts[1].add(inline_text(lines[n]))
     rows = {}
     for root, _, files in os.walk(os.path.join(tree, "www")):
         for name in files:

@@ -182,8 +182,8 @@ def js_lines(tree, raws):
                     lines = source.split("\n")
                     code = report.code_lines(source)
                     texts = inline.setdefault(page, (set(), set()))
-                    texts[0].update(lines[n].strip() for n in code)
-                    texts[1].update(lines[n].strip() for n in d["hit"] if n in code)
+                    texts[0].update(report.inline_text(lines[n]) for n in code)
+                    texts[1].update(report.inline_text(lines[n]) for n in d["hit"] if n in code)
     out = {}
     for root, _, files in os.walk(os.path.join(tree, "www")):
         for name in files:
