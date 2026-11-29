@@ -6,6 +6,9 @@
  * "throttled=0x<N>\0", where <N> is the text of the file named by
  * FAKEVCIO_FILE read on every call ("0x1" is the under-voltage bit; a
  * missing file is 0x0).
+ *
+ * With FAKEVCIO_LOG set, each mailbox call appends a line to that file
+ * holding CLOCK_MONOTONIC in milliseconds, so a test can count the reads.
  */
 #undef _TIME_BITS
 #undef _FILE_OFFSET_BITS
@@ -17,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <time.h>
 #include <unistd.h>
 
 #define MAXFD 1024
@@ -65,6 +69,16 @@ static int answer(int fd, unsigned long req, void* arg) {
         return 0;
     }
     int32_t* p = arg;
+    const char* log = getenv("FAKEVCIO_LOG");
+    if (log) {
+        FILE* l = fopen(log, "a");
+        if (l) {
+            struct timespec ts;
+            clock_gettime(CLOCK_MONOTONIC, &ts);
+            fprintf(l, "%lld\n", (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
+            fclose(l);
+        }
+    }
     const char* file = getenv("FAKEVCIO_FILE");
     char val[32] = "0x0";
     if (file) {
