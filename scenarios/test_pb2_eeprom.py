@@ -66,7 +66,9 @@ def run(script, env, *args):
         if "PB2_EEPROM" not in f.read():
             # it would write the real /sys/bus/i2c/devices/0-0050/eeprom
             pytest.fail(f"{script} takes no fixture EEPROM (PB2_EEPROM); not run")
-    return subprocess.run(["bash", path, *args], env=env, capture_output=True, text=True, timeout=120)
+    # errors="replace": a refusal can quote raw 0xFF bytes from the EEPROM
+    return subprocess.run(["bash", path, *args], env=env, capture_output=True, text=True,
+                          errors="replace", timeout=120)
 
 
 def unit(data):
@@ -153,3 +155,28 @@ def test_an_eeprom_that_reads_short_is_not_taken_for_a_blank_one(tmp_path):
     r = run("check_pb2_eeprom.sh", env)
     assert r.returncode == 1, r.stdout + r.stderr
     assert "64-byte read returned 0 bytes" in r.stderr, r.stderr
+
+
+@pytest.mark.parametrize("emmc,board_id", [(True, b"PB2I"), (False, b"PB20")],
+                         ids=["industrial", "base"])
+def test_an_eeprom_whose_template_write_stopped_part_way_is_repaired(tmp_path, emmc, board_id):
+    """A board whose factory template write stopped at offset 0x10: a valid
+    AA55 header and the first bytes of the board name, then 0xFF from there
+    on, board ID and unit number included. The check takes the blank board
+    ID as no evidence, lets the eMMC decide the variant, repairs the EEPROM
+    with that variant's template and passes the board.
+
+    Regression: 0576ef889. With the header valid, the check read the board
+    ID at offset 46 as FF FF FF FF and refused the board ("unrecognised
+    board ID"), though the merge-based fix repairs it.
+    """
+    ee = bytearray(blank())
+    ee[:0x10] = PB2I[:0x10]
+    env = board(tmp_path, bytes(ee), emmc=emmc)
+    r = run("check_pb2_eeprom.sh", env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    data = (tmp_path / "0-0050" / "eeprom").read_bytes()
+    assert data[:2] == b"\xaa\x55" and data[46:50] == board_id, data[:64].hex(" ")
+    assert re.fullmatch(r"[2-9][0-9]{5}", unit(data)), unit(data)
+    assert "repaired and verified" in r.stdout, r.stdout
+
