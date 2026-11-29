@@ -126,8 +126,8 @@ www/api/controllers/events.php	events_list	20	0	11	test	web/tests/events-api-rea
 www/api/controllers/events.php	event_get	58	0	21	test	web/tests/events-api-read.spec.ts	ids, one event, missing and outside names; test.fail: the 404 names the folder path
 www/api/controllers/events.php	event_trigger	110	2	18	test	web/tests/events-api-read.spec.ts	preset gone, no name, bad id
 www/api/controllers/files.php	(top level)	0	1	3	todo		auto: not examined yet
-www/api/controllers/files.php	MapExtention	12	6	24	todo		auto: not examined yet
-www/api/controllers/files.php	FilesValidatePathOrFail	77	6	21	todo		auto: not examined yet
+www/api/controllers/files.php	MapExtention	12	6	24	test	web/tests/files-path-helpers.spec.ts	extension map; test.fail: fseq/mp3/video map to nothing (FUTURE.md)
+www/api/controllers/files.php	FilesValidatePathOrFail	77	6	21	test	web/tests/files-path-helpers.spec.ts	missing parent allowed or not, link out of the base under a missing directory
 www/api/controllers/files.php	files_copy	126	0	22	test	web/tests/filemanager-rename-copy-existing.spec.ts	refusals and the failure answer, through the page's Copy button; test.fail: an existing destination is replaced
 www/api/controllers/files.php	files_rename	183	0	22	test	web/tests/filemanager-rename-copy-existing.spec.ts	refusals and the failure answer, through the page's Rename button; test.fail: an existing destination is replaced
 www/api/controllers/files.php	GetFilesHelper	232	6	74	todo		auto: not examined yet
@@ -137,7 +137,7 @@ www/api/controllers/files.php	GetPluginFileInfo	505	2	22	todo		auto: not examine
 www/api/controllers/files.php	MovePluginFile	612	3	29	todo		auto: not examined yet
 www/api/controllers/files.php	GetFileImpl	726	2	60	todo		auto: not examined yet
 www/api/controllers/files.php	ServeFileRange	870	5	55	todo		auto: not examined yet
-www/api/controllers/files.php	findFile	969	3	14	todo		auto: not examined yet
+www/api/controllers/files.php	findFile	969	3	14	test	web/tests/files-path-helpers.spec.ts	Latin-1 name, URL-encoded name, decoded separator refused
 www/api/controllers/files.php	MoveFile	1009	18	58	test	upload-move-destinations.spec.ts	every destination, fseq.gz unpack, script CRLF, eeprom; rename-failure branches untested
 www/api/controllers/files.php	GetZipDir	1129	4	32	skip		zip downloads are being deprecated (user, 2026-11-12): no new tests
 www/api/controllers/files.php	ZipLogs	1203	1	28	todo		auto: not examined yet
