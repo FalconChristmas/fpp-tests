@@ -571,16 +571,16 @@ www/changelog.php	(inline script)	0	47	155	todo		auto: not examined yet
 www/changelog.php	(top level)	0	10	98	todo		auto: not examined yet
 www/channelinputs.php	(inline script)	0	36	252	todo		auto: not examined yet
 www/channelinputs.php	(top level)	0	2	30	todo		auto: not examined yet
-www/channeloutputs.php	(inline script)	0	533	5415	todo	web/tests/led-panels-pwm-register-profile.spec.ts; web/tests/led-panels-orientation-views.spec.ts	partly done 2026-11-12: co-other.php legacy types; co-pixelStrings.php clone refusals etc; co-other-modules.php GPIO, GPIO-595, MQTT, PCF8574, 3D display; co-ledPanels.php PWM register profiles and OE timing (led-panels-pwm-register-profile.spec.ts). 2026-11-30: co-ledPanels.php orientation clicks in back and front view, the Front View toggle, Auto Layout output overflow on a cape, the advanced canvas's Rotate, selected-panel output/colour, drag clamps and canvas growth (led-panels-orientation-views.spec.ts; test.fail: drag bounded by the canvas's first 900x400, FUTURE.md). Left: co-pwm.php (56); PCA9685 and AutoFB modules
+www/channeloutputs.php	(inline script)	0	533	5415	todo	web/tests/led-panels-pwm-register-profile.spec.ts; web/tests/led-panels-orientation-views.spec.ts; web/tests/pwm-led-servo-ports.spec.ts	partly done 2026-11-12: co-other.php legacy types; co-pixelStrings.php clone refusals etc; co-other-modules.php GPIO, GPIO-595, MQTT, PCF8574, 3D display; co-ledPanels.php PWM register profiles and OE timing (led-panels-pwm-register-profile.spec.ts). 2026-11-30: co-ledPanels.php orientation clicks in back and front view, the Front View toggle, Auto Layout output overflow on a cape, the advanced canvas's Rotate, selected-panel output/colour, drag clamps and canvas growth (led-panels-orientation-views.spec.ts; test.fail: drag bounded by the canvas's first 900x400, FUTURE.md). co-pwm.php LED and servo ports, LED type change, save failure and the Testing dropdown (pwm-led-servo-ports.spec.ts). Left: PCA9685 and AutoFB modules
 www/channeloutputs.php	(top level)	0	6	154	todo		auto: not examined yet
 www/co-ledPanels.php	(top level)	0	20	363	todo		auto: not examined yet
 www/co-other-modules.php	(top level)	0	35	119	todo		auto: not examined yet
 www/co-pixelStrings.php	(top level)	0	11	162	todo		auto: not examined yet
 www/co-pixelStrings.php	readCapes	7	2	21	todo		auto: not examined yet
 www/co-pixelStrings.php	getLicensedOutputs	2257	1	8	todo		auto: not examined yet
-www/co-pwm.php	(top level)	0	1	28	todo		auto: not examined yet
-www/co-pwm.php	outputTypeSelect	3	3	14	todo		auto: not examined yet
-www/co-pwm.php	outputPortRow	25	2	21	todo		auto: not examined yet
+www/co-pwm.php	(top level)	0	1	28	test	web/tests/pwm-led-servo-ports.spec.ts	a cape's port list drawn into rows; the unreached line is the scandir skip of a dot file in media/tmp/pwm (none there)
+www/co-pwm.php	outputTypeSelect	3	3	14	test	web/tests/pwm-led-servo-ports.spec.ts	a port the cape fixes to LED shows its type as a label with the select hidden, others offer Servo/LED
+www/co-pwm.php	outputPortRow	25	2	21	test	web/tests/pwm-led-servo-ports.spec.ts	label, no label (Port N), supports16bit false hides the 16 bit box, description
 www/co-universes.php	(top level)	0	1	16	todo		auto: not examined yet
 www/commandPresets.php	(inline script)	0	28	257	test	web/tests/command-presets-save-before-load.spec.ts	LoadCommands' return on an answer with no commands, SaveCommands with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
 www/commandhelp.php	(inline script)	0	95	222	todo		auto: not examined yet
