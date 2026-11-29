@@ -27,22 +27,22 @@ scripts/handle_boot_actions	(top level)	0	6	25	todo		auto: not examined yet
 scripts/handle_boot_actions	HandleSettings	15	10	35	todo		auto: not examined yet
 scripts/handle_boot_actions	HandleExpandFS	62	8	8	todo		auto: not examined yet
 scripts/handle_boot_actions	RunSettings	91	1	5	todo		auto: not examined yet
-scripts/media_report.php	(top level)	0	100	278	todo		auto: not examined yet
-scripts/media_report.php	audioRates	118	4	11	todo		auto: not examined yet
-scripts/media_report.php	rateGroup	147	4	10	todo		auto: not examined yet
-scripts/media_report.php	clip	185	4	6	todo		auto: not examined yet
-scripts/media_report.php	humanDuration	207	2	6	todo		auto: not examined yet
+scripts/media_report.php	(top level)	0	100	278	test	web/tests/media-report-video-images.spec.ts	videos, images, cover art, unreadable files, rates above/below configured, --summary, --budget, missing folder, bad option. Left: line 1, the non-CLI die, SCRIPT_NAME already set
+scripts/media_report.php	audioRates	118	4	11	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
+scripts/media_report.php	rateGroup	147	4	10	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
+scripts/media_report.php	clip	185	4	6	test	web/tests/media-report-video-images.spec.ts	long names clipped. Left: a name that is not UTF-8
+scripts/media_report.php	humanDuration	207	2	6	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
 scripts/media_report.php	hz	218	1	3	todo		auto: not examined yet
-scripts/media_report.php	aspect	237	12	12	todo		auto: not examined yet
-scripts/media_report.php	scanType	264	4	4	todo		auto: not examined yet
-scripts/media_report.php	frameRate	272	5	5	todo		auto: not examined yet
-scripts/media_report.php	bitDepth	282	5	10	todo		auto: not examined yet
-scripts/media_report.php	probe	311	6	22	todo		auto: not examined yet
-scripts/media_report.php	classify	345	15	47	todo		auto: not examined yet
-scripts/media_report.php	countTable	483	2	18	todo		auto: not examined yet
-scripts/media_report.php	rateNote	509	3	8	todo		auto: not examined yet
-scripts/media_report.php	bitrateBucket	522	6	8	todo		auto: not examined yet
-scripts/media_report.php	resolutionBucket	538	1	1	todo		auto: not examined yet
+scripts/media_report.php	aspect	237	12	12	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
+scripts/media_report.php	scanType	264	4	4	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
+scripts/media_report.php	frameRate	272	5	5	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
+scripts/media_report.php	bitDepth	282	5	10	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
+scripts/media_report.php	probe	311	6	22	test	web/tests/media-report-video-images.spec.ts	ffprobe error text cleaned. Left: proc_open failing, timeout exit codes
+scripts/media_report.php	classify	345	15	47	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
+scripts/media_report.php	countTable	483	2	18	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
+scripts/media_report.php	rateNote	509	3	8	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
+scripts/media_report.php	bitrateBucket	522	6	8	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
+scripts/media_report.php	resolutionBucket	538	1	1	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
 scripts/plugin_history.php	(top level)	0	82	263	todo		auto: not examined yet
 scripts/plugin_history.php	gitInfo	61	7	7	todo		auto: not examined yet
 scripts/plugin_history.php	shownPath	92	1	1	todo		auto: not examined yet
