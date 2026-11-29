@@ -3,9 +3,12 @@ import { container, inPlayer } from './container';
 import { putFile } from './settings-file';
 
 // The cape EEPROM readers (signing data, backup) re-bind the kernel's EEPROM
-// driver when the recorded EEPROM path has gone, through sudo and the i2c
-// bus's new_device file.  A stand-in bash (sudo's secure_path finds
-// /usr/local/bin first) logs what it was asked to run.
+// driver when the recorded EEPROM path has gone, through sudo and the
+// new_device file of the bus the path names -- but only when that bus is
+// there.  A stand-in bash (sudo's secure_path finds /usr/local/bin first)
+// logs what it was asked to run.  The container has no I2C buses, so what
+// can be shown here is that a missing bus is left alone; the re-mount itself
+// needs a real bus.
 
 test.skip(!container, 'seeds files and a stand-in inside the run-web.sh container');
 
@@ -27,20 +30,19 @@ test.afterEach(() => {
   inPlayer('sh', '-c', `grep -q ${MARK} ${BASH} 2>/dev/null && rm -f ${BASH}; rm -f ${BIN} ${LOC} ${LOG}; true`);
 });
 
-test('signing re-mounts the EEPROM when the recorded device is missing', async ({ request }) => {
-  // Regression: 7396108d3.  A cape whose EEPROM driver had been unbound was
-  // unreadable for signing and backup; the reader now asks the i2c bus to
-  // create the 24c256 device at 0x50 again before it looks for the file.
+test('with no I2C bus to register it on, signing does not re-mount the EEPROM and still signs', async ({ request }) => {
+  // Regression: 2693742c3.  The re-mount used to write to i2c-1/new_device
+  // (i2c-2 on a Beagle) through sudo whether or not that bus existed, so a
+  // cape recorded on i2c1 of a BBB was never re-registered.  It now takes the
+  // bus from the recorded path and writes only when its new_device is there.
+  // (Before that, 7396108d3 added the re-mount; this test checked the call.)
+  const buses = inPlayer('sh', '-c', 'ls -d /sys/bus/i2c/devices/i2c-1/new_device /sys/bus/i2c/devices/i2c-2/new_device 2>/dev/null; true').trim();
+  test.skip(buses !== '', `the player has an I2C bus (${buses}); the stand-in would be asked to touch it`);
   inPlayer('sh', '-c', `printf /sys/bus/i2c/devices/1-0050/eeprom > ${LOC}`);
   const r = await request.get('/api/cape/eeprom/signingData/FPP-TESTS-KEY/12345');
   expect(r.ok(), await r.text()).toBe(true);
-  const log = inPlayer('cat', LOG);
-  // Failed once in CI with an empty log and the fallback EEPROM served, which
-  // the player gives whether or not the re-mount ran: say what was there.
-  const state = () => inPlayer('sh', '-c', `echo "location: $(cat ${LOC} 2>&1)"; ls -l ${BASH} ${LOG} 2>&1; true`);
-  expect(log, log ? undefined : state()).toContain("echo '24c256 0x50' > /sys/bus/i2c/devices/i2c-");
-  expect(log).toMatch(/\/sys\/bus\/i2c\/devices\/i2c-[12]\/new_device/);
-  // And signing still falls back to the virtual EEPROM afterwards.
+  expect(inPlayer('cat', LOG)).toBe('');
+  // And signing falls back to the virtual EEPROM.
   const body = await r.json();
   expect(Buffer.from(body.eeprom, 'base64').toString()).toBe(HEADER);
 });
