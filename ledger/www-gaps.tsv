@@ -847,42 +847,42 @@ www/healthCheck.php	(inline script)	0	18	128	todo		auto: not examined yet
 www/healthCheckHelper.php	(top level)	0	1	6	todo		auto: not examined yet
 www/healthCheckSSE.php	(top level)	0	1	10	todo		auto: not examined yet
 www/help.php	(inline script)	0	22	125	todo		auto: not examined yet
-www/help/about.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/backup.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/channelinputs.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/channelmemorymaps.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/channeloutputs.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/commandPresets.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/filemanager.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/gpio.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/keybindings.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/mqtt.php	(top level)	0	1	14	todo		auto: not examined yet
-www/help/multisync.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/networkconfig.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/outputprocessors.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/packages.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/pixeloverlaymodels.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/playlists.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/plugins.php	(top level)	0	3	3	todo		auto: not examined yet
-www/help/proxies.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/recurringtasks.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/scheduler.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/settings-developer.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/settings-email.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/settings-localization.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/settings-output.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/settings-privacy.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/settings-services.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/settings-storage.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/settings-system.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/settings.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/system-stats.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/testing.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/troubleshooting.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/variables.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/vban-config.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/virtualdisplaywrapper.php	(top level)	0	2	2	todo		auto: not examined yet
-www/help/virtualdisplaywrapper3d.php	(top level)	0	2	2	todo		auto: not examined yet
+www/help/about.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on about.php
+www/help/backup.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on backup.php
+www/help/channelinputs.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on channelinputs.php
+www/help/channelmemorymaps.php	(top level)	0	2	2	skip		orphan: no channelmemorymaps.php page any more (Channel Memory Maps became Pixel Overlay Models), so nothing loads it
+www/help/channeloutputs.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on channeloutputs.php
+www/help/commandPresets.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on commandPresets.php
+www/help/filemanager.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on filemanager.php
+www/help/gpio.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on gpio.php
+www/help/keybindings.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 with the Key Bindings dialog open
+www/help/mqtt.php	(top level)	0	1	14	test	web/tests/page-help.spec.ts	the MQTT Integration link in the MQTT settings help
+www/help/multisync.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on multisync.php
+www/help/networkconfig.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on networkconfig.php
+www/help/outputprocessors.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on outputprocessors.php
+www/help/packages.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on packages.php
+www/help/pixeloverlaymodels.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on pixeloverlaymodels.php
+www/help/playlists.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on playlists.php
+www/help/plugins.php	(top level)	0	3	3	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on plugins.php
+www/help/proxies.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on proxies.php
+www/help/recurringtasks.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on recurringtasks.php
+www/help/scheduler.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on scheduler.php
+www/help/settings-developer.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the developer settings tab
+www/help/settings-email.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the email settings tab
+www/help/settings-localization.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the localization settings tab
+www/help/settings-output.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the output settings tab
+www/help/settings-privacy.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the privacy settings tab
+www/help/settings-services.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the services settings tab
+www/help/settings-storage.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the storage settings tab
+www/help/settings-system.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the system settings tab
+www/help/settings.php	(top level)	0	2	2	skip		F1 on Settings always loads the active tab's help (DisplayHelp in fpp.js), so this generic page is never shown
+www/help/system-stats.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on system-stats.php
+www/help/testing.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on testing.php
+www/help/troubleshooting.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on troubleshooting.php
+www/help/variables.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on variables.php
+www/help/vban-config.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on vban-config.php
+www/help/virtualdisplaywrapper.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on virtualdisplaywrapper.php
+www/help/virtualdisplaywrapper3d.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on virtualdisplaywrapper3d.php (test.fail: the 3D page itself dies with no virtualdisplaymap, FUTURE.md)
 www/index.php	(inline script)	0	90	842	todo		auto: not examined yet
 www/index.php	(top level)	0	4	52	todo		auto: not examined yet
 www/initialSetup.php	(inline script)	0	158	869	test	web/tests/initial-setup-step-checks-and-save-failure.spec.ts	partly done 2026-11-13 (15 older initial-setup-*.spec.ts; stale count): per-step refusals (privacy rules, lat/lon, host name, UI password choice and mismatch), Back keeps values, a failed setting save stops Finish before initialSetup-02 and the UI password (initial-setup-step-checks-and-save-failure.spec.ts, no fault). Left: restore drag-drop and upload errors (311-384), USB/remote restore refusals (439-464), SSH keys save
