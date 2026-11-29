@@ -77,7 +77,11 @@ def test_a_looping_video_keeps_the_display_between_passes(fppd, audio):
     never stopped between passes.
 
     Fixed by efd1202fd (VideoDisplay). Before it the kmssink stopped at
-    the end of every pass and a new one started with the next."""
+    the end of every pass and a new one started with the next.
+
+    Under TSan, also eb8a63916: the appsink probe's one read of its FeedRef
+    is FeedRefDisplay(), the name tsan.supp gives it. Before it the read
+    was inline in OnFeedQuery() and reported here as a race."""
     play_loop(fppd, passes=3)
     check_display_stays_up(fppd)
 
