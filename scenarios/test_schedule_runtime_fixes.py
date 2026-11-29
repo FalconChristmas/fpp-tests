@@ -4,6 +4,8 @@ GET /fppd/schedule and /fppd/status with fppd's wall clock faked
 
 import datetime
 
+import pytest
+
 from test_schedule_calendar import EVERY_DAY, YEAR, ZONE, at, entry, local
 from show import status
 
@@ -42,3 +44,28 @@ def test_a_playlist_scheduled_on_a_remote_is_warned_about(fppd):
     want = "Playlist 'Show' was scheduled but system is running in Remote mode."
     fppd.wait_for(lambda: want in status(fppd).get("warnings", []), timeout=15,
                   what="the remote-mode warning")
+
+
+@pytest.mark.parametrize("case", ["scheduled", "nothing", "disabled"])
+def test_status_next_playlist_matches_the_scheduler_block(fppd, case):
+    """The status's next_playlist (playlist, start_time) says what its
+    scheduler.nextPlaylist block says, for a scheduled item, an empty
+    schedule and a disabled scheduler.
+
+    Covers bbe3000ab, which made the status take next_playlist from the
+    scheduler block rather than looking the next item up again (a perf
+    change: the JSON is meant to be the same either side, so this is a
+    control, not a red-before)."""
+    day = datetime.date(YEAR, 6, 2)
+    write_show(fppd, [entry(EVERY_DAY, "20:00:00", "21:00:00")] if case != "nothing" else [])
+    if case == "disabled":
+        fppd.settings(DisableScheduler="1")
+    fppd.start(fake_time=at(day, "12:00:00"), tz=ZONE)
+    s = status(fppd)
+    top, nxt = s["next_playlist"], s["scheduler"]["nextPlaylist"]
+    assert top["playlist"] == nxt["playlistName"], s
+    assert top["start_time"] == nxt["scheduledStartTimeStr"], s
+    want = {"scheduled": "Show", "nothing": "No playlist scheduled.",
+            "disabled": "Scheduler is disabled."}[case]
+    assert top["playlist"] == want, top
+    assert bool(top["start_time"]) == (case == "scheduled"), top
