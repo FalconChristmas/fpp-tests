@@ -533,12 +533,12 @@ www/api/index.php	(inline script)	0	25	67	todo		auto: not examined yet
 www/api/index.php	(top level)	0	1	315	todo		auto: not examined yet
 www/audio-card-aliases.php	(inline script)	0	58	206	todo		auto: not examined yet
 www/backup.php	(inline script)	0	118	628	todo	web/tests/backup-storage-location-failures.spec.ts	partly done 2026-11-12: list actions (backup-page-list-actions.spec.ts); File Copy refusals and restore confirms (backup-file-copy-refusals.spec.ts); storage-location save/read failures (backup-storage-location-failures.spec.ts). Left: alternate-drive list rows (3151-3255)
-www/backup.php	(top level)	0	26	203	todo		auto: not examined yet
+www/backup.php	(top level)	0	26	203	todo	web/tests/backup-restore-keep-boxes.spec.ts	partly done 2026-11-30: the restore form's keepExitingNetwork and keepMasterSlave fields (backup-restore-keep-boxes); the rest not examined
 www/backup.php	doRestore	304	5	47	test	web/tests/backup-api-drive-download-restore.spec.ts	the undecodable-backup and invalid-area errors; left: channelOutputs restored with the backup's system settings
 www/backup.php	ParseIniConfigForBackup	465	1	4	todo		auto: not examined yet
 www/backup.php	BackupProvenance	553	1	14	todo		auto: not examined yet
 www/backup.php	GetSettingsNotCarriedByRestore	622	1	13	todo		auto: not examined yet
-www/backup.php	processRestoreData	701	23	277	test	web/tests/backup-restore-*.spec.ts	the email area with a relay password (enable, port, ApplyEmailConfig) added 2026-11-12; a foreign backup's address reaching the mail aliases is a test.fail() (FUTURE.md); left: the save_result=false lines of unwritable files, own-device pluginPrivacyAccepted
+www/backup.php	processRestoreData	701	23	277	test	web/tests/backup-restore-*.spec.ts	the email area with a relay password (enable, port, ApplyEmailConfig) added 2026-11-12; a foreign backup's address reaching the mail aliases is a test.fail() (FUTURE.md); left: the save_result=false lines of unwritable files, own-device pluginPrivacyAccepted; fppMode kept or taken by the keepMasterSlave box (backup-restore-keep-boxes.spec.ts, 2026-11-30)
 www/backup.php	processRestoreDataArray	1388	6	74	todo		auto: not examined yet
 www/backup.php	IsSafeRestoreFilename	1602	3	9	todo		auto: not examined yet
 www/backup.php	BackupConfigFolderConfigs	1639	1	23	todo		auto: not examined yet
@@ -582,7 +582,7 @@ www/co-pwm.php	(top level)	0	1	28	todo		auto: not examined yet
 www/co-pwm.php	outputTypeSelect	3	3	14	todo		auto: not examined yet
 www/co-pwm.php	outputPortRow	25	2	21	todo		auto: not examined yet
 www/co-universes.php	(top level)	0	1	16	todo		auto: not examined yet
-www/commandPresets.php	(inline script)	0	28	257	todo		auto: not examined yet
+www/commandPresets.php	(inline script)	0	28	257	test	web/tests/command-presets-save-before-load.spec.ts	LoadCommands' return on an answer with no commands, SaveCommands with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
 www/commandhelp.php	(inline script)	0	95	222	todo		auto: not examined yet
 www/commandsocket.php	(top level)	0	1	3	todo		auto: not examined yet
 www/commandsocket.php	SendCommand	15	19	51	todo		auto: not examined yet
@@ -839,7 +839,7 @@ www/fppunknown_versions.php	getFPPVersionTriplet	31	1	1	todo		auto: not examined
 www/fppunknown_versions.php	writeFPPVersionJavascriptFunctions	38	2	2	todo		auto: not examined yet
 www/fppversion.php	(top level)	0	0	0	gone		auto: no longer in the tree
 www/gitCheckoutVersion.php	(top level)	0	22	30	todo		auto: not examined yet
-www/gpio.php	(inline script)	0	21	560	test	web/tests/gpio-save-failures-and-led.spec.ts	save refusal/failure alerts, re-enable badges, LED flash label, reserved LED pin, editModalCmd; duplicate-pin alert (775) unreachable from the UI
+www/gpio.php	(inline script)	0	21	560	test	web/tests/gpio-save-failures-and-led.spec.ts; web/tests/gpio-save-before-load.spec.ts	save refusal/failure alerts, re-enable badges, LED flash label, reserved LED pin, editModalCmd; duplicate-pin alert (775) unreachable from the UI; loadGPIOConfig's .fail and not-a-list branch (gpio-save-before-load, the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5))
 www/gpio.php	(top level)	0	57	137	todo		auto: not examined yet
 www/growsd.php	(top level)	0	4	21	todo		auto: not examined yet
 www/hdmi_table.json.php	(top level)	0	2	22	todo		auto: not examined yet
@@ -1292,7 +1292,7 @@ www/networkconfig.php	(inline script)	0	112	1083	test	web/tests/network-interfac
 www/networkconfig.php	(top level)	0	2	52	todo		auto: not examined yet
 www/newpartitionsd.php	(top level)	0	11	11	todo		auto: not examined yet
 www/opus-rtp-config.php	(inline script)	0	119	434	todo		auto: not examined yet
-www/outputprocessors.php	(inline script)	0	21	391	todo		auto: not examined yet
+www/outputprocessors.php	(inline script)	0	21	391	test	web/tests/output-processors-save-before-load.spec.ts	GetOutputProcessors' .fail and a load that throws, SetOutputProcessors with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
 www/packages.php	(inline script)	0	47	314	test	web/tests/packages-lookup-install.spec.ts	2026-11-13: search suggestions (2-letter start, 50 cap, pick), lookup of a not-installed / installed / unknown package, Install and Reinstall stream packagesHelper.php for that package, blank name refused (packages-lookup-install.spec.ts, no fault). Left: list load failures (175-192), status Unknown (341)
 www/packagesHelper.php	(top level)	0	13	75	test	web/tests/packages-uninstall.spec.ts	uninstall (removed, shared, kept, refused, failed+retry, not-from-this-page, unmanaged); reinstall in plugin-packages.spec.ts, installmissing in packages-page.spec.ts
 www/pipewire-audio.php	(inline script)	0	150	928	todo	web/tests/pw-output-groups-page-edit.spec.ts	partly done 2026-11-13: group name/channels/latency, member card/channels/map/rate/period/delay, channel-count map rewrite, EQ panel (bands, live push), empty-name refusal, Save, Save & Apply (apply and restart stubbed), group fader on a live PipeWire (pw-output-groups-page-edit.spec.ts); test.fail non-ASCII group name's sink (FUTURE.md). Left: sync calibration (1575-1673), member fader fallback (1478-1513), USB bandwidth warnings (595-618)
