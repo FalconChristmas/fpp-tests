@@ -730,9 +730,9 @@ www/common/metadata.php	MediaProbeFindBinary	214	1	7	todo		auto: not examined ye
 www/common/mqtthelp.php	(top level)	0	1	2	todo		auto: not examined yet
 www/common/oplog.inc.php	(top level)	0	1	2	todo		auto: not examined yet
 www/common/packages.inc.php	(top level)	0	1	10	todo		auto: not examined yet
-www/common/packages.inc.php	WithUserPackagesLock	115	5	17	todo		auto: not examined yet
-www/common/packages.inc.php	LoadUserPackages	157	9	35	todo		auto: not examined yet
-www/common/packages.inc.php	SaveUserPackages	249	3	22	todo		auto: not examined yet
+www/common/packages.inc.php	WithUserPackagesLock	115	5	17	test	web/tests/user-packages-manifest.spec.ts	nested call, no config directory (unlocked, logged). Left: fopen succeeds but flock fails
+www/common/packages.inc.php	LoadUserPackages	157	9	35	test	web/tests/user-packages-manifest.spec.ts	legacy list (bad names dropped, rewritten as objects on save), hand edits, unreadable file
+www/common/packages.inc.php	SaveUserPackages	249	3	22	test	web/tests/user-packages-manifest.spec.ts	empty requesters dropped, via kept only for tracked parents, stuck .tmp falls back to a direct write
 www/common/packages.inc.php	AddPackageRequesters	312	1	16	todo		auto: not examined yet
 www/common/packages.inc.php	PackagesInstalledVia	339	0	5	test	web/tests/packages-uninstall.spec.ts	Package Manager Uninstall: deps together, shared claims, rdeps keep user row, Inst refusal (user kept/plugin dropped), remove failure + retry
 www/common/packages.inc.php	PackagesNativeArch	371	4	4	todo		auto: not examined yet
