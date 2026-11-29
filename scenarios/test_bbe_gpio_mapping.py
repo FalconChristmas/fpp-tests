@@ -69,6 +69,13 @@ def discover(binary, root, count=4):
     ((255, 0, 1, 2), ()),
 ])
 def test_bbe_bank_discovery(gpio_map_binary, tmp_path, mapping, expanders):
+    """The AM335x GPIO banks are found from the /sys/bus/gpio/devices links
+    to their controllers' bus addresses, in whatever order the chips are
+    numbered.
+
+    Regression: 542fa1daa (#3189; the PR's 3083345bf as it landed). Without
+    it every bank stayed mapped to chip 0.
+    """
     gpio_bus(tmp_path, mapping, expanders)
     count = max((*mapping, *expanders)) + 1
     assert discover(gpio_map_binary, tmp_path, count) == mapping
