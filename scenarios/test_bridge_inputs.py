@@ -940,3 +940,53 @@ def test_bridging_while_playing_warning_is_refreshed_once_a_second(fppd):
     assert any("bridging data while sequence is running" in w
                for w in fppd.get("/fppd/status").get("warnings", [])), "the warning is gone"
 
+
+@pytest.mark.skipif(__import__("fppd").sanitizer() == "tsan",
+                    reason="the crash handler is signal-unsafe by design (test_crash_reports.py)")
+def test_per_packet_lines_stay_out_of_the_crash_ring(fppd, tmp_path):
+    """E1.31 and Art-Net for universes this player has no input for (a
+    broadcast meant for other nodes), and the sync packets a MultiSync
+    player sends for a playing sequence, write nothing into the crash log
+    ring, so the ring a crash report carries still holds what happened
+    before the crash rather than seconds of per-packet lines.
+
+    Regression: 9a4a1b1b0. Each was a LogDebug, which the ring keeps whatever
+    the log level: the unconfigured-universe and sync lines took 254 of the 256 slots."""
+    import re
+    import signal
+    import subprocess
+    from fppd import describe_rc
+    from test_crash_reports import report_texts
+    setup(fppd)
+    play_solid_sequence(fppd, 0x03)
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "curl").write_text("#!/bin/sh\nexit 0\n")
+    (stub / "curl").chmod(0o755)
+    crashes = os.path.join(fppd.media, "crashes")
+    os.makedirs(crashes, exist_ok=True)
+    fppd.settings(ShareCrashData="3", LogLevel="info", MultiSyncEnabled="1")
+    fppd.start(extra_env={"PATH": f"{stub}:{os.environ['PATH']}"})
+    fppd.command("Start Playlist", "Show", "false", "false")
+    fppd.wait_for(lambda: fppd.get("/fppd/status").get("status_name") == "playing",
+                  what="the sequence to play")
+    with Sender(lambda n: [(e131(99, bytes(10), seq=n), E131_PORT),
+                           (artdmx(77, bytes(10), seq=n), ARTNET_PORT)], interval=0.01) as sender:
+        fppd.wait_for(lambda: sender.rounds > 200, timeout=20, what="200 rounds of packets")
+    time.sleep(3)  # sync packets only, a few a second
+    fppd.proc.send_signal(signal.SIGABRT)
+    try:
+        rc = fppd.proc.wait(timeout=180)
+    except subprocess.TimeoutExpired:
+        raise TimeoutError(f"the crash handler did not finish within 180s\n{fppd.tail()}")
+    fppd.exit_expected = True
+    assert rc == 255, f"fppd exited with {describe_rc(rc)}, not the crash handler's _exit(-1)\n{fppd.tail()}"
+    texts = report_texts(fppd, crashes)
+    ring = next((t for n, t in texts.items() if n.endswith("fppd_crash_log_ring.log")), "")
+    lines = [l for l in ring.splitlines() if re.match(r"\d{4}-\d\d-\d\d ", l)]
+    assert len(lines) > 3, f"no log ring in the report, so this proves nothing:\n{ring[-2000:]}"
+    packets = [l for l in lines if "for unconfigured universe" in l]
+    syncs = [l for l in lines if "SendSeqSyncPacket" in l]
+    assert not packets and not syncs, (
+        f"{len(packets)} unconfigured-universe and {len(syncs)} sync lines of {len(lines)} in the ring:\n"
+        + "\n".join((packets + syncs)[:5]))
