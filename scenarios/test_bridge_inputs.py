@@ -908,3 +908,35 @@ def test_bridged_data_is_processed_on_every_frame(fppd):
                         if t >= since and len(d) == CHANNELS]
     assert len(seen) > 20, len(seen)
     assert not [r for r in seen if r[0] == 0xE0], "a frame went out undimmed"
+
+
+def test_bridging_while_playing_warning_is_refreshed_once_a_second(fppd):
+    """Bridged packets streaming in at hundreds a second while a sequence
+    plays refresh the bridging-while-playing warning about once a second,
+    not once per packet: each refresh takes the warnings lock and logs
+    "Adding Warning", so here at most a handful in four seconds.
+
+    Regression: 4b3db2a83. Every bridged packet called AddWarningTimeout:
+    about 1500 "Adding Warning" lines in four seconds here, one per packet."""
+    setup(fppd)
+    fppd.settings(LogLevel_General="debug")
+    seq = play_solid_sequence(fppd, 0x03)
+    data = bytes([0xE0]) * E131_SIZE
+    line = "Adding Warning: Received bridging data while sequence is running"
+    with Listener(OUT_PORT) as out:
+        fppd.start()
+        fppd.command("Start Playlist", "Show", "false", "false")
+        wait_output(fppd, out, lambda f: f == seq[0], "the sequence")
+        with Sender(lambda n: [(e131(10, data, seq=n), E131_PORT),
+                               (e131(11, data, seq=n), E131_PORT)], interval=0.005) as sender:
+            fppd.wait_for(lambda: line in fppd.log(), what="the bridging-while-playing warning")
+            start = fppd.log().count(line)
+            rounds = sender.rounds
+            time.sleep(4)
+            rounds = sender.rounds - rounds
+            refreshed = fppd.log().count(line) - start
+    assert rounds > 200, f"only {rounds} rounds of packets were sent, so this proves nothing"
+    assert refreshed <= 7, f"the warning was refreshed {refreshed} times in 4 s ({rounds * 2} packets)"
+    assert any("bridging data while sequence is running" in w
+               for w in fppd.get("/fppd/status").get("warnings", [])), "the warning is gone"
+
