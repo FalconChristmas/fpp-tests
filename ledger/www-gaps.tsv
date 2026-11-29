@@ -940,11 +940,11 @@ www/js/fpp-update.js	FPPUpdate_GetDismissedRunId	347	2	7	todo		auto: not examine
 www/js/fpp-update.js	FPPUpdate_SetDismissedRunId	355	1	8	todo		auto: not examined yet
 www/js/fpp-update.js	FPPUpdate_SetBannerMode	373	3	13	todo		auto: not examined yet
 www/js/fpp-update.js	FPPUpdate_Title	388	8	16	todo		auto: not examined yet
-www/js/fpp-update.js	FPPUpdate_FetchModalState	653	18	18	todo		auto: not examined yet
-www/js/fpp-update.js	FPPUpdate_UpdateModal	688	32	32	todo		auto: not examined yet
-www/js/fpp-update.js	openUpdateProgress	733	29	29	todo		auto: not examined yet
-www/js/fpp-update.js	tick	759	3	3	todo		auto: not examined yet
-www/js/fpp-update.js	FPPUpdate_HideModal	770	13	13	todo		auto: not examined yet
+www/js/fpp-update.js	FPPUpdate_FetchModalState	653	18	18	test	web/tests/update-progress-window.spec.ts	the window's logTail=1 poll; left: its error handler (a failed poll keeps the window open)
+www/js/fpp-update.js	FPPUpdate_UpdateModal	688	32	32	test	web/tests/update-progress-window.spec.ts	log text, stage title, Close disabled while running and enabled with the verdict once FINISH lands; left: the race-grace wait for a window opened before the worker's START (715)
+www/js/fpp-update.js	openUpdateProgress	733	29	29	test	web/tests/update-progress-window.spec.ts	View progress and the header spinner open it on the running log; opened with no run it shows the last run, closeable. Left: the guard for a page with no progress dialog (735), reopening while the poll timer still runs (757)
+www/js/fpp-update.js	tick	759	3	3	test	web/tests/update-progress-window.spec.ts	polled every 3 s while the window is open
+www/js/fpp-update.js	FPPUpdate_HideModal	770	13	13	test	web/tests/update-progress-window.spec.ts	Hide closes the window, stops its log poll and leaves the update and banner; left: the catch for a dialog already gone
 www/js/fpp-update.js	FPPUpdate_Acknowledge	793	6	15	todo		auto: not examined yet
 www/js/fpp-update.js	FPPUpdate_AcknowledgeOnClose	818	2	13	todo		auto: not examined yet
 www/js/fpp-update.js	FPPUpdate_AddHideButton	836	8	17	todo		auto: not examined yet
