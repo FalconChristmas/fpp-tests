@@ -104,6 +104,24 @@ test.describe('argument help', () => {
     }
   });
 
+  test('Effect Start and FSEQ Effect Start explain what Background does', async ({ page, request }) => {
+    // Feature: d3504d24b (fpp).  The Background flag's label alone doesn't say
+    // what it changes; fppd sends help text for it in /api/commands and the
+    // editor shows it as a tooltip on an icon by the argument.
+    const help = 'Lets the effect keep running underneath a playlist, so it resumes when the playlist finishes rather than being cut off';
+    const all = await commands(request);
+    for (const name of ['Effect Start', 'FSEQ Effect Start']) {
+      expect(all.find((c) => c.name === name).args.find((a: any) => a.name === 'bg').help, name).toBe(help);
+    }
+    for (const name of ['Effect Start', 'FSEQ Effect Start']) {
+      await put(request, INSTANT, { command: name, args: [] });
+      const dialog = await openDialog(page);
+      const row = dialog.locator('#tblCommandEditor tr').filter({ hasText: 'Background' });
+      await row.locator('.argHelpIcon').hover();
+      await expect(tooltip(page).filter({ hasText: help }), name).toBeVisible();
+    }
+  });
+
   test('a help tooltip showing when the command is changed goes with its row', async ({ page, request }) => {
     // Regression: 3a9445dce.  Bootstrap puts a tooltip's popup in <body> and
     // tracks it apart from jQuery, so removing the argument rows for a new
