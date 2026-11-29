@@ -593,8 +593,8 @@ www/common.php	ScrubFile	90	1	18	todo		auto: not examined yet
 www/common.php	IsPipeWireBackend	132	1	4	todo		auto: not examined yet
 www/common.php	IsSimplePipeWireBackend	146	1	4	todo		auto: not examined yet
 www/common.php	MissingSetupSettings	173	1	14	todo		auto: not examined yet
-www/common.php	ReadSettingFromFile	228	2	21	todo		auto: not examined yet
-www/common.php	custom_parse_ini_file	276	1	15	todo		auto: not examined yet
+www/common.php	ReadSettingFromFile	228	2	21	test	web/tests/plugin-settings-file.spec.ts	empty plugin file and a missing one
+www/common.php	custom_parse_ini_file	276	1	15	test	web/tests/plugin-settings-file.spec.ts	; and # comments, stray lines, quoted value with =
 www/common.php	RepairConfigFileOwnership	326	8	10	todo		auto: not examined yet
 www/common.php	JsonForScript	370	1	4	todo		auto: not examined yet
 www/common.php	IsRemotePeerHost	395	1	15	todo		auto: not examined yet
@@ -609,12 +609,12 @@ www/common.php	RemotePlayerActionError	634	1	10	todo		auto: not examined yet
 www/common.php	IsValidSettingValue	714	3	30	todo		auto: not examined yet
 www/common.php	IsValidEmailList	760	1	6	todo		auto: not examined yet
 www/common.php	WriteSettingToFile	796	4	34	todo		auto: not examined yet
-www/common.php	WriteFileAtomic	870	8	23	todo		auto: not examined yet
+www/common.php	WriteFileAtomic	870	8	23	test	web/tests/plugin-settings-file.spec.ts	missing directory, rename onto a directory, mode kept. Left: a short fwrite (needs a full disk)
 www/common.php	ResolveAlsaCardIdToNumber	923	0	9	covered		auto: every line reached
 www/common.php	SetAudioOutput	1015	13	33	todo		auto: not examined yet
 www/common.php	NormalizeAudioOutputToCardId	1082	0	14	covered		auto: every line reached
 www/common.php	EffectiveAudioOutput	1114	1	6	todo		auto: not examined yet
-www/common.php	DeleteSettingFromFile	1125	9	29	todo		auto: not examined yet
+www/common.php	DeleteSettingFromFile	1125	9	29	todo	web/tests/plugin-settings-file.spec.ts	plugin file path reached and checked. Left: open/write failures, which need a writer other than root or a full disk
 www/common.php	IfSettingEqualPrint	1173	2	12	todo		auto: not examined yet
 www/common.php	IfSettingInListPrint	1211	6	12	todo		auto: not examined yet
 www/common.php	LoadPluginSettingInfos	1243	1	11	todo		auto: not examined yet
