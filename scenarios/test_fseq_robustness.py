@@ -275,6 +275,37 @@ def test_sequence_truncated_while_playing(fppd):
                          f"sequence's nor black, e.g. {strange[0][:16].hex()}")
 
 
+def test_frames_past_the_end_of_a_cut_sequence_are_black(fppd):
+    """Once playback is well past where a sequence file was cut, every frame
+    that goes out is black: a frame the file no longer has is blank, not a
+    frame seen earlier.
+
+    Guards 2cfa54d44, which recycles frame buffers through a pool instead of
+    calloc()ing one per frame, and so has to zero a reused buffer itself: a
+    read that finds nothing leaves the buffer as it was. Not red-before (the
+    calloc did it); shown with that memset removed by hand: 99 of the 100
+    frames past the cut then went out with earlier frames' data."""
+    n = 200
+    frames = unique_frames(n, CHANNELS)
+    with DdpReceiver(CHANNELS) as rx:
+        install(fppd, frames, step_ms=STEP_MS)
+        path = os.path.join(fppd.media, "sequences", "Show.fseq")
+        data_offset = struct.unpack_from("<H", open(path, "rb").read(8), 4)[0]
+        fppd.start()
+        start(fppd)
+        fppd.wait_for(lambda: status(fppd).get("status_name") == "playing", what="playing")
+        time.sleep(1.5)
+        os.truncate(path, data_offset + 60 * CHANNELS)
+        # Frame 60 is about 1.5 s on; the reader's read-ahead is a few frames.
+        late = time.monotonic() + 3.5
+        wait_idle(fppd, timeout=n * STEP_MS / 1000 + 20)
+        after = [d for t, d in rx.snapshot(since=late)]
+    assert len(after) > 20, f"only {len(after)} frames went out past the cut"
+    lit = [d for d in after if any(d)]
+    assert not lit, (f"{len(lit)} of {len(after)} frames past the cut were not black, e.g. "
+                     f"frame {int.from_bytes(lit[0][:3], 'big')}'s data {lit[0][:12].hex()}")
+
+
 
 def test_frame_commands_skipped_by_a_jump_still_fire(fppd):
     """A remote catching up to its master skips frames; presets on the
