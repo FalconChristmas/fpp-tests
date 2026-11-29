@@ -667,11 +667,11 @@ www/common.php	getSystemUUIDSource	4694	3	16	todo		auto: not examined yet
 www/common.php	isValidSystemUUID	4742	6	22	todo		auto: not examined yet
 www/common.php	GetSystemInfoJsonInternal	4829	11	91	todo		auto: not examined yet
 www/common.php	read_directory_files	4975	2	20	todo		auto: not examined yet
-www/common.php	IsBackupBlobRef	5075	5	5	todo		auto: not examined yet
-www/common.php	ExtractBackupBlobs	5104	4	22	todo		auto: not examined yet
+www/common.php	IsBackupBlobRef	5075	5	5	test	web/tests/backup-blob-store.spec.ts	strict shape; no caller in FPP uses it yet
+www/common.php	ExtractBackupBlobs	5104	4	22	test	web/tests/backup-blob-store.spec.ts	stored once and reused; a store that cannot be made (a file in the way) or written (/proc) leaves the data inline
 www/common.php	BackupBlobRefsInJson	5165	0	5	covered		auto: every line reached
-www/common.php	InlineBackupBlobs	5195	5	32	todo		auto: not examined yet
-www/common.php	CollectUnreferencedBackupBlobs	5269	3	15	todo		auto: not examined yet
+www/common.php	InlineBackupBlobs	5195	5	32	test	web/tests/backup-blob-store.spec.ts	byte-for-byte round trip, missing and damaged blobs, no own directory, JsonBackups fallback, PCRE failure
+www/common.php	CollectUnreferencedBackupBlobs	5269	3	15	test	web/tests/backup-blob-store.spec.ts	referenced kept, unreferenced and non-blob names, no store. Left: scandir() failing on a store that is there
 www/common.php	GetBackupBlobReferenceMap	5311	2	22	test	web/tests/backup-blob-delete-guard.spec.ts	references read from the backups, cached or rewritten
 www/common.php	DescribeBackupBlobDeletion	5370	3	32	test	web/tests/backup-blob-delete-guard.spec.ts	blob file and blob folder refusals, the unreferenced and non-blob deletes
 www/common.php	DescribeBackupList	5434	0	3	covered		auto: every line reached
