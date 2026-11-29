@@ -1091,3 +1091,39 @@ def test_the_unlicensed_warning_names_only_the_ports_over_fifty(fppd, no_virtual
     assert w and w[0].startswith("BBB48String is licensed for 0 outputs") and \
         w[0].endswith("Output(s): 1"), (warnings_of(fppd), fppd.tail())
 
+
+
+def test_an_unlicensed_port_sends_only_fifty_pixels(fppd, no_virtual_eeprom):
+    """With no licence, a 100 pixel string on port 1 lit white reaches the
+    PRU as 50 pixels: its lane of the frame in DDR is 0xFF for 150 bytes and
+    zero after, while port 2's 40 pixels (under the limit) fill 120 bytes.
+
+    Regression: 339b9e991, which added the clamp (an unlicensed port past
+    m_licensedOutputs keeps 50 pixels and its channel count is cut to
+    match). At that commit the licence was forced to 48 outputs ("until
+    vouchers can be issued"), so the red is the clamp taken out of master:
+    lane 0 then carried all 300 bytes.
+    """
+    pru = FakePruss(fppd)
+    fppd.settings(LogLevel_ChannelOut="info")
+    pins, _ = string_pins()
+    write_string_cape("TestClamp", {"outputs": [{"pin": p} for p in pins[:2]]})
+    fppd.write("config/co-bbbStrings.json", strings_config(
+        "BBB48String", "TestClamp", [pixel_output(0, 100, 0), pixel_output(1, 40, 300)]))
+    pru.start()
+    region = ddr_region(fppd, "BBB48String")
+    assert region, fppd.tail()
+    fppd.command("Test Start", "1000", "RGB Single Color", "1-420", "#FFFFFF")
+    time.sleep(3)
+    lanes = 4  # two strings round up to four lanes
+    ddr = pru.ddr(region[0], region[1] - region[0])
+    half = (region[1] - region[0]) // 2
+    lit = []
+    for off in range(0, half, 4096):
+        if ddr[off] == 0xFF:
+            lit.append([sum(1 for b in range(300) if ddr[off + b * lanes + lane] == 0xFF)
+                        for lane in range(lanes)])
+    fppd.command("Test Stop")
+    assert lit, [ddr[o:o + 16].hex() for o in range(0, half, 4096)][:8]
+    assert all(n == [150, 120, 0, 0] for n in lit), \
+        f"bytes lit per lane in each frame: {lit} (want [150, 120, 0, 0])"
