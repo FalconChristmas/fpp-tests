@@ -62,6 +62,41 @@ test('settings used in root commands refuse values of the wrong shape', async ({
   }
 });
 
+test('the cape, screen blanking and tether settings refuse shell, and take a value of the right shape', async ({ request }) => {
+  // Regression: 812dce14e.  InstalledCape names the stock EEPROM a root cp
+  // copies (SetInstalledCape), screensaverTimeout goes into a root sed
+  // (SetupScreenBlanking), and fppinit puts TetherInterface into root
+  // commands at boot.
+  const cases: Record<string, { bad: string[]; good: string }> = {
+    InstalledCape: { bad: ['x;touch /tmp/fpp-tests-pwn', '../../etc/x', '-x'], good: '--None--' },
+    screensaverTimeout: { bad: ['1;id', '5 6', '-1'], good: '300' },
+    TetherInterface: { bad: ['wlan0 $(id)', 'wlan0;id', 'a/b'], good: 'wlan0' },
+  };
+  const saved: Record<string, string | undefined> = {};
+  for (const name of Object.keys(cases)) {
+    saved[name] = await getValue(request, name);
+  }
+  try {
+    for (const [name, { bad, good }] of Object.entries(cases)) {
+      // The control: a value of the right shape is stored.
+      const ok = await put(request, name, good);
+      expect(ok.status(), `${name} = ${good}: ${await ok.text()}`).toBe(200);
+      expect(await getValue(request, name), name).toBe(good);
+      for (const value of bad) {
+        const r = await put(request, name, value);
+        expect(r.status(), `${name} = ${value}: ${await r.text()}`).toBe(400);
+        expect(await getValue(request, name), `${name} after ${value}`).toBe(good);
+      }
+    }
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if ((await getValue(request, name)) !== value) {
+        await put(request, name, value ?? '');
+      }
+    }
+  }
+});
+
 test.describe('restore', () => {
   test.skip(!container, 'needs the player run-web.sh serves (FPP_TESTS_WEB_CONTAINER)');
 
