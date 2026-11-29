@@ -180,3 +180,39 @@ def test_an_eeprom_whose_template_write_stopped_part_way_is_repaired(tmp_path, e
     assert re.fullmatch(r"[2-9][0-9]{5}", unit(data)), unit(data)
     assert "repaired and verified" in r.stdout, r.stdout
 
+
+@pytest.mark.parametrize("start,end", [(0x10, 50), (56, 62)], ids=["board-id-and-date", "ddr-record"])
+def test_an_identity_with_a_serial_but_an_unwritten_field_is_repaired(tmp_path, start, end):
+    """The serial-number write succeeded after the template write stopped
+    part way: a valid header and the factory unit number (005692), but the
+    board name, board ID and date -- or the DDR record -- still 0xFF. The
+    check calls part of the identity unwritten, repairs it with the
+    industrial template (the board has eMMC), keeps the factory unit number,
+    and leaves no 0xFF in bytes 0-61, the blob u-boot parses.
+
+    Regression: 3262f783b. The check looked only at the magic and the unit
+    number, called the board valid and left it as it was, so it booted with
+    no board ID and gave get_uuid no board serial.
+    """
+    ee = bytearray(blank())
+    ee[:64] = PB2I
+    ee[start:end] = b"\xff" * (end - start)
+    env = board(tmp_path, bytes(ee))
+    r = run("check_pb2_eeprom.sh", env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    data = (tmp_path / "0-0050" / "eeprom").read_bytes()
+    assert b"\xff" not in data[:62], f"bytes 0-61 still unwritten after the check: {data[:64].hex(' ')}\n{r.stdout}"
+    assert data[:62] == PB2I[:62], data[:64].hex(" ")
+    assert unit(data) == "005692", unit(data)
+
+
+def test_a_complete_identity_is_left_alone(tmp_path):
+    """The control for the two above: a fully programmed industrial EEPROM
+    (no 0xFF in bytes 0-61) is called valid and nothing is written."""
+    ee = bytearray(blank())
+    ee[:64] = PB2I
+    env = board(tmp_path, bytes(ee))
+    r = run("check_pb2_eeprom.sh", env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "EEPROM: valid (PB2I" in r.stdout, r.stdout
+    assert (tmp_path / "0-0050" / "eeprom").read_bytes() == bytes(ee)

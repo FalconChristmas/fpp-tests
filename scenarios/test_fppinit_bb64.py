@@ -82,3 +82,40 @@ def test_no_identity_eeprom_is_reported_without_waiting(fppinit, monkeypatch):
     assert "no EEPROM at" in out and "board identity unavailable" in out, out[-3000:]
     assert REPAIRING not in out, out[-3000:]
     assert took < 10, f"configureBBB took {took:.1f}s"
+
+
+# A factory-programmed industrial board's identity (fix_pb2i_eeprom.sh's
+# template, unit number 005692), as test_pb2_eeprom.py has it.
+PB2I = bytes.fromhex(
+    "aa5533ee013700102e00504f434b4554"
+    "424541474c3241314930413130303030"
+    "49304130413130303031303432365042"
+    "3249303035363932110200a812feffff")
+
+
+def test_an_identity_with_a_serial_but_no_board_id_is_repaired_at_boot(fppinit, monkeypatch):
+    """An industrial board whose serial-number write succeeded after the
+    template write stopped part way: a valid magic and unit number, the
+    board ID and date (bytes 16-49) still 0xFF. configureBBB counts that as
+    needing repair and runs the repair script, which fills in the industrial
+    identity (the board has eMMC) and keeps the factory unit number.
+
+    Regression: 3262f783b. fppinit's check read only the magic and the unit
+    number, called this board valid and never ran the repair, so it booted
+    with no board ID and get_uuid had no board serial to use.
+    """
+    ee = bytearray(b"\xff" * 4096)
+    ee[:64] = PB2I
+    ee[16:50] = b"\xff" * 34
+    fppinit.write_bytes("pb2-eeprom.bin", bytes(ee))
+    fppinit.write_bytes("emmc-type", b"MMC\n")
+    monkeypatch.setenv("PB2_EEPROM", f"{MEDIA}/pb2-eeprom.bin")
+    monkeypatch.setenv("PB2_EMMC_TYPE", f"{MEDIA}/emmc-type")
+    for k in ("PB2_I2CDEV", "PB2_ADCDEV"):
+        monkeypatch.setenv(k, f"{MEDIA}/absent")
+    r = fppinit.run("configureBBB")
+    out = r.stdout + r.stderr
+    assert REPAIRING in out, out[-3000:]
+    with open(os.path.join(fppinit.media, "pb2-eeprom.bin"), "rb") as f:
+        data = f.read()
+    assert data[:62] == PB2I[:62], f"{data[:64].hex(' ')}\n{out[-3000:]}"
