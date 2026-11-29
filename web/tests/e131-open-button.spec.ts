@@ -77,3 +77,15 @@ test('each unicast row has an Open button that opens its controller in a new tab
   await row(page, 1).locator('select.universeType').selectOption('1');
   await expect(row(page, 1).locator('input.openButton')).toBeVisible();
 });
+
+test('Open goes through the proxy for a controller on the proxy list', async ({ page, request }) => {
+  // Regression: 6f90bbc16.  Open always went straight to the controller,
+  // which a browser off the show network can't reach even when this player
+  // proxies it.
+  expect((await request.post(`/api/proxies/${CONTROLLER}`)).ok()).toBe(true);
+  await put(request, [universe(1)]);
+  await openUniverses(page, 1);
+  const url = await open(page, 0);
+  expect(new URL(url).pathname).toBe(`/proxy/${CONTROLLER}/`);
+  expect(new URL(url).host).toBe(new URL(page.url()).host);
+});
