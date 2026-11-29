@@ -1149,7 +1149,7 @@ www/js/fpp.js	TreeToBackendJSON	11610	0	10	test	web/tests/condition-editor.spec.
 www/js/fpp.js	LoadConditionListFromHiddenField	11623	2	18	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 18
 www/js/fpp.js	SerializeConditionList	11688	0	8	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
 www/js/fpp.js	RefreshConditionFormula	11709	0	9	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	MarkdownToSafeHtml	11744	17	88	todo		auto: not examined yet
+www/js/fpp.js	MarkdownToSafeHtml	11744	17	88	test	web/tests/markdown-safe-html.spec.ts; web/tests/ui-page-behavior.spec.ts	bare URLs and their trailing punctuation, a link breaking out of its quote, code spans, closed and unclosed fences, one-line, multi-line and unclosed comments, nested lists, quote, rule, escaped table pipe: all with markup that must come out as text. Left: a list straight after a paragraph line (keepItems) and a list item continued on the next line
 www/js/fpp.js	safeUrl	11755	2	8	todo		auto: not examined yet
 www/js/fpp.js	splitUrlTrail	11768	10	12	todo		auto: not examined yet
 www/js/fpp.js	inline	11783	4	28	todo		auto: not examined yet
