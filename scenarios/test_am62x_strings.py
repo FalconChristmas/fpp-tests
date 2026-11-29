@@ -148,6 +148,64 @@ def test_the_listener_mux_scheduler_comes_back_round_to_mux_0(real_pru, fppd):
     assert seen.count((0, 0)) >= 2, f"the mux pins never came back to 00: {seen}"
 
 
+
+def mux_cape(name, muxes, ports_per_mux=4):
+    """A shift cape with Falcon V5 chains on the listener muxes `muxes`
+    (one receiver each, on the first port of each group of four), selected
+    by the two MUX_PINS; returns the string config."""
+    outs = shift_outputs()
+    for mux in muxes:
+        outs[mux * ports_per_mux]["falconV5Listener"] = 0
+        outs[mux * ports_per_mux]["falconV5ListenerMux"] = mux
+    write_string_cape(name, {"driver": "BBShiftString",
+                             "falconV5ListenerConfig": {"listenerPins": [{"pin": "P1-29"}],
+                                                        "muxPins": list(MUX_PINS)},
+                             "outputs": outs})
+    ports = [pixel_output(n, 10, n * 30) for n in range(12)]
+    for mux in muxes:
+        ports[mux * ports_per_mux]["differentialType"] = 10  # one Falcon V5 receiver
+    return strings_config("BBShiftString", name, ports)
+
+
+def mux_states(seconds, until=None):
+    """The mux pins' levels as they change over `seconds`, each with the
+    time it was first seen (polled every 2 ms)."""
+    seen = []
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        state = gpio_driven(MUX_GPIO, MUX_LINES)
+        if not seen or seen[-1][0] != state:
+            seen.append((state, time.monotonic()))
+        if until and until([s for s, _ in seen]):
+            break
+        time.sleep(0.002)
+    return seen
+
+
+def test_a_listener_mux_with_no_receivers_is_skipped(real_pru, fppd):
+    """Falcon V5 chains on listener muxes 0 and 2 only: the query scheduler
+    goes 00 -> 10 -> 00 and never selects mux 1 (pins 01), where nothing
+    could answer.
+
+    Regression: 71ac03cf3. A mux index with no queried receivers still got a
+    rest frame per round (and, with the automatic spacing, every extra rest
+    frame too) on a position nothing answers on.
+
+    Same pins and conditions as the test above.
+    """
+    held = held_lines(("P2.25", "P2.27"))
+    if held:
+        pytest.skip(f"{held} already in use on this cape")
+    fppd.write("config/co-bbbStrings.json", mux_cape("TestMux02", (0, 2)))
+    fppd.start(timeout=60)
+    fppd.command("Test Start", "1000", "RGB Chase", "*", "FF0000-00FF00-0000FF")
+    seen = [s for s, _ in mux_states(10)]
+    fppd.command("Test Stop")
+    # the pins as (P2-25, P2-27), the mux's bits 0 and 1: mux 2 is (0, 1)
+    assert (0, 1) in seen and seen.count((0, 0)) >= 2, f"the scheduler did not cycle mux 0 and 2: {seen[:40]}"
+    assert (1, 0) not in seen, f"mux 1, which has no receivers, was selected {seen.count((1, 0))} times in 10 s"
+
+
 V5_RING = (0x3000, 20416)  # SMEM_RING_V5_BASE/SIZE, within the shared RAM
 
 
