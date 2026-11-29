@@ -89,3 +89,18 @@ test('Open goes through the proxy for a controller on the proxy list', async ({ 
   expect(new URL(url).pathname).toBe(`/proxy/${CONTROLLER}/`);
   expect(new URL(url).host).toBe(new URL(page.url()).host);
 });
+
+test('Open on a controller not on the proxy list opens it directly and leaves the list alone', async ({ page, request }) => {
+  // Regression: b1c12b087.  Open added every controller it opened to the
+  // proxy list (rewriting Apache's config and reloading it) and opened it
+  // through the proxy.
+  await put(request, [universe(1)]);
+  await openUniverses(page, 1);
+  const posts: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/api/proxies')) posts.push(r.url()); });
+  // The tab is pointed at its URL only once the list has been read (and,
+  // before the fix, the controller added to it), so by then any POST is out.
+  expect(await open(page, 0)).toBe(`http://${CONTROLLER}/`);
+  expect(posts).toEqual([]);
+  expect(await proxies(request)).toEqual([]);
+});
