@@ -445,3 +445,26 @@ def test_a_short_pause_between_videos_keeps_the_display(fppd, audio):
     assert kinds.count("start") == 1, \
         f"the display was let go during the pause: {kinds.count('start')} starts, {kinds.count('stop')} stops"
 
+
+
+def test_fppd_stops_cleanly_with_the_next_video_prepared(fppd, audio):
+    """fppd stopped (SIGTERM) while a looping video's next pass is prepared,
+    holding the display: it exits 0, and under TSan with no race over the
+    display's lease.
+
+    Covers 145ea67e8 (not red-before: 8 runs on its parent under TSan all
+    passed). Prepared outputs were deleted on threads of their own at
+    shutdown, so a prepared video's display lease could be closed after
+    VideoDisplay::ShutdownAll() had returned, under fppd's close-on-exec
+    scan of its descriptors; here the prepare has finished building and
+    its deletion wins that race."""
+    make_video(os.path.join(fppd.media, "videos", "Loop.mkv"), seconds=4)
+    fppd.write("playlists/Loop.json", video_playlist("Loop", "Loop.mkv"))
+    fppd.settings(DisableFakeNetworkBridges="1", LogLevel_MediaOut="debug")
+    preload, env = fakedrm.start_env(fppd)
+    fppd.start(preload=preload, extra_env=env)
+    fppd.command("Start Playlist", "Loop", "true", "false")
+    fppd.wait_for(lambda: "GStreamer: prepared Loop.mkv" in fppd.log(), timeout=30, interval=0.1,
+                  what="the next pass to be prepared")
+    # The end-of-test checks stop fppd now, with the prepare holding the
+    # display, and judge its exit and the sanitizer's report.
