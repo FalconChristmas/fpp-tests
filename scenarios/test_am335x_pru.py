@@ -15,7 +15,8 @@ import time
 
 import pytest
 
-from am335x import (FakePruss, pocketbeagle, stock_panel_pinout, write_panel_pinout,
+import cape_eeprom as ee
+from am335x import (FakePruss, cape_dir, pocketbeagle, stock_panel_pinout, write_panel_pinout,
                     write_string_cape)
 from bbcape import pixel_output, strings_config
 
@@ -1127,3 +1128,55 @@ def test_an_unlicensed_port_sends_only_fifty_pixels(fppd, no_virtual_eeprom):
     assert lit, [ddr[o:o + 16].hex() for o in range(0, half, 4096)][:8]
     assert all(n == [150, 120, 0, 0] for n in lit), \
         f"bytes lit per lane in each frame: {lit} (want [150, 120, 0, 0])"
+
+
+def test_a_string_pinout_carried_only_by_the_cape_eeprom_drives_the_output(fppd):
+    """A cape whose string pinout is only in its EEPROM (an unsigned
+    virtual one, holding strings/TestEeprom.json; no file of that name
+    under /opt/fpp/capes or media/tmp): the BBB48String output reads it
+    and starts, and two strings of 10 and 20 pixels lit white reach the
+    frame in DDR as lane 0 for 30 bytes and lane 1 for 60.
+
+    Regression: c27957caf (its string-config half: CapeUtils keeps the
+    EEPROM's files and getStringConfig() reads strings/<subType>.json from
+    them). BBB48String looked only for media/tmp/strings/<subType>.json,
+    which only cape detection at boot writes, and /opt/fpp/capes: "No output
+    pin configuration for TestEeprom", and nothing started.
+    """
+    if not os.path.isdir(os.path.dirname(VIRTUAL_EEPROM)):
+        pytest.skip("no /home/fpp/media here")
+    pins, _ = string_pins()
+    pinout = {"name": "TestEeprom", "outputs": [{"pin": p} for p in pins[:2]]}
+    saved = VIRTUAL_EEPROM + ".fpp-tests"
+    had = os.path.exists(VIRTUAL_EEPROM)
+    if had:
+        os.replace(VIRTUAL_EEPROM, saved)
+    try:
+        with open(VIRTUAL_EEPROM, "wb") as f:
+            f.write(ee.image(ee.cape_info(), files={"strings/TestEeprom.json": pinout}))
+        pru = FakePruss(fppd)
+        fppd.settings(LogLevel_ChannelOut="info")
+        fppd.write("config/co-bbbStrings.json", strings_config(
+            "BBB48String", "TestEeprom", [pixel_output(0, 10, 0), pixel_output(1, 20, 30)]))
+        pru.start()
+        for d in (os.path.join(cape_dir(), "strings"), "/home/fpp/media/tmp/strings"):
+            assert not os.path.exists(os.path.join(d, "TestEeprom.json")), d
+        fppd.wait_for(lambda: pru.starts(1), timeout=60,
+                      what=f"the string output to start\n{fppd.tail()}")
+        region = ddr_region(fppd, "BBB48String")
+        assert region, fppd.tail()
+        fppd.command("Test Start", "1000", "RGB Single Color", "1-90", "#FFFFFF")
+        time.sleep(3)
+        lanes = 4
+        expect = bytes(0xFF if (lane == 0 and b < 30) or (lane == 1 and b < 60) else 0
+                       for b in range(60) for lane in range(lanes))
+        ddr = pru.ddr(region[0], region[1] - region[0])
+        half = (region[1] - region[0]) // 2
+        assert any(ddr[off:off + len(expect)] == expect for off in range(0, half, 4096)), \
+            [ddr[o:o + 16].hex() for o in range(0, half, 4096)][:8]
+        fppd.command("Test Stop")
+    finally:
+        if had:
+            os.replace(saved, VIRTUAL_EEPROM)
+        else:
+            os.remove(VIRTUAL_EEPROM)
