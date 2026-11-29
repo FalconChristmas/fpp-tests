@@ -206,6 +206,37 @@ def test_a_listener_mux_with_no_receivers_is_skipped(real_pru, fppd):
     assert (1, 0) not in seen, f"mux 1, which has no receivers, was selected {seen.count((1, 0))} times in 10 s"
 
 
+def test_extra_rest_frames_hold_each_mux_longer(real_pru, fppd):
+    """With FalconV5QueryRestFrames 20 (the override of the automatic query
+    spacing), each listener mux is held for its query frame plus 21 rest
+    frames, about 22 output frames, instead of the few it is held for with
+    no spacing (0): the rounds of queries are spaced out.
+
+    Regression: dece46091 (the scheduler half: its rest frames between
+    rounds). The scheduler rested one frame after every round, whatever the
+    frame budget. The automatic choice of the spacing needs a frame time
+    near the period, i.e. long strings, which an unsigned cape caps; it is
+    not reached here.
+    """
+    held = held_lines(("P2.25", "P2.27"))
+    if held:
+        pytest.skip(f"{held} already in use on this cape")
+    fppd.settings(FalconV5QueryRestFrames="20")
+    fppd.write("config/co-bbbStrings.json", mux_cape("TestMuxRest", (0, 1, 2)))
+    fppd.start(timeout=60)
+    fppd.command("Test Start", "1000", "RGB Chase", "*", "FF0000-00FF00-0000FF")
+    seen = mux_states(15)
+    fppd.command("Test Stop")
+    # how long each mux was held, leaving out the first and last (cut short)
+    held_for = [b[1] - a[1] for a, b in zip(seen[1:-1], seen[2:])]
+    assert len(held_for) >= 3, f"the mux pins hardly changed: {[s for s, _ in seen]}"
+    held_for.sort()
+    median = held_for[len(held_for) // 2]
+    # on the PocketBeagle2 each mux was held about 1.2 s with the spacing,
+    # 100 ms without it
+    assert median > 0.3, f"each mux was held a median {median * 1000:.0f} ms: {[round(h * 1000) for h in held_for]}"
+
+
 V5_RING = (0x3000, 20416)  # SMEM_RING_V5_BASE/SIZE, within the shared RAM
 
 
