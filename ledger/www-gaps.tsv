@@ -597,17 +597,17 @@ www/common.php	ReadSettingFromFile	228	2	21	test	web/tests/plugin-settings-file.
 www/common.php	custom_parse_ini_file	276	1	15	test	web/tests/plugin-settings-file.spec.ts	; and # comments, stray lines, quoted value with =
 www/common.php	RepairConfigFileOwnership	326	8	10	todo		auto: not examined yet
 www/common.php	JsonForScript	370	1	4	todo		auto: not examined yet
-www/common.php	IsRemotePeerHost	395	1	15	todo		auto: not examined yet
-www/common.php	RemotePeerPinnedAddresses	439	1	7	todo		auto: not examined yet
-www/common.php	RemotePeerPinCurl	459	1	13	todo		auto: not examined yet
-www/common.php	RemotePeerConnectHost	484	1	4	todo		auto: not examined yet
-www/common.php	RemotePeerAddressAllowed	494	3	9	todo		auto: not examined yet
+www/common.php	IsRemotePeerHost	395	1	15	test	web/tests/common-value-checks.spec.ts	empty/null, localhost names, loopback literal; a resolving name via the container host name
+www/common.php	RemotePeerPinnedAddresses	439	1	7	test	web/tests/common-value-checks.spec.ts	a name judged on first use (the container host name)
+www/common.php	RemotePeerPinCurl	459	1	13	test	web/tests/common-value-checks.spec.ts	refused host, IPv6 literal, a name pinned with CURLOPT_RESOLVE
+www/common.php	RemotePeerConnectHost	484	1	4	test	web/tests/common-value-checks.spec.ts	refused literal gives null; IPv6 bracketed
+www/common.php	RemotePeerAddressAllowed	494	3	9	test	web/tests/common-value-checks.spec.ts	IPv4/IPv6 loopback and unspecified, IPv4-mapped forms, a non-address
 www/common.php	RemotePeerResolve	522	12	23	todo		auto: not examined yet
 www/common.php	ListNetworkLinkNames	564	1	14	todo		auto: not examined yet
 www/common.php	RemotePlayerAction	599	3	22	todo		auto: not examined yet
 www/common.php	RemotePlayerActionError	634	1	10	todo		auto: not examined yet
-www/common.php	IsValidSettingValue	714	3	30	todo		auto: not examined yet
-www/common.php	IsValidEmailList	760	1	6	todo		auto: not examined yet
+www/common.php	IsValidSettingValue	714	3	30	test	web/tests/common-value-checks.spec.ts	InstalledCape, screensaverTimeout, TetherInterface, email cases and a CR
+www/common.php	IsValidEmailList	760	1	6	test	web/tests/common-value-checks.spec.ts	blank list, plain list, pipe and :include: refused
 www/common.php	WriteSettingToFile	796	4	34	todo		auto: not examined yet
 www/common.php	WriteFileAtomic	870	8	23	test	web/tests/plugin-settings-file.spec.ts	missing directory, rename onto a directory, mode kept. Left: a short fwrite (needs a full disk)
 www/common.php	ResolveAlsaCardIdToNumber	923	0	9	covered		auto: every line reached
@@ -658,13 +658,13 @@ www/common.php	PrintAwesomeFree	4165	5	5	todo		auto: not examined yet
 www/common.php	network_wifi_strength_obj	4178	35	61	todo		auto: not examined yet
 www/common.php	network_list_interfaces_array	4279	3	11	todo		auto: not examined yet
 www/common.php	network_interface_is_hardware	4315	1	4	todo		auto: not examined yet
-www/common.php	ConfigPathIsCredential	4352	1	13	todo		auto: not examined yet
+www/common.php	ConfigPathIsCredential	4352	1	13	test	web/tests/common-value-checks.spec.ts	dotfiles at any depth, top-level interface.*, outside paths and a non-string
 www/common.php	network_list_interfaces_obj	4377	19	55	todo		auto: not examined yet
-www/common.php	SanitizeDownloadFilename	4530	1	5	todo		auto: not examined yet
+www/common.php	SanitizeDownloadFilename	4530	1	5	test	web/tests/common-value-checks.spec.ts	"..", empty, CR/LF and quotes, single quote kept
 www/common.php	is_valid_domain_name	4540	3	3	todo		auto: not examined yet
 www/common.php	getSystemUUID	4629	2	15	todo		auto: not examined yet
 www/common.php	getSystemUUIDSource	4694	3	16	todo		auto: not examined yet
-www/common.php	isValidSystemUUID	4742	6	22	todo		auto: not examined yet
+www/common.php	isValidSystemUUID	4742	6	22	test	web/tests/common-value-checks.spec.ts	non-strings, MAC:, BeagleBoard/GPB serial shape, denylist. Left: second denylist check (whitespace is refused first)
 www/common.php	GetSystemInfoJsonInternal	4829	11	91	todo		auto: not examined yet
 www/common.php	read_directory_files	4975	2	20	todo		auto: not examined yet
 www/common.php	IsBackupBlobRef	5075	5	5	test	web/tests/backup-blob-store.spec.ts	strict shape; no caller in FPP uses it yet
@@ -692,7 +692,7 @@ www/common.php	fppSendFileCacheValidators	6099	3	14	todo		auto: not examined yet
 www/common.php	GPIOPinLabel	6163	1	4	todo		auto: not examined yet
 www/common.php	SerialStableName	6188	2	7	todo		auto: not examined yet
 www/common.php	GetSerialDevices	6202	10	39	todo		auto: not examined yet
-www/common.php	PathIsWithin	6270	1	4	todo		auto: not examined yet
+www/common.php	PathIsWithin	6270	1	4	test	web/tests/common-value-checks.spec.ts	prefix that is not a parent, empty base, non-strings
 www/common.php	DeprecatedStateChangingGetRoute	6290	1	13	todo		auto: not examined yet
 www/common.php	NoteDeprecatedStateChangingGet	6323	1	22	todo		auto: not examined yet
 www/common/audioNormalize.inc.php	(top level)	0	1	8	todo		auto: not examined yet
