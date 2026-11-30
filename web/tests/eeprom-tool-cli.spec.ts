@@ -12,11 +12,13 @@ const DIR = '/tmp/fpp-tests-eeprom';
 const TOOL = '/opt/fpp/scripts/generateEEPROM';
 const DRIVER = `${DIR}/driver.php`;
 
-function tool(...args: string[]): string {
+function tool(...args: string[]): { out: string; rc: number } {
   const quoted = args.map((a) => `'${a}'`).join(' ');
   // Some calls are meant to be refused (bad options), so keep their exit status
   // instead of letting docker exec fail the test on a non-zero exit.
-  return inPlayer('sh', '-c', `cd ${DIR} && php -d short_open_tag=1 ${TOOL} ${quoted} 2>&1; echo "rc=$?"`);
+  const raw = inPlayer('sh', '-c', `cd ${DIR} && php -d short_open_tag=1 ${TOOL} ${quoted} 2>&1; echo "rc=$?"`);
+  const m = /rc=(\d+)\s*$/.exec(raw);
+  return { out: raw.slice(0, m ? m.index : raw.length), rc: m ? Number(m[1]) : -1 };
 }
 
 function driver(mode: string): string {
@@ -68,14 +70,14 @@ file_put_contents("\$D/keys/fp_pub.pem", file_get_contents("\$D/keys/test_pub.pe
 \$e->replaceVariable('plainKey', 'plainValue', false);
 \$e->write("\$D/signed.bin");
 ob_start(); \$e->dumpInfo(); \$out['info'] = ob_get_clean();
-\$out['size'] = \$e->getSize();
-\$out['dataLen'] = strlen(\$e->getData());
-\$out['names'] = array(\$e->getCapeName(), \$e->getCapeVersion(), \$e->getCapeSerial(), \$e->getDeviceSerial());
 
 \$r = new fppEEPROM();
 \$r->setKeyDir("\$D/keys");
 \$out['missingRead'] = \$r->read("\$D/no-such-image.bin");
 \$r->read("\$D/signed.bin");
+// Read back from the image, so they went through generateData and parseData.
+\$out['names'] = array(\$r->getCapeName(), \$r->getCapeVersion(), \$r->getCapeSerial(), \$r->getDeviceSerial());
+\$out['fileSize'] = filesize("\$D/signed.bin");
 ob_start(); \$r->dumpTable(); \$out['table'] = ob_get_clean();
 \$r->extractFiles("\$D/extracted-driver");
 \$out['extracted'] = file_get_contents("\$D/extracted-driver/plain.txt");
@@ -117,25 +119,70 @@ test.beforeAll(() => {
 });
 test.afterAll(() => inPlayer('rm', '-rf', DIR));
 
-test('the tool explains its options, reads a JSON config and refuses bad ones', () => {
-  // The image paths run as setup for the other test; what is asserted here is
-  // the help output, JSON input and refusals.
-  tool('-n', 'CliCape', '-v', '1.2', '-s', 'SER12345', '-l', 'file', '-d', `${DIR}/src`, '-o', `${DIR}/cli.bin`);
-  tool('-e', `${DIR}/cli.bin`, '-i');
-  tool('-e', `${DIR}/cli.bin`, '-s', 'SER99999', '-o', `${DIR}/clone.bin`);
-  tool('-n', 'CliCape', '-s', 'SER00000', '-l', 'eeprom', '-o', `${DIR}/eeprom.bin`);
-  tool('-e', `${DIR}/cli.bin`, '-x', `${DIR}/extracted`);
+test('the tool builds, dumps, clones and extracts an image, explains its options and refuses bad ones', () => {
+  const cli = `${DIR}/cli.bin`;
+  const made = tool('-n', 'CliCape', '-v', '1.2', '-s', 'SER12345', '-l', 'file', '-d', `${DIR}/src`, '-o', cli);
+  expect(made.rc, made.out).toBe(0);
+  expect(made.out).toContain(`Generating EEPROM file: ${cli}`);
+  expect(made.out).toContain('Cape Name         : CliCape');
+  expect(made.out).toContain('Cape Version      : 1.2');
+  expect(made.out).toContain('Cape Serial #     : SER12345');
+  // A 'file' image is written as 'any', so it can also go on an EEPROM.
+  expect(made.out).toContain('EEPROM Location: Any');
+  expect(made.out).toContain('Name: tmp/cape-info.tgz');
 
-  expect(tool('-h')).toContain('FPP EEPROM Creator');
-  expect(tool('-j', 'help')).toContain('Sample JSON Config file Format');
-  expect(tool('-o', `${DIR}/noname.bin`)).toContain('Cape Name must be provided');
-  expect(tool('-n', 'X', '-d', `${DIR}/no-such-dir`, '-o', `${DIR}/nodir.bin`)).toContain('does not exist');
+  const info = tool('-e', cli, '-i');
+  expect(info.rc, info.out).toBe(0);
+  expect(info.out).toContain(`Dumping info for: ${cli}`);
+  expect(info.out).toContain('Cape Name         : CliCape');
+  expect(info.out).toContain('Cape Serial #     : SER12345');
+
+  const cloned = tool('-e', cli, '-s', 'SER99999', '-o', `${DIR}/clone.bin`);
+  expect(cloned.rc, cloned.out).toBe(0);
+  expect(cloned.out).toContain(`Cloning ${cli} to ${DIR}/clone.bin and setting serial to SER99999`);
+  // The dump that follows is of the clone: same cape, the new serial.
+  expect(cloned.out).toContain('Cape Name         : CliCape');
+  expect(cloned.out).toContain('Cape Serial #     : SER99999');
+  expect(cloned.out).not.toContain('SER12345');
+
+  const inEeprom = tool('-n', 'CliCape', '-s', 'SER00000', '-l', 'eeprom', '-o', `${DIR}/eeprom.bin`);
+  expect(inEeprom.rc, inEeprom.out).toBe(0);
+  expect(inEeprom.out).toContain('EEPROM Location: EEPROM');
+
+  const extracted = tool('-e', cli, '-x', `${DIR}/extracted`);
+  expect(extracted.rc, extracted.out).toBe(0);
+  expect(extracted.out).toContain(`- Writing ${DIR}/extracted/tmp/cape-info.tgz`);
+  expect(inPlayer('tar', '-xzOf', `${DIR}/extracted/tmp/cape-info.tgz`, './hello.txt'), 'the packed directory comes back out').toBe('hello eeprom\n');
+
+  const help = tool('-h');
+  expect(help.rc).toBe(0);
+  expect(help.out).toContain('FPP EEPROM Creator');
+  const jsonHelp = tool('-j', 'help');
+  expect(jsonHelp.rc).toBe(0);
+  expect(jsonHelp.out).toContain('Sample JSON Config file Format');
+
+  const noDir = tool('-n', 'X', '-d', `${DIR}/no-such-dir`, '-o', `${DIR}/nodir.bin`);
+  expect(noDir.rc, 'a missing -d directory is refused').toBe(1);
+  expect(noDir.out).toContain("Directory '" + `${DIR}/no-such-dir' does not exist`);
 
   putFile(`${DIR}/cfg.json`, JSON.stringify({
     capeName: 'JsonCape', capeVersion: '4.5', capeSerial: 'JSON001',
     location: 'any', outfile: `${DIR}/json.bin`,
   }));
-  expect(tool('-j', `${DIR}/cfg.json`)).toContain('Cape Name         : JsonCape');
+  const fromJson = tool('-j', `${DIR}/cfg.json`);
+  expect(fromJson.rc, fromJson.out).toBe(0);
+  expect(fromJson.out).toContain('Cape Name         : JsonCape');
+  expect(fromJson.out).toContain('Cape Version      : 4.5');
+  expect(fromJson.out).toContain('Cape Serial #     : JSON001');
+  expect(fromJson.out).toContain('EEPROM Location: Any');
+});
+
+test('a missing cape name is refused with exit status 1', () => {
+  test.fail(true, 'SanityCheckOptions() calls Usage(), which exits 0 before its exit(1) (FUTURE.md)');
+  const noName = tool('-o', `${DIR}/noname.bin`);
+  expect(noName.out).toContain('Cape Name must be provided');
+  expect(noName.out, 'it is not written').not.toContain('Generating EEPROM file');
+  expect(noName.rc).toBe(1);
 });
 
 test('the class verifies signatures, reports unconfirmed and invalid ones, and dumps its tables', () => {
@@ -157,7 +204,7 @@ test('the class verifies signatures, reports unconfirmed and invalid ones, and d
   expect(out.table).toContain('<b>Location</b>');
   expect(out.extracted).toContain('hello eeprom');
   expect(out.extractedTgz, 'the tar.gz record was written back out').toBeGreaterThan(0);
-  expect(out.readSize).toBeGreaterThan(58);
+  expect(out.readSize, 'the parsed length is the whole image').toBe(out.fileSize);
   expect(out.missingRead).toBe(0);
   expect(out.missingClone).toBe(0);
   expect(out.missingWrite).toBe(0);
