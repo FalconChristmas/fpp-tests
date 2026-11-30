@@ -242,7 +242,7 @@ def main():
     old = {}
     if os.path.exists(a.ledger):
         with open(a.ledger, newline="") as f:
-            for r in csv.DictReader(f, delimiter="\t"):
+            for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
                 old[(r["file"], r["function"])] = r
 
     out = []
@@ -260,7 +260,8 @@ def main():
         out.append(r)
     out.sort(key=lambda r: (r["file"], int(r["line"] or 0), r["function"]))
     with open(a.ledger, "w", newline="") as f:
-        w = csv.DictWriter(f, COLUMNS, delimiter="\t", lineterminator="\n", extrasaction="ignore")
+        w = csv.DictWriter(f, COLUMNS, delimiter="\t", lineterminator="\n", extrasaction="ignore",
+                           quoting=csv.QUOTE_NONE, quotechar=None, escapechar=None)
         w.writeheader()
         w.writerows(out)
     todo = [r for r in out if r["status"] == "todo"]
