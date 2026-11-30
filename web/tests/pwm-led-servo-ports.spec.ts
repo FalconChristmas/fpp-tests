@@ -147,7 +147,7 @@ test('Testing sends fppd the page\'s config and the servo end being moved, and s
   const config = JSON.parse(sent[0].args[4]);
   expect(config.outputs).toEqual(SAVED.outputs);
   expect(config.manipulation, 'nothing moved yet').toBeUndefined();
-  await expect.poll(async () => { const t = await testmode(request); return t.enabled ? `${t.mode} ${t.outputs} ${t.type}` : 'off'; },
+  await expect.poll(async () => { const t = await testmode(request); return t?.enabled ? `${t.mode} ${t.outputs} ${t.type}` : 'off'; },
     { timeout: 10_000 }).toBe('Outputs PCA9685 PWM 1');
 
   // A new end typed into port 1's range is sent as the end being tested.
