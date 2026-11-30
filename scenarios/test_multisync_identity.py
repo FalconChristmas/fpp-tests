@@ -166,7 +166,7 @@ def test_a_player_sending_multisync_keeps_one_identity(fppd):
     """A player sending MultiSync, whose pings report mode 6 (player with the
     MultiSync bit), carries its real UUID at every address it is listed at.
 
-    Regression: found with FalconChristmas/fpp#3210. The mode it pinged with
+    Regression: 27cac28cf, found with FalconChristmas/fpp#3210. The mode it pinged with
     was compared with the player mode it is stored as, and never matched, so
     its other addresses kept their stand-ins."""
     fppd.start()
