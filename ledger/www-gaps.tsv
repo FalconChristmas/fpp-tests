@@ -620,7 +620,7 @@ www/common.php	IfSettingInListPrint	1211	6	12	todo		auto: not examined yet
 www/common.php	LoadPluginSettingInfos	1243	1	11	todo		auto: not examined yet
 www/common.php	filterForPlatformControls	1269	7	7	todo		auto: not examined yet
 www/common.php	LoadTroubleShootingCommands	1289	1	9	todo		auto: not examined yet
-www/common.php	ParseBooleanValue	1364	0	1	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
+www/common.php	ParseBooleanValue	1364	1	1	todo		auto: not examined yet
 www/common.php	GetFanThermalZones	1406	38	41	todo		auto: not examined yet
 www/common.php	PrintFanThermalSettings	1476	48	51	skip		renders only from /sys/class/thermal fan-bound trip points; container has none and sysfs is read-only
 www/common.php	ShouldPrintSetting	1541	5	60	todo		auto: not examined yet
@@ -637,20 +637,20 @@ www/common.php	real_filesize	2585	4	7	todo		auto: not examined yet
 www/common.php	get_sequence_file_info	2606	4	52	todo		auto: not examined yet
 www/common.php	media_duration_cache	2765	1	28	todo		auto: not examined yet
 www/common.php	sequence_fps_cache	2832	4	25	todo		auto: not examined yet
-www/common.php	human_playtime	2903	0	4	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
+www/common.php	human_playtime	2903	1	4	todo		auto: not examined yet
 www/common.php	get_server_memory_info	2946	6	37	todo		auto: not examined yet
-www/common.php	file_cache_internal	3030	0	15	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
+www/common.php	file_cache_internal	3030	15	15	todo		auto: not examined yet
 www/common.php	fpp_exec_argv	3089	1	16	todo		auto: not examined yet
 www/common.php	get_cpu_stats	3231	1	17	todo		auto: not examined yet
-www/common.php	get_cpu_stats_raw	3266	1	4	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
+www/common.php	get_cpu_stats_raw	3266	2	4	todo		auto: not examined yet
 www/common.php	get_server_uptime	3324	2	24	todo		auto: not examined yet
 www/common.php	get_fpp_head_version	3366	10	10	todo		auto: not examined yet
 www/common.php	get_git_branch	3387	11	11	todo		auto: not examined yet
 www/common.php	get_remote_git_version	3452	6	52	todo		auto: not examined yet
-www/common.php	MatchesDeviceOSImage	3570	5	24	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
+www/common.php	MatchesDeviceOSImage	3570	8	24	todo		auto: not examined yet
 www/common.php	check_fppstats_updates	3648	2	80	todo		auto: not examined yet
 www/common.php	getFPPVersionDisplay	3836	1	7	todo		auto: not examined yet
-www/common.php	ReplaceIllegalCharacters	3853	0	5	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
+www/common.php	ReplaceIllegalCharacters	3853	5	5	todo		auto: not examined yet
 www/common.php	ApplyEmailConfig	3886	10	79	todo		auto: not examined yet
 www/common.php	DisableOutputBuffering	4109	3	16	todo		auto: not examined yet
 www/common.php	PrintToolTip	4147	1	9	todo		auto: not examined yet
@@ -661,7 +661,7 @@ www/common.php	network_interface_is_hardware	4315	1	4	todo		auto: not examined y
 www/common.php	ConfigPathIsCredential	4352	1	13	test	web/tests/common-value-checks.spec.ts	dotfiles at any depth, top-level interface.*, outside paths and a non-string
 www/common.php	network_list_interfaces_obj	4377	19	55	todo		auto: not examined yet
 www/common.php	SanitizeDownloadFilename	4530	1	5	test	web/tests/common-value-checks.spec.ts	.., empty, CR/LF and quotes, single quote kept
-www/common.php	is_valid_domain_name	4540	0	3	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
+www/common.php	is_valid_domain_name	4540	3	3	todo		auto: not examined yet
 www/common.php	getSystemUUID	4629	2	15	todo		auto: not examined yet
 www/common.php	getSystemUUIDSource	4694	3	16	todo		auto: not examined yet
 www/common.php	isValidSystemUUID	4742	6	22	test	web/tests/common-value-checks.spec.ts	non-strings, MAC:, BeagleBoard/GPB serial shape, denylist. Left: second denylist check (whitespace is refused first)
@@ -802,36 +802,36 @@ www/effects.php	PrintEffectRows	149	2	13	todo		auto: not examined yet
 www/filemanager.php	(inline script)	0	175	471	todo		auto: not examined yet
 www/filemanager.php	(top level)	0	1	83	todo		auto: not examined yet
 www/flash-storage.php	(top level)	0	5	33	todo		auto: not examined yet
-www/fppEEPROM.php	(top level)	0	1	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	parseData	30	0	60	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	generateData	118	6	81	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	verifySignature	251	0	23	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	setLocation	292	0	12	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	insertFile	312	2	15	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	insertVariable	334	0	4	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	replaceVariable	341	5	15	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	getSetting	366	1	4	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	read	376	0	5	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	write	387	0	6	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	clone	398	1	17	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	sigStatusText	426	1	6	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	dumpInfo	437	0	38	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	dumpTable	489	0	41	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	extractFiles	545	0	26	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	setKeyDir	585	0	4	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	setCapeName	592	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	setCapeVersion	596	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	setCapeSerial	600	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	setDeviceSerial	604	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	setSigningKey	608	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	checkSignature	612	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	getSize	616	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	getData	620	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	getCapeName	624	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	getCapeVersion	628	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	getCapeSerial	632	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	getDeviceSerial	636	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
-www/fppEEPROM.php	getVariable	640	0	11	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	(top level)	0	1	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	parseData	30	0	60	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	generateData	118	6	81	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	verifySignature	251	0	23	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	setLocation	292	0	12	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	insertFile	312	2	15	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	insertVariable	334	0	4	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	replaceVariable	341	5	15	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	getSetting	366	1	4	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	read	376	0	5	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	write	387	0	6	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	clone	398	1	17	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	sigStatusText	426	1	6	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	dumpInfo	437	0	38	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	dumpTable	489	0	41	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	extractFiles	545	0	26	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	setKeyDir	585	0	4	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	setCapeName	592	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	setCapeVersion	596	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	setCapeSerial	600	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	setDeviceSerial	604	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	setSigningKey	608	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	checkSignature	612	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	getSize	616	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	getData	620	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	getCapeName	624	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	getCapeVersion	628	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	getCapeSerial	632	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	getDeviceSerial	636	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
+www/fppEEPROM.php	getVariable	640	0	11	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class sign, verify and dump images, with a generated key pair
 www/fppdefines.php	(top level)	0	0	0	gone		auto: no longer in the tree
 www/fppdefines_unknown.php	(top level)	0	1	8	todo		auto: not examined yet
 www/fppunknown_versions.php	(top level)	0	1	2	todo		auto: not examined yet
@@ -850,7 +850,7 @@ www/help.php	(inline script)	0	22	125	todo		auto: not examined yet
 www/help/about.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on about.php
 www/help/backup.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on backup.php
 www/help/channelinputs.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on channelinputs.php
-www/help/channelmemorymaps.php	(top level)	0	0	2	test	web/tests/help-pages.spec.ts	the help topic is opened directly
+www/help/channelmemorymaps.php	(top level)	0	2	2	skip		orphan: no channelmemorymaps.php page any more (Channel Memory Maps became Pixel Overlay Models), so nothing loads it
 www/help/channeloutputs.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on channeloutputs.php
 www/help/commandPresets.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on commandPresets.php
 www/help/filemanager.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on filemanager.php
@@ -875,7 +875,7 @@ www/help/settings-privacy.php	(top level)	0	2	2	test	web/tests/page-help-every-p
 www/help/settings-services.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the services settings tab
 www/help/settings-storage.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the storage settings tab
 www/help/settings-system.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the system settings tab
-www/help/settings.php	(top level)	0	0	2	test	web/tests/help-pages.spec.ts	the help topic is opened directly
+www/help/settings.php	(top level)	0	2	2	skip		F1 on Settings always loads the active tab's help (DisplayHelp in fpp.js), so this generic page is never shown
 www/help/system-stats.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on system-stats.php
 www/help/testing.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on testing.php
 www/help/troubleshooting.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on troubleshooting.php

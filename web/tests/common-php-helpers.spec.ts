@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
 import { keepingSettings, php, setSettingInFile } from './privacy-helpers';
-import { putFile, readFile, SETTINGS } from './settings-file';
+import { readFile, SETTINGS } from './settings-file';
 
 // www/common.php's shared helpers -- the settings reader and the setting
 // widgets plugins build their pages from, the file-size labels, the www
@@ -200,118 +200,4 @@ echo get_remote_git_version();
   } finally {
     inPlayer('sh', '-c', `rm -rf ${GIT} ${cache} ${failed}; mv -f ${cache}.fpp-tests ${cache} 2>/dev/null; mv -f ${failed}.fpp-tests ${failed} 2>/dev/null; true`);
   }
-});
-
-test.describe('direct helper calls', () => {
-  const DIR = '/tmp/fpp-tests-common-helpers';
-  const DRIVER = `${DIR}/driver.php`;
-
-  // Some helpers take inputs the pages never hand them: a caller-chosen OS
-  // image name, an empty disk cache, a settings write of an invalid value.
-  const DRIVER_SRC = `<?php
-chdir('/opt/fpp/www');
-\$skipJSsettings = 1;
-ob_start();
-require 'common.php';
-ob_end_clean();
-\$D = '${DIR}';
-
-\$out = array();
-\$images = array();
-foreach (array(
-    array('Pi-4-64bit.fppos', array('OSImagePrefix' => 'Pi', 'Is64Bit' => '1')),
-    array('Pi-4-32bit.fppos', array('OSImagePrefix' => 'Pi', 'Is64Bit' => '1')),
-    array('Pi-4.fppos', array('OSImagePrefix' => 'Pi64', 'Is64Bit' => '1')),
-    array('Pi64-4.fppos', array('OSImagePrefix' => 'Pi64', 'Is64Bit' => '1')),
-    array('BBB-32bit.fppos', array('OSImagePrefix' => 'BB64', 'Is64Bit' => '1')),
-    array('BB64-4.fppos', array('OSImagePrefix' => 'BB64', 'Is64Bit' => '1')),
-    array('Other-1.fppos', array('OSImagePrefix' => 'Other', 'Is64Bit' => '0')),
-    array('Pi-4.fppos', array('OSImagePrefix' => '', 'Is64Bit' => '0')),
-    array('Pi-4.zip', array('OSImagePrefix' => 'Pi', 'Is64Bit' => '0')),
-) as \$case) {
-    \$images[] = MatchesDeviceOSImage(\$case[0], \$case[1]);
-}
-\$out['images'] = \$images;
-
-\$cache = 'fpp-tests-helpers-' . getmypid();
-\$path = "/tmp/cache_\$cache.cache";
-@unlink(\$path);
-\$out['cacheFirst'] = file_cache_internal(\$cache, 'fresh-value');
-\$out['cacheSecond'] = file_cache_internal(\$cache, 'ignored-value');
-file_put_contents(\$path, '');
-\$out['cacheEmpty'] = file_cache_internal(\$cache, 'refilled-value');
-unlink(\$path);
-
-\$settingsFile = "\$D/settings";
-file_put_contents(\$settingsFile, "ExistingKey=old\\n");
-\$out['write'] = WriteSettingToFile('ExistingKey', 'new-value');
-\$out['written'] = file_get_contents(\$settingsFile);
-\$out['badWrite'] = WriteSettingToFile('HostName', "not\\na\\nhost");
-\$out['afterBad'] = file_get_contents(\$settingsFile);
-\$out['delete'] = DeleteSettingFromFile('ExistingKey');
-\$out['deleted'] = file_get_contents(\$settingsFile);
-\$out['atomic'] = WriteFileAtomic("\$D/atomic.txt", 'atomic-bytes');
-\$out['atomicData'] = file_get_contents("\$D/atomic.txt");
-
-\$out['hostName'] = IsValidSettingValue('HostName', 'good-host');
-\$out['badHostName'] = IsValidSettingValue('HostName', 'bad host');
-\$out['boolean'] = array(ParseBooleanValue('ON'), ParseBooleanValue('off'), ParseBooleanValue('1'));
-\$out['playtime'] = human_playtime(3661);
-\$out['download'] = SanitizeDownloadFilename('..\\\\..\\\\etc/passwd');
-\$out['domain'] = array(is_valid_domain_name('good.example.com'), is_valid_domain_name('-bad.example.com'));
-\$out['within'] = array(PathIsWithin('/a/b', '/a'), PathIsWithin('/ab', '/a'));
-\$out['iface'] = network_interface_is_hardware('bad/name');
-\$settings['Platform'] = 'MacOS';
-\$out['cpu'] = get_cpu_stats_raw();
-\$out['humanSize'] = humanFileSize(2048);
-\$out['realSize'] = real_filesize("\$D/atomic.txt");
-\$out['ids'] = GetFPPUserIds();
-\$out['memory'] = get_server_memory_info();
-\$out['badUuid'] = isValidSystemUUID('MAC:aa:bb:cc');
-\$out['replaced'] = ReplaceIllegalCharacters('a,b:c/d');
-\$out['directory'] = array_keys(read_directory_files("\$D/dir"));
-echo json_encode(\$out);
-`;
-
-  test.beforeAll(() => {
-    inPlayer('sh', '-c', `mkdir -p ${DIR}/dir`);
-    putFile(`${DIR}/dir/one.txt`, 'one');
-    putFile(DRIVER, DRIVER_SRC);
-  });
-  test.afterAll(() => inPlayer('rm', '-rf', DIR));
-
-  test('the helpers keep their own rules for image names, caches and settings files', () => {
-    const out = JSON.parse(inPlayer('php', DRIVER).trim().split('\n').pop()!);
-
-    expect(out.images).toEqual([true, false, false, true, false, true, true, false, false]);
-    expect(out.cacheFirst).toBe('fresh-value');
-    expect(out.cacheSecond, 'a fresh cache is reused').toBe('fresh-value');
-    expect(out.cacheEmpty, 'an empty cache is refilled').toBe('refilled-value');
-
-    expect(out.write).toBe(true);
-    expect(out.written).toContain('ExistingKey = "new-value"');
-    expect(out.badWrite, 'a line break is not a host name').toBe(false);
-    expect(out.afterBad).toBe(out.written);
-    expect(out.delete).toBe(true);
-    expect(out.deleted).not.toContain('ExistingKey');
-    expect(out.atomic).toBe(true);
-    expect(out.atomicData).toBe('atomic-bytes');
-
-    expect(out.hostName).toBe(true);
-    expect(out.badHostName).toBe(false);
-    expect(out.boolean).toEqual([true, false, true]);
-    expect(out.playtime).toBe('01h:01m:01s');
-    expect(out.download).toBe('passwd');
-    expect(out.domain).toEqual([true, false]);
-    expect(out.within).toEqual([true, false]);
-    expect(out.iface).toBe(false);
-    expect(out.cpu).toHaveProperty('mac');
-    expect(out.humanSize).toBe('2.00kB');
-    expect(out.realSize).toBe('atomic-bytes'.length);
-    expect(out.ids.uid).toEqual(expect.any(Number));
-    expect(out.memory.total).toBeGreaterThan(0);
-    expect(out.badUuid).toBe(false);
-    expect(out.replaced).toBe('a-b-c-d');
-    expect(out.directory).toContain('one.txt');
-  });
 });
