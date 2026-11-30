@@ -718,7 +718,7 @@ www/common/mediaDiagnose.inc.php	MediaDiagnoseSpaceLine	195	1	7	todo		auto: not 
 www/common/mediaDiagnose.inc.php	MediaDiagnoseUnpartitioned	209	23	25	todo		auto: not examined yet
 www/common/mediaDiagnose.inc.php	MediaDiagnoseNearMatches	247	2	15	todo		auto: not examined yet
 www/common/mediaDiagnose.inc.php	MediaDiagnoseFolderContents	273	5	12	todo		auto: not examined yet
-www/common/mediaDiagnose.inc.php	MediaDirectoryProblem	297	29	112	todo		auto: not examined yet
+www/common/mediaDiagnose.inc.php	MediaDirectoryProblem	297	29	112	todo	web/tests/media-dir-banners.spec.ts	media_root.txt empty, a folder, unreadable (fakedeny), healthy control. Left: the walk causes
 www/common/mediaDiagnose.inc.php	MediaSpaceProblem	469	1	21	todo		auto: not examined yet
 www/common/mediaDiagnose.inc.php	MediaMountProblem	506	1	24	todo		auto: not examined yet
 www/common/menuHead.inc	(top level)	0	6	67	todo		auto: not examined yet

@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext } from '@playwright/test';
 import { container, inPlayer } from './container';
+import { denying, preloadDeny, unpreloadDeny } from './fakedeny';
 
 // The banners every page shows when the media directory is unusable --
 // missing, not writable, short of space or inodes, or a drive /etc/fstab
@@ -231,5 +232,45 @@ test.describe('a media drive /etc/fstab mounts that is not mounted', () => {
     expect(await storage(), 'not attached').toEqual({ selected: ['sdz1: sdz1 - (in /etc/fstab, not attached)'], savesOnLoad: false });
     inPlayer('touch', '/dev/sdz1');
     expect(await storage(), 'attached, not mounted').toEqual({ selected: ['sdz1: sdz1 - (in /etc/fstab)'], savesOnLoad: false });
+  });
+});
+
+test.describe('a media_root.txt that cannot be used at all', () => {
+  // When the file that names the media directory is itself broken there is
+  // no path to walk, so the banner has to blame the file.  An empty one is
+  // what a full SD card leaves of a rewrite; a root-only one (0600 after a
+  // sudo edit) is unreadable to the web user, though fppd, as root, reads it.
+  test.beforeAll(() => preloadDeny());
+  test.afterAll(() => {
+    unpreloadDeny();
+    inPlayer('sh', '-c', `if [ -d ${ROOT} ]; then rmdir ${ROOT} && mv ${ROOT}.fpp-tests ${ROOT}; fi`);
+  });
+
+  test('says whether it is empty, a folder or unreadable, and is silent while it is fine', async ({ request }) => {
+    // Feature: 5b1e3c30c.
+    const healthy = await (await request.get(PAGE)).text();
+    expect(banner(healthy, /does not|is not\s+writable/), 'the control: no banner with the player\'s own file').toBe('');
+
+    expect(banner((await pageWith(request, '')).body, /does not/)).toMatch(
+      new RegExp(`It is set by ${ROOT}\\. Why: ${ROOT} \\(root:root 0644\\) is empty\\.$`));
+
+    const saved = inPlayer('cat', ROOT);
+    inPlayer('sh', '-c', `mv ${ROOT} ${ROOT}.fpp-tests && mkdir -m 755 ${ROOT}`);
+    let body = '';
+    try {
+      body = await (await request.get(PAGE)).text();
+    } finally {
+      inPlayer('sh', '-c', `rmdir ${ROOT} && mv ${ROOT}.fpp-tests ${ROOT}`);
+    }
+    expect(inPlayer('cat', ROOT)).toBe(saved);
+    expect(banner(body, /does not/)).toMatch(new RegExp(`Why: ${ROOT} \\(root:root 0755\\) is a folder, not a file; ` +
+      'fppd runs as root and reads it, so fppd and the web pages may be using different media folders\\. ' +
+      'Details: web server runs as root \\(uid 0, groups [^)]*\\)\\.$'));
+
+    body = await denying({ read: [ROOT] }, async () => (await request.get(PAGE)).text());
+    expect(banner(body, /does not/)).toMatch(new RegExp(`Why: the web server cannot read ${ROOT} \\(root:root 0644\\); ` +
+      'fppd runs as root and reads it, so fppd and the web pages may be using different media folders\\. ' +
+      'Details: web server runs as root \\(uid 0, groups [^)]*\\)\\.$'));
+    expect(banner(await (await request.get(PAGE)).text(), /does not/), 'and gone once it can be read again').toBe('');
   });
 });
