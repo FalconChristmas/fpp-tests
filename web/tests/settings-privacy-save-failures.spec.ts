@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { container, inPlayer } from './container';
 import { keepingSettings, setSettingInFile } from './privacy-helpers';
+import { requestsSeen } from './waits';
 
 // Settings > Privacy (settings-privacy.php) when a save does not go through:
 // a setting's PUT failing, or the consent record's POST failing.  The page
@@ -47,7 +48,8 @@ test('a failed save says so and stamps no consent, and the next change sends it 
     await page.check('#settings-privacy input[name="privacy_crash"][value="allow"]');
     await settled(1);
     await expect(status(page)).toHaveText('Could not save ShareCrashData.');
-    await page.waitForTimeout(500);
+    // A consent stamp would be posted once the saves are answered, as they are.
+    await requestsSeen(page);
     expect(consents).toEqual([]);
     expect(saved('ShareCrashData')).toBe('ShareCrashData = "0"');
 

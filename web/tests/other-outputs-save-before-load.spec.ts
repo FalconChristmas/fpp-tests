@@ -81,11 +81,17 @@ async function buildVirtuals(page: Page) {
   await expect(saveButton(page, 'VirtualDisplay')).toBeAttached();
 }
 
-async function trySave(page: Page, cat: string) {
+async function trySave(page: Page, cat: string, posts: any[]) {
   // The button, forced in case it is disabled, and the function it calls.
   await saveButton(page, cat).click({ force: true });
   await page.evaluate(() => (window as any).SaveOtherChannelOutputs());
-  await page.waitForTimeout(1000);
+  // A POST of the test's own, sent after those: once the route has it, a
+  // POST either of them made has been through the route too.  It is taken
+  // back out of what the page saved.
+  const mine = (p: any) => p?.fppTestsSentinel === 1;
+  await page.evaluate(() => fetch('api/channel/output/co-other', { method: 'POST', body: '{"fppTestsSentinel":1}' }));
+  await expect.poll(() => posts.some(mine)).toBe(true);
+  posts.splice(posts.findIndex(mine), 1);
 }
 
 async function open(page: Page) {
@@ -100,7 +106,7 @@ test('Add and Save do nothing until the page has the outputs, then the outputs a
   await expect(addButton(page), 'Add Output Group is offered before the outputs have loaded').toBeDisabled();
   await buildVirtuals(page);
   await expect(saveButton(page, 'VirtualDisplay'), 'Save is offered before the outputs have loaded').toBeDisabled();
-  await trySave(page, 'VirtualDisplay');
+  await trySave(page, 'VirtualDisplay', posts);
   expect(posts, 'what Save wrote before the outputs had loaded').toEqual([]);
 
   release();
@@ -122,7 +128,7 @@ test('Add and Save stay off when the outputs cannot be loaded', async ({ page })
   await expect(addButton(page), 'Add Output Group is offered after the outputs failed to load').toBeDisabled();
   await buildVirtuals(page);
   await expect(saveButton(page, 'VirtualDisplay'), 'Save is offered after the outputs failed to load').toBeDisabled();
-  await trySave(page, 'VirtualDisplay');
+  await trySave(page, 'VirtualDisplay', posts);
   expect(posts, 'what Save wrote after the outputs failed to load').toEqual([]);
 });
 

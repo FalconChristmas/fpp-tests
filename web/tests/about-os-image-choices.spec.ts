@@ -55,7 +55,9 @@ async function openWith(page: Page, baseURL: string, list: object) {
   });
   await page.goto('/about.php');
   await expect.poll(() => listed, { timeout: 30_000 }).toBe(true);
-  await page.waitForTimeout(1000);
+  // The page's request for the list has been answered and handled (jQuery
+  // counts a request until its callbacks are done).
+  await expect.poll(() => page.evaluate(() => (window as any).jQuery.active), { timeout: 15_000 }).toBe(0);
 }
 
 async function offered(page: Page): Promise<string[]> {

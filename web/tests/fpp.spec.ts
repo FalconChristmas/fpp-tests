@@ -13,44 +13,32 @@ const SETTINGS_TABS = [
 ];
 
 async function gotoPage(page: Page, path: string) {
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= 4; attempt++) {
-    try {
-      await page.goto(path, { waitUntil: 'commit', timeout: 5_000 });
-      return;
-    } catch (error) {
-      lastError = error;
-      if (attempt === 4) {
-        break;
-      }
-      await page.waitForTimeout(750);
-    }
-  }
-
-  throw lastError;
+  // Up to four tries, 750ms apart, for a server that is still coming up.
+  await expect(async () => {
+    await page.goto(path, { waitUntil: 'commit', timeout: 5_000 });
+  }).toPass({ timeout: 30_000, intervals: [750] });
 }
 
 test('Index Overview', async ({ page }) => {
   await gotoPage(page, '/index.php');
   await page.locator('#bodyWrapper').first().waitFor({ state: 'visible', timeout: 10_000 });
-  await page.waitForTimeout(1200);
+  await page.waitForLoadState('load');
   await page.evaluate(() => window.scrollTo(0, 0));
 });
 
 test('Initial Setup Overview', async ({ page }) => {
   await gotoPage(page, '/initialSetup.php');
   await page.locator('#initialSetup').first().waitFor({ state: 'visible', timeout: 10_000 });
-  await page.waitForTimeout(250);
+  await page.waitForLoadState('load');
 });
 
 test('Backup File Copy Error State', async ({ page }) => {
   await gotoPage(page, '/backup.php');
   await page.locator('#fppBackupTabs').first().waitFor({ state: 'visible', timeout: 10_000 });
   await page.click('#backups-fileCopy-tab');
-  await page.waitForTimeout(300);
+  await expect(page.locator('#tab-fileCopy')).toHaveClass(/\bshow\b/);
   await page.click('input[value="Copy"]');
-  await page.waitForTimeout(500);
+  await expect(page.locator('.modal.show').first()).toBeVisible();
 });
 
 test('Backup JSON Backup Tab', async ({ page }) => {
@@ -62,7 +50,7 @@ test('Backup JSON Backup Tab', async ({ page }) => {
     await jsonBackupTab.click();
   }
 
-  await page.waitForTimeout(300);
+  await expect(page.locator('#tab-jsonBackup')).toHaveClass(/\bshow\b/);
 });
 
 test('File Manager Logs', async ({ page }) => {
@@ -72,9 +60,9 @@ test('File Manager Logs', async ({ page }) => {
   const logsTab = page.locator('#tab-logs-tab').first();
   if (await logsTab.count()) {
     await logsTab.click();
+    await expect(page.locator('#tab-logs')).toHaveClass(/\bshow\b/);
   }
-
-  await page.waitForTimeout(500);
+  await page.waitForLoadState('load');
 });
 
 test('Network Overview', async ({ page }) => {
@@ -84,9 +72,9 @@ test('Network Overview', async ({ page }) => {
   const interfaceSettingsTab = page.locator('#interface-settings-tab').first();
   if (await interfaceSettingsTab.count()) {
     await interfaceSettingsTab.click();
+    await expect(page.locator('#tab-interface-settings')).toHaveClass(/\bshow\b/);
   }
-
-  await page.waitForTimeout(400);
+  await page.waitForLoadState('load');
 });
 
 test('Playlists Add New Playlist', async ({ page }) => {
@@ -187,15 +175,15 @@ test('Scheduler Overview', async ({ page }) => {
   const addScheduleButton = page.locator('button[onclick="AddScheduleEntry();"]').first();
   if (await addScheduleButton.count()) {
     await addScheduleButton.click();
+    await expect(page.locator('#tblScheduleBody tr').first()).toBeVisible();
   }
-
-  await page.waitForTimeout(400);
+  await page.waitForLoadState('load');
 });
 
 test('System Stats Overview', async ({ page }) => {
   await gotoPage(page, '/system-stats.php');
   await page.locator('h1.title').first().waitFor({ state: 'visible', timeout: 10_000 });
-  await page.waitForTimeout(400);
+  await page.waitForLoadState('load');
 });
 
 for (const tab of SETTINGS_TABS) {
@@ -222,6 +210,7 @@ for (const tab of SETTINGS_TABS) {
     );
 
     await tabLocator.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(250);
+    // The pane fades in after it becomes active.
+    await expect(page.locator(`#settings-${tab.slug}`)).toHaveClass(/\bshow\b/);
   });
 }

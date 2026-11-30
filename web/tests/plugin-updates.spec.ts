@@ -288,6 +288,8 @@ test('the Installed count stays put on the Updates tab', async ({ page }) => {
   await expect(count).toHaveText('1');
   await page.locator('#pluginTopTabs .nav-link[data-top-tab="updates"]').click();
   await expect(page.locator('#pane-manage')).toBeVisible();
-  await page.waitForTimeout(500);
-  await expect(count).toHaveText('1');
+  // The tab recounts as it opens, and again when the update check it may
+  // start comes back: a jQuery request, counted until its callbacks have run.
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
+  expect(await count.textContent()).toBe('1');
 });

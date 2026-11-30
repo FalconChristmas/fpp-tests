@@ -12,11 +12,14 @@ async function settle(page: Page) {
 // The help page a press of F1 loads, once the dialog is fully open.
 async function f1(page: Page): Promise<string> {
   const loaded = page.waitForResponse((r) => /\/help\/[^?]*\.php/.test(new URL(r.url()).pathname));
+  // A modal ignores a hide asked for while it is still fading in: wait until
+  // it has finished.
+  const shown = page.evaluate(() => new Promise<void>((resolve) =>
+    document.addEventListener('shown.bs.modal', (e) => { if ((e.target as HTMLElement).id === 'helpDialog') resolve(); })));
   await page.keyboard.press('F1');
   const path = new URL((await loaded).url()).pathname;
   await expect(page.locator('#helpDialog.show')).toBeVisible();
-  // A modal ignores a hide asked for while it is still fading in.
-  await page.waitForTimeout(500);
+  await shown;
   return path;
 }
 

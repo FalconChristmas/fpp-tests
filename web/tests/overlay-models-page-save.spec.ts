@@ -64,7 +64,22 @@ const given = (m: Model) => {
   const { effectRunning, ...rest } = m;
   return rest;
 };
-const settle = (page: Page) => page.waitForTimeout(600);
+// Returns once every request the page has made so far has reached the routes
+// above: a request of its own, made now, is seen after them.  A save is
+// posted straight from the click, so after this one that was not is not coming.
+async function settle(page: Page) {
+  const marker = `fpp-tests-requests-seen-${Date.now()}`;
+  const seen = page.waitForRequest((r) => r.url().includes(marker));
+  await page.evaluate((m) => { fetch(`api/fppd/version?${m}`).catch(() => {}); }, marker);
+  await seen;
+}
+// A Bootstrap dialog that has finished fading in: Bootstrap ignores a close
+// inside the fade.
+const modalShown = (page: Page, id: string) =>
+  page.waitForFunction((i) => {
+    const m = (window as any).bootstrap.Modal.getInstance(document.getElementById(i));
+    return !!m && m._isShown && !m._isTransitioning;
+  }, id);
 
 test.describe('a channel model', () => {
   test('is posted back with every field it was shown with', async ({ page }) => {
@@ -341,7 +356,7 @@ test.describe('a new model', () => {
     await page.locator('button[value=Add]').click();
     const dialog = page.locator('#AddPixelOverlayModel');
     await expect(dialog).toBeVisible();
-    await page.waitForTimeout(400);
+    await modalShown(page, 'AddPixelOverlayModel');
     await dialog.getByRole('button', { name: kind, exact: true }).click();
     return rows(page).last();
   }

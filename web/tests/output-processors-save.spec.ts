@@ -132,7 +132,11 @@ for (const [what, fix] of [
     page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('output/processors')) posted = true; });
     await page.locator('input[type=button][value=Save]').click();
     await expect.poll(async () => said.length + await page.locator('.modal.show, .ui-dialog:visible').count()).toBeGreaterThan(0);
-    await page.waitForTimeout(500);
+    // A request the page makes after the Save click's handler has returned:
+    // one the handler made would have been seen before it.
+    const probe = page.waitForRequest((r) => r.url().includes('fpp-tests-probe'));
+    await page.evaluate(() => fetch('api/system/info?simple=1&fpp-tests-probe=1').then((r) => r.text()));
+    await probe;
     expect(posted, 'the table was posted').toBe(false);
     expect(await saved(request)).toEqual(ALL);
   });

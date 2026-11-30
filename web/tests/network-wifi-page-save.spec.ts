@@ -92,7 +92,9 @@ for (const [what, id, key, ok] of [
       expect(posts[0][id === 'eth_psk' ? 'PSK' : 'BACKUPPSK']).toBe(key);
     } else {
       await expect(page.locator('.jGrowl-message', { hasText: 'must be an 8-63 character passphrase or a 64 character hex key' })).toBeVisible();
-      await page.waitForTimeout(500);
+      // A request through the same route, made after Update's handler has
+      // returned: a post the handler made would have reached the route first.
+      await page.evaluate((u) => fetch(u).then((r) => r.text()), `api/network/interface/${WLAN}`);
       expect(posts).toEqual([]);
     }
   });

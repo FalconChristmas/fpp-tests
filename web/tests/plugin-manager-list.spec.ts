@@ -92,8 +92,13 @@ test('a GitHub repository URL loads the plugin from its pluginInfo.json', async 
   fetched.length = 0;
   await input.fill('');
   await input.fill(`fpp-tests/${NAME}`);
-  await page.waitForTimeout(500);
-  expect(fetched).toEqual([]);
+  // The input's handler (which would start any load) has run: it marks the
+  // box as holding text.  Then a probe request of the page's own, sent after
+  // that, has reached the route a load would have reached before it.
+  await expect(input).toHaveClass(/has-text/);
+  const probe = `https://raw.githubusercontent.com/fpp-tests/${NAME}/fpp-tests-probe`;
+  await page.evaluate((u) => fetch(u).then((r) => r.text()), probe);
+  expect(fetched).toEqual([probe]);
 });
 
 test('a pluginInfo.json URL that does not load says so in the page', async ({ page, request, baseURL }) => {
@@ -292,7 +297,10 @@ test('plugins usable here are listed ahead of the rest, whatever their popularit
     listed(COMPAT, [{ minFPPVersion: `${m}.0`, maxFPPVersion: '0', branch: 'master', sha: '' }]),
   ], { [UNTESTED]: 5000, [COMPAT]: 3 });
   await openPage(page, [UNTESTED, COMPAT]);
-  await page.waitForTimeout(1000);
+  // Both cards are drawn and the popularity counts have been applied, the
+  // last thing that could reorder them.
+  await expect(page.locator('#pluginGrid > .pluginCard')).toHaveCount(2);
+  await page.waitForFunction(() => (window as any).popularityLoaded === true);
   const order = await page.locator('#pluginGrid > .pluginCard').evaluateAll((cards) => cards.map((c) => c.id));
   expect(order).toEqual([`row-${COMPAT}`, `row-${UNTESTED}`]);
 });

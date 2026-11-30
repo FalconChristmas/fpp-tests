@@ -16,8 +16,10 @@ async function extend(page: Page, answer: string | null) {
   await page.goto('/index.php');
   page.once('dialog', (d) => (answer === null ? d.dismiss() : d.accept(answer)));
   await page.evaluate(() => (window as any).ExtendSchedulePopup());
-  await page.waitForTimeout(700);
-  return sent;
+  // A probe through the same route, sent after the popup has returned: a
+  // command the popup sent reached the route before it.
+  await page.evaluate(() => fetch('api/command', { method: 'POST', body: '{"fppTestsProbe":1}' }).then((r) => r.text()));
+  return sent.filter((c) => !c.fppTestsProbe);
 }
 const refused = (page: Page) => expect(page.locator('#dialogOKPopup')).toContainText('Minutes must be a number between -180 and 720.');
 

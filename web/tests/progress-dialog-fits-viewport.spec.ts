@@ -9,11 +9,14 @@ test('the progress dialog log fills the dialog without making its body scroll', 
   // past the dialog body, which grew a scrollbar of its own around the log's.
   await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto('/index.php');
-  await page.evaluate(() => (window as any).DisplayProgressDialog('pgTest', 'Installing'));
+  // Resolves once the dialog has finished opening and is at its full size.
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    document.addEventListener('shown.bs.modal', (e) => { if ((e.target as HTMLElement).id === 'pgTest') resolve(); });
+    (window as any).DisplayProgressDialog('pgTest', 'Installing');
+  }));
   const text = page.locator('#pgTestText');
   await expect(text).toBeVisible();
   await expect(page.locator('#pgTest.show')).toBeVisible();
-  await page.waitForTimeout(500);
   const m = await page.evaluate(() => {
     const body = document.querySelector('#pgTest .modal-body') as HTMLElement;
     const ta = document.getElementById('pgTestText') as HTMLElement;

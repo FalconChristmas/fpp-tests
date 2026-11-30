@@ -24,6 +24,7 @@ test('the LED Panels interface list is built without a PHP warning', async ({ pa
   const texts = await options.allTextContents();
   expect(texts.length).toBeGreaterThan(0);
   for (const t of texts) expect(t).toMatch(/^\S+ \(\d*Mbps\)$/);
-  await page.waitForTimeout(500);
+  // The list is built by the page's own PHP, whose whole body has been read
+  // above: a warning it raised was written to the log before that.
   expect(logged() - before, inPlayer('sh', '-c', `tail -3 ${LOG} 2>/dev/null || true`)).toBe(0);
 });

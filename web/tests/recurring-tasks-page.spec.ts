@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { container, inPlayer } from './container';
+import { statusPushes } from './waits';
 
 // The Recurring Tasks page (recurringtasks.php) beyond its Command Preset
 // column (recurring-tasks-presets.spec.ts): the FPP Command task type with
@@ -175,6 +176,7 @@ test('a task file that cannot be read is not shown as empty and then overwritten
   test.skip(!container, 'writes the file inside the run-web.sh container');
   const broken = '[{"name": "fpp-tests broken", "type": "preset", "preset": "x",}\n';
   inPlayer('sh', '-c', `printf '%s' '${broken}' > ${ON_DISK}`);
+  const pushes = statusPushes(page);
   await page.goto('/recurringtasks.php');
   await expect(page.locator('#tasksLoadError')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('#tblTasksBody > tr')).toHaveCount(0);
@@ -182,7 +184,7 @@ test('a task file that cannot be read is not shown as empty and then overwritten
   page.on('dialog', (d) => { said.push(d.message()); d.accept(); });
   await save(page);
   await expect.poll(() => said.join('\n')).toContain('could not be read');
-  await page.waitForTimeout(500);
+  await pushes(2);
   expect(inPlayer('cat', ON_DISK)).toBe(broken);
 
   // No file at all is still a player with no tasks yet: no warning, and the

@@ -24,10 +24,21 @@ async function rows(page: Page, systems: unknown[]) {
   await page.route('**/api/system/status?**', (route) => route.fulfill({ json: {} }));
   await page.route('**/api/git/branches', (route) => route.fulfill({ json: ['master'] }));
   await page.route('**/api/files/uploads', (route) => route.fulfill({ json: { files: [] } }));
+  // The page keeps each status poll's answer in its global systemStatusCache
+  // (set once as it loads) and redraws the table from it in the same turn.
+  await page.addInitScript(() => {
+    const w = window as any;
+    let cache: unknown;
+    w.fppTestsStatusSets = 0;
+    Object.defineProperty(window, 'systemStatusCache', {
+      configurable: true, get: () => cache, set: (v) => { cache = v; w.fppTestsStatusSets++; },
+    });
+  });
   await page.goto('/multisync.php');
   await expect(page.locator('#fppSystems tr.systemRow').first()).toBeVisible({ timeout: 15_000 });
-  // Let the table settle: the list is drawn once, then re-rendered.
-  await page.waitForTimeout(1000);
+  // Let the table settle: the list is drawn once, then re-rendered by the
+  // first status poll.
+  await page.waitForFunction(() => (window as any).fppTestsStatusSets >= 2);
   return page.locator('#fppSystems tr.systemRow').evaluateAll((trs) =>
     trs.map((r) => (r.querySelector('span[id^="fpp_"]')?.textContent ?? '').trim()));
 }

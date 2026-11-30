@@ -16,6 +16,14 @@ async function openFileCopy(page: Page) {
   await page.click('#backups-fileCopy-tab');
 }
 
+// A Bootstrap dialog that has finished fading in: Bootstrap ignores a close
+// inside the fade.
+const modalShown = (page: Page, id: string) =>
+  page.waitForFunction((i) => {
+    const m = (window as any).bootstrap.Modal.getInstance(document.getElementById(i));
+    return !!m && m._isShown && !m._isTransitioning;
+  }, id);
+
 async function onlyConfiguration(page: Page) {
   await page.evaluate(() => {
     for (const box of document.querySelectorAll<HTMLInputElement>('#tab-fileCopy input[type=checkbox][id^="backup."]')) {
@@ -104,7 +112,7 @@ test('choosing a drive for the JSON backups offers to copy the existing ones to 
   });
   const dialog = page.locator('#dialog_copyToUsb_Modal');
   await expect(dialog, 'no offer to copy the existing backups').toBeVisible({ timeout: 10_000 });
-  await page.waitForTimeout(500);
+  await modalShown(page, 'dialog_copyToUsb_Modal');
   const asked = page.waitForRequest((r) => r.url().includes('copystorage.php'));
   await page.click('#dialog_copyToUsb_DoCopy');
   const url = new URL((await asked).url());

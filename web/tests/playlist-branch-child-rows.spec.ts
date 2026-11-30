@@ -13,7 +13,8 @@ async function gotoPage(page: Page, path: string) {
       return;
     } catch (error) {
       lastError = error;
-      await page.waitForTimeout(750);
+      // Before trying again, wait for the player to answer at all.
+      await page.request.get(path, { timeout: 5_000 }).catch(() => {});
     }
   }
   throw lastError;

@@ -1,8 +1,9 @@
 import { test, expect } from './fixtures';
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import http from 'http';
 import { container, inPlayer } from './container';
 import { keepingSettings, setSettingInFile } from './privacy-helpers';
+import { statusPushes } from './waits';
 
 // The player answers with an error on purpose here: the UI password it saves
 // then guards the page, so whatever the open page asks for next (a reload, its
@@ -76,12 +77,16 @@ test('choosing Enter a Password keeps the saved password, asks nothing and saves
         saves.push(new URL(route.request().url()).pathname);
         return route.fulfill({ json: { status: 'OK' } });
       });
+    const pushes = statusPushes(page);
     await page.goto('/settings.php?tab=UI');
     await page.click('#settings-ui-tab');
     await expect(page.locator('#passwordEnable')).toHaveValue('0', { timeout: 15_000 });
     await page.locator('#passwordEnable').selectOption('1');
     await expect(page.locator('#password')).toBeVisible();
-    await page.waitForTimeout(1_000);
+    // The change is staged (the handler's last step), and time has passed
+    // for any save it started to arrive.
+    await expect(page.locator('#uiPasswordSaveStatus')).toContainText('Not applied yet');
+    await pushes(2);
     expect(dialogs, 'choosing asked to reset the saved password').toEqual([]);
     await expect(page.locator('#password')).toHaveValue(PASSWORD);
     await expect(page.locator('#passwordVerify')).toHaveValue(PASSWORD);

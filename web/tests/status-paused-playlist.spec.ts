@@ -61,6 +61,10 @@ const playerStatus = (page: Page) => page.locator('#txtPlayerStatus');
 const timePlayed = (page: Page) => page.locator('#txtTimePlayed');
 
 test('a playlist paused in fppd shows as Paused with its time held, and Playing again once resumed', async ({ page, request }) => {
+  // fppd pushes status over the socket about once a second; the held clock
+  // is checked across fresh pushes rather than after a fixed sleep.
+  let pushes = 0;
+  page.on('websocket', (ws) => ws.on('framereceived', () => pushes++));
   await store(request, [seqEntry]);
   await play(page, request);
   await expect(playerStatus(page)).toHaveText(new RegExp(`^Playing .*'${SEQ}'`), { timeout: 10_000 });
@@ -73,7 +77,8 @@ test('a playlist paused in fppd shows as Paused with its time held, and Playing 
   // Its clock is fppd's, and it stands still while paused.
   const held = (await status(request)).time_elapsed;
   await expect(timePlayed(page)).toHaveText(held, { timeout: 10_000 });
-  await page.waitForTimeout(2_500);
+  const seen = pushes;
+  await expect.poll(() => pushes, { timeout: 10_000 }).toBeGreaterThanOrEqual(seen + 3);
   await expect(timePlayed(page)).toHaveText(held);
   expect((await status(request)).time_elapsed, 'the control: fppd held its time too').toBe(held);
 

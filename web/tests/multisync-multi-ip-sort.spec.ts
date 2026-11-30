@@ -42,7 +42,8 @@ test('a remote with two addresses sorts by its first address', async ({ page }: 
   await page.goto('/multisync.php');
   await expect(page.locator('#fppSystems tr.systemRow')).toHaveCount(4, { timeout: 15_000 });
   await polled;
-  await page.waitForTimeout(500);
+  // The remotes' status is drawn: the page keeps it as it draws it, in one go.
+  await page.waitForFunction(() => !!(window as any).systemStatusCache?.['10.0.0.50']);
   await page.locator('#fppSystemsTable thead th[data-field="ipaddress"] .sortable').click();
   const names = await page.locator('#fppSystems tr.systemRow').evaluateAll((rows) =>
     rows.map((r) => (r.querySelector('span[id^="fpp_"]')?.textContent ?? '').trim()));

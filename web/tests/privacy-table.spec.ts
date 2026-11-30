@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { container, inPlayer } from './container';
 import { dropSettings, keepingSettings, setSettingInFile } from './privacy-helpers';
+import { statusPushes } from './waits';
 
 // The privacy table: the setup wizard's privacy step and Settings > Privacy
 // render the same rows (privacyTable.inc, js/fpp-privacy-table.js).  Whether
@@ -152,18 +153,21 @@ test('Settings > Privacy saves only what changed, once, and records the consent'
       if (r.method() === 'PUT' && u.pathname.startsWith('/api/settings/')) puts.push(`${u.pathname.slice(14)}=${r.postData()}`);
       if (r.method() === 'POST' && u.pathname === '/api/privacy/consent') consents.push(JSON.parse(r.postData() || '{}'));
     });
+    const pushes = statusPushes(page);
     await page.goto('/settings.php#settings-privacy');
     await expect(page.locator('#settings-privacy #privacyTable')).toBeVisible();
     // Opened a second time: the fragment initialises again.
     await page.click('#settings-ui-tab').catch(() => {});
     await page.click('#settings-privacy-tab');
     await expect(page.locator('#settings-privacy #privacyTable')).toBeVisible();
-    await page.waitForTimeout(500);
+    await pushes(2);
     expect(puts, 'opening the page saved settings').toEqual([]);
 
     await page.check('#settings-privacy input[name="privacy_crash"][value="allow"]');
     await settled(1);
-    await page.waitForTimeout(500);
+    // The save's last step, its consent record, has gone out.
+    await expect.poll(() => consents.length).toBe(1);
+    await pushes(2);
     expect(puts, 'one change, one save').toEqual(['ShareCrashData=1']);
     await page.check('#settings-privacy input[name="privacy_crash-settings"][value="allow"]');
     await settled(2);
@@ -173,11 +177,11 @@ test('Settings > Privacy saves only what changed, once, and records the consent'
 
     await page.check('#settings-privacy input[name="privacy_logos"][value="deny"]');
     await settled(5);
-    await page.waitForTimeout(500);
+    await expect.poll(() => consents.length).toBe(4);
+    await pushes(2);
     expect(puts.slice(3).sort()).toEqual(['FetchVendorLogos=0', 'SendVendorSerial=0']);
     expect(inPlayer('grep', '-E', '^(ShareCrashData|FetchVendorLogos|SendVendorSerial) ', '/home/fpp/media/settings').split('\n').filter(Boolean).sort())
       .toEqual(['FetchVendorLogos = "0"', 'SendVendorSerial = "0"', 'ShareCrashData = "3"']);
-    await expect.poll(() => consents.length).toBe(4);
     expect(consents.map((c) => [c.via, Object.keys(c.settings).sort()])).toEqual([
       ['settings', ['ShareCrashData']], ['settings', ['ShareCrashData']], ['settings', ['ShareCrashData']],
       ['settings', ['FetchVendorLogos', 'SendVendorSerial']]]);

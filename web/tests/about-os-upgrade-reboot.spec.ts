@@ -52,10 +52,28 @@ sleep(30);
     expect(ended, 'the control: the request is still open').toBe(false);
     // Close only closes: a reload here would load a page from a box that is
     // going down.
-    await page.evaluate(() => { (window as any).fppTestsSamePage = true; });
+    // A reload is asked for in Close's own click or in the dialog's hidden
+    // handlers; either way the page gets beforeunload there and then.  Wait
+    // for hidden.bs.modal, which the page's own handlers get first, and a
+    // turn of its timers.
+    await page.evaluate(() => {
+      const w = window as any;
+      w.fppTestsSamePage = true;
+      w.fppTestsUnloading = false;
+      window.addEventListener('beforeunload', () => { w.fppTestsUnloading = true; });
+      w.fppTestsHidden = new Promise<void>((resolve) => {
+        const seen = (e: Event) => {
+          if ((e.target as Element).id !== 'osUpgrade') return;
+          document.removeEventListener('hidden.bs.modal', seen);
+          setTimeout(resolve, 0);
+        };
+        document.addEventListener('hidden.bs.modal', seen);
+      });
+    });
     await close.click();
     await expect(page.locator('#osUpgrade')).toBeHidden({ timeout: 10_000 });
-    await page.waitForTimeout(1000);
+    await page.evaluate(() => (window as any).fppTestsHidden);
+    expect(await page.evaluate(() => (window as any).fppTestsUnloading), 'Close started leaving the page').toBe(false);
     expect(await page.evaluate(() => (window as any).fppTestsSamePage === true), 'Close reloaded the page').toBe(true);
   } finally {
     inPlayer('rm', '-f', HELD);

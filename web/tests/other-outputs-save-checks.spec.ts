@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { container, inPlayer } from './container';
+import { requestsSeen } from './waits';
 
 // What the Other outputs tabs of Channel Outputs refuse to save.  A refused
 // row leaves co-other.json as it was, so fppd, which reloads its outputs
@@ -53,10 +54,14 @@ for (const [field, value, message] of [
     await row.locator(`input.${field}`).fill(value);
     const file = await stored(request);
     const mark = logMark();
+    const saves: string[] = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/api/channel/output/')) saves.push(r.url()); });
     await page.locator('#tab-other-DMXSerial input[value="Save"]:not(.Zebra_Pin_Clone *)').click();
     await expect(page.locator('#dialogOKPopup')).toContainText(message);
-    // Long enough for a save and fppd's reload, had there been one.
-    await page.waitForTimeout(2000);
+    // Nothing was sent to save: a save would go from the click, before the
+    // refusal was shown, so fppd had nothing to reload.
+    await requestsSeen(page);
+    expect(saves, 'the refused row was sent to be saved').toEqual([]);
     expect(await stored(request), 'co-other.json').toBe(file);
     expect(logSince(mark)).not.toMatch(/GenericUDPOutput/);
 

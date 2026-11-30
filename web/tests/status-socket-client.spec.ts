@@ -18,6 +18,12 @@ function snapshot(status: Status): string {
   return JSON.stringify({ type: 'snapshot', data: { status } });
 }
 
+// fpp.js's own state, read from the page: whether it takes the socket as
+// feeding it status, and the snapshot it holds back while the tab is hidden.
+const wsConnected = (page: Page) => page.evaluate(() => (window as any).fppdWSConnected === true);
+const pendingNext = (page: Page) => page.evaluate(() =>
+  (window as any).fppdWSPendingStatus?.scheduler?.nextPlaylist?.playlistName ?? null);
+
 // Every api/system/status request the page makes, with when it was made.
 function statusPolls(page: Page) {
   const polls: { at: number; url: string }[] = [];
@@ -57,7 +63,11 @@ test('a frame that is not a status snapshot does not switch the page to the sock
   const timer = setInterval(() => socket!.send('fpp-tests: not a status snapshot'), 1000);
   try {
     socket!.send('fpp-tests: not a status snapshot');
-    await page.waitForTimeout(12_000);
+    // Two full polls (5 s apart) after the garbage started: had a frame
+    // switched the page to the socket, the next poll would be ?systemonly=1
+    // and 30 s off.
+    await expect.poll(() => polls.filter((p) => p.at >= since && !p.url.includes('systemonly')).length,
+      { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
   } finally {
     clearInterval(timer);
   }
@@ -116,6 +126,18 @@ test('a replaced socket closing late does not stop the page noticing the new one
   // onClose handler keeps Playwright from finishing it), then let through.
   test.setTimeout(90_000);
   const base = await fppdStatus(page);
+  // Counts every close event a socket on the page is sent, whatever fpp.js
+  // has done with its own handlers.  (The routed sockets are Playwright's
+  // stand-ins, which send their events with dispatchEvent.)
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.fppTestsSocketCloses = 0;
+    const dispatch = EventTarget.prototype.dispatchEvent;
+    EventTarget.prototype.dispatchEvent = function (this: any, e: Event) {
+      if (e.type === 'close' && typeof this.url === 'string' && this.url.includes('fppdws')) w.fppTestsSocketCloses++;
+      return dispatch.call(this, e);
+    };
+  });
   const sockets: WebSocketRoute[] = [];
   const sending = new Set<WebSocketRoute>();
   await page.routeWebSocket('**/fppdws', (ws) => {
@@ -130,14 +152,15 @@ test('a replaced socket closing late does not stop the page noticing the new one
   try {
     await page.goto('/index.php');
     await expect.poll(() => sockets.length, { timeout: 15_000 }).toBe(1);
-    // The first socket wedges; the watchdog replaces it.
-    await page.waitForTimeout(2000);
+    // Fed by the first socket (the watchdog only acts on one that is), which
+    // then wedges; the watchdog replaces it.
+    await expect.poll(() => wsConnected(page), { timeout: 15_000 }).toBe(true);
     sending.delete(sockets[0]);
     await expect.poll(() => sockets.length, { timeout: 30_000 }).toBe(2);
-    await page.waitForTimeout(2000);
+    await expect.poll(() => wsConnected(page), { timeout: 15_000 }).toBe(true);
     // Its close arrives now, with the second socket live.
     await sockets[0].close();
-    await page.waitForTimeout(2000);
+    await expect.poll(() => page.evaluate(() => (window as any).fppTestsSocketCloses), { timeout: 10_000 }).toBe(1);
     // The second wedges too; the watchdog must replace it as well.
     sending.delete(sockets[1]);
     await expect.poll(() => sockets.length, { timeout: 30_000 }).toBe(3);
@@ -169,7 +192,8 @@ test('a socket fppd closes (a restart) falls back to the full poll, reconnects, 
   try {
     await page.goto('/index.php');
     await expect(nextPlaylist(page)).toContainText(time, { timeout: 15_000 });
-    await page.waitForTimeout(1500);
+    // Settled on the socket: its first snapshot's ?systemonly=1 poll is made.
+    await expect.poll(() => polls.some((p) => p.url.includes('systemonly')), { timeout: 10_000 }).toBe(true);
     const before = polls.length;
     const closedAt = Date.now();
     // fppd restarting closes the socket from its end.
@@ -213,16 +237,18 @@ test('a hidden tab stops drawing and polling, and is current the moment it is sh
     await setHidden(page, true);
     const hiddenAt = polls.length;
     time = 'fpp-tests 10:07:30';
-    await page.waitForTimeout(3000);
     // Received, but not drawn while nobody is looking.
+    await expect.poll(() => pendingNext(page), { timeout: 5_000 }).toBe(time);
     await expect(nextPlaylist(page)).not.toContainText(time);
     // The socket closes while hidden: still no poll in a hidden tab.
     await sockets[0].close({ code: 1001 });
-    await page.waitForTimeout(3000);
+    await expect.poll(() => wsConnected(page), { timeout: 5_000 }).toBe(false);
     expect(polls.slice(hiddenAt), 'polled while hidden').toEqual([]);
 
-    // The page reconnects in a hidden tab too (1 s), so it is current when shown.
+    // The page reconnects in a hidden tab too (1 s), so it is current when
+    // shown, and the new socket feeding it does not start a poll either.
     await expect.poll(() => sockets.length, { timeout: 10_000 }).toBeGreaterThan(1);
+    await expect.poll(() => wsConnected(page), { timeout: 5_000 }).toBe(true);
     expect(polls.slice(hiddenAt), 'polled while hidden').toEqual([]);
 
     // Shown again: the new socket's data is drawn, and polling resumes (the
@@ -245,7 +271,8 @@ test('a snapshot received while hidden is drawn as soon as the tab is shown', as
   await expect(nextPlaylist(page)).toContainText('fpp-tests 11:00:00', { timeout: 10_000 });
   await setHidden(page, true);
   sockets[0].send(marked(base, 'fpp-tests 11:00:05'));
-  await page.waitForTimeout(500);
+  // Received, and held back undrawn.
+  await expect.poll(() => pendingNext(page), { timeout: 5_000 }).toBe('fpp-tests 11:00:05');
   await expect(nextPlaylist(page)).toContainText('fpp-tests 11:00:00');
   await setHidden(page, false);
   // No new frame needed: the one held while hidden is applied.

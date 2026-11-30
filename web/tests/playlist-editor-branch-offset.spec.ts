@@ -1,21 +1,6 @@
 import { test, expect } from './fixtures';
-import type { Page } from '@playwright/test';
 
 // The playlist editor's limits on a Branch entry's jump targets.
-
-async function gotoPage(page: Page, path: string) {
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= 4; attempt++) {
-    try {
-      await page.goto(path, { waitUntil: 'commit', timeout: 5_000 });
-      return;
-    } catch (error) {
-      lastError = error;
-      await page.waitForTimeout(750);
-    }
-  }
-  throw lastError;
-}
 
 test("a Branch's false offset can be negative", async ({ page }) => {
   // Regression: 86d7d225d.  BranchTypeChanged had the false branch's Index and
@@ -28,7 +13,7 @@ test("a Branch's false offset can be negative", async ({ page }) => {
     data: { name, version: 4, leadIn: [], mainPlaylist: [], leadOut: [], playlistInfo: {} },
   });
   try {
-    await gotoPage(page, '/playlists.php');
+    await page.goto('/playlists.php', { waitUntil: 'commit' });
     await page.locator('.playlistCard h3', { hasText: new RegExp(`^${name}$`) }).click();
     await expect(page.locator('#playlistEditor')).toHaveClass(/hasPlaylistDetailsLoaded/);
     await page.locator('.playlistEntriesAddNewBtn').first().click();

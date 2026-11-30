@@ -6,9 +6,11 @@ import { test, expect } from './fixtures';
 test('an uncaught page error fails the test', async ({ page }) => {
   test.fail(true, 'the guard throws "1 uncaught page error(s)" after the test');
   await page.goto('/about.php');
+  // Not a failure of its own if it never comes: then the guard has nothing to
+  // throw, the test passes, and test.fail() reports that.
+  const thrown = page.waitForEvent('pageerror', { timeout: 10_000 }).catch(() => {});
   await page.evaluate(() => { setTimeout(() => { throw new Error('fpp-tests guard check'); }); });
-  await expect.poll(() => page.evaluate(() => 1)).toBe(1);
-  await page.waitForTimeout(200);
+  await thrown;
 });
 
 test('page errors from a lost script do not fail the test', async ({ page }) => {

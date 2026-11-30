@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { container } from './container';
 import { MEDIA, PLUGINS, sh } from './plugin-repo';
+import { statusPushes } from './waits';
 
 // The header bar's plugin indicators: each installed plugin with an api.php
 // can answer /api/plugin/<name>/headerIndicator, GetPluginHeaderIndicators()
@@ -80,6 +81,7 @@ test("a plugin's javascript: header link does nothing, and a plain one still ope
   indicatorPlugin('fpp-tests-hdr-good', {
     visible: true, tooltip: 'fpp-tests plain link', icon: 'fa-star', color: '#00ff00', link: '/about.php',
   });
+  const pushes = statusPushes(page);
   await openIndex(page);
 
   const box = page.locator('#header_plugin_indicators');
@@ -89,7 +91,7 @@ test("a plugin's javascript: header link does nothing, and a plain one still ope
   await expect(js).toHaveCount(1);
 
   await js.click();
-  await page.waitForTimeout(500);
+  await pushes(2);
   expect(await page.evaluate(() => (window as any).__fppTestsIndicator)).toBeUndefined();
   expect(new URL(page.url()).pathname).toBe('/index.php');
 

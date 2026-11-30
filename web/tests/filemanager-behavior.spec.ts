@@ -56,7 +56,8 @@ test('Delete asks first, No leaves the file and its selection alone', async ({ p
 
     await dialog.getByRole('button', { name: 'No' }).click();
     await expect(dialog).toBeHidden();
-    await page.waitForTimeout(500);
+    // A delete is a jQuery request: once none is out, one No sent has landed.
+    await page.waitForFunction(() => (window as any).jQuery.active === 0);
     expect(exists(file), 'No deleted the file').toBe(true);
 
     // Regression: 514184bc8.  The dialog coming and going redrew the table,
@@ -250,12 +251,15 @@ test('a finished upload reads "Upload complete", not "Saving to disk"', async ({
   try {
     await openFileManager(page);
     await page.locator('#filepondInput, .filepond--browser').first().waitFor({ state: 'attached' });
+    // The page's 'processfile' handler logs this, and FilePond delivers it
+    // after the last progress event, the one that relabelled the item.
+    const processed = page.waitForEvent('console', { predicate: (m) => m.text() === `Process file: ${name}`, timeout: 30_000 });
     await page.locator('input.filepond--browser').setInputFiles({ name, mimeType: 'audio/mpeg', buffer: Buffer.alloc(4096, 1) });
     const item = page.locator('.filepond--item').filter({ hasText: name });
     await expect(item.locator('.filepond--file-status-main')).toHaveText('Upload complete', { timeout: 30_000 });
+    await processed;
     await expect.poll(() => exists(`${MEDIA}/music/${name}`)).toBe(true);
-    await page.waitForTimeout(1500);
-    await expect(item.locator('.filepond--file-status-main')).toHaveText('Upload complete');
+    expect(await item.locator('.filepond--file-status-main').textContent()).toBe('Upload complete');
   } finally {
     sh(`rm -f ${MEDIA}/music/${name} ${MEDIA}/upload/${name}`);
   }

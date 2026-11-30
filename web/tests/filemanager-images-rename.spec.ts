@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { container, inPlayer } from './container';
 import { putFile } from './settings-file';
+import { statusPushes } from './waits';
 
 // Regression: ee8bcf31d ("Add rename button to Images tab in File Manager").
 // The Images tab had View, Download and Delete only, so an image uploaded
@@ -50,6 +51,7 @@ test('cancelling the Rename prompt leaves the image alone', async ({ page }) => 
   // pressed").  prompt() answers null, which went into the rename URL.
   const asked: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/rename/')) asked.push(r.url()); });
+  const pushes = statusPushes(page);
   const pane = await imagesTab(page);
   const row = page.locator('#tblImages tbody tr').filter({ has: page.locator('td', { hasText: new RegExp(`^${NAME.replace('.', '\\.')}$`) }) });
   await row.click();
@@ -57,7 +59,7 @@ test('cancelling the Rename prompt leaves the image alone', async ({ page }) => 
   await pane.locator('input[value="Rename"]').click();
   // RenameFile posts straight after the prompt returns: give the post, if there
   // is one, time to be sent and carried out.
-  await page.waitForTimeout(1000);
+  await pushes(2);
   expect(asked, 'no rename was asked for').toEqual([]);
   expect(exists(`${IMAGES}/${NAME}`), 'the image keeps its name').toBe(true);
   expect(exists(`${IMAGES}/null`), 'no image called null').toBe(false);

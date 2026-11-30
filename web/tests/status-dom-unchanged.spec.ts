@@ -39,17 +39,27 @@ const mutations = (page: Page) => page.evaluate(() => (window as any).__fppTests
 // How many status updates have reached the page since watch().
 const updates = (page: Page) => page.evaluate(() => (window as any).__fppTestsUpdates as number);
 
+// Open the status page and let it settle on the socket: fed by it, and the
+// one ?systemonly=1 poll its first snapshot starts has been drawn.
+async function openSettled(page: Page) {
+  const augmented = page.waitForResponse((r) => r.url().includes('/api/system/status?systemonly=1'), { timeout: 20_000 });
+  await page.goto('/index.php');
+  await augmented;
+  await expect.poll(() => page.evaluate(() => (window as any).fppdWSConnected === true), { timeout: 15_000 }).toBe(true);
+}
+
+// Five status updates while watched (one a second).
+const fiveUpdates = (page: Page) => expect.poll(() => updates(page), { timeout: 15_000 }).toBeGreaterThanOrEqual(5);
+
 test("the status page's mode title and the Top button are not rewritten while nothing changes", async ({ page }) => {
   // Regression: b9476f24c.  SetupUIForMode set the "Status - Player Mode"
   // title's innerHTML, and setTopScrollText the Top button's, on every
   // status update, the same text each time.
-  await page.goto('/index.php');
+  await openSettled(page);
   await expect(page.locator('h1.title.statusTitle')).toHaveText('Status - Player Mode', { timeout: 15_000 });
-  await page.waitForTimeout(2000);
   await watch(page, ['h1.title.statusTitle', '#scrollTopButton']);
-  await page.waitForTimeout(5000);
   // The control: status updates kept arriving while it was watched.
-  expect(await updates(page)).toBeGreaterThanOrEqual(3);
+  await fiveUpdates(page);
   expect(await mutations(page)).toEqual({ 'h1.title.statusTitle': 0, '#scrollTopButton': 0 });
 });
 
@@ -78,12 +88,10 @@ test("the volume display is not repainted while the volume doesn't change", asyn
   // Regression: fpp 9d1035fe3.  57836c012's check compared $('#volume').html(),
   // a string, with !== to the number its callers pass (parseInt), so the two
   // never matched and every update still repainted.
-  await page.goto('/index.php');
+  await openSettled(page);
   await expect(page.locator('#volume')).toHaveText(/^\d+$/, { timeout: 15_000 });
-  await page.waitForTimeout(2000);
   await watch(page, ['#volume']);
-  await page.waitForTimeout(5000);
   // The control: status updates kept arriving while it was watched.
-  expect(await updates(page)).toBeGreaterThanOrEqual(3);
+  await fiveUpdates(page);
   expect(await mutations(page)).toEqual({ '#volume': 0 });
 });

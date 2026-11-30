@@ -150,10 +150,18 @@ test("a member's EQ is saved as edited and sent live while it is on", async ({ p
   const band = panel.locator('.eq-band-row').last();
   const n = before;
 
-  // Off: edits are kept, nothing is sent.
+  // Off: edits are kept, nothing is sent.  An edit schedules a debounced
+  // SendEQUpdate(), which decides whether to send: count its runs.
+  await page.evaluate(() => {
+    const w = window as any;
+    const send = w.SendEQUpdate;
+    w.fppTestsEQSends = 0;
+    w.SendEQUpdate = function (...args: unknown[]) { w.fppTestsEQSends++; return send.apply(this, args); };
+  });
   await band.locator(`[onchange^="UpdateEQBand(0,0,${n},'freq'"]`).fill('2500');
   await band.locator(`[onchange^="UpdateEQBand(0,0,${n},'freq'"]`).press('Tab');
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => (window as any).fppTestsEQSends > 0);
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
   expect(live.eq).toEqual([]);
 
   await panel.locator('[onchange^="ToggleEQ(0,0,"]').check();

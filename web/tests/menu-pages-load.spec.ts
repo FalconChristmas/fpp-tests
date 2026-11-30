@@ -31,8 +31,11 @@ async function visit(page: Page, path: string) {
   const onError = (e: Error) => errors.push(e.message);
   page.on('pageerror', onError);
   const r = await page.goto(path);
+  // Network idle holds the page with nothing in flight for half a second, so
+  // what it loaded has run; a frame and a turn after that for anything it
+  // queued from there.
   await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
-  await page.waitForTimeout(300);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r)))).catch(() => {});
   page.off('pageerror', onError);
   return { status: r?.status(), errors };
 }

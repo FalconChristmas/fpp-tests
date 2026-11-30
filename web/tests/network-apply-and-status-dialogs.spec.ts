@@ -3,6 +3,8 @@ import type { Page } from '@playwright/test';
 import { container } from './container';
 import { WLAN, addWlan, removeWlan } from './wifi-stubs';
 import { setSettingInFile, snapshotSettings } from './settings-file';
+import { modalSettled } from './dialogs';
+import { statusPushes } from './waits';
 
 // The Network page's confirmations and its WiFi connection line: Restart
 // Network (which re-runs the player's network setup for the interface on
@@ -31,6 +33,7 @@ async function open(page: Page, status: Status = CONNECTED) {
   const sent: string[] = [];
   const flags: Record<string, string> = {};
   let statusAsked = 0;
+  const pushes = statusPushes(page);
   await page.route((u) => /\/api\/network\/interface\/[^/]+\/apply$/.test(u.pathname), (route) => {
     sent.push(`${route.request().method()} ${new URL(route.request().url()).pathname.replace(/^.*\/api\//, '')}`);
     return route.fulfill({ json: { status: 'OK', output: [] } });
@@ -51,13 +54,12 @@ async function open(page: Page, status: Status = CONNECTED) {
   });
   await page.goto('/networkconfig.php');
   await expect(page.locator(`#${WLAN}-tab`)).toBeVisible({ timeout: 15_000 });
-  return { sent, flags, asked: () => statusAsked };
+  return { sent, flags, asked: () => statusAsked, settle: () => pushes(2) };
 }
 
 const banner = (page: Page) => page.locator('#btnConfigNetwork');
 // What a saved change does once it is saved.
 const changeSaved = (page: Page) => page.evaluate(() => (window as any).ShowNetworkApplyPrompt());
-const settle = (page: Page) => page.waitForTimeout(750);
 
 async function restartNetwork(page: Page) {
   await changeSaved(page);
@@ -66,12 +68,12 @@ async function restartNetwork(page: Page) {
   const dialog = page.locator('#applyNetworkConfirm');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.modal-title')).toHaveText('Apply Network Changes');
-  await page.waitForTimeout(400);
+  await modalSettled(page, 'applyNetworkConfirm');
   return dialog;
 }
 
 test('Restart Network, confirmed, applies the interface on show once and takes the banner away', async ({ page }) => {
-  const { sent, flags } = await open(page);
+  const { sent, flags, settle } = await open(page);
   await page.click('#eth0-tab');
   await expect(page.locator('#eth_static_eth0')).toBeVisible({ timeout: 15_000 });
   const dialog = await restartNetwork(page);
@@ -80,7 +82,7 @@ test('Restart Network, confirmed, applies the interface on show once and takes t
   await expect.poll(() => sent).toEqual(['POST network/interface/eth0/apply']);
   await expect(dialog).toBeHidden();
   await expect(banner(page)).toBeHidden();
-  await settle(page);
+  await settle();
   expect(sent).toHaveLength(1);
   // Applied now: nothing is left for a reboot to do.
   expect(flags).not.toHaveProperty('rebootFlag');
@@ -102,7 +104,7 @@ test('on a wireless interface it applies that interface, and watches it reconnec
 });
 
 test('put off to the next reboot, nothing is applied and a reboot is flagged instead', async ({ page }) => {
-  const { sent, flags } = await open(page);
+  const { sent, flags, settle } = await open(page);
   await page.click('#eth0-tab');
   await expect(page.locator('#eth_static_eth0')).toBeVisible({ timeout: 15_000 });
   const dialog = await restartNetwork(page);
@@ -111,7 +113,7 @@ test('put off to the next reboot, nothing is applied and a reboot is flagged ins
   await expect(dialog).toBeHidden();
   await expect(banner(page)).toBeHidden();
   await expect.poll(() => flags.rebootFlag).toBe('1');
-  await settle(page);
+  await settle();
   expect(sent, 'the network was not restarted').toEqual([]);
 });
 
@@ -130,7 +132,7 @@ for (const [button, title, method] of [
   ['Clear Persistent Names', 'Clear Persistent Names', 'DELETE'],
 ] as const) {
   test(`${button}: No sends nothing, Yes sends one ${method} and reloads the page`, async ({ page }) => {
-    const { sent } = await open(page);
+    const { sent, settle } = await open(page);
     const id = method === 'POST' ? 'createPersistentDialog' : 'clearPersistentDialog';
     const press = page.locator(`input[value="${button}"]`);
     await press.scrollIntoViewIfNeeded();
@@ -138,15 +140,16 @@ for (const [button, title, method] of [
     const dialog = page.locator(`#${id}`);
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('.modal-title')).toHaveText(title);
-    await page.waitForTimeout(400);
+    await modalSettled(page, id);
     await dialog.getByRole('button', { name: 'No', exact: true }).click();
     await expect(dialog).toBeHidden();
-    await settle(page);
+    await modalSettled(page, id);
+    await settle();
     expect(sent).toEqual([]);
 
     await press.click();
     await expect(dialog).toBeVisible();
-    await page.waitForTimeout(400);
+    await modalSettled(page, id);
     const reloaded = page.waitForEvent('load');
     await dialog.getByRole('button', { name: 'Yes', exact: true }).click();
     await reloaded;

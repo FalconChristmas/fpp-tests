@@ -48,7 +48,9 @@ async function openOSUpgrade(page: Page, baseURL: string) {
 async function osOptions(page: Page) {
   // Filled by PopulateOSSelect() once the list answers.
   await expect.poll(() => gh.requests().some((r) => r.path.startsWith(RELEASES)), { timeout: 30_000 }).toBe(true);
-  await page.waitForTimeout(1000);
+  // The page's own request for the list has been answered and handled
+  // (jQuery counts a request until its callbacks are done).
+  await expect.poll(() => page.evaluate(() => (window as any).jQuery.active), { timeout: 30_000 }).toBe(0);
   return page.locator('#osSelect option').evaluateAll((os) => os.map((o) => o.textContent!.trim()).filter((t) => /\.fppos/.test(t)));
 }
 

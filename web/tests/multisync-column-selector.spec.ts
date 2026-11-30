@@ -40,11 +40,24 @@ async function openMultisync(page: Page, joined: () => number = () => 0) {
 }
 
 async function refresh(page: Page) {
-  const polled = page.waitForResponse((r) => r.url().includes('/api/system/status'));
+  // Refresh asks for every system's status and checks the system list.  The
+  // page draws a status answer as it stores it (systemStatusCache), and the
+  // list check ends by scheduling the next one (scheduleSystemDiscovery()).
+  await page.evaluate(() => {
+    const w = window as any;
+    if (w.fppTestsDiscoveries === undefined) {
+      const schedule = w.scheduleSystemDiscovery;
+      w.fppTestsDiscoveries = 0;
+      w.scheduleSystemDiscovery = function (...args: unknown[]) { w.fppTestsDiscoveries++; return schedule.apply(this, args); };
+    }
+    w.fppTestsStatusBefore = w.systemStatusCache;
+    w.fppTestsDiscoveriesBefore = w.fppTestsDiscoveries;
+  });
   await page.locator('#refreshStatsButton').click();
-  await polled;
-  // Let the render that follows the answer finish.
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => {
+    const w = window as any;
+    return w.systemStatusCache !== w.fppTestsStatusBefore && w.fppTestsDiscoveries > w.fppTestsDiscoveriesBefore;
+  });
 }
 
 const labels = (page: Page) => page.locator('.popover #columnSelector label').allTextContents()

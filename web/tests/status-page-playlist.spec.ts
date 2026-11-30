@@ -11,6 +11,21 @@ const NAME = 'fpp-tests-global-pause';
 const command = (request: APIRequestContext, cmd: string, args: string[]) =>
   request.post('/api/command', { data: { command: cmd, args } });
 
+// Counts the frames fppd pushes on the page's /fppdws status socket, about one
+// a second.  Waiting for a few more is waiting through that many status
+// updates of the page: what a thing that "stays" has to stay through.
+function countPushes(page: import('@playwright/test').Page) {
+  const counter = { pushes: 0 };
+  page.on('websocket', (ws) => {
+    if (ws.url().includes('fppdws')) ws.on('framereceived', () => counter.pushes++);
+  });
+  return counter;
+}
+async function throughPushes(counter: { pushes: number }, n = 3) {
+  const seen = counter.pushes;
+  await expect.poll(() => counter.pushes, { timeout: 15_000 }).toBeGreaterThanOrEqual(seen + n);
+}
+
 async function setting(request: APIRequestContext, name: string) {
   return String((await (await request.get(`/api/settings/${name}`)).json())?.value ?? '');
 }
@@ -33,13 +48,14 @@ test('the Global Pause indicator follows Verbose Playlist Item Details', async (
     // The control: fppd says the playing playlist has a global pause.
     await expect.poll(async () => (await (await request.get('/api/fppd/status')).json()).global_pause?.configured).toBe(true);
 
+    const counter = countPushes(page);
     await page.goto('/index.php');
     await expect(page.locator('#txtPlayerStatus')).toContainText('Playing', { timeout: 15_000 });
     const pause = page.locator('#globalPauseIndicator');
     const random = page.locator('#randomizeIndicator');
     const toggle = page.locator('#verbosePlaylistItemDetails');
     await expect(toggle).not.toBeChecked();
-    await page.waitForTimeout(2000);
+    await throughPushes(counter);
     await expect(pause).toBeHidden();
     await expect(random).toBeHidden();
 
@@ -48,13 +64,13 @@ test('the Global Pause indicator follows Verbose Playlist Item Details', async (
     await expect(random).toBeVisible();
     // The page saved it, for the next status push and the next page.
     await expect.poll(() => setting(request, 'verbosePlaylistItemDetails')).toBe('1');
-    await page.waitForTimeout(2000);
+    await throughPushes(counter);
     await expect(pause).toBeVisible();
 
     await toggle.uncheck();
     await expect(pause).toBeHidden();
     await expect(random).toBeHidden();
-    await page.waitForTimeout(2000);
+    await throughPushes(counter);
     await expect(pause).toBeHidden();
   } finally {
     await command(request, 'Stop Now', []);
@@ -166,10 +182,14 @@ test.describe('while bridging', () => {
   // fppd says it is bridging (channel inputs on) in its status pushes; the
   // input stats come back empty.  The playlist list is slowed down so it
   // arrives after the first status, as on a busy player.
+  // Returns the status pushes passed on to the page so far, and whether the
+  // slowed playlist list has been answered.
   async function bridgingPage(page: import('@playwright/test').Page, edit: Record<string, unknown> = {}, playlists?: unknown) {
+    const seen = { pushes: 0, listed: false };
     await page.routeWebSocket('**/fppdws', (ws) => {
       const server = ws.connectToServer();
       server.onMessage((message) => {
+        seen.pushes++;
         if (typeof message !== 'string') return ws.send(message);
         try {
           const msg = JSON.parse(message);
@@ -196,12 +216,14 @@ test.describe('while bridging', () => {
     await page.route('**/api/channel/input/stats**', (route) => route.fulfill({ json: { status: 'OK', universes: [] } }));
     await page.route('**/api/playlists/validate**', async (route) => {
       await new Promise((r) => setTimeout(r, 2500));
-      if (playlists !== undefined) return route.fulfill({ json: playlists }).catch(() => {});
-      return route.continue().catch(() => {});
+      if (playlists !== undefined) await route.fulfill({ json: playlists }).catch(() => {});
+      else await route.continue().catch(() => {});
+      seen.listed = true;
     });
     if (playlists !== undefined) await page.route('**/api/sequence', (route) => route.fulfill({ json: [] }));
     await page.goto('/index.php');
     await expect(page.locator('#bridgeModeInfo')).toBeVisible({ timeout: 15_000 });
+    return seen;
   }
 
   test.beforeEach(async ({ request }) => {
@@ -226,8 +248,10 @@ test.describe('while bridging', () => {
     // The control for the test above.
     // Regression: ed4687ce6.  A player that was only bridging, with no
     // playlist or sequence, showed the player controls all the same.
-    await bridgingPage(page, {}, []);
-    await page.waitForTimeout(4000);
+    const seen = await bridgingPage(page, {}, []);
+    // The empty list is in, and the page has had status pushes since.
+    await expect.poll(() => seen.listed, { timeout: 15_000 }).toBe(true);
+    await throughPushes(seen);
     await expect(page.locator('#playerModeInfo')).toBeHidden();
   });
 
@@ -235,7 +259,7 @@ test.describe('while bridging', () => {
     // Regression: f6fc5d6f6 (#1028).  A remote with E1.31 stats on is
     // bridging too; with a playlist on it the controls were shown by the
     // bridging check and hidden again by remote mode, every status update.
-    await bridgingPage(page, { mode: 8, mode_name: 'remote' });
+    const seen = await bridgingPage(page, { mode: 8, mode_name: 'remote' });
     // Watch for it being shown at all, however briefly, from here on.
     await page.evaluate(() => {
       const el = document.getElementById('playerModeInfo')!;
@@ -245,7 +269,8 @@ test.describe('while bridging', () => {
       }).observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
     });
     await expect(page.locator('#playlistSelect option', { hasText: NAME })).toHaveCount(1, { timeout: 15_000 });
-    await page.waitForTimeout(4000);
+    // Through several status updates with the playlist listed.
+    await throughPushes(seen, 4);
     await expect(page.locator('#playerModeInfo')).toBeHidden();
     expect(await page.evaluate(() => (window as any).fppTestsShown), 'the controls were shown').toBe(0);
   });

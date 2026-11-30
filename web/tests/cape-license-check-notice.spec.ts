@@ -55,8 +55,9 @@ async function visit(page: Page, reach: boolean) {
   const done = page.waitForResponse((r) => r.url().endsWith('/api/cape/licenseCheck'), { timeout: 10_000 }).catch(() => null);
   await page.goto('/cape-info.php');
   await page.waitForLoadState('load');
+  // The page sends at most one report, after the notice: with its answer in
+  // (or none sent in 10 s), nothing follows.
   await done;
-  await page.waitForTimeout(500);
   return { vendor, reports };
 }
 

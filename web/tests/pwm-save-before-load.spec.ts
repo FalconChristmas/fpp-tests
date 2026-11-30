@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { container, inPlayer } from './container';
+import { statusPushes } from './waits';
 
 // Save on the Channel Outputs PWM tab before the page has its config -- the
 // PWM counterpart of pixel-strings-save-before-load.spec.ts (issue #3124).
@@ -100,18 +101,20 @@ const saveButton = (page: Page) => page.locator('#tab-pwm input[type=button][val
 
 async function open(page: Page) {
   page.on('dialog', (d) => d.dismiss());
+  const pushes = statusPushes(page);
   await page.goto('/channeloutputs.php');
   test.skip((await page.locator('#tab-pwm-tab').count()) === 0, 'no PWM cape, so no PWM tab');
   await page.locator('#tab-pwm-tab').click();
+  return pushes;
 }
 
 test('Save does nothing until the page has the PWM config, then saves it', async ({ page }) => {
   const { holding, release, posts } = await routeConfig(page);
-  await open(page);
+  const pushes = await open(page);
   await holding;
   await expect(saveButton(page), 'Save is offered before the config has loaded').toBeDisabled();
   await saveButton(page).click({ force: true });
-  await page.waitForTimeout(1000);
+  await pushes(2);
   expect(posts, 'what Save wrote before the config had loaded').toEqual([]);
 
   release();
@@ -125,12 +128,12 @@ test('Save does nothing until the page has the PWM config, then saves it', async
 
 test('Save stays off when the PWM config cannot be loaded', async ({ page }) => {
   const { posts } = await routeConfig(page, 500);
-  await open(page);
+  const pushes = await open(page);
   await expect(page.locator('#jGrowl'), 'the user is told why Save is off')
     .toContainText('Unable to load the PWM configuration', { timeout: 15_000 });
   await expect(saveButton(page), 'Save is offered after the config failed to load').toBeDisabled();
   await saveButton(page).click({ force: true });
-  await page.waitForTimeout(1000);
+  await pushes(2);
   expect(posts, 'what Save wrote after the config failed to load').toEqual([]);
 });
 

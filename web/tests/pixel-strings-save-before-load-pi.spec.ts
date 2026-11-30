@@ -122,9 +122,10 @@ test('Save does nothing until the page has the string config, then saves it', as
   await expect(page.locator('#PixelString_enable')).not.toBeChecked();
   await expect(save, 'Save is offered before the config has loaded').toBeDisabled();
   await save.click({ force: true });
-  await page.waitForTimeout(1000);
   expect(posts, 'what Save wrote before the config had loaded').toEqual([]);
 
+  // A POST from the click above would be posts[0]: the defaults, cape off and
+  // no strings, ahead of the one below.
   release();
   await expect(page.locator('#PixelString_enable')).toBeChecked({ timeout: 15_000 });
   await expect(save).toBeEnabled();
@@ -150,12 +151,14 @@ test('Save stays off when the string config cannot be loaded', async ({ page }) 
   await page.locator('#stringTab-tab').click();
   const save = saveButton(page);
   await expect(save).toBeVisible();
-  await page.waitForTimeout(1000);
-  await expect(save, 'Save is offered after the config failed to load').toBeDisabled();
   await expect(page.locator('#jGrowl'), 'the user is told why Save is off').toContainText('Unable to load the Pixel String configuration');
+  await expect(save, 'Save is offered after the config failed to load').toBeDisabled();
   await save.click({ force: true });
-  await page.waitForTimeout(1000);
-  expect(posts, 'what Save wrote after the config failed to load').toEqual([]);
+  // A POST of the page's own, sent after the click: once the route has it, a
+  // POST the click made has been through the route too.
+  await page.evaluate((url) => fetch(url, { method: 'POST', body: '{"fppTestsSentinel":1}' }), '/api/channel/output/co-pixelStrings');
+  await expect.poll(() => posts.length).toBeGreaterThan(0);
+  expect(posts, 'what Save wrote after the config failed to load').toEqual([{ fppTestsSentinel: 1 }]);
 });
 
 test('with no string config saved yet, Save is available for the first one', async ({ page }) => {
@@ -196,8 +199,14 @@ test('Revert turns Save off again until the config is back', async ({ page }) =>
   await again.holding;
   await expect(save, 'Save while Revert is reloading').toBeDisabled();
   await save.click({ force: true });
-  await page.waitForTimeout(1000);
   expect([...posts, ...again.posts], 'what Save wrote while Revert was reloading').toEqual([]);
   again.release();
   await expect(save).toBeEnabled({ timeout: 15_000 });
+  // A Save once the config is back is the first POST: a POST from the click
+  // above would have come before it.
+  await save.click();
+  await expect.poll(() => again.posts.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  expect(posts, 'POSTs to the first route').toEqual([]);
+  expect(again.posts.length, 'POSTs, the click while Revert was reloading included').toBe(1);
+  expect(stringCount(again.posts[0]), 'the strings in the one POST').toBe(2);
 });

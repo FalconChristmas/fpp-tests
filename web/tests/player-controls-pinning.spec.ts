@@ -23,10 +23,22 @@ test('the player controls are not pinned while the player section is hidden', as
   await expect.poll(position).not.toBe('fixed');
   await expect(clone).toHaveCount(0);
 
+  // The page reacts to the visibility change through an IntersectionObserver
+  // on the section.  The browser notifies a document's observers in one
+  // task, in the order they were made, so when one of the test's own sees
+  // the section go, the page's has been told already.
+  await page.evaluate(() => {
+    const w = window as any;
+    w.fppTestsSectionGone = new Promise<void>((resolve) => {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.intersectionRatio === 0)) { io.disconnect(); resolve(); }
+      }, { root: document.documentElement });
+      io.observe(document.getElementById('playerModeInfo')!);
+    });
+  });
   await page.evaluate(() => (window as any).$('#playerModeInfo').hide());
   await expect(section).toBeHidden();
-  // The page reacts to the visibility change through an observer.
-  await page.waitForTimeout(500);
+  await page.evaluate(() => (window as any).fppTestsSectionGone);
   expect(await position(), 'the controls while the player section is hidden').not.toBe('fixed');
   await expect(clone, 'a pinned clone while the player section is hidden').toHaveCount(0);
 

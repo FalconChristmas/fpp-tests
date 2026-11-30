@@ -132,7 +132,7 @@ test.describe('argument help', () => {
     await expect(tooltip(page)).toHaveCount(1);
     await dialog.locator('#editorCommand').selectOption('Volume Set');
     await expect(dialog.locator('#tblCommandEditor')).toContainText('Volume');
-    await page.waitForTimeout(500);
+    // One left behind is never hidden, so this waits out only the fade.
     await expect(tooltip(page), 'tooltips left in the page').toHaveCount(0);
   });
 });
@@ -178,9 +178,12 @@ test('a Command Preset picked into an If\'s Then Run list runs as the preset is 
 
   // The preset changes; the same If now does what it does now.
   await put(request, PRESETS, preset('second'));
-  await page.waitForTimeout(1500); // fppd reloads the presets when the file changes
-  expect((await request.post('/api/command', { data: ran })).ok()).toBe(true);
-  await expect.poll(() => variable(request, VAR), { timeout: 10_000 }).toBe('second');
+  // fppd reloads the presets when it sees the file change, a moment later:
+  // run the If until it does what the preset does now.
+  await expect.poll(async () => {
+    expect((await request.post('/api/command', { data: ran })).ok()).toBe(true);
+    return variable(request, VAR);
+  }, { timeout: 10_000 }).toBe('second');
 });
 
 test.describe('an If whose Check is one bare condition', () => {

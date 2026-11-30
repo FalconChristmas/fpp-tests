@@ -116,7 +116,10 @@ test('preset names, commands, arguments and hosts with markup are shown as text 
   // (Each row's own tooltip icon is the one image a row should have.)
   await expect(page.locator('#tblCommandsBody img:not(.cmdTmplTooltipIcon), #commandPresetsWarning img, #tblCommandsBody .cmdTmplArgs b'))
     .toHaveCount(0);
-  await page.waitForTimeout(500);
+  // Every image on the page has loaded or failed, and its load or error
+  // handler has had its turn.
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+  await page.evaluate(() => new Promise((r) => setTimeout(r)));
   expect(await ran(page)).toBeUndefined();
 
   await save(page);

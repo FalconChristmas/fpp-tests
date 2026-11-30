@@ -18,11 +18,20 @@ const ROWS = [
 
 async function answer(page: Page) {
   await page.route('**/api/git/originLog**', (r) => r.fulfill({ json: { status: 'OK', rows: ROWS } }));
+  // The image a message's markup would make, and the probe below.
+  await page.route(/\/x$/, (r) => r.fulfill({ status: 404, body: '' }));
 }
 
 async function check(page: Page, list: ReturnType<Page['locator']>) {
   await expect(list).toContainText('fix: plain message');
-  await page.waitForTimeout(500);
+  // A probe image of the same kind, made after the list: once its onerror
+  // has run, one from a commit message would have too.
+  await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.innerHTML = '<img src="x" onerror="window.fppTestsProbed=1">';
+    document.body.appendChild(probe);
+  });
+  await page.waitForFunction(() => (window as any).fppTestsProbed === 1);
   expect(await page.evaluate(() => (window as any).fppTestsRan), 'markup in a commit message ran').toBeUndefined();
   await expect(list.locator('img')).toHaveCount(0);
   await expect(list).toContainText('Mallory <m@fpp-tests.invalid>');

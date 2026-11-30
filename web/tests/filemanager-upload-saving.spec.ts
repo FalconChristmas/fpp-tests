@@ -26,11 +26,16 @@ test('an upload whose last chunk is still being written reads "Saving to disk"',
   docker('exec', '-d', container, 'flock', lock, 'sh', '-c', `touch ${RELEASE}.held; while [ ! -e ${RELEASE} ]; do sleep 0.2; done; rm -f ${RELEASE}.held`);
   try {
     await expect.poll(() => inPlayer('sh', '-c', `test -e ${RELEASE}.held && echo yes || echo no`).trim()).toBe('yes');
+    // fppd's status pushes to the page, about one a second: time passing on
+    // the live page while the label is meant to hold.
+    let pushes = 0;
+    page.on('websocket', (ws) => { if (ws.url().includes('/fppdws')) ws.on('framereceived', () => { pushes++; }); });
     await page.goto('/filemanager.php');
     await page.locator('input.filepond--browser').setInputFiles({ name, mimeType: 'audio/mpeg', buffer: Buffer.alloc(256 * 1024, 1) });
     const status = page.locator('.filepond--item').filter({ hasText: name }).locator('.filepond--file-status-main');
     await expect(status).toHaveText('Saving to disk', { timeout: 15_000 });
-    await page.waitForTimeout(1500);
+    const seen = pushes;
+    await expect.poll(() => pushes, { timeout: 15_000 }).toBeGreaterThanOrEqual(seen + 2);
     // The control: the server still hasn't answered.
     expect(inPlayer('sh', '-c', `test -e ${MEDIA}/music/${name} && echo yes || echo no`).trim()).toBe('no');
     await expect(status).toHaveText('Saving to disk');
@@ -43,7 +48,8 @@ test('an upload whose last chunk is still being written reads "Saving to disk"',
     // Let a held upload finish before cleaning up, or it lands afterwards.
     await expect(page.locator('.filepond--item').filter({ hasText: name }).locator('.filepond--file-status-main'))
       .toHaveText('Upload complete', { timeout: 30_000 }).catch(() => {});
-    await page.waitForTimeout(1000);
+    await expect.poll(() => inPlayer('sh', '-c', `test -e ${MEDIA}/music/${name} && echo yes || echo no`).trim(), { timeout: 10_000 })
+      .toBe('yes').catch(() => {});
     inPlayer('sh', '-c', `rm -f ${MEDIA}/music/${name} ${MEDIA}/upload/${name}`);
   }
 });

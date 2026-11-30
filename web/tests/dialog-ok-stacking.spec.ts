@@ -38,9 +38,22 @@ async function errorOverAddDialog(page: Page) {
 // Closes the error with its own Close button (not by clicking, which
 // depends on what is on top: see the first test).
 async function closeError(page: Page, ok: Locator) {
+  // Bootstrap takes the backdrop away after the dialog has faded out, and
+  // then sends hidden.bs.modal, which the page's own handlers get first;
+  // wait for that, and then for a turn of the page's timers.
+  await page.evaluate(() => {
+    (window as any).fppTestsOkHidden = new Promise<void>((resolve) => {
+      const seen = (e: Event) => {
+        if ((e.target as Element).id !== 'dialogOKPopup') return;
+        document.removeEventListener('hidden.bs.modal', seen);
+        setTimeout(resolve, 0);
+      };
+      document.addEventListener('hidden.bs.modal', seen);
+    });
+  });
   await page.evaluate(() => (window as any).CloseModalDialog('dialogOKPopup'));
   await expect(ok).toBeHidden();
-  await page.waitForTimeout(500);
+  await page.evaluate(() => (window as any).fppTestsOkHidden);
 }
 
 test('an error raised from another dialog is drawn over it', async ({ page }) => {

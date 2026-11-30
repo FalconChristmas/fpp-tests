@@ -65,7 +65,11 @@ test('a remote whose status answer is empty is skipped without breaking the tabl
   page.on('pageerror', (e) => errors.push(e.message));
   const row = await open(page, () => null);
   await expect(row).toBeVisible();
-  await page.waitForTimeout(1500);
+  // One more poll, watched to the end: the page keeps each answer as
+  // systemStatusCache and handles it in the same turn.
+  await page.evaluate(() => { (window as any).systemStatusCache = {}; });
+  await page.locator('#refreshStatsButton').click();
+  await page.waitForFunction((ip) => ip in (window as any).systemStatusCache, REMOTE);
   expect(errors).toEqual([]);
   await expect(page.locator('#fppSystems tr.systemRow')).toHaveCount(2);
 });

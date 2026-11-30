@@ -84,7 +84,12 @@ test.describe('schedule preview scrolling', () => {
       box!.scrollTop = 600;
       box!.dispatchEvent(new Event('scroll'));
     });
-    await page.waitForTimeout(500);
+    // floatThead moves the headings in the box's scroll handler.
+    const headed = async () => {
+      const g = await geometry();
+      return !!g && g.scrollTop > 0 && Math.abs(g.headTop - g.boxTop) <= 1 && g.headBottom <= g.boxBottom;
+    };
+    await expect.poll(headed).toBe(true);
     const g = await geometry();
     expect(g!.scrollTop).toBeGreaterThan(0);
     // The heading row sits at the top of the scrolling box: not left where
@@ -96,8 +101,14 @@ test.describe('schedule preview scrolling', () => {
     // turned): floated against the window, a reflow put the headings at the
     // page and dialog headers' height, over the dialog's title bar.
     const vp = page.viewportSize()!;
+    await page.evaluate(() => {
+      (window as any).fppTestsResized = new Promise((resolve) => window.addEventListener('resize', resolve, { once: true }));
+    });
     await page.setViewportSize({ width: vp.width - 200, height: vp.height - 100 });
-    await page.waitForTimeout(500);
+    // The page has the resize, and floatThead's reflow after it (debounced
+    // by a millisecond) has put the headings back at the top of the box.
+    await page.evaluate(() => (window as any).fppTestsResized);
+    await expect.poll(headed).toBe(true);
     const r = await geometry();
     expect(r!.scrollTop, 'still scrolled').toBeGreaterThan(0);
     expect(Math.abs(r!.headTop - r!.boxTop), JSON.stringify(r)).toBeLessThanOrEqual(1);

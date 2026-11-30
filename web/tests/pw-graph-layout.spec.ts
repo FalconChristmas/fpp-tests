@@ -76,8 +76,8 @@ async function openGraph(page: Page, labels: string[]): Promise<Drawn> {
     d = await drawn(page);
     return labels.filter((l) => !d.nodes.some((n) => n.label === l));
   }, { timeout: 20_000, message: 'nodes not drawn' }).toEqual([]);
-  // The links are drawn with the nodes; give WirePlumber's last ones a poll.
-  await page.waitForTimeout(500);
+  // The links are drawn in the same render() as the nodes (the next refresh
+  // is 10 s off), so they are all there now.
   return drawn(page);
 }
 

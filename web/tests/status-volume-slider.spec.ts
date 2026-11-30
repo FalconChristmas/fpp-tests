@@ -31,6 +31,9 @@ test('moving the mouse over the slider sets nothing', async ({ page, request }) 
   // Regression: effd594e1.  The slider set the volume on every mousemove
   // and touchmove over it, button down or not, so passing the pointer
   // across the slider sent the volume under it to fppd.
+  // fppd pushes its status about once a second: count the pushes.
+  let pushes = 0;
+  page.on('websocket', (ws) => { if (ws.url().includes('/fppdws')) ws.on('framereceived', () => pushes++); });
   const posts: number[] = [];
   const slider = await open(page, posts);
   const box = (await slider.boundingBox())!;
@@ -38,7 +41,10 @@ test('moving the mouse over the slider sets nothing', async ({ page, request }) 
   await page.mouse.move(box.x - 20, y);
   await page.mouse.move(box.x + box.width * 0.9, y, { steps: 10 });
   await page.mouse.move(box.x + box.width * 0.1, y, { steps: 10 });
-  await page.waitForTimeout(1000);
+  // Two more status pushes: time has passed for a request to go out, and
+  // for a status carrying the volume it set to come back.
+  const seen = pushes;
+  await expect.poll(() => pushes, { timeout: 10_000 }).toBeGreaterThanOrEqual(seen + 2);
   expect(posts).toEqual([]);
   expect(await volume(request)).toBe(50);
   await expect(page.locator('#volume')).toHaveText('50');
@@ -92,10 +98,12 @@ test('a status update does not move the slider back while its volume is being se
   // Two status answers, both still saying 50, come in while it is out.
   await status();
   await status();
+  // The page asks for its next status only once it has handled the last.
+  const next = page.waitForRequest((r) => /\/api\/(system|fppd)\/status/.test(r.url()));
   expect(await volume(request)).toBe(50);
   // Read once each, after the page has handled the answer: a retrying
   // expect would pass on the 80 shown before it did.
-  await page.waitForTimeout(300);
+  await next;
   expect(await page.locator('#volume').textContent()).toBe('80');
   expect(await slider.inputValue()).toBe('80');
   release();

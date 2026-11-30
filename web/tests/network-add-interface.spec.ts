@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
 import { MEDIA, setSettingInFile, snapshotSettings } from './settings-file';
+import { modalSettled } from './dialogs';
 
 // Provisioning a network interface before it exists (the Network page's
 // "Add New Interface", POST /api/network/interface/add/<name>): the saved
@@ -41,7 +42,7 @@ test('an interface added before it exists is listed, and is a config networkd ca
   const dialog = page.locator('#addNewInterfaceDialog');
   await dialog.locator('.newInterfaceName').fill(NAME);
   await expect(dialog).toHaveClass(/show/);
-  await page.waitForTimeout(500);
+  await modalSettled(page, 'addNewInterfaceDialog');
   await dialog.getByRole('button', { name: 'OK' }).click();
   // The page reloads with the new interface on its list.
   await expect(page.locator(`#selInterfaces option[value="${NAME}"]`)).toHaveText(`${NAME} (not detected)`, { timeout: 15_000 });

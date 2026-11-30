@@ -57,7 +57,9 @@ test('a listing that answers before its table is parsed still fills the table', 
     const listed = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/files/Music');
     await page.goto(`${proxy.origin}/filemanager.php#tab-audio`, { waitUntil: 'commit' });
     await listed;
-    await page.waitForTimeout(300);
+    // jQuery has handed the listing to its handlers (it counts a request as
+    // open until they have run), while the parser still waits for the table.
+    await page.waitForFunction(() => (window as any).jQuery?.active === 0);
     proxy.release();
     await page.waitForLoadState('load');
     await page.locator('#tab-audio-tab').click();

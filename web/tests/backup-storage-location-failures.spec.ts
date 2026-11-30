@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
+import { requestsSeen } from './waits';
 
 // The Backup page's two storage choices: the extra drive JSON settings
 // backups are copied to, and the drive on a remote host that a File Copy
@@ -38,6 +39,14 @@ const remoteDrive = (page: Page) => page.locator('#backup\\.RemoteStorage');
 const remoteDriveBusy = (page: Page) =>
   remoteDrive(page).evaluate((el) => !!el.parentElement!.closest('td')!.classList.contains('fpp-backup-action-loading'));
 
+// A Bootstrap dialog that has finished fading in: Bootstrap ignores a close
+// inside the fade.
+const modalShown = (page: Page, id: string) =>
+  page.waitForFunction((i) => {
+    const m = (window as any).bootstrap.Modal.getInstance(document.getElementById(i));
+    return !!m && m._isShown && !m._isTransitioning;
+  }, id);
+
 async function pickJsonDrive(page: Page, drive: string) {
   await page.waitForLoadState('networkidle');
   await page.evaluate((d) => {
@@ -66,7 +75,7 @@ test('the control: a JSON backup drive that is saved offers the copy, and none s
   await pickJsonDrive(page, 'sdz4');
   await expect(page.locator('#dialog_copyToUsb_Modal')).toBeVisible({ timeout: 10_000 });
   await expect.poll(() => jsonDriveBusy(page)).toBe(false);
-  await page.waitForTimeout(500);
+  await modalShown(page, 'dialog_copyToUsb_Modal');
   await page.click('#dialog_copyToUsb_NoCopy');
   await expect(page.locator('#dialog_copyToUsb_Modal')).toBeHidden();
 
@@ -107,7 +116,8 @@ test('a remote storage drive the player does not save is reported, and its folde
   expect(puts).toEqual([{ name: 'backup.RemoteStorage', body: 'sdz5' }]);
   await expect.poll(() => remoteDriveBusy(page)).toBe(false);
   expect(await page.locator('.jGrowl-notification', { hasText: 'Remote Backup Storage saved' }).count()).toBe(0);
-  await page.waitForTimeout(500);
+  // The lookup would have been asked for in the save's answer, which is in.
+  await requestsSeen(page);
   expect(lookups, 'no folder lookup for a drive that was not saved').toBe(0);
 });
 

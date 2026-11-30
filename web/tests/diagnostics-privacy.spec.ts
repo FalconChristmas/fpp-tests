@@ -548,7 +548,8 @@ test('F8 builds a Diagnostic Report, waits on the Build step, and closing keeps 
     expect(await page.evaluate(() => (window as any).helpPage), "the page's own help changed").toBe(ownHelp);
 
     // fppd builds one report at a time and none for 10 s after the last (an
-    // earlier test here builds one).
+    // earlier test here builds one).  Kept as a sleep: the cooldown is fppd's
+    // own clock, which nothing reports, and earlier reports are moved away.
     await page.waitForTimeout(11_000);
     await page.click('#errorReportNextBtn');  // Build Report
     await expect(page.locator('#errorReportDownloadArea').or(page.locator('#errorReportStatus .alert-danger, #errorReportStatus .text-danger')))

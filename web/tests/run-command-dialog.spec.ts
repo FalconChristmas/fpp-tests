@@ -53,7 +53,9 @@ test('with no command presets the preset select is hidden; with one it shows and
   // had a "commands" list, an empty one included: a select with nothing in it.
   await put(request, PRESETS, { commands: [] });
   let dialog = await openDialog(page);
-  await page.waitForTimeout(500);
+  // The presets' answer has been handled: jQuery counts a request out of
+  // $.active only after its done() handlers have run.
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
   await expect(dialog.locator('#presetNames')).toBeHidden();
 
   await put(request, PRESETS, { commands: [{ name: 'fpp-tests preset', presetSlot: 0, ...setVariable('preset') }] });

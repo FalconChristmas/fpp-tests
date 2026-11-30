@@ -58,8 +58,16 @@ test('a sequence picked and played is marked playing, its time counted, and the 
 
 test('with Repeat ticked the sequence plays again when it ends', async ({ page, request }) => {
   await play(page, request, true);
-  // Past the 6 s end and still playing it, from the start again.
-  await page.waitForTimeout(8_000);
+  // Past the 6 s end and still playing it, from the start again: fppd's
+  // time played gets near the end, then starts over while it plays on.
+  let peak = 0;
+  await expect.poll(async () => {
+    const now = await status(request);
+    if (now.status_name !== 'playing') return `${now.status_name} after ${peak} s`;
+    const secs = Number(now.seconds_played ?? now.seconds_elapsed);
+    peak = Math.max(peak, secs);
+    return peak >= 4 && secs < peak ? 'played again' : `at ${secs} s`;
+  }, { timeout: 20_000 }).toBe('played again');
   const s = await status(request);
   expect(s.status_name).toBe('playing');
   expect(s.current_sequence).toBe(`${NAME}.fseq`);

@@ -66,8 +66,8 @@ test('Stop Gracefully lets the entry playing finish, then plays the lead-out and
   await store(request, [pause(4), pause(4)], [pause(2)]);
   await play(page, request);
   await page.locator('#btnStopGracefully').click();
-  // Still on entry 1 right after: it is let finish.
-  await page.waitForTimeout(1000);
+  // Still on entry 1 once fppd has taken the stop: it is let finish.
+  await expect.poll(async () => (await status(request)).status_name, { timeout: 10_000 }).toBe('stopping gracefully');
   expect(await index(request)).toBe('1');
   expect(await watch(request, 20_000)).toEqual(['1', '3', 'idle']);
 });

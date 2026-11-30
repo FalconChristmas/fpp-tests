@@ -42,7 +42,13 @@ test("fpp.js loads without errors on a page that has no settings", async ({ page
   await expect(page.locator('#fppTestsBare')).toHaveText('bare page');
   // The control: this page really has no settings array.
   expect(await page.evaluate(() => typeof (window as any).settings)).toBe('undefined');
-  await page.waitForTimeout(1_000);
+  // Loaded, its requests answered and handled, and every page error from
+  // before a console marker of the test's own delivered with it.
+  await page.waitForLoadState('load');
+  await page.waitForFunction(() => !(window as any).jQuery || (window as any).jQuery.active === 0);
+  const marker = page.waitForEvent('console', (m) => m.text() === 'fpp-tests: flushed');
+  await page.evaluate(() => console.log('fpp-tests: flushed'));
+  await marker;
   expect(errors).toEqual([]);
   // The control: fpp.js was there to call.
   expect(await page.evaluate(() => (window as any).fppTestsFppJs)).toBe(true);

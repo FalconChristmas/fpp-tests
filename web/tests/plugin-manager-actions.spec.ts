@@ -106,7 +106,15 @@ test("a plugin list entry's markup is shown as text", async ({ page, request, ba
   await expect(page.locator('#pluginDetailDialog')).toBeVisible();
   await expect(page.locator('#pluginDetailDialog')).toContainText(`Does ${hostile} things`);
   await expect(page.locator('#pluginDetailDialog img[src="x"]')).toHaveCount(0);
-  await page.waitForTimeout(500);
+  // A probe image of the same kind, made after the hostile one would have
+  // been: once its onerror has run, the hostile one's would have too.
+  await page.route(/\/x$/, (route) => route.fulfill({ status: 404, body: '' }));
+  await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.innerHTML = '<img src="x" onerror="window.__probed=1">';
+    document.body.appendChild(probe);
+  });
+  await page.waitForFunction(() => (window as any).__probed === 1);
   expect(await page.evaluate(() => (window as any).__pwned)).toBeUndefined();
 });
 

@@ -15,7 +15,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 T="$HERE/web/tests"
-WAIT_LIMIT=223
+WAIT_LIMIT=1
 FRAGMENTS='co-[A-Za-z-]+|universeentry|playlistEditor|playlistEntryTypes|playlistDetails|commandEditor|schedulePreview|scheduleCalendar|scheduleentry|fileChooser|settings-[a-z]+|virtualdisplaybody(3d)?'
 bad=0
 

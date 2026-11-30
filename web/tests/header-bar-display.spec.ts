@@ -30,6 +30,12 @@ async function openWithStatus(page: Page, edit: { interfaces?: Iface[]; sensors?
   await page.goto('/index.php');
 }
 
+// The page has taken the edited status answer, which names this interface
+// (the header drawn from the status the page was served with does not): the
+// header is drawn from it in the same pass.
+const statusNames = (page: Page, ifname: string) => expect.poll(() => page.evaluate((n) =>
+  ((window as any).lastStatusJSON?.interfaces ?? []).some((i: any) => i.ifname === n), ifname), { timeout: 15_000 }).toBe(true);
+
 const ifaceSpan = (page: Page, ifname: string) => page.locator(`#header_IPs .ipTooltip[ifname="${ifname}"]`);
 
 async function tooltipOf(page: Page, ifname: string) {
@@ -75,7 +81,7 @@ test('an interface with no carrier is left out of the header', async ({ page }) 
   });
   // The control: the interface with a carrier is listed.
   await expect(ifaceSpan(page, 'eth0')).toHaveCount(1, { timeout: 15_000 });
-  await page.waitForTimeout(1000);
+  await statusNames(page, 'eth1');
   await expect(ifaceSpan(page, 'eth1')).toHaveCount(0);
   await expect(page.locator('#header_IPs')).not.toContainText('10.0.2.5');
 });
@@ -94,7 +100,7 @@ test("Docker's bridge and veth interfaces are left out of the header", async ({ 
   });
   // The control: the real interface is listed.
   await expect(ifaceSpan(page, 'eth0')).toHaveCount(1, { timeout: 15_000 });
-  await page.waitForTimeout(1000);
+  await statusNames(page, 'docker0');
   await expect(page.locator('#header_IPs .ipTooltip')).toHaveCount(1);
   await expect(page.locator('#header_IPs')).not.toContainText(/docker0|br-|veth/);
 });

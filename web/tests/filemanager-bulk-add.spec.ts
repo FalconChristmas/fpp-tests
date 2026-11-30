@@ -115,8 +115,7 @@ test("Don't automatch: the checkbox unpairs the list, says so, is remembered, an
   await expect(list.locator('td.type')).toHaveAttribute('etype', 'media');
   // The settings file is what the next opening reads.
   await expect.poll(savedSetting).toBe('1');
-  await page.waitForTimeout(500);
-  expect.soft(await toasts(page)).toContain('Automatch Disabled');
+  await expect.configure({ soft: true }).poll(() => toasts(page)).toContain('Automatch Disabled');
   expect.soft((await toasts(page)).filter((t) => t.includes(SETTING)), 'a toast naming the setting key').toEqual([]);
 
   await dialog.locator('#bulkAddAddButton').click();
@@ -133,8 +132,7 @@ test("Don't automatch: the checkbox unpairs the list, says so, is remembered, an
   await box.uncheck();
   await expect(list.locator('td.file')).toHaveText(`${PAIR}.fseq (${PAIR}.mp3)`);
   await expect.poll(savedSetting).toBe('0');
-  await page.waitForTimeout(500);
-  expect.soft(await toasts(page)).toContain('Automatch Enabled');
+  await expect.configure({ soft: true }).poll(() => toasts(page)).toContain('Automatch Enabled');
   expect.soft((await toasts(page)).filter((t) => t.includes(SETTING)), 'a toast naming the setting key').toEqual([]);
 });
 

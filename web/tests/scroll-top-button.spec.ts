@@ -4,12 +4,27 @@ import type { Page } from '@playwright/test';
 // The red "Top" button floats at the top right of a page that has been scrolled
 // and takes it back to the top.
 
+// Counts the page's calls of scrollToTop(): fpp.js makes one 50 ms after the
+// page sets up its tabs, which would undo a scroll made before it.
+function countScrollsToTop(page: Page) {
+  return page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    const w = window as any;
+    const scrollToTop = w.scrollToTop;
+    w.scrollsToTop = 0;
+    w.scrollToTop = function (this: unknown, ...args: unknown[]) {
+      w.scrollsToTop++;
+      return scrollToTop.apply(this, args);
+    };
+  }));
+}
+
 async function openScrollable(page: Page, width: number) {
   await page.setViewportSize({ width, height: 400 });
+  await countScrollsToTop(page);
   await page.goto('/settings.php');
   await page.waitForFunction(() => typeof (window as any).scrollToTop === 'function' && document.readyState === 'complete');
   // The page scrolls itself to the top once, shortly after it loads.
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => (window as any).scrollsToTop > 0);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(200);
 }
 

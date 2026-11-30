@@ -37,8 +37,14 @@ async function stopsSentOnLeave(page: Page, countPixels: boolean): Promise<numbe
       await page.evaluate(() => (window as any).CountPixels());
     }
     await page.goto('/index.php');
-    // The stop is a keepalive fetch from pagehide; give it time to arrive.
-    await page.waitForTimeout(1000);
+    // The stop is a keepalive fetch from pagehide, sent before anything the
+    // next page asks for: once a request of the next page's own is seen, a
+    // stop that was sent has been counted.
+    if (countPixels) await expect.poll(() => stops).toBeGreaterThan(0);
+    const marker = `fpp-tests-requests-seen-${Date.now()}`;
+    const seen = page.waitForRequest((r) => r.url().includes(marker));
+    await page.evaluate((m) => { fetch(`api/fppd/version?${m}`).catch(() => {}); }, marker);
+    await seen;
     return stops;
   } finally {
     page.context().off('request', onRequest);

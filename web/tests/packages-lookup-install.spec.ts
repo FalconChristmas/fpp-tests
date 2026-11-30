@@ -30,8 +30,17 @@ test('suggestions start at two letters and stop at fifty, and a pick fills the b
   await open(page, {});
   const box = page.locator('#packageInput');
   const menu = page.locator('ul.ui-autocomplete');
+  // The widget's search() runs once the typing has paused for its delay; it
+  // is what opens the menu, or decides not to.  Count its runs.
+  await page.evaluate(() => {
+    const w = window as any;
+    const ac = w.$('#packageInput').autocomplete('instance');
+    const search = ac.search;
+    w.fppTestsSearches = 0;
+    ac.search = function (...args: unknown[]) { const r = search.apply(this, args); w.fppTestsSearches++; return r; };
+  });
   await box.pressSequentially('f');
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() => (window as any).fppTestsSearches > 0);
   await expect(menu.locator('li:visible')).toHaveCount(0);
   await box.pressSequentially('pp-tests-t');
   await expect(menu.locator('li')).toHaveText(['fpp-tests-tool', 'fpp-tests-tool-doc']);

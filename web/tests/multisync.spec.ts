@@ -360,7 +360,7 @@ async function loadMultisync(page: Page): Promise<void> {
 /**
  * Returns a promise that resolves on the next api/system/status response.
  *
- * Use instead of waitForTimeout() so tests advance deterministically when the poll
+ * Use instead of a fixed sleep so tests advance deterministically when the poll
  * actually completes, not after a fixed sleep that may be too short under load.
  * Register this BEFORE the action that triggers the poll — otherwise the response
  * can arrive before waitForResponse starts watching and the promise never resolves.
@@ -624,13 +624,14 @@ test('Reorder mode: a refresh while the mouse is down does not break the drag', 
     // Re-take the target now: the grip may be a different node than before mousedown.
     const to = await gripBox(page, 1);
     await page.mouse.move(to.x + to.width / 2, to.y + to.height * 0.75, { steps: 20 });
+    const heldRenders = await page.evaluate(() => (window as any).__renders as number);
     await page.mouse.up();
 
     expect(errors).toEqual([]);
     await expect.poll(() => getRowOrder(page)).not.toEqual(before);
     // The render the poll was due runs once the button is up; it must keep the drag.
     const afterDrag = await getRowOrder(page);
-    await page.waitForTimeout(500);
+    await page.waitForFunction((n) => (window as any).__renders > n, heldRenders);
     expect(await getRowOrder(page)).toEqual(afterDrag);
 });
 

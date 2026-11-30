@@ -169,6 +169,9 @@ test.describe('the Channel Fader', () => {
     // Feature: 9545b1608.  Start Sine turns test mode on and drives the
     // fader's channels along a sine wave, about 20 updates a second; Stop Sine
     // leaves them where they are.
+    // fppd's status pushes to the page, about one a second.
+    let pushes = 0;
+    page.on('websocket', (ws) => { if (ws.url().includes('/fppdws')) ws.on('framereceived', () => { pushes++; }); });
     await openFader(page, 1, 3);
     await page.locator('#dmxSineSpeed').fill('2');
     await page.locator('#dmxSineStartBtn').click();
@@ -181,10 +184,12 @@ test.describe('the Channel Fader', () => {
 
     await page.locator('#dmxSineStopBtn').click();
     await expect(page.locator('#dmxSineStopBtn')).toBeDisabled();
-    // Once the last update has landed, the channels hold still.
-    await page.waitForTimeout(500);
-    const held = await channels(3);
-    await page.waitForTimeout(1000);
+    // Once the last update has landed (the values the faders were left at),
+    // the channels hold still while time passes.
+    const held = await Promise.all([0, 1, 2].map(async (i) => Number(await slider(page, i).inputValue())));
+    await expect.poll(() => channels(3), { timeout: 10_000 }).toEqual(held);
+    const pushed = pushes;
+    await expect.poll(() => pushes, { timeout: 15_000 }).toBeGreaterThanOrEqual(pushed + 2);
     expect(await channels(3), 'the channels after Stop Sine').toEqual(held);
     expect((await testmode(request)).enabled, 'test mode stays on, at the last values').toBeTruthy();
   });

@@ -55,7 +55,10 @@ async function onGlobalTab(page: Page, edit: () => Promise<unknown>) {
 // to it all the same.
 const update = (page: Page) => page.locator('input[value="Update Interface"]:visible').dispatchEvent('click');
 const notice = (page: Page, text: string) => page.locator('.jGrowl-notification', { hasText: text });
-const settle = (page: Page) => page.waitForTimeout(750);
+// Every request the page sends here is a jQuery one, and jQuery counts a
+// request until its callbacks have run, so a request one of them started is
+// counted before the one before it is let go: none out means nothing follows.
+const settle = (page: Page) => page.waitForFunction(() => (window as any).jQuery.active === 0);
 
 for (const [field, label] of [['dns1', 'Invalid DNS Server #1'], ['dns2', 'Invalid DNS Server #2']] as const) {
   test(`a ${field === 'dns1' ? 'first' : 'second'} DNS server that is not an address is refused, and the servers are not saved`, async ({ page }) => {

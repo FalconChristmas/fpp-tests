@@ -40,14 +40,31 @@ test.afterEach(async ({ page, request }) => {
 async function open(page: Page) {
   await page.goto('/index.php');
   await expect(page.locator('#playlistSelect option', { hasText: PLAIN })).toHaveCount(1, { timeout: 15_000 });
+  // Count the idle status updates' calls of the indicators' update, which
+  // the page makes about once a second.
+  await page.evaluate(() => {
+    const w = window as any;
+    const update = w.updateMainPageGlobalPauseIndicator;
+    w.indicatorUpdates = 0;
+    w.updateMainPageGlobalPauseIndicator = function (this: unknown, ...args: unknown[]) {
+      w.indicatorUpdates++;
+      return update.apply(this, args);
+    };
+  });
 }
 
-// Pick a playlist and read the two indicators once they have settled.
+// Pick a playlist and read the two indicators once they have settled: one of
+// the page's updates has started since the pick, and every jQuery request (its
+// read of the player's status, then of the picked playlist) has been answered
+// and drawn.
 async function pick(page: Page, name: string) {
   const loaded = page.waitForResponse((r) => r.url().includes(`/api/playlist/${name}`));
   await page.locator('#playlistSelect').selectOption(name);
   await loaded;
-  await page.waitForTimeout(1500);
+  const updates = () => page.evaluate(() => (window as any).indicatorUpdates as number);
+  const seen = await updates();
+  await expect.poll(updates).toBeGreaterThan(seen);
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
   const text = async (box: string, value: string) =>
     (await page.locator(box).isVisible()) ? (await page.locator(value).innerText()).trim() : null;
   return { pause: await text('#globalPauseIndicator', '#globalPauseStatus'), random: await text('#randomizeIndicator', '#randomizeStatus') };

@@ -59,8 +59,15 @@ test('with Auto Scroll off, the playlist box stays where it is', async ({ page, 
   // entry, so the playlist could not be read while it played; Auto Scroll
   // Playlist Item (off by default) turns that on.
   await request.put('/api/settings/playlistAutoScroll', { data: '0' });
+  // fppd pushes its status about once a second, and each push is a chance
+  // to scroll: count them.
+  let pushes = 0;
+  page.on('websocket', (ws) => { if (ws.url().includes('/fppdws')) ws.on('framereceived', () => pushes++); });
   await playFrom(page, request, 30);
-  await page.waitForTimeout(2000);
+  const seen = pushes;
+  await expect.poll(() => pushes, { timeout: 10_000 }).toBeGreaterThanOrEqual(seen + 2);
+  // and any scroll they started (an animated one included) is over.
+  await page.waitForFunction(() => (window as any).jQuery(':animated').length === 0);
   expect(await page.locator('#playlistOuterScroll').evaluate((e) => e.scrollTop)).toBe(0);
   expect(await inBox(page, 30)).toBe(false);
 });

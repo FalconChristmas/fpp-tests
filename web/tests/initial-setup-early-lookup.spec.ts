@@ -1,6 +1,7 @@
 import http from 'http';
 import type { AddressInfo } from 'net';
 import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
 import { container } from './container';
 import { settingInFile, snapshotSettings } from './settings-file';
 
@@ -60,6 +61,16 @@ test.use({ timezoneId: 'America/Chicago', locale: 'en-US' });
 
 test.use({ timezoneId: 'America/Chicago', locale: 'en-US' });
 
+// SetSetting() saves through a queue, one request at a time.  Queues a step
+// of the test's own and waits for it to run: every save queued before it has
+// then been answered.
+async function savesDrained(page: Page) {
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const w = window as any;
+    w.QueueSettingSave(() => { resolve(); w.RunNextSettingSave(); });
+  }));
+}
+
 let restoreSettings: () => void;
 test.beforeEach(() => { restoreSettings = snapshotSettings(); });
 test.afterEach(async ({ page }) => {
@@ -95,11 +106,12 @@ test('a Location lookup answered while the setup page loads saves nothing', asyn
     await mapped;
     expect(await page.evaluate(() => document.readyState)).toBe('loading');
     await expect(page.locator('#Latitude')).toHaveValue('46.8772');
-    // Any save the lookup started has had time to land.
-    await page.waitForTimeout(2000);
+    // Any save the lookup started has landed.
+    await savesDrained(page);
     proxy.release();
     await expect(page.getByText('looked up from this browser instead')).toBeVisible();
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('load');
+    await savesDrained(page);
 
     const after = Object.fromEntries(KEYS.map((k) => [k, settingInFile(k)]));
     expect(after, 'the lookup was saved before Finish').toEqual(before);

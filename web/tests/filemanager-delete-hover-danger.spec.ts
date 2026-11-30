@@ -31,7 +31,11 @@ test('a File Manager Delete button turns red only while hovered, and never while
     await expect(del).not.toHaveClass(/btn-hover-danger/);
     const plain = await bg(other);
     await del.hover({ force: true });
-    await page.waitForTimeout(500);
+    // The page has drawn two frames with the pointer there (a disabled button
+    // takes no pointer events, so it is never :hover itself), and any colour
+    // transition the move started has run its course.
+    await del.evaluate((e) => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await del.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
     expect(await bg(del), 'a disabled Delete hovered').toBe(plain);
 
     await fileRow.click();

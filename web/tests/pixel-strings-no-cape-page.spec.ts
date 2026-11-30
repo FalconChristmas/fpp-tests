@@ -22,14 +22,19 @@ test('the Pixel Strings tab of a Beagle with no pixel cape draws without a scrip
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('dialog', (d) => d.accept());
+    // The saved config the tab asks for once it has drawn its defaults (none
+    // here, so a 404 it takes as "nothing saved yet").
+    const asked = page.waitForResponse((r) => r.url().includes('/api/channel/output/co-bbbStrings'));
     await page.goto('/channeloutputs.php');
     const tab = page.locator('#stringTab-tab');
     await expect(tab).toHaveText('Pixel Strings', { timeout: 15_000 });
     await tab.click();
     await expect(page.locator('#PixelString_enable')).toBeAttached();
-    // Give the page time to draw its table from the (empty) cape list.
+    // The page has drawn its table from the (empty) cape list, and handled
+    // the answer about the saved config: no jQuery request is left open.
     await expect(page.locator('#PixelString')).toBeAttached();
-    await page.waitForTimeout(1500);
+    await asked;
+    await page.waitForFunction(() => (window as any).jQuery.active === 0);
     expect(errors).toEqual([]);
   } finally {
     if (had === '') inPlayer('rm', '-f', PLATFORM);

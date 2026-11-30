@@ -65,7 +65,17 @@ test('an Other outputs file with no outputs list logs no PHP warning for the men
     const body = await res!.text();
     expect(body).toContain('navbarDropdownMenuLinkStatus');
     expect(body).not.toContain('virtualdisplaywrapper.php');
-    await page.waitForTimeout(500);
+    // A marker logged to the same error log by a later request: once it is
+    // there, a warning the page logged while it was drawn is there too.
+    const m = `fpp-tests-marker-${Date.now()}`;
+    inPlayer('sh', '-c', `echo "<?php error_log('${m}');" > /opt/fpp/www/fpp-tests-logmark.php`);
+    try {
+      await request.get('/fpp-tests-logmark.php');
+      await expect.poll(() => Number(inPlayer('sh', '-c', `grep -c '${m}' ${LOG} 2>/dev/null || true`).trim() || 0),
+        { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+    } finally {
+      inPlayer('rm', '-f', '/opt/fpp/www/fpp-tests-logmark.php');
+    }
     expect(logged() - was, inPlayer('sh', '-c', `tail -3 ${LOG} 2>/dev/null || true`)).toBe(0);
   } finally {
     await request.post('/api/channel/output/co-other', { data: Buffer.from(before ?? '{"channelOutputs": []}') });

@@ -38,6 +38,10 @@ for (const { what, button, id, path, title, body, go, growl } of [
     const nativeDialogs: string[] = [];
     page.on('dialog', (d) => { nativeDialogs.push(d.message()); return d.dismiss(); });
     const sent = await answer(page, path);
+    // fppd's status pushes to the page, about one a second: time passing on a
+    // live page, before checking that nothing was sent.
+    let pushes = 0;
+    page.on('websocket', (ws) => { if (ws.url().includes('/fppdws')) ws.on('framereceived', () => { pushes++; }); });
 
     let modal = await confirmDialog(page, button, id);
     await expect(modal.locator('.modal-title')).toHaveText(title);
@@ -46,7 +50,8 @@ for (const { what, button, id, path, title, body, go, growl } of [
     const reloaded = page.waitForEvent('load');
     await modal.locator('#AbortButton').click();
     await reloaded;
-    await page.waitForTimeout(1_500);
+    const seen = pushes;
+    await expect.poll(() => pushes, { timeout: 15_000 }).toBeGreaterThanOrEqual(seen + 2);
     expect(sent).toEqual([]);
 
     modal = await confirmDialog(page, button, id);

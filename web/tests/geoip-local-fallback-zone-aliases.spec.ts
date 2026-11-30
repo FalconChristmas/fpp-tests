@@ -79,7 +79,10 @@ test.describe('in India', () => {
     await expect(page.locator('.modal.show')).toContainText('its location was taken from this browser instead', { timeout: 30_000 });
     expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Asia/Calcutta');
     await expect.poll(() => Object.keys(saved)).toContain('TimeZone');
-    await page.waitForTimeout(1000);
+    // Every save the lookup set off is answered: they go out together, before
+    // the dialog, and jQuery counts a request out of $.active only once its
+    // handlers have run.
+    await page.waitForFunction(() => (window as any).jQuery.active === 0);
     // Saved as the zone it links to, or not saved at all: never "null" (what
     // the emptied select sends) or "".
     expect(saved.TimeZone ?? before, 'TimeZone was sent as something that is not a zone').toMatch(/^(UTC|[A-Z][A-Za-z]+\/[A-Za-z_\/+-]+)$/);

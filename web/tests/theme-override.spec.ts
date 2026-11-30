@@ -18,7 +18,8 @@ async function gotoPage(page: Page, path: string) {
       if (attempt === 4) {
         break;
       }
-      await page.waitForTimeout(750);
+      // Try again once the player answers.
+      await expect.poll(() => page.request.get(path).then((r) => r.ok(), () => false), { timeout: 10_000 }).toBe(true);
     }
   }
 

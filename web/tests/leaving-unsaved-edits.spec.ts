@@ -23,12 +23,22 @@ test.afterEach(async ({ request }) => {
   await request.delete(`/api/playlist/${NAME}`);
 });
 
+// fppd's status pushes to the page, about one a second.
+let pushes = 0;
+test.beforeEach(({ page }) => {
+  pushes = 0;
+  page.on('websocket', (ws) => { if (ws.url().includes('/fppdws')) ws.on('framereceived', () => { pushes++; }); });
+});
+
 // Click the menu's Status/Control link; return whether the page stayed put
-// or asked, rather than navigating away.
+// or asked, rather than navigating away.  It has stayed once two status
+// pushes have come in without it going anywhere.
 async function leaveByMenu(page: Page) {
   const from = page.url();
+  const seen = pushes;
+  const left = page.waitForURL((u) => u.href !== from, { waitUntil: 'commit', timeout: 15_000 }).catch(() => {});
   await page.evaluate(() => (document.querySelector('a[href="index.php"]') as HTMLAnchorElement).click());
-  await page.waitForTimeout(1500);
+  await Promise.race([left, expect.poll(() => pushes, { timeout: 15_000 }).toBeGreaterThanOrEqual(seen + 2)]);
   const asked = await page.locator('.modal.show').count();
   return { stayed: page.url() === from, asked: asked > 0 };
 }

@@ -164,8 +164,18 @@ test('the Media Files tab runs its report once per page load', async ({ page, re
     const other = Object.keys(all).find((g) => g !== 'MediaFiles' && (all[g].level ?? 0) === 0 &&
       (all[g].platforms.includes('all')));
     await openTab(page, other!);
+    // A tab's commands are started from its shown.bs.tab: wait for that, and
+    // then for a request of the page's own made after it to be seen.
+    await page.evaluate(() => {
+      (window as any).fppTestsShown = new Promise((resolve) => document.getElementById('pills-MediaFiles-tab')!
+        .addEventListener('shown.bs.tab', () => setTimeout(resolve), { once: true }));
+    });
     await openTab(page, 'MediaFiles');
-    await page.waitForTimeout(2_000);
+    await page.evaluate(() => (window as any).fppTestsShown);
+    const marker = `fpp-tests-requests-seen-${Date.now()}`;
+    const seen = page.waitForRequest((r) => r.url().includes(marker));
+    await page.evaluate((m) => { fetch(`api/fppd/version?${m}`).catch(() => {}); }, marker);
+    await seen;
     expect(runs.length, 'the report ran again when its tab was opened a second time').toBe(1);
     await expect(out).toContainText('fpp-tests-media-report.wav');
   } finally {

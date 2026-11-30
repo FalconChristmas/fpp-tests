@@ -41,6 +41,13 @@ test('a plugin setting gated on a setting that was never set is hidden quietly',
 <?php PrintSetting('fppTestsGated', '', array(), '${NAME}'); ?>
 </div>
 `);
+  // A page that logs a marker to the same error log: once it is there, a
+  // warning the page drawn before it logged is there too.
+  writeFile(`${PLUGINS}/${NAME}/marker.php`, `<?php error_log('fpp-tests-marker ' . $_GET['m']); ?>`);
+  const logFlushed = async (m: string) => {
+    await page.request.get(`/plugin.php?plugin=${NAME}&page=marker.php&nopage=1&m=${m}`);
+    await expect.poll(() => logged(`fpp-tests-marker ${m}`), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+  };
   const open = async (q: string) => {
     await page.goto(`/plugin.php?plugin=${NAME}&page=page.php&${q}`);
     await expect(page.locator('#fppTestsPluginPage')).toBeAttached();
@@ -55,7 +62,7 @@ test('a plugin setting gated on a setting that was never set is hidden quietly',
   setSettingInFile(GATE, undefined);
   const undef = logged('Undefined array key');
   await open('unset=1');
-  await page.waitForTimeout(500);
+  await logFlushed(String(Date.now()));
   const tail = inPlayer('sh', '-c', `tail -4 ${LOG} 2>/dev/null || true`);
   expect(logged('Undefined array key') - undef, tail).toBe(0);
   await expect(page.locator('#fppTestsGated'), 'the option was drawn with its gate unset').toHaveCount(0);

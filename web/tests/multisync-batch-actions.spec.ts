@@ -136,8 +136,14 @@ test('the player answers while eight remotes are being upgraded', async ({ page 
   }
   await page.evaluate('upgradeSelectedSystems()');
   await expect.poll(() => upgrading.size, { message: 'upgrades sent' }).toBe(REMOTES.length);
-  // Let the upgrades get going.
-  await page.waitForTimeout(3000);
+  // The upgrades have got going: the player holds connections open to the
+  // remotes (port 80 in /proc/net/tcp, which keeps addresses little-endian).
+  const remoteHex = new Set(REMOTES.map((ip) => ip.split('.').reverse()
+    .map((o) => Number(o).toString(16).padStart(2, '0')).join('').toUpperCase() + ':0050'));
+  const toRemotes = () => inPlayer('cat', '/proc/net/tcp').split('\n').slice(1)
+    .map((l) => l.trim().split(/\s+/))
+    .filter((f) => f.length > 3 && remoteHex.has(f[2]) && f[3] === '01').length;
+  await expect.poll(toRemotes, { timeout: 15_000, message: 'connections from the player to the remotes' }).toBeGreaterThan(0);
   const ms = await timed();
   expect(ms, `a request to the player took ${Math.round(ms)} ms during the upgrades`).toBeLessThan(3000);
 });

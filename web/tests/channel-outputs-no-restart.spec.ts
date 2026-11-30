@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { container, inPlayer } from './container';
 
 // Saving Channel Outputs needs no fppd restart: fppd watches the output
@@ -30,6 +30,12 @@ function readFile(path: string): string | null {
   const out = inPlayer('sh', '-c', 'if [ -e "$1" ]; then echo yes; cat "$1"; else echo no; fi', 'sh', path);
   return out.startsWith('yes\n') ? out.slice(4) : null;
 }
+
+// The save's success handler shows the message and, before a8360fefe, then
+// set the flag with a synchronous PUT: by the time the message is seen, that
+// handler has run to the end.  Anything else it started is a jQuery request;
+// wait for those to finish too.
+const saveSettled = (page: Page) => page.waitForFunction(() => (window as any).jQuery.active === 0);
 
 let kept: Record<string, string | null> = {};
 let universes: string | null = null;
@@ -70,7 +76,7 @@ test('saving E1.31 outputs asks for no restart, and fppd reloads them at once', 
   await expect(page.locator('#jGrowl')).toContainText('E1.31 Universes Saved');
   // fppd, still the same process, reloaded its outputs for the new file.
   await expect.poll(() => logSince(mark), { timeout: 15_000 }).toMatch(/Channel Outputs|channel output/i);
-  await page.waitForTimeout(1500);
+  await saveSettled(page);
   expect(await page.evaluate(() => String((window as any).settings.restartFlag))).toBe('0');
   expect(await restartFlag(request)).toBe('0');
 });
@@ -89,7 +95,7 @@ test('saving an Other output asks for no restart, and fppd reloads it at once', 
   await page.locator('#tab-other-DMXSerial input[value="Save"]:not(.Zebra_Pin_Clone *)').click();
   await expect(page.locator('#jGrowl')).toContainText('Channel Output Configuration Saved');
   await expect.poll(() => logSince(mark), { timeout: 15_000 }).toMatch(/GenericUDPOutput: Determined range needed 0 - 5/);
-  await page.waitForTimeout(1500);
+  await saveSettled(page);
   expect(await page.evaluate(() => String((window as any).settings.restartFlag))).toBe('0');
   expect(await restartFlag(request)).toBe('0');
 });
@@ -113,7 +119,7 @@ test('saving PWM outputs asks for no restart', async ({ page, request }) => {
   await description.dispatchEvent('change');
   await save.click();
   await expect(page.locator('#jGrowl')).toContainText('PWM/Servo Output Configuration Saved');
-  await page.waitForTimeout(1500);
+  await saveSettled(page);
   expect(await page.evaluate(() => String((window as any).settings.restartFlag))).toBe('0');
   expect(await restartFlag(request)).toBe('0');
 });

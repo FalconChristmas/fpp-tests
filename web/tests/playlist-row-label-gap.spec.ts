@@ -5,17 +5,10 @@ import type { Page } from '@playwright/test';
 // details, whatever the font size or zoom.
 
 async function gotoPage(page: Page, path: string) {
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= 4; attempt++) {
-    try {
-      await page.goto(path, { waitUntil: 'commit', timeout: 5_000 });
-      return;
-    } catch (error) {
-      lastError = error;
-      await page.waitForTimeout(750);
-    }
-  }
-  throw lastError;
+  // Up to four tries, 750ms apart, for a server that is still coming up.
+  await expect(async () => {
+    await page.goto(path, { waitUntil: 'commit', timeout: 5_000 });
+  }).toPass({ timeout: 30_000, intervals: [750] });
 }
 
 test('a playlist row label has room before its details at a large font size', async ({ page }) => {

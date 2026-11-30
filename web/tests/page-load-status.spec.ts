@@ -49,9 +49,27 @@ test('a page that loads quickly never paints the loading placeholders', async ({
     }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
   });
   await watch();
+  // The page's own reveal timer (SKELETON_REVEAL_DELAY_MS), counted as it is
+  // set and as it runs.
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__fppTestsRevealSet = 0;
+    w.__fppTestsRevealRan = 0;
+    const native = window.setTimeout;
+    (window as any).setTimeout = function (fn: any, ms?: number, ...rest: unknown[]) {
+      if (typeof fn === 'function' && w.SKELETON_REVEAL_DELAY_MS !== undefined && ms === w.SKELETON_REVEAL_DELAY_MS) {
+        w.__fppTestsRevealSet++;
+        const inner = fn;
+        fn = function (this: unknown, ...a: unknown[]) { try { return inner.apply(this, a); } finally { w.__fppTestsRevealRan++; } };
+      }
+      return native.call(window, fn, ms, ...rest);
+    };
+  });
   await page.goto('/index.php');
   await expect(page.locator('body')).not.toHaveClass(/is-loading/, { timeout: 15_000 });
-  await page.waitForTimeout(800);
+  // The reveal has had its chance: its timer has run.
+  await page.waitForFunction(() => (window as any).__fppTestsRevealSet > 0
+    && (window as any).__fppTestsRevealRan === (window as any).__fppTestsRevealSet);
   expect(await page.evaluate(() => (window as any).__fppTestsPlaceholderShown)).toBe(false);
   expect(await page.evaluate(() => (window as any).__fppTestsSkeleton)).toBe(false);
 

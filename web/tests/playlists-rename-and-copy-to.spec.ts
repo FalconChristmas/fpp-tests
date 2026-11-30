@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import { whenModalShown } from './dialogs';
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Page, Request } from '@playwright/test';
 
 // The Playlists page's Rename Playlist, Copy Playlist onto a name, and the
 // select mode's "Copy to..." (selected entries appended to another
@@ -51,6 +51,23 @@ async function rename(page: Page, to: string) {
 }
 const errorDialog = (page: Page) => page.locator('#dialogOKPopup');
 
+// The page's saves and deletes of playlists: what it sent, and a wait until
+// every one has been answered.  Rename and Copy run in their button's
+// handler, so once the page shows how one ended, all it was going to send has
+// gone out.
+function changes(page: Page) {
+  const sent: string[] = [];
+  const open = new Set<Request>();
+  page.on('request', (r) => {
+    if (r.method() === 'GET' || !new URL(r.url()).pathname.startsWith('/api/playlist/')) return;
+    sent.push(`${r.method()} ${decodeURIComponent(new URL(r.url()).pathname.slice('/api/playlist/'.length))}`);
+    open.add(r);
+  });
+  page.on('requestfinished', (r) => open.delete(r));
+  page.on('requestfailed', (r) => open.delete(r));
+  return { sent, answered: () => expect.poll(() => open.size).toBe(0) };
+}
+
 test.afterEach(async ({ request }) => {
   for (const n of [A, B, C, '']) if (n) await request.delete(`/api/playlist/${n}`);
 });
@@ -94,12 +111,14 @@ test.describe('Rename Playlist', () => {
     await page.route(`**/api/playlist/${B}`, (r) =>
       r.request().method() === 'POST' ? r.fulfill({ status: 500, body: 'fpp-tests save refusal' }) : r.fallback());
     await openEditor(page, A);
+    const { sent, answered } = changes(page);
     page.on('dialog', (d) => d.accept());
     const saved = page.waitForResponse((r) => r.url().endsWith(`/api/playlist/${B}`) && r.request().method() === 'POST');
     await rename(page, B);
     expect((await saved).status()).toBe(500);
-    // The page reloads straight after, so the save's error dialog is gone too.
-    await page.waitForTimeout(1500);
+    await expect(errorDialog(page)).toContainText('Unable to save playlist');
+    await answered();
+    expect(sent).toEqual([`POST ${B}`]);
     expect(await names(request)).not.toContain(B);
     expect(await names(request), 'the original is gone').toContain(A);
   });
@@ -111,9 +130,11 @@ test.describe('Rename Playlist', () => {
     await page.route(`**/api/playlist/${B}`, (r) => r.request().method() === 'POST'
       ? r.fulfill({ json: { Status: 'Error', Message: 'Unable to open file for writing' } }) : r.fallback());
     await openEditor(page, A);
+    const { sent, answered } = changes(page);
     await rename(page, B);
     await expect(errorDialog(page)).toContainText('Unable to open file for writing');
-    await page.waitForTimeout(1500);
+    await answered();
+    expect(sent).toEqual([`POST ${B}`]);
     expect(await names(request)).toContain(A);
     expect(durations((await stored(request, A)).mainPlaylist)).toEqual([['pause', 2], ['pause', 3]]);
   });
@@ -124,9 +145,11 @@ test.describe('Rename Playlist', () => {
     // name is the same file, which the delete of the old name then removes.
     await store(request, A, { mainPlaylist: [pause(2)] });
     await openEditor(page, A);
+    const { sent, answered } = changes(page);
     await rename(page, A.toUpperCase());
     await expect(errorDialog(page)).toContainText('only upper/lower case');
-    await page.waitForTimeout(1000);
+    await answered();
+    expect(sent).toEqual([]);
     expect(await names(request)).toContain(A);
     expect(await names(request)).not.toContain(A.toUpperCase());
   });
@@ -135,11 +158,13 @@ test.describe('Rename Playlist', () => {
     // Regression: 0d8dbcbca ("fix(playlists): Rename keeps the playlist when its save fails, and Rename or Copy no longer replaces another playlist").
     await store(request, A, { mainPlaylist: [pause(2)] });
     await openEditor(page, A);
+    const { sent, answered } = changes(page);
     page.on('dialog', (d) => d.accept());
     await rename(page, '');
-    await page.waitForTimeout(1500);
-    expect(await names(request), 'the original is gone').toContain(A);
     await expect(errorDialog(page)).toContainText('cannot be empty');
+    await answered();
+    expect(sent).toEqual([]);
+    expect(await names(request), 'the original is gone').toContain(A);
   });
 
   test('a rename onto another playlist does not replace it unasked', async ({ page, request }) => {
@@ -147,12 +172,13 @@ test.describe('Rename Playlist', () => {
     await store(request, A, { mainPlaylist: [pause(2)] });
     await store(request, B, { mainPlaylist: [pause(7), pause(8), pause(9)] });
     await openEditor(page, A);
+    const { answered } = changes(page);
     let asked = false;
     page.on('dialog', (d) => { asked = true; return d.dismiss(); });
     await rename(page, B);
-    await page.waitForTimeout(1500);
+    await expect.poll(async () => asked || (await errorDialog(page).isVisible()), { message: 'nothing asked' }).toBe(true);
+    await answered();
     const b = await stored(request, B);
-    expect(asked || (await errorDialog(page).isVisible()), 'nothing asked').toBe(true);
     expect(durations(b.mainPlaylist), 'the other playlist was replaced').toEqual([['pause', 7], ['pause', 8], ['pause', 9]]);
     expect(await names(request)).toContain(A);
   });
@@ -177,11 +203,14 @@ test.describe('Copy Playlist', () => {
     await store(request, A, { mainPlaylist: [pause(2)] });
     await store(request, B, { mainPlaylist: [pause(7), pause(8)] });
     await openEditor(page, A);
-    page.on('dialog', (d) => d.dismiss());
+    const { answered } = changes(page);
+    let asked = false;
+    page.on('dialog', (d) => { asked = true; return d.dismiss(); });
     const dlg = await playlistAction(page, 'CopyPlaylistDialog', 'Copy Playlist');
     await dlg.locator('.newPlaylistName').fill(B);
     await dlg.locator('.modal-footer button', { hasText: 'Copy' }).click();
-    await page.waitForTimeout(1500);
+    await expect.poll(async () => asked || (await errorDialog(page).isVisible()), { message: 'nothing asked' }).toBe(true);
+    await answered();
     expect(durations((await stored(request, B)).mainPlaylist), 'the other playlist was replaced').toEqual([['pause', 7], ['pause', 8]]);
   });
 });

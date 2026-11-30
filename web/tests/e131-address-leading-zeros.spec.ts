@@ -42,8 +42,17 @@ test('a unicast address with a leading zero in an octet is refused', async ({ pa
   await expect(ip).toHaveValue('10.0.0.5', { timeout: 15_000 });
   await ip.fill('10.0.0.010');
   await ip.dispatchEvent('change');
+  const saves: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/api/channel/output/')) saves.push(r.url()); });
   await page.locator('#frmUniverses input[value="Save"]:not(.Zebra_Pin_Clone *)').click();
-  await page.waitForTimeout(3000);
+  // Refused in the page, and nothing sent: a save goes from the same click,
+  // and once a request the page makes after it is seen, one sent is too.
+  await expect(page.locator('#dialogOKPopup')).toContainText('Validation Failed');
+  const marker = `fpp-tests-requests-seen-${Date.now()}`;
+  const seen = page.waitForRequest((r) => r.url().includes(marker));
+  await page.evaluate((m) => { fetch(`api/fppd/version?${m}`).catch(() => {}); }, marker);
+  await seen;
+  expect(saves, 'the address was sent to be saved').toEqual([]);
   expect(await stored(request)).toBe('10.0.0.5');
 });
 

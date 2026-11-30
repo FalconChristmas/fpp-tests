@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
 import { container } from './container';
 import { keepingFile, keepingSettings, setSettingInFile } from './privacy-helpers';
 import { inPlayer } from './container';
@@ -8,6 +9,13 @@ import { inPlayer } from './container';
 // alert, and nothing is saved until Save UI Password.
 
 test.skip(!container, 'sets the stored UI password inside the run-web.sh container');
+
+// The change handler (which raised the alert, at its end) has finished: the
+// page runs nothing else, this included, while an alert is up, so the alert
+// has been seen and dismissed by the time this returns.
+async function changeHandled(page: Page) {
+  expect(await page.evaluate(() => document.readyState)).toBe('complete');
+}
 
 test('choosing No Password, or Enter a Password with none saved, raises no alert', async ({ page }) => {
   // Regression: bd6375488.  ConfirmPasswordEnable() ended with an
@@ -36,7 +44,7 @@ test('choosing No Password, or Enter a Password with none saved, raises no alert
     await page.fill('#passwordVerify', '');
     await page.locator('#passwordEnable').selectOption('0');
     await expect(page.locator('#password')).toBeHidden();
-    await page.waitForTimeout(1_000);
+    await changeHandled(page);
     expect(dialogs, 'an alert was raised').toEqual([]);
   });
 });
@@ -66,7 +74,7 @@ test('choosing the default OS password raises no alert, and Enter a Password sho
     await page.locator('#osPasswordEnable').selectOption('0');
     await expect(page.locator('#osPassword')).toBeHidden();
     await expect(page.locator('#osPassword')).toHaveValue('falcon');
-    await page.waitForTimeout(1_000);
+    await changeHandled(page);
     expect(dialogs, 'an alert was raised').toEqual([]);
   })));
 });

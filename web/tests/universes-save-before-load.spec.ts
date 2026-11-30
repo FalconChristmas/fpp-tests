@@ -75,7 +75,7 @@ async function routeConfig(page: Page, url: RegExp, status?: number) {
 
 const saveButton = (page: Page) => page.locator('#frmUniverses input[value="Save"]:not(.Zebra_Pin_Clone *)');
 
-async function trySave(page: Page) {
+async function trySave(page: Page, posts: any[], url: string) {
   // A click on the button, forced in case it is disabled; Enter in a field of
   // the form (implicit submission, which a disabled default button stops); and
   // a submit of the form itself, which no button state stops -- only the
@@ -83,7 +83,12 @@ async function trySave(page: Page) {
   await saveButton(page).click({ force: true });
   await page.locator('#txtUniverseCount').press('Enter');
   await page.evaluate(() => (window as any).$('#frmUniverses').trigger('submit'));
-  await page.waitForTimeout(1000);
+  // A POST of the test's own, sent after those: once the route has it, a
+  // POST any of them made has been through the route too.  It is taken back
+  // out of what the page saved.
+  await page.evaluate((u) => fetch(u, { method: 'POST', body: '{"fppTestsSentinel":1}' }), url);
+  await expect.poll(() => posts.findIndex((p) => p?.fppTestsSentinel === 1)).toBeGreaterThanOrEqual(0);
+  posts.splice(posts.findIndex((p) => p?.fppTestsSentinel === 1), 1);
 }
 
 async function universeCount(request: APIRequestContext) {
@@ -102,7 +107,7 @@ test('Save does nothing until the page has the universes, then saves them', asyn
   await expect(saveButton(page)).toBeVisible();
 
   await expect(saveButton(page), 'Save is offered before the config has loaded').toBeDisabled();
-  await trySave(page);
+  await trySave(page, posts, 'api/channel/output/universeOutputs');
   expect(posts, 'what Save wrote before the config had loaded').toEqual([]);
 
   release();
@@ -121,7 +126,7 @@ test('Save stays off when the universes cannot be loaded', async ({ page }) => {
   await expect(page.locator('#jGrowl'), 'the user is told why Save is off')
     .toContainText('Unable to load the universe configuration', { timeout: 15_000 });
   await expect(saveButton(page), 'Save is offered after the config failed to load').toBeDisabled();
-  await trySave(page);
+  await trySave(page, posts, 'api/channel/output/universeOutputs');
   expect(posts, 'what Save wrote after the config failed to load').toEqual([]);
 });
 
@@ -143,7 +148,7 @@ test('Channel Inputs: Save does nothing until the page has the input universes',
   await holding;
   await expect(saveButton(page)).toBeVisible();
   await expect(saveButton(page), 'Save is offered before the config has loaded').toBeDisabled();
-  await trySave(page);
+  await trySave(page, posts, 'api/channel/output/universeInputs');
   expect(posts, 'what Save wrote before the config had loaded').toEqual([]);
   release();
   await expect(saveButton(page)).toBeEnabled({ timeout: 15_000 });

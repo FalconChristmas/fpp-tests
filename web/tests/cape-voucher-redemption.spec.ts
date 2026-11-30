@@ -151,7 +151,12 @@ test('the documentation voucher is turned away on the page, without asking the s
   await page.locator('input[value="Redeem Voucher"]').click();
   await expect.poll(() => alerts.length).toBeGreaterThan(0);
   expect(alerts[0]).toContain('documentation use only');
-  await page.waitForTimeout(1000);
+  // A request would go from the same click: once one the page makes now is
+  // seen, any sent before it has been too.
+  const marker = `fpp-tests-requests-seen-${Date.now()}`;
+  const seen = page.waitForRequest((r) => r.url().includes(marker));
+  await page.evaluate((m) => { fetch(`api/fppd/version?${m}`).catch(() => {}); }, marker);
+  await seen;
   expect(posts, 'POSTs to api/cape/eeprom/voucher').toEqual([]);
 });
 

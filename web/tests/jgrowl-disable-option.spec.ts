@@ -56,9 +56,11 @@ test('turning the option on keeps notices off the page', async ({ page, request 
   // page gets the stand-in $.jGrowl, and no notice is drawn.
   expect((await request.put(`/api/settings/${NAME}`, { data: '1' })).ok()).toBe(true);
   expect(settingLine()).toBe(`${NAME} = "1"`);
+  // The stand-in takes the notice: it writes it to the console instead.
+  const suppressed = page.waitForEvent('console', (m) => m.text().includes('fpp-tests notice with notices off'));
   await growl(page, 'fpp-tests notice with notices off');
   expect(await scriptsLoaded(page)).toEqual([expect.stringMatching(/^js\/jquery\.jgrowl\.disabled\.js/)]);
-  await page.waitForTimeout(500);
+  await suppressed;
   await expect(page.locator('.jGrowl-notification')).toHaveCount(0);
 
   // The control: turned off again, the same notice shows.

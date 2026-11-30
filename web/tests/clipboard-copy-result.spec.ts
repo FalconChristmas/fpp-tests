@@ -49,9 +49,10 @@ test('a copy that fails is reported, not shown as copied', async ({ page }) => {
   await button.click();
   // The control: the copy was tried, with the name.
   await expect.poll(() => page.evaluate(() => (window as any).__fppTestsCopied)).toBe(NAME);
-  await page.waitForTimeout(1500);
-  expect(await page.evaluate(() => (window as any).__fppTestsSawCheck ?? false)).toBe(false);
+  // The copy's result has been handled: the failure is reported...
   await expect(page.locator('.jGrowl-notification', { hasText: 'Could not copy to the clipboard' })).toBeVisible();
+  // ...and the check mark was never shown on the way.
+  expect(await page.evaluate(() => (window as any).__fppTestsSawCheck ?? false)).toBe(false);
 });
 
 test('a copy that works shows the check mark and puts the name on the clipboard', async ({ page, context }) => {

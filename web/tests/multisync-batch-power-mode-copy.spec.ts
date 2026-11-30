@@ -52,6 +52,10 @@ async function openPage(page: Page): Promise<Calls> {
   return calls;
 }
 
+// Every action the page started has finished: each system's request counts
+// in streamCount from the click until its answer is in, and none is queued.
+const allDone = (page: Page) => page.waitForFunction(() => (window as any).streamCount === 0);
+
 const box = (page: Page, ip: string) => page.locator(`input.remoteCheckbox[name="${ip}"]`);
 async function run(page: Page, action: string, ips: string[]) {
   await page.locator('#multiAction').selectOption(action);
@@ -69,7 +73,7 @@ for (const [action, path, mode] of [
     const calls = await openPage(page);
     await run(page, action, [REMOTES[0], REMOTES[2]]);
     await expect.poll(() => calls.helper.length, { timeout: 10_000 }).toBe(2);
-    await page.waitForTimeout(500);
+    await allDone(page);
     expect(calls.helper.map((c) => c.ip).sort()).toEqual([REMOTES[0], REMOTES[2]]);
     for (const c of calls.helper) expect(c).toMatchObject({ path, mode, method: 'POST' });
 
@@ -92,9 +96,17 @@ test('an action with nothing ticked reaches no system, and no action chosen says
     await page.locator('#multiAction').selectOption(action);
     await page.locator('#performActionButton').click();
   }
-  await page.waitForTimeout(1000);
-  expect(calls.helper).toEqual([]);
-  expect(calls.jobs).toEqual([]);
+  // Probes through both routes, sent after the clicks' handlers have
+  // returned: a request a click made would have reached its route first.
+  await page.evaluate(() => Promise.all([
+    fetch('rebootRemoteFPP.php?ip=fpp-tests-probe', { method: 'POST' }).then((r) => r.text()),
+    fetch('streamRemoteJobs.php', { method: 'POST', body: '{"fppTestsProbe":1,"jobs":[]}' }).then((r) => r.text()),
+  ]));
+  expect(calls.helper.filter((c) => c.ip !== 'fpp-tests-probe')).toEqual([]);
+  expect(calls.jobs.filter((j) => !j.fppTestsProbe)).toEqual([]);
+  expect(calls.helper.length + calls.jobs.length, 'the probes reached the routes').toBe(2);
+  calls.helper.length = 0;
+  calls.jobs.length = 0;
 
   const alerts: string[] = [];
   page.on('dialog', (d) => { alerts.push(d.message()); return d.accept(); });
@@ -115,7 +127,7 @@ test('a system ticked and then filtered out of view is left alone', async ({ pag
   await page.locator('#multiAction').selectOption('reboot');
   await page.locator('#performActionButton').click();
   await expect.poll(() => calls.helper.length, { timeout: 10_000 }).toBe(1);
-  await page.waitForTimeout(500);
+  await allDone(page);
   expect(calls.helper.map((c) => c.ip)).toEqual([REMOTES[0]]);
 });
 

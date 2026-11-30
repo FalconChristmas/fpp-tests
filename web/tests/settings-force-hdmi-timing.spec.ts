@@ -190,7 +190,13 @@ test.describe('on the settings page', () => {
     setSettingInFile('ForceHDMIResolution', '1024x768M@80');
     await page.goto('/settings.php#settings-av');
     await expect(page.locator('#ForceHDMIResolution')).toHaveValue('1024x768M@80', { timeout: 15_000 });
-    await page.waitForTimeout(1000);
+    // SetSetting() saves through a queue: a step of the test's own, queued
+    // now, runs once every save queued before it has been answered.
+    await page.waitForLoadState('load');
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      const w = window as any;
+      w.QueueSettingSave(() => { resolve(); w.RunNextSettingSave(); });
+    }));
     expect(settingInFile('ForceHDMIResolution'), 'the page saved another value').toBe('1024x768M@80');
   });
 });

@@ -109,7 +109,9 @@ test("a panels-only cape's name does not head the Pixel Strings tab", async ({ p
   await page.locator('#stringTab-tab').click();
   const h2 = page.locator('#divPixelString .tableTabPageHeader h2');
   await expect(h2).toBeVisible({ timeout: 15_000 });
-  await page.waitForTimeout(1000);
+  // The name is put in when the page is ready, and the tab is drawn from its
+  // string config once that is in, which turns Save on.
+  await expect(page.locator('#stringTab input[type=button][value="Save"]:not(.Zebra_Pin_Clone *)')).toBeEnabled({ timeout: 15_000 });
   await expect(h2, 'the panel cape\'s name heads the strings').not.toContainText('fpp-tests strings');
   expect(await page.locator('#divPixelString').textContent()).not.toContain('Enable fpp-tests strings');
 });

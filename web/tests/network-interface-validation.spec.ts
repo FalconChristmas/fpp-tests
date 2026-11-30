@@ -18,6 +18,11 @@ test.beforeEach(() => { restoreSettings = snapshotSettings(); });
 test.afterEach(() => restoreSettings());
 
 type Saved = Record<string, unknown>;
+// GETs of eth0's config the page has made (open() routes them).
+let reads = 0;
+// A GET the page sends now is routed after every request it sent before, so
+// once this one is answered they have all been counted.
+const flush = (page: Page) => page.evaluate(() => fetch('api/network/interface/eth0?fppTestsFlush=1').then((r) => r.text()));
 async function open(page: Page, level: string, eth0: Saved = { INTERFACE: 'eth0', PROTO: 'dhcp' },
   o: { answer?: { status?: number; json?: unknown }; dns?: string } = {}) {
   setSettingInFile('uiLevel', level);
@@ -27,7 +32,10 @@ async function open(page: Page, level: string, eth0: Saved = { INTERFACE: 'eth0'
   await page.route((u) => u.pathname.endsWith('/api/network/gateway'), (route) =>
     route.request().method() === 'GET' ? route.fulfill({ json: { GATEWAY: '' } }) : route.fulfill({ json: { status: 'OK' } }));
   await page.route((u) => u.pathname.endsWith('/api/network/interface/eth0'), (route) => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: eth0 });
+    if (route.request().method() === 'GET') {
+      if (!route.request().url().includes('fppTestsFlush')) reads++;
+      return route.fulfill({ json: eth0 });
+    }
     posts.push(JSON.parse(route.request().postData() ?? '{}'));
     return route.fulfill(o.answer ?? { json: { status: 'OK' } });
   });
@@ -51,12 +59,17 @@ const save = (page: Page) => page.locator('input[value="Update Interface"]:visib
 const growl = (page: Page, text: string | RegExp) => page.locator('.jGrowl-notification', { hasText: text });
 
 async function refused(page: Page, posts: Saved[], message: string) {
+  await flush(page);
   const before = posts.length;
+  const readBefore = reads;
   await save(page);
   await expect(page.locator('#ipWarning')).toHaveText(message);
   await expect(growl(page, message).last()).toBeVisible();
-  // Nothing follows a refusal: no read of the interface, no save.
-  await page.waitForTimeout(300);
+  // Nothing follows a refusal: no read of the interface, no save.  The
+  // refusal is made in the click's own task, which is where the read that
+  // comes before a save would be sent.
+  await flush(page);
+  expect(reads, `"${message}" was read back all the same`).toBe(readBefore);
   expect(posts.length, `"${message}" was saved all the same`).toBe(before);
 }
 async function savedAs(page: Page, posts: Saved[]) {
@@ -191,10 +204,12 @@ test.describe('once the form is good', () => {
   test('an interface saved as it already is, is not sent again', async ({ page }) => {
     const posts = await open(page, '0', { INTERFACE: 'eth0', PROTO: 'static', ADDRESS: '192.168.50.10', NETMASK: '255.255.255.0' });
     await expect(page.locator('#eth_ip_eth0')).toHaveValue('192.168.50.10');
-    const reread = page.waitForResponse((r) => r.url().endsWith('/api/network/interface/eth0') && r.request().method() === 'GET');
+    const before = reads;
     await save(page);
-    await reread;
-    await page.waitForTimeout(500);
+    // Save reads the interface to compare; unchanged, the page then loads it
+    // again where a changed one is POSTed first: that second read is the
+    // decision.
+    await expect.poll(() => reads).toBeGreaterThanOrEqual(before + 2);
     expect(posts).toEqual([]);
   });
 });

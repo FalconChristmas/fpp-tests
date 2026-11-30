@@ -112,9 +112,12 @@ async function openWith(page: Page, request: APIRequestContext, baseURL: string,
   await page.goto(await upgradePage(request));
   await expect.poll(() => listed, { timeout: 30_000 }).toBe(true);
   // The list's handler fills the select and re-renders the cards in one go;
-  // the update check's answer re-renders them again.
-  await expect(page.locator('#fppVersionStatusBadge')).not.toHaveText('', { timeout: 30_000 });
-  await page.waitForTimeout(500);
+  // the update check's answer re-renders them again, and replaces the
+  // badge's "Checking...".
+  await expect(page.locator('#fppVersionStatusBadge')).not.toHaveText(/^(Checking\.\.\.)?$/, { timeout: 30_000 });
+  // No request of the page's is out: the list's handler has run (jQuery
+  // counts a request until its callbacks are done).
+  await expect.poll(() => page.evaluate(() => (window as any).jQuery.active), { timeout: 15_000 }).toBe(0);
 }
 
 async function offered(page: Page): Promise<string[]> {
@@ -411,7 +414,8 @@ test('an FAQ answer opens to its whole height, and opening another closes it', a
   for (let i = 0; i < count; i++) {
     const open = await items.nth(i).getAttribute('class');
     if (!/fpp-faq__item--open/.test(open ?? '')) await items.nth(i).locator('.fpp-faq__question').click();
-    await page.waitForTimeout(600);
+    // The answers' max-height transitions have run out.
+    await expect.poll(() => page.locator('#upgradeFaq').evaluate((f) => f.getAnimations({ subtree: true }).length)).toBe(0);
     expect(Math.round(await shown(i)), `answer ${i + 1} is cut short`).toBeGreaterThanOrEqual(Math.floor(await full(i)));
     for (let j = 0; j < count; j++) {
       if (j !== i) expect(await shown(j), `answer ${j + 1} stayed open`).toBe(0);

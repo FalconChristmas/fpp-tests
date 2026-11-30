@@ -66,7 +66,10 @@ test('saving presets asks for no restart, and the running fppd runs the saved pr
   const old = await trigger(request, 'fpp-tests-reload-a');
   expect(old.ok(), 'the old name still ran after the save').toBe(false);
 
-  await page.waitForTimeout(1000);
+  // The saves' handlers, and any request they made (SetRestartFlag's is
+  // synchronous), have finished: jQuery counts a request open until its
+  // handlers have run.
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
   expect(await page.evaluate(() => String((window as any).settings.restartFlag))).toBe('0');
   expect(await restartFlag(request)).toBe('0');
 });

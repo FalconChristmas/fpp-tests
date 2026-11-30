@@ -72,6 +72,8 @@ test('the six lights follow the published table', async ({ page }) => {
 
 test("the author's text is shown as text in the strip and the details", async ({ page }) => {
   await open(page);
+  // The image the markup names fails to load, as it would on a player.
+  await page.route((u) => u.pathname.endsWith('/x'), (route) => route.fulfill({ status: 404, body: '' }));
   const x = '<img src=x onerror="window.fppTestsRan=1">';
   const html = await page.evaluate((m) => {
     const P = (window as any).FPPPluginPrivacy;
@@ -87,7 +89,15 @@ test("the author's text is shown as text in the strip and the details", async ({
     document.body.appendChild(div);
     return div.innerHTML;
   }, x);
-  await page.waitForTimeout(300);
+  // An image of the same source added after it has failed to load and run
+  // its handler: one in the markup would have run its own by now too.
+  await page.evaluate(() => {
+    const probe = document.createElement('img');
+    probe.onerror = () => { (window as any).fppTestsProbeRan = 1; };
+    probe.src = 'x';
+    document.body.appendChild(probe);
+  });
+  await page.waitForFunction(() => (window as any).fppTestsProbeRan === 1);
   expect(await page.evaluate(() => (window as any).fppTestsRan)).toBeUndefined();
   const box = page.locator('#fppTestsPrivacy');
   await expect(box.locator('img')).toHaveCount(0);

@@ -72,6 +72,7 @@ test('a remote with channel inputs and outputs on gets both icons', async ({ pag
 test('a remote with both off gets neither', async ({ page }) => {
   // The control for the test above.
   const row = await remoteRow(page, { channelInputsEnabled: false, channelOutputsEnabled: false });
-  await page.waitForTimeout(2000);
+  // The remote's status is drawn: the page keeps it as it draws it, in one go.
+  await page.waitForFunction((ip) => !!(window as any).systemStatusCache?.[ip], REMOTE);
   await expect(row.locator('.channel-io-icons')).toHaveCount(0);
 });

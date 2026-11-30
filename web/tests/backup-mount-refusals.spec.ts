@@ -121,7 +121,9 @@ test("closing a finished File Copy doesn't ask the remote to unmount again", asy
   const storage = page.waitForResponse((r) => r.url().includes('/api/backups/devices?ip='));
   await page.selectOption('#backup\\.Direction', 'TOREMOTE');
   await storage;
-  await page.waitForTimeout(500);
+  // Its handler (and whatever it asks next) has run once no jQuery request
+  // is out: jQuery counts a request until its callbacks have run.
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
   await page.evaluate(() => {
     const sel = document.getElementById('backup.RemoteStorage') as HTMLSelectElement;
     sel.add(new Option('sdz7', 'sdz7'));
@@ -137,6 +139,8 @@ test("closing a finished File Copy doesn't ask the remote to unmount again", asy
   // The control: the copy ran against the remote drive, which didn't mount.
   await expect(page.locator('#copyPopup_Modal #copyText')).toHaveValue(/could not mount sdz7/);
   await close.click();
-  await page.waitForTimeout(2_000);
+  // Close sends any unmount before it hides the dialog, as a jQuery request.
+  await expect(page.locator('#copyPopup_Modal')).toBeHidden();
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
   expect(unmounts, 'the dialog asked the remote to unmount again').toEqual([]);
 });

@@ -122,7 +122,10 @@ test('an unchanged gateway is not saved again', async ({ page }) => {
   const reread = page.waitForResponse((r) => r.url().endsWith('/api/network/gateway') && r.request().method() === 'GET');
   await page.locator("input[value='Update Gateway']").click();
   await reread;
-  await page.waitForTimeout(500);
+  // Everything the click set off is answered: a save would follow the read
+  // (and the validation's own) in one jQuery chain, and jQuery counts each
+  // request out of $.active only after its handlers have run.
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
   expect(posts).toEqual([]);
   await expect(growl(page, 'Global gateway configuration saved')).toHaveCount(0);
 });

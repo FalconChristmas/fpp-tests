@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
+import { requestsSeen } from './waits';
 
 // Display Testing (testing.php), Channel Fader tab: one fader per channel,
 // sent to fppd as a "Custom Chase" whose pattern is the faders' values, one
@@ -157,9 +158,15 @@ test('the sine wave enables the test, moves every fader, and stops when told to'
 
   await page.locator('#dmxSineStopBtn').click();
   await expect(page.locator('#dmxSineStartBtn')).toBeEnabled();
-  await page.waitForTimeout(300);     // a request already on its way
+  await requestsSeen(page);     // a request already on its way
   const n = sent.length;
-  await page.waitForTimeout(600);
+  // Twelve ticks of a 50 ms timer of the page's own, the wave's frame time:
+  // a wave still running would have sent on each of them.
+  await page.evaluate(() => new Promise((resolve) => {
+    let ticks = 0;
+    const id = setInterval(() => { if (++ticks === 12) { clearInterval(id); resolve(null); } }, 50);
+  }));
+  await requestsSeen(page);
   expect(sent.length, 'still sending after Stop').toBe(n);
   // The faders stay where the wave left them, and the test stays on.
   await expect(page.locator('#dmxTestEnabled')).toBeChecked();

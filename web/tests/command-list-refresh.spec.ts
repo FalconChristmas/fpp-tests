@@ -56,7 +56,14 @@ test('a page reloads when fppd comes back with a different command list', async 
 test('a page does not reload when fppd comes back with the same command list', async ({ page }) => {
   // Feature: 2592715d0, the other half: an unchanged list leaves the page be.
   await restart(page, false);
+  let navigations = 0;
+  page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) navigations++; });
   await page.waitForResponse((r) => /\/api\/commands(\?|$)/.test(r.url()), { timeout: 15_000 });
-  await page.waitForTimeout(2000);
+  // Its handler, which would reload, has run once no jQuery request is out;
+  // and by the page's next status poll a reload it started has asked for
+  // the page.
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
+  await page.waitForRequest((r) => /\/api\/system\/status/.test(r.url()));
+  expect(navigations, 'reloads').toBe(0);
   expect(await page.evaluate(() => (window as any).fppTestsNoReload)).toBe(true);
 });

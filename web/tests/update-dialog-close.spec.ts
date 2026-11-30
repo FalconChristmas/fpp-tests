@@ -67,7 +67,8 @@ test('closing a finished update dialog dismisses its banner', async ({ page, bas
 
   await watchRunToTheEnd(page, baseURL!, 'fpp-tests-closed');
   await Promise.all([page.waitForEvent('load'), page.locator('#fppUpgradeCloseButton').click()]);
-  // Long enough for the activity polls after the reload to have rendered it.
-  await page.waitForTimeout(6_000);
+  // The page's own poll of the update activity after the reload has
+  // rendered the banner: it marks itself applied as it renders, in one turn.
+  await page.waitForFunction(() => (window as any).fppUpdateDirectPollApplied === true, undefined, { timeout: 15_000 });
   await expect(flag, 'the run watched to the end in its dialog is still announced').toBeHidden();
 });

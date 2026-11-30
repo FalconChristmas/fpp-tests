@@ -29,7 +29,13 @@ test('the status page links a web app manifest whose icons are served at their s
     const png = await img.body();
     expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, src).toBe(icon.sizes);
   }
-  // Nothing on the page refused the manifest.
-  await page.waitForTimeout(500);
+  // Nothing on the page refused the manifest.  The browser fetches it only
+  // when asked for the app's manifest, as an install does: ask, through the
+  // page's own policy, and then round-trip the page so its console is in.
+  const cdp = await page.context().newCDPSession(page);
+  const app = await cdp.send('Page.getAppManifest');
+  expect(app.url).toBe(url.href);
+  expect(app.errors).toEqual([]);
+  await page.evaluate(() => 1);
   expect(blocked).toEqual([]);
 });

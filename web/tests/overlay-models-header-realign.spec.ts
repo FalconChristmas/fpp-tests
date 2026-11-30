@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { container } from './container';
+import { modalSettled } from './dialogs';
 
 // The Pixel Overlay Models page pins its table heading (Zebra pin, restyled by
 // common_ViewPortChange).  Rows added or removed change the table's size, so
@@ -36,7 +37,7 @@ test('adding and deleting a model row re-pins the table heading', async ({ page 
   await page.locator('button[value="Add"]').click();
   const dlg = page.locator('#AddPixelOverlayModel');
   await dlg.waitFor({ state: 'visible' });
-  await page.waitForTimeout(500); // Bootstrap drops a hide asked for during the show transition
+  await modalSettled(page, 'AddPixelOverlayModel'); // Bootstrap drops a hide asked for during the show transition
   await dlg.getByRole('button', { name: 'Channel' }).click();
   await expect(rows).toHaveCount(count + 1);
   expect(await calls(), 'after Add').toBeGreaterThan(0);

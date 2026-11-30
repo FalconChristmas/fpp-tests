@@ -42,7 +42,9 @@ async function openUpgradePage(page: Page, baseURL: string) {
   const answered = page.waitForResponse((r) => r.url().includes('/api/system/updateStatus'), { timeout: 60_000 });
   await page.goto(reworked ? '/system-upgrade.php' : '/about.php');
   await answered;
-  await page.waitForTimeout(500);
+  // The card is drawn from that answer: renderUpdateStatus() clears this
+  // first and sets the button text in the same task.
+  await page.waitForFunction(() => (window as any).updateCheckPending === false);
 }
 
 let gh: FakeGitHub;

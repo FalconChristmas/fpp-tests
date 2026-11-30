@@ -68,10 +68,11 @@ test("a streaming log stays at its newest line, and a log scrolled back stays pu
   const poll = nextPoll(page);
   await page.locator('#MultiSyncRefreshStatus').check();
   await poll;
-  // The next two polls: each re-renders the rows.
+  // The next two polls: each re-renders the rows, the second before the
+  // poll after it goes out.
   await nextPoll(page);
   await nextPoll(page);
-  await page.waitForTimeout(300);
+  await nextPoll(page);
 
   const bottomGap = await logs[0].evaluate((t: HTMLTextAreaElement) => t.scrollHeight - t.scrollTop - t.clientHeight);
   expect(bottomGap).toBeLessThanOrEqual(2);
@@ -101,9 +102,9 @@ test('a remote found while a finished log is open waits to be added until the lo
   // A third player comes online.
   systems.push(system('192.168.0.23', 'fpptests-remote3', 'M1-fpptests-remote3'));
   const listed = page.waitForResponse((r) => r.url().includes('/api/fppd/multiSyncSystems'));
+  // Resolves once the check has finished, rebuild (synchronous) or not.
   await page.evaluate(() => (window as any).checkForNewSystems());
   await listed;
-  await page.waitForTimeout(500);
   await expect(log, 'the open log was thrown away').toBeVisible();
   await expect(log).toHaveValue(/fpp-tests upgrade log/);
   await expect(page.locator('#fppSystems tr.systemRow')).toHaveCount(3);

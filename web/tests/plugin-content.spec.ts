@@ -249,7 +249,10 @@ test('release notes open in the page with their markdown made safe', async ({ pa
   await expect(modal.locator('li', { hasText: 'FPP-TESTS item' })).toBeVisible();
   await expect(modal.locator('.modal-body img')).toHaveCount(0);
   await expect(modal.locator('a[href^="javascript"]')).toHaveCount(0);
-  await page.waitForTimeout(300);
+  // Every image on the page has loaded or failed, and its load or error
+  // handler has had its turn.
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+  await page.evaluate(() => new Promise((r) => setTimeout(r)));
   expect(await page.evaluate(() => (window as any).__fppTestsPwn)).toBeUndefined();
 });
 

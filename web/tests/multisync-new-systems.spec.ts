@@ -59,10 +59,18 @@ test('Refresh adds a system that joined, once no row is checked', async ({ page,
 
   const box = page.locator(`input.multisyncRowCheckbox[name="${REMOTE.address}"]`);
   await box.check();
+  // The list check ends, added system or not, by scheduling the next one:
+  // count those.
+  await page.evaluate(() => {
+    const w = window as any;
+    const schedule = w.scheduleSystemDiscovery;
+    w.fppTestsDiscoveries = 0;
+    w.scheduleSystemDiscovery = function (...args: unknown[]) { w.fppTestsDiscoveries++; return schedule.apply(this, args); };
+  });
   const listed = page.waitForResponse((r) => r.url().includes('/api/fppd/multiSyncSystems'));
   await page.locator('#refreshStatsButton').click();
   await listed;
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => (window as any).fppTestsDiscoveries > 0);
   await expect(rows(page)).toHaveCount(2);
   await expect(box).toBeChecked();
 

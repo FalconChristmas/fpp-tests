@@ -15,6 +15,19 @@ const settled = (page: Page, id: string) =>
     return !m || !m._isTransitioning;
   }, id);
 
+// Records each shown.bs.modal and hide.bs.modal from here on, as "shown <id>"
+// or "hide <id>".  A close put off until a dialog is shown runs inside that
+// dialog's shown.bs.modal, so once every open has been shown any wrong close
+// has already started.
+const watchModals = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as any;
+    w.fppTestsModalEvents = [];
+    for (const type of ['shown.bs.modal', 'hide.bs.modal'])
+      document.addEventListener(type, (e) => w.fppTestsModalEvents.push(`${type.split('.')[0]} ${(e.target as HTMLElement).id}`));
+  });
+const modalEvents = (page: Page) => page.evaluate(() => (window as any).fppTestsModalEvents as string[]);
+
 const open = (page: Page, id: string, body: string) =>
   page.evaluate(([i, b]) => (window as any).DoModalDialog({ id: i, title: 'fpp-tests', body: b, class: 'modal-sm',
     keyboard: true, backdrop: true, buttons: { Close: () => (window as any).CloseModalDialog(i) } }), [id, body]);
@@ -36,6 +49,7 @@ test('a dialog closed while it is still fading in closes once it is shown', asyn
 test('a dialog closed in its fade and opened again straight away stays open', async ({ page }) => {
   // The close is put off until the first open is shown; by then the id has
   // been opened again, and that open must not be the one closed.
+  await watchModals(page);
   await page.evaluate(() => {
     const w = window as any;
     w.DoModalDialog({ id: 'fppTestsAgain', title: 'fpp-tests', body: 'first', buttons: {} });
@@ -44,8 +58,9 @@ test('a dialog closed in its fade and opened again straight away stays open', as
   });
   const dialog = page.locator('#fppTestsAgain');
   await expect(dialog).toContainText('second');
+  // Both opens are shown, and nothing closed it.
+  await expect.poll(() => modalEvents(page)).toEqual(['shown fppTestsAgain', 'shown fppTestsAgain']);
   await settled(page, 'fppTestsAgain');
-  await page.waitForTimeout(800);
   await expect(dialog).toBeVisible();
 });
 
@@ -58,10 +73,12 @@ test('a dialog closed and then opened again after its fade opens normally', asyn
   const dialog = page.locator('#fppTestsLater');
   await expect(dialog).toBeHidden();
   await settled(page, 'fppTestsLater');
+  await watchModals(page);
   await open(page, 'fppTestsLater', 'second');
   await expect(dialog).toContainText('second');
+  // The second open is shown, and the first close did not close it.
+  await expect.poll(() => modalEvents(page)).toEqual(['shown fppTestsLater']);
   await settled(page, 'fppTestsLater');
-  await page.waitForTimeout(800);
   await expect(dialog).toBeVisible();
   await dialog.locator('.modal-footer button', { hasText: 'Close' }).click();
   await expect(dialog).toBeHidden();
@@ -78,7 +95,9 @@ test('a dialog closed after it is shown closes at once, and closing one that is 
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.evaluate(() => (window as any).CloseModalDialog('fppTestsNoSuchDialog'));
-  await page.waitForTimeout(200);
+  // It returns at once and sets nothing off; an error from a task it queued
+  // would be in by the next frame.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
   expect(errors).toEqual([]);
 });
 

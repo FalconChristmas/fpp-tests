@@ -128,7 +128,9 @@ for (const path of ['/index.php', '/playlists.php', `/playlists.php?playlist=${N
   test(`${path} does not scroll sideways on a phone`, async ({ page }) => {
     await page.goto(path);
     await page.waitForLoadState('networkidle').catch(() => {});
-    await page.waitForTimeout(500);
+    // Laid out with its fonts, and with what its requests brought drawn.
+    await page.waitForFunction(() => !(window as any).jQuery || (window as any).jQuery.active === 0);
+    await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
     const [scroll, width] = await page.evaluate(() => [document.scrollingElement!.scrollWidth, window.innerWidth]);
     expect(scroll, `page is ${scroll}px wide on a ${width}px screen`).toBeLessThanOrEqual(width + 1);
   });

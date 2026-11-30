@@ -36,8 +36,9 @@ test('toggling Send MultiSync Packets asks for a quick restart, not an undefined
   await box.check();
   expect((await saved).ok()).toBe(true);
   await expect.poll(() => stored('MultiSyncEnabled')).toBe('MultiSyncEnabled = "1"');
-  // Let any later write of the flag land.
-  await page.waitForTimeout(1500);
+  // Every write the toggle made, the flag's among them, has landed: jQuery
+  // counts a request open until its handlers (which make the next) have run.
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
   expect(stored('restartFlag')).toBe('restartFlag = "2"');
   // The receiving end: the status the header reads asks for that restart.
   const status = await (await page.request.get('/api/system/status')).json();

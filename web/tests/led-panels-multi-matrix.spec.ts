@@ -80,7 +80,9 @@ test('two matrices on one cape output are flagged and the save is refused', asyn
   await page.locator('input[value="Save"][onclick="SaveLEDPanelsConfig();"]:not(.Zebra_Pin_Clone *)').click();
   await expect(page.locator('#dialogOKPopup')).toContainText('Two panel matrices are configured to use the same cape output');
   await expect(page.locator('#panelMatrix2 .divLEDPanelOutputConflict')).toContainText('Cape output 1 is used by both Panel Matrix 1 and Panel Matrix 2');
-  await page.waitForTimeout(1500);
+  // A save is a jQuery POST, counted until it has been answered (and so
+  // written) and its callbacks have run.
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
   expect(JSON.stringify(await saved(request)), 'channeloutputs.json').toBe(before);
 });
 

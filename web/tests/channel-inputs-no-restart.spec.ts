@@ -76,7 +76,10 @@ test('saving E1.31 and DMX inputs asks for no restart, and fppd takes the new un
   await expect(page.locator('#jGrowl')).toContainText('DMX Inputs Saved');
 
   // Neither save raised the restart flag, here or on the player.
-  await page.waitForTimeout(1500);
+  // The saves' handlers, and any request they made (SetRestartFlag's is
+  // synchronous), have finished: jQuery counts a request open until its
+  // handlers have run.
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
   expect(await page.evaluate(() => String((window as any).settings.restartFlag))).toBe('0');
   expect(await restartFlag(request)).toBe('0');
 });

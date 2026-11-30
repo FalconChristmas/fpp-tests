@@ -80,10 +80,15 @@ test("a remote polled at its wired address gets no wifi icon there", async ({ pa
   // remote listed at its wired address showed a wifi icon on that one.
   // Without advancedView.IPs the row shows the wired address only.
   const status = { ...DUAL_NIC, advancedView: { ...DUAL_NIC.advancedView, IPs: undefined } };
+  // fppd's status pushes to the page, about one a second.
+  let pushes = 0;
+  page.on('websocket', (ws) => { if (ws.url().includes('/fppdws')) ws.on('framereceived', () => { pushes++; }); });
   const row = await openMultisync(page, [WIRED], { [WIRED]: status });
-  // The control: the status answer reached the row.
+  // The control: the status answer reached the row (the icon is drawn with
+  // it).  Then time passes on the live page, for anything drawn later.
   await expect(row).toContainText('master', { timeout: 15_000 });
-  await page.waitForTimeout(3000);
+  const seen = pushes;
+  await expect.poll(() => pushes, { timeout: 15_000 }).toBeGreaterThanOrEqual(seen + 3);
   expect(await ipCellTokens(page, row)).toEqual([WIRED]);
 });
 

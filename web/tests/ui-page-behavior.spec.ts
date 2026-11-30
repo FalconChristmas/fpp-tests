@@ -124,7 +124,9 @@ test('the upgrade page and the menu share one update check', async ({ page }) =>
   await page.goto('/about.php');
   await expect(page.locator('#fppVersionStatusBadge')).toHaveText('Update Available');
   await expect(page.locator('#navbarUpdateAvail')).toBeVisible();
-  await page.waitForTimeout(2000);
+  // Both views have rendered; once the page has nothing left in flight, any
+  // second check of its own would have been asked.
+  await page.waitForLoadState('networkidle');
   expect(asked).toHaveLength(1);
 });
 
@@ -143,9 +145,14 @@ test('selecting a tab neither scrolls the page nor adds to history', async ({ pa
   for (const tab of ['ui', 'system', 'services']) {
     // The pane being left fills in as it loads; scroll once it is tall enough.
     await expect.poll(() => page.evaluate(() => { window.scrollTo(0, 200); return window.scrollY; })).toBe(200);
-    await page.evaluate((t) => (document.querySelector(`#settings-${t}-tab`) as HTMLElement).click(), tab);
+    // Click it and wait for Bootstrap to finish showing the pane (the tab
+    // wiring runs in shown.bs.tab), and a frame after.
+    await page.evaluate((t) => new Promise((resolve) => {
+      const el = document.querySelector(`#settings-${t}-tab`) as HTMLElement;
+      el.addEventListener('shown.bs.tab', () => requestAnimationFrame(() => setTimeout(resolve)), { once: true });
+      el.click();
+    }), tab);
     await expect(page.locator(`#settings-${tab}-tab`)).toHaveClass(/active/);
-    await page.waitForTimeout(500);
     // Where it was, unless the new pane is too short to stay there.
     const { y, max } = await page.evaluate(() => ({ y: window.scrollY, max: document.scrollingElement!.scrollHeight - innerHeight }));
     expect(y, `after selecting ${tab}`).toBe(Math.min(200, max));
@@ -248,7 +255,9 @@ test('the Variables page fits a tablet-wide screen', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto('/variables.php');
   await page.waitForLoadState('load');
-  await page.waitForTimeout(1000);
+  // Laid out with its rows in: each table has had its first answer.
+  for (const body of ['#variablesTableBody', '#fppVariablesTableBody', '#mqttVariablesTableBody'])
+    await expect(page.locator(body)).not.toContainText('Loading...');
   const { scroll, inner } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
   expect(scroll).toBeLessThanOrEqual(inner);
 });

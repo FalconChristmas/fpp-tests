@@ -168,15 +168,25 @@ test.describe('the restart banner', () => {
     const distance = (await (await request.get('/api/settings/ScheduleDistance')).json()).value ?? '28';
     await page.evaluate((v) => (window as any).SetSetting('ScheduleDistance', v, 2, 0), String(distance));
     await expect(banner).toBeVisible();
+    // The page samples the banner every 50 ms from now on.
+    await page.evaluate(() => {
+      const w = window as any;
+      w.fppTestsBannerSamples = 0;
+      w.fppTestsBannerHidden = 0;
+      setInterval(() => {
+        const el = document.getElementById('restartFlag');
+        const r = el?.getBoundingClientRect();
+        const shown = !!el && !!r && r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+        w.fppTestsBannerSamples++;
+        if (!shown) w.fppTestsBannerHidden++;
+      }, 50);
+    });
     const pushes = frames.length;
-    const hidden: number[] = [];
-    for (let i = 0; i < 40; i++) {
-      await page.waitForTimeout(250);
-      if (!(await banner.isVisible())) hidden.push(i);
-    }
     // The control: pushes kept arriving while it was watched.
-    expect(frames.length - pushes).toBeGreaterThan(5);
-    expect(hidden, 'samples (of 40, 250 ms apart) with the banner hidden').toEqual([]);
+    await expect.poll(() => frames.length - pushes, { timeout: 20_000 }).toBeGreaterThan(8);
+    const sampled = await page.evaluate(() => [(window as any).fppTestsBannerSamples, (window as any).fppTestsBannerHidden]);
+    expect(sampled[0]).toBeGreaterThan(20);
+    expect(sampled[1], `samples (of ${sampled[0]}, 50 ms apart) with the banner hidden`).toBe(0);
     // And the flag reached the settings file, where the next page reads it.
     await expect.poll(async () => (await (await request.get('/api/settings/restartFlag')).json()).value).toBe('2');
   });
@@ -191,12 +201,18 @@ test.describe('the restart banner', () => {
     const level = String((await (await request.get('/api/settings/uiLevel')).json()).value ?? '0');
     await request.put('/api/settings/uiLevel', { data: '1' });
     setSettingInFile('ScheduleDistance', '3');
+    const frames: number[] = [];
+    page.on('websocket', (ws) => ws.on('framereceived', () => frames.push(Date.now())));
     try {
       await page.goto('/settings.php?tab=Playback');
       await expect(page.locator('select#ScheduleDistance')).toBeAttached({ timeout: 15_000 });
       // The control: the page did correct it, to the default.
       await expect.poll(() => settingInFile('ScheduleDistance'), { timeout: 15_000 }).toBe('28');
-      await page.waitForTimeout(1500);
+      // The save's success handler has run: it is what would set the flag,
+      // in the same pass.  Then a couple of status pushes to draw a banner.
+      await expect.poll(() => page.evaluate(() => String((window as any).settings.ScheduleDistance)), { timeout: 10_000 }).toBe('28');
+      const seen = frames.length;
+      await expect.poll(() => frames.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(seen + 2);
       await expect(page.locator('#restartFlag')).toBeHidden();
       await expect(page.locator('#rebootFlag')).toBeHidden();
       expect(settingInFile('restartFlag') ?? '0').toBe('0');

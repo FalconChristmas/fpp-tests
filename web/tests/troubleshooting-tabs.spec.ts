@@ -73,7 +73,9 @@ test('a tab\'s commands run when it is opened, not all at page load', async ({ p
   await expect(page.locator('#command_Interfaces')).not.toContainText('Loading', { timeout: 30_000 });
   // The first tab's commands, and only those.
   expect(keys).toContain('Interfaces');
-  await page.waitForTimeout(2_000);
+  // Every command of the first tab has answered: anything the page load
+  // asked for went out with them, so any other tab's would be in by now.
+  await expect(page.locator('#pills-Networking pre[id^="command_"]', { hasText: 'Loading' })).toHaveCount(0, { timeout: 30_000 });
   for (const other of ['Date', 'Memory', 'Processes', 'OSVersion']) {
     expect(keys, `${other} ran before its tab was opened`).not.toContain(other);
   }

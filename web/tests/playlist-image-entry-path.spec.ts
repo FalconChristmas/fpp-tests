@@ -49,8 +49,9 @@ test('an Image entry naming its file by full path is not reported missing', asyn
   const full = `${IMAGES}/fpp-tests-image-path/a.png`;
   await storePlaylist(request, full);
   await openAndResave(page);
+  // The editor checks the file (a synchronous request) in the same pass
+  // that draws the row, so the row is final once it shows the path.
   await expect(row.locator('.field_imagePath').first()).toHaveText(full);
-  await page.waitForTimeout(500);
   await expect(row, 'a full path was reported missing').not.toContainText('Not Found');
   // The control: a plain name the images directory lacks is reported.
   await storePlaylist(request, 'fpp-tests-no-such-image.png');

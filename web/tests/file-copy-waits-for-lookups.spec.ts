@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
+import { statusPushes } from './waits';
 
 // The File Copy section's Copy button waits for the page's lookups, and a copy
 // to a remote host doesn't list the folders on its drive.  Issue #3107: picking
@@ -68,6 +69,7 @@ test("a copy to a remote waits for its storage list, keeps the saved device and 
     return route.fulfill({ json: ['/'] });
   });
 
+  const pushes = statusPushes(page);
   await page.goto('/backup.php');
   const copy = page.locator('#tab-fileCopy input[type=button][value="Copy"]');
   await expect(copy).toBeEnabled({ timeout: 15_000 });
@@ -87,7 +89,7 @@ test("a copy to a remote waits for its storage list, keeps the saved device and 
   await expect(page.locator('#backup\\.RemoteStorage')).toHaveValue('sda1', { timeout: 15_000 });
   await expect(copy).toBeEnabled({ timeout: 15_000 });
   // Give a stray list request time to show up before saying there was none.
-  await page.waitForTimeout(1_000);
+  await pushes(2);
   expect(listed, 'folders were listed for a copy to a remote').toEqual([]);
 });
 

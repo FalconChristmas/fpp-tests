@@ -19,9 +19,14 @@ test('a quick-restart request is stored as 2, and does not replace a pending ful
     await page.waitForFunction(() => typeof (window as any).SetRestartFlag === 'function');
     await page.evaluate(() => (window as any).SetRestartFlag(2));
     expect(await stored(page)).toBe('2');
-    // The old path raised the flag to 1 in the save's success handler, a
-    // moment after the request that stored 2.
-    await page.waitForTimeout(1_500);
+    // The old path saved through SetSetting()'s queue and raised the flag to
+    // 1 in that save's success handler, a moment after the request that
+    // stored 2.  A step of the test's own, queued now, runs once every save
+    // queued before it has been answered and handled.
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      const w = window as any;
+      w.QueueSettingSave(() => { resolve(); w.RunNextSettingSave(); });
+    }));
     expect(await stored(page)).toBe('2');
 
     await page.evaluate(() => (window as any).SetRestartFlag(1));

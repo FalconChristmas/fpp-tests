@@ -73,7 +73,13 @@ test('Finish shows the UI password to be written down, and turning that down sav
     await expect.poll(() => asked.length, { timeout: 15_000, message: 'no confirmation of the password' }).toBe(1);
     expect(asked[0]).toContain(`'${PASSWORD}'`);
     // Turned down: setup is not finished, the password not saved, Apache not asking for one.
-    await page.waitForTimeout(3_000);
+    // Finish goes on, in the same task, only past the confirmation: wait for
+    // whatever it would have sent, a jQuery request or a queued setting save.
+    await page.waitForFunction(() => (window as any).jQuery.active === 0);
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      const w = window as any;
+      w.QueueSettingSave(() => { resolve(); w.RunNextSettingSave(); });
+    }));
     expect(page.url()).toContain('initialSetup.php');
     expect(settingInFile('initialSetup-02')).toBe('0');
     expect(settingInFile('password')).toBeUndefined();

@@ -23,6 +23,16 @@ async function catchCommands(page: Page): Promise<unknown[]> {
   return sent;
 }
 
+// A shortcut pressed after the one under test, whose command reaches the
+// route: whatever the first key was going to do, it has done by then.
+const PROBE = { key: 'Alt+5', action: 'command', command: 'Volume Set', args: ['55'] };
+async function probe(page: Page, sent: unknown[]) {
+  const before = sent.length;
+  await page.keyboard.press('Alt+Digit5');
+  await expect.poll(() => sent.length).toBe(before + 1);
+  expect(sent.pop(), 'the probe').toEqual({ command: PROBE.command, args: PROBE.args });
+}
+
 async function openIndex(page: Page) {
   await page.goto('/index.php');
   await page.locator('#bodyWrapper').waitFor({ state: 'visible' });
@@ -71,7 +81,9 @@ test('a page shortcut only ever opens an FPP page', async ({ page, request }) =>
     { key: 'Alt+2', action: 'page', page: 'javascript:void(window.__fppTestsKB=1)' },
     { key: 'Alt+3', action: 'page', page: 'http://fpp-tests.invalid/index.php' },
     { key: 'Alt+4', action: 'page', page: 'about.php' },
+    PROBE,
   ]);
+  const sent = await catchCommands(page);
   const offsite: string[] = [];
   await page.route('http://fpp-tests.invalid/**', (route) => {
     offsite.push(route.request().url());
@@ -81,11 +93,11 @@ test('a page shortcut only ever opens an FPP page', async ({ page, request }) =>
   const start = page.url();
 
   await page.keyboard.press('Alt+Digit2');
-  await page.waitForTimeout(500);
+  await probe(page, sent);
   expect(await page.evaluate(() => (window as any).__fppTestsKB)).toBeUndefined();
 
   await page.keyboard.press('Alt+Digit3');
-  await page.waitForTimeout(1000);
+  await probe(page, sent);
   expect(offsite, 'the shortcut followed a link to another host').toEqual([]);
   expect(page.url()).toBe(start);
 
@@ -107,16 +119,16 @@ test('a shortcut on F2 replaces its default', async ({ page, request }) => {
 });
 
 test('a shortcut stored on a browser key is ignored', async ({ page, request }) => {
-  await setBindings(request, [{ key: 'Ctrl+C', action: 'command', command: 'Volume Set', args: ['10'] }]);
+  await setBindings(request, [{ key: 'Ctrl+C', action: 'command', command: 'Volume Set', args: ['10'] }, PROBE]);
   const sent = await catchCommands(page);
   await openIndex(page);
   await page.keyboard.press('Control+KeyC');
-  await page.waitForTimeout(500);
+  await probe(page, sent);
   expect(sent, 'Ctrl+C ran a shortcut').toEqual([]);
 });
 
 test('holding a shortcut down runs it once', async ({ page, request }) => {
-  await setBindings(request, [{ key: 'Ctrl+Alt+H', action: 'command', command: 'Volume Set', args: ['20'] }]);
+  await setBindings(request, [{ key: 'Ctrl+Alt+H', action: 'command', command: 'Volume Set', args: ['20'] }, PROBE]);
   const sent = await catchCommands(page);
   await openIndex(page);
   // The first keydown and three auto-repeats.
@@ -129,7 +141,7 @@ test('holding a shortcut down runs it once', async ({ page, request }) => {
   await page.keyboard.up('Alt');
   await page.keyboard.up('Control');
   await expect.poll(() => sent.length).toBeGreaterThan(0);
-  await page.waitForTimeout(500);
+  await probe(page, sent);
   expect(sent).toEqual([{ command: 'Volume Set', args: ['20'] }]);
 });
 

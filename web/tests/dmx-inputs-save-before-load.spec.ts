@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { container, inPlayer } from './container';
+import { statusPushes } from './waits';
 
 // Save on the Channel Inputs DMX tab before the page has the saved inputs --
 // the DMX counterpart of pixel-strings-save-before-load.spec.ts (issue #3124).
@@ -60,25 +61,27 @@ async function routeConfig(page: Page, saved: () => object, status?: number) {
 const saveButton = (page: Page) => page.locator('#tab-dmx input[type=button][value="Save"]:not(.Zebra_Pin_Clone *)');
 
 // Opens the DMX tab and returns the first serial port's name, skipping the
-// test when the player has none.
-async function open(page: Page): Promise<string> {
+// test when the player has none, and the page's status pushes.
+async function open(page: Page): Promise<[string, (k?: number) => Promise<void>]> {
   page.on('dialog', (d) => d.dismiss());
+  const pushes = statusPushes(page);
   await page.goto('/channelinputs.php');
   const ports = page.locator('#tblDMXs tbody tr');
   test.skip((await ports.count()) === 0, 'no serial port, so no DMX inputs; verified on a Pi');
   await page.locator('#tab-dmx-tab').click();
-  return (await ports.first().getAttribute('id'))!;
+  return [(await ports.first().getAttribute('id'))!, pushes];
 }
 
 test('Save does nothing until the page has the inputs, then saves them', async ({ page }) => {
   let port = '';
   const saved = () => ({ channelInputs: [{ device: port, enabled: true, startAddress: 100, channelCount: 10, type: 'dmx' }] });
   const { holding, release, posts } = await routeConfig(page, saved);
-  port = await open(page);
+  const [opened, pushes] = await open(page);
+  port = opened;
   await holding;
   await expect(saveButton(page), 'Save is offered before the inputs have loaded').toBeDisabled();
   await saveButton(page).click({ force: true });
-  await page.waitForTimeout(1000);
+  await pushes(2);
   expect(posts, 'what Save wrote before the inputs had loaded').toEqual([]);
 
   release();
@@ -91,12 +94,12 @@ test('Save does nothing until the page has the inputs, then saves them', async (
 
 test('Save stays off when the inputs cannot be loaded', async ({ page }) => {
   const { posts } = await routeConfig(page, () => ({}), 500);
-  await open(page);
+  const [, pushes] = await open(page);
   await expect(page.locator('#jGrowl'), 'the user is told why Save is off')
     .toContainText('Unable to load the DMX input configuration', { timeout: 15_000 });
   await expect(saveButton(page), 'Save is offered after the inputs failed to load').toBeDisabled();
   await saveButton(page).click({ force: true });
-  await page.waitForTimeout(1000);
+  await pushes(2);
   expect(posts, 'what Save wrote after the inputs failed to load').toEqual([]);
 });
 

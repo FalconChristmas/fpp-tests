@@ -18,8 +18,9 @@ async function loadWithSensors(page: Page, sensors: object[]) {
   const answered = page.waitForResponse((r) => r.url().includes('/api/system/status'));
   await page.goto('/system-stats.php');
   await answered;
-  // Let the page apply it.
-  await page.waitForTimeout(500);
+  // The page has applied it once no jQuery request is out: jQuery counts a
+  // request until its callbacks have run.
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
 }
 
 const gauge = (page: Page) => page.locator('.fpp-gauge', { has: page.locator('h5', { hasText: 'Temperature' }) });

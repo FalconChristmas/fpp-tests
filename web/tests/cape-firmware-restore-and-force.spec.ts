@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page, Request } from '@playwright/test';
 import { container, inPlayer } from './container';
+import { statusPushes } from './waits';
 
 // Cape Info's EEPROM Upgrade tab: Restore from a firmware backup, and what
 // the page does when the flash answers that the firmware is for another cape
@@ -95,11 +96,15 @@ test('a backup for another cape is flashed again with force only once confirmed'
 });
 
 test('a backup for another cape is not flashed when the question is declined', async ({ page }) => {
+  const pushes = statusPushes(page);
   const flashes = await openTab(page, [MISMATCH]);
-  page.once('dialog', (d) => d.dismiss());
+  let declined = false;
+  page.once('dialog', (d) => { declined = true; return d.dismiss(); });
   await restore(page, BACKUPS[0]);
   await expect.poll(() => flashes.length).toBe(1);
-  await page.waitForTimeout(1000);
+  // Asked and declined, and time for a flash after it to have been sent.
+  await expect.poll(() => declined).toBe(true);
+  await pushes(2);
   expect(flashes).toHaveLength(1);
   // The log stays, so the reason can be read, and the dialog can be closed.
   await expect(page.locator('#RestoreEEPROMText')).toHaveValue(/Cape does not match new firmware/);

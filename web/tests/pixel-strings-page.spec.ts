@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { container, inPlayer } from './container';
+import { statusPushes } from './waits';
 
 // The Pixel Strings tab of Channel Outputs, on a BeagleBone with a two-port
 // string cape.  The tab is drawn only on a player that can drive strings, and
@@ -232,11 +233,17 @@ test('F2 on the Strings tab starts the next string after the selected one, and s
   // F2 to Settings: both ran, and the page navigated away right after
   // filling in the channel.  Off the Strings tab, F2 still opens Settings.
   writeFile(CONFIG, JSON.stringify(stringsConfig([vstring('first', 0, 50)], [vstring('second', 0, 50)])));
+  const pushes = statusPushes(page);
   await openStrings(page);
   await row(page, 0).locator('td.vsPortLabel').dispatchEvent('mousedown');
+  const left: string[] = [];
+  const onNav = (f: any) => { if (f === page.mainFrame()) left.push(f.url()); };
+  page.on('framenavigated', onNav);
   await page.keyboard.press('F2');
   await expect(row(page, 1).locator('input.vsStartChannel')).toHaveValue('151');
-  await page.waitForTimeout(1500);
+  await pushes(2);
+  page.off('framenavigated', onNav);
+  expect(left, 'F2 left the page').toEqual([]);
   expect(new URL(page.url()).pathname, 'F2 left the page').toBe('/channeloutputs.php');
   await expect(row(page, 1)).toHaveClass(/selectedEntry/);
 

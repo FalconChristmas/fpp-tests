@@ -46,8 +46,14 @@ test('the fallback poll of a File Copy finishes when the feed says the drive was
   const feed = `/home/fpp/media/logs/fpp_backup_filecopy_${id}.log`;
   inPlayer('sh', '-c', `echo "copying" > ${feed}`);
   try {
+    // The fallback polls the feed once a second: two answers, handled (jQuery
+    // counts a request until its callbacks have run), and it has read the
+    // feed while it was still running.
+    let polls = 0;
+    page.on('response', (r) => { if (r.url().includes(`fpp_backup_filecopy_${id}.log`)) polls++; });
     await page.evaluate(() => (window as any).fppFileCopy.copyTimeoutError());
-    await page.waitForTimeout(2500);
+    await expect.poll(() => polls, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+    await page.waitForFunction(() => (window as any).jQuery.active === 0);
     expect(await page.evaluate(() => (window as any).fppFileCopy.fppTestsDone), 'finished while the feed was still running').toBe(false);
     inPlayer('sh', '-c', `echo "/dev/sdz1 unmounted from /mnt/x" >> ${feed}`);
     await expect.poll(() => page.evaluate(() => (window as any).fppFileCopy.fppTestsDone), { timeout: 10_000 }).toBe(true);

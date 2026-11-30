@@ -21,7 +21,10 @@ async function loadWithSensors(page: Page, sensors: object[]) {
   const answered = page.waitForResponse((r) => r.url().includes('/api/system/status'));
   await page.goto('/system-stats.php');
   await answered;
-  await page.waitForTimeout(500);
+  // Drawn: the gauge shows the test's Temperature sensor, and the fan card is
+  // filled by the same handler right after it.
+  const temp = (sensors as any[]).find((s) => s.valueType === 'Temperature');
+  await expect(page.locator('#tempValue')).toHaveText(new RegExp(`^${Math.floor(temp.value)}\\D`));
 }
 
 test('a fan listed ahead of the CPU temperature gets its own card and leaves the gauge alone', async ({ page }) => {

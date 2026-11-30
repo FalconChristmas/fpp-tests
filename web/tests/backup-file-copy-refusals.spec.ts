@@ -46,8 +46,15 @@ async function restoreFromLocal(page: Page) {
 }
 
 const copy = (page: Page) => page.locator('#backupCopyBtn').click();
-// Long enough for a request to have left, had Copy sent one.
-const settle = (page: Page) => page.waitForTimeout(750);
+// A probe through the copystorage.php route, sent after Copy's handler has
+// returned: a request Copy sent would have reached the route first.  The
+// probe is taken back out of the list.
+async function settle(page: Page, copies: URL[]) {
+  await page.evaluate(() => fetch('copystorage.php?fppTestsProbe=1').then((r) => r.text()));
+  const probe = copies.findIndex((u) => u.searchParams.has('fppTestsProbe'));
+  expect(probe, 'the probe reached the route').toBeGreaterThanOrEqual(0);
+  copies.splice(probe, 1);
+}
 
 test('a copy to a remote host with no host chosen is refused', async ({ page }) => {
   const { copies, confirms } = await openFileCopy(page);
@@ -62,7 +69,7 @@ test('a copy to a remote host with no host chosen is refused', async ({ page }) 
   const dialog = page.locator('#dialogOKPopup');
   await expect(dialog).toContainText('No host specified');
   await expect(dialog.locator('.modal-title')).toHaveText('Copy Failed');
-  await settle(page);
+  await settle(page, copies);
   expect(copies, 'nothing was asked of copystorage.php').toEqual([]);
   expect(confirms).toEqual([]);
   await expect(page.locator('#copyPopup_Modal')).toHaveCount(0);
@@ -78,7 +85,7 @@ test('a restore with no folder to restore from is refused', async ({ page }) => 
   const dialog = page.locator('#dialogOKPopup');
   await expect(dialog).toContainText('No path specified');
   await expect(dialog.locator('.modal-title')).toHaveText('Copy Failed');
-  await settle(page);
+  await settle(page, copies);
   expect(copies).toEqual([]);
   // Refused before the confirm: there is nothing to confirm.
   expect(confirms).toEqual([]);
@@ -93,7 +100,7 @@ test('a restore declined at its confirm copies nothing, and says it was cancelle
   // The confirm says what is restored, from where, and what it costs.
   expect(confirms[0]).toMatch(/^Confirm File restore of 'Configuration' from \S+\/backups\?/);
   expect(confirms[0]).toContain('WARNING: This will overwrite any current files with the copies being restored');
-  await settle(page);
+  await settle(page, copies);
   expect(copies).toEqual([]);
   await expect(page.locator('#copyPopup_Modal')).toHaveCount(0);
 
@@ -158,6 +165,6 @@ test("restoring a backup's network settings warns that the player may move addre
   await expect.poll(() => confirms.length).toBe(3);
   expect(confirms[2]).not.toContain('only be reachable at that address');
 
-  await settle(page);
+  await settle(page, copies);
   expect(copies).toEqual([]);
 });

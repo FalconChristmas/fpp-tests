@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { container } from './container';
+import { requestsSeen } from './waits';
 
 // Save on the Pixel Strings page before the page has its config (issue #3124).
 // Fixed in fpp 1470ffeeb ("fix(outputs): Pixel Strings Save waits for the
@@ -49,6 +50,8 @@ async function holdConfig(page: Page) {
   return { holding, release, posts };
 }
 
+// requestsSeen(): Save posts straight from its click, so once it returns a
+// post that was not made is not coming.
 const saveButton = (page: Page) => page.locator('#stringTab input[type=button][value="Save"]:not(.Zebra_Pin_Clone *)');
 
 function stringCount(post: any): number {
@@ -73,7 +76,7 @@ test('Save does nothing until the page has the string config, then saves it', as
   await expect(save, 'Save is offered before the config has loaded').toBeDisabled();
   // A disabled button runs nothing however it is clicked.
   await save.click({ force: true });
-  await page.waitForTimeout(1000);
+  await requestsSeen(page);
   expect(posts, 'what Save wrote before the config had loaded').toEqual([]);
 
   release();
@@ -101,11 +104,11 @@ test('Save stays off when the string config cannot be loaded', async ({ page }) 
   await page.locator('#stringTab-tab').click();
   const save = saveButton(page);
   await expect(save).toBeVisible();
-  await page.waitForTimeout(1000);
-  await expect(save, 'Save is offered after the config failed to load').toBeDisabled();
+  // The failed load has been handled: it says so.
   await expect(page.locator('#jGrowl'), 'the user is told why Save is off').toContainText('Unable to load the Pixel String configuration');
+  await expect(save, 'Save is offered after the config failed to load').toBeDisabled();
   await save.click({ force: true });
-  await page.waitForTimeout(1000);
+  await requestsSeen(page);
   expect(posts, 'what Save wrote after the config failed to load').toEqual([]);
 });
 
@@ -147,7 +150,7 @@ test('Revert turns Save off again until the config is back', async ({ page }) =>
   await again.holding;
   await expect(save, 'Save while Revert is reloading').toBeDisabled();
   await save.click({ force: true });
-  await page.waitForTimeout(1000);
+  await requestsSeen(page);
   expect([...posts, ...again.posts], 'what Save wrote while Revert was reloading').toEqual([]);
   again.release();
   await expect(save).toBeEnabled({ timeout: 15_000 });

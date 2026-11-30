@@ -47,25 +47,40 @@ async function openWithStub(page: Page, delayMs: number): Promise<number[]> {
 
 test('the preview polls near 10fps rather than 500ms after each frame', async ({ page }) => {
   const hits = await openWithStub(page, 0);
-  await page.waitForTimeout(2500);
-  // A flat 500ms sleep gives about 5 requests in 2.5s; the fixed 100ms
-  // period gives 20+.  Allow slack for a loaded runner.
-  expect(hits.length, `requests in 2.5s: ${hits.length}`).toBeGreaterThan(14);
+  await expect.poll(() => hits.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(15);
+  // A flat 500ms sleep takes about 7s for 15 requests; the fixed 100ms
+  // period about 1.5s.  Allow slack for a loaded runner.
+  const span = hits[14] - hits[0];
+  expect(span, `ms for 15 requests: ${span}`).toBeLessThan(2500);
 });
 
 test('the preview stops fetching while it is scrolled out of view', async ({ page }) => {
   const hits = await openWithStub(page, 0);
   await expect(page.locator('#videoPreviewImg1')).toBeVisible();
   // Push the preview far below the viewport and scroll past it.
+  // Count the ticks that find nothing watching: each one is the idle
+  // re-check, 1s apart, that skips the frame.
   await page.evaluate(() => {
+    const w = window as any;
+    const worth = w.PreviewWorthDrawing;
+    w.fppTestsIdleTicks = 0;
+    w.PreviewWorthDrawing = (img: Element) => {
+      const r = worth(img);
+      if (!r) w.fppTestsIdleTicks++;
+      return r;
+    };
     const spacer = document.createElement('div');
     spacer.style.height = '6000px';
     document.getElementById('videoPreviewImg1')!.closest('.row')!.before(spacer);
     window.scrollTo(0, 0);
   });
-  await page.waitForTimeout(1500);  // let an in-flight tick or idle re-check settle
+  const idleTicks = () => page.evaluate(() => (window as any).fppTestsIdleTicks as number);
+  // Ticks run one after another, so the first idle one comes after any frame
+  // that was in flight.
+  await expect.poll(idleTicks).toBeGreaterThanOrEqual(1);
   const before = hits.length;
-  await page.waitForTimeout(2500);
+  const seen = await idleTicks();
+  await expect.poll(idleTicks, { timeout: 10_000 }).toBeGreaterThanOrEqual(seen + 2);
   // Idle re-check is 1s and draws nothing; no frame request may go out.
   expect(hits.length - before, 'requests while scrolled away').toBe(0);
 

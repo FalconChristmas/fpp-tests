@@ -80,6 +80,24 @@ const modelSize = async (request: APIRequestContext) => {
   return pm ? `${pm.ChannelCount / 3 / pm.StringCount}x${pm.StringCount}` : 'none';
 };
 
+// Logs a marker from the page and waits for it to arrive: every console
+// message and page error from before it has then reached the test too.
+async function pageEventsFlushed(page: Page) {
+  const marker = `fpp-tests-flush-${Math.random()}`;
+  const seen = page.waitForEvent('console', (m) => m.text() === marker);
+  await page.evaluate((t) => console.log(t), marker);
+  await seen;
+}
+
+// Collects the verdicts DisplaySaveWarningIfRequired logs each time it runs.
+function changeChecks(page: Page) {
+  const seen: string[] = [];
+  page.on('console', (m) => {
+    if (/^(Need to show save changes required|No changes detected)\.\.\.$/.test(m.text())) seen.push(m.text());
+  });
+  return seen;
+}
+
 const panelSave = (page: Page) => page.locator('#tab-LEDPanels input[type=button][value="Save"]:not(.Zebra_Pin_Clone *)');
 const saveWarning = (page: Page) => page.locator('#SaveChangeWarningLabel:not(.Zebra_Pin_Clone *)');
 
@@ -140,10 +158,15 @@ test('changing a control in the Add Panel Matrix dialog is not an unsaved change
   await page.locator('[onclick="AddPanelMatrixDialog();"]').click();
   const sel = page.locator('#AddPanelMatrixDialog #LEDPanelsConnectionSelect');
   await expect(sel).toBeVisible();
+  const changed: string[] = [];
+  page.on('console', (m) => { if (m.text().startsWith('Changed: ')) changed.push(m.text()); });
   const opts = await sel.locator('option:not([disabled])').evaluateAll((o) => o.map((e) => (e as HTMLOptionElement).value));
   await sel.selectOption(opts[opts.length - 1]);
   await sel.selectOption(opts[0]);
-  await page.waitForTimeout(500);
+  // The change handler runs inside the event selectOption fires, and logs
+  // "Changed: ..." when it takes an edit for the matrix's.
+  await pageEventsFlushed(page);
+  expect(changed, 'change detection run by the dialog').toEqual([]);
   await expect(saveWarning(page)).toBeHidden();
   expect(pageErrors).toEqual([]);
 });
@@ -157,7 +180,8 @@ test('a page whose only matrix is not Panel Matrix 1 loads without a script erro
   await page.goto('/channeloutputs.php');
   await page.locator('#tab-LEDPanels-tab').click();
   await expect(page.locator('#panelMatrix2 .LEDPanelOutputNumber_0_0')).toBeAttached({ timeout: 15_000 });
-  await page.waitForTimeout(500);
+  // The table is the last step of the tab's initialisation.
+  await pageEventsFlushed(page);
   expect(pageErrors).toEqual([]);
 });
 
@@ -256,9 +280,13 @@ test('a change shows the unsaved changes warning, and Save takes it away for goo
   await expect(colorOrder).toHaveValue('RGB');
   await colorOrder.selectOption('GRB');
   await expect(saveWarning(page)).toBeVisible();
+  const checks = changeChecks(page);
   await panelSave(page).click();
   await expect.poll(async () => (await savedMatrix(request))?.colorOrder, { timeout: 15_000 }).toBe('GRB');
-  await page.waitForTimeout(1500);
+  // Save re-checks for changes once the write is done; wait for that check.
+  await expect.poll(() => checks.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  await pageEventsFlushed(page);
+  expect(checks, 'the re-checks after Save').not.toContain('Need to show save changes required...');
   await expect(saveWarning(page), 'the warning once Save has written the change').toBeHidden();
 });
 
@@ -282,8 +310,9 @@ test('changing a setting and changing it back leaves no unsaved changes warning'
   // already saved: nothing has changed.
   page.removeAllListeners('dialog');
   page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'Y' : undefined));
+  const checks = changeChecks(page);
   await page.locator('#panelMatrix1 input[value="Auto Layout"]').click();
-  await page.waitForTimeout(500);
+  await expect.poll(() => checks.length).toBeGreaterThan(0);
   await expect(saveWarning(page), 'the warning after an Auto Layout that changed nothing').toBeHidden();
   const colorOrder = page.locator('#panelMatrix1 .LEDPanelsColorOrder');
   await colorOrder.selectOption('GRB');
@@ -563,7 +592,7 @@ test('typing a matrix name is handled once per edit', async ({ page }) => {
   await name.fill('Front');
   await name.press('Tab');
   await expect(saveWarning(page)).toBeVisible();
-  await page.waitForTimeout(300);
+  await pageEventsFlushed(page);
   expect(logs).toEqual(['Changed: LEDPanelMatrixName -> Front']);
 });
 

@@ -35,9 +35,9 @@ for (const [button, from, to, sets] of [
       if (d.command == 'Test Start') sent.push(d.args.find((a: string) => /^\d+-\d+$/.test(a)));
     });
     await page.locator(`#${button}`).click();
-    await expect.poll(() => sent.length, { timeout: 10_000 }).toBeGreaterThan(0);
-    await page.waitForTimeout(1000);
-    expect(sent).toEqual(sets);
+    // The click sends whatever it sends in one go, the final range last: once
+    // fppd runs the final range, every Test Start of the click has gone out.
     await expect.poll(async () => (await testmode(request)).channelSet, { timeout: 10_000 }).toBe(to);
+    expect(sent).toEqual(sets);
   });
 }

@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { container } from './container';
+import { requestsSeen } from './waits';
 
 // MultiSync's Change Branch action refuses a branch it would not send, in the
 // page: none selected, or a name outside changebranch.php's allow-list.  Nothing
@@ -48,6 +49,8 @@ async function openMultisync(page: Page) {
   return row;
 }
 
+// requestsSeen(): the jobs would be sent straight from performMultiAction(),
+// so once it returns, jobs not sent are not coming.
 async function tryBranch(page: Page, value: string | null) {
   const sent: string[] = [];
   await page.route('**/streamRemoteJobs.php*', (route) => { sent.push(route.request().url()); return route.abort(); });
@@ -69,7 +72,7 @@ test('Change Branch with no branch selected says so and sends nothing', async ({
   await openMultisync(page);
   const sent = await tryBranch(page, null);
   await expect(page.locator('.jGrowl-message', { hasText: 'No branch selected' })).toBeVisible({ timeout: 10_000 });
-  await page.waitForTimeout(1000);
+  await requestsSeen(page);
   expect(sent).toEqual([]);
 });
 
@@ -81,7 +84,7 @@ for (const bad of ['--upload-pack=x', 'master..x', 'a b']) {
     await openMultisync(page);
     const sent = await tryBranch(page, bad);
     await expect(page.locator('.jGrowl-message', { hasText: `Invalid branch: ${bad}` })).toBeVisible({ timeout: 10_000 });
-    await page.waitForTimeout(1000);
+    await requestsSeen(page);
     expect(sent).toEqual([]);
   });
 }

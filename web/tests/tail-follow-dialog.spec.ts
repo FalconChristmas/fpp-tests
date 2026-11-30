@@ -73,7 +73,12 @@ test('reopening the dialog opens one stream, not one more each time', async ({ p
     await dialog.locator('#tailFollowCloseButton').click();
     await expect(dialog).toBeHidden();
   }
-  await page.waitForTimeout(500);
+  // Streams are opened from shown.bs.modal, all of an opening's at once, and
+  // the dialog has finished hiding: no opening is left to start another.
+  await page.waitForFunction(() => {
+    const m = (window as any).bootstrap.Modal.getInstance(document.getElementById('tailFollowDialog'));
+    return !m || (!m._isShown && !m._isTransitioning);
+  });
   expect(await sources(page)).toHaveLength(3);
 });
 
