@@ -375,7 +375,7 @@ www/api/controllers/plugin.php	PluginReloadAfterUpgrade	2442	5	11	todo		auto: no
 www/api/controllers/plugin.php	UninstallPlugin	2459	9	65	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginFetchLock	2647	11	23	todo		auto: not examined yet
 www/api/controllers/plugin.php	CheckForPluginUpdates	2710	11	54	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginFetchFailureReason	2825	0	24	test	web/tests/plugin-fetch-verdict.spec.ts	fetch failures, popularity counts and local update verdicts are checked directly
+www/api/controllers/plugin.php	PluginFetchFailureReason	2825	0	24	test	web/tests/plugin-fetch-verdict.spec.ts	each failure git can report: a timeout (rv 124 and 137, naming the timeout), credentials, a missing repo, an unreachable host, a ref lock, and git's first line or a bare 'git fetch failed' for anything else
 www/api/controllers/plugin.php	PluginUpdateCheckSrcURL	2871	5	22	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginFetchReinstallTargetByURL	2909	1	8	todo		auto: not examined yet
 www/api/controllers/plugin.php	UndeclaredPackageClaims	2992	1	5	todo		auto: not examined yet
@@ -395,7 +395,7 @@ www/api/controllers/plugin.php	PluginFetchBranch	3633	6	6	todo		auto: not examin
 www/api/controllers/plugin.php	PluginPendingPrivacy	3657	4	41	todo		auto: not examined yet
 www/api/controllers/plugin.php	GetPluginPrivacyStatus	3769	3	21	todo		auto: not examined yet
 www/api/controllers/plugin.php	FetchURLWithGitHubCredentials	3840	15	82	test	plugin-github-fetches.spec.ts plugin-info-fetch-guards.spec.ts	non-http infoURL refused, refs/heads Contents API fallback, 401 hint without PAT, >1MB refused; stream_context branch needs no curl (not reachable on FPP images)
-www/api/controllers/plugin.php	BuildSlimPluginPopularity	4027	1	10	test	web/tests/plugin-fetch-verdict.spec.ts	fetch failures, popularity counts and local update verdicts are checked directly
+www/api/controllers/plugin.php	BuildSlimPluginPopularity	4027	1	10	test	web/tests/plugin-fetch-verdict.spec.ts	the 365-day counts are kept, a negative one as 0 and a non-number dropped; a summary without that period is null
 www/api/controllers/plugin.php	GetPluginPopularity	4052	12	30	todo		auto: not examined yet
 www/api/controllers/plugin.php	GitHubStatsSearchPage	4126	11	27	todo		auto: not examined yet
 www/api/controllers/plugin.php	GitHubStatsSearchAll	4173	2	28	todo		auto: not examined yet
@@ -412,7 +412,7 @@ www/api/controllers/plugin.php	PluginReleaseNotesFromScript	4825	4	22	todo		auto
 www/api/controllers/plugin.php	FetchPluginInfoProxy	4885	3	26	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginUpdateVerdict	4953	5	29	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginPinnedVerdict	5016	1	11	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginGitUpdateVerdict	5058	3	19	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginGitUpdateVerdict	5058	3	19	test	web/tests/plugin-fetch-verdict.spec.ts	local checkouts with a hand-set origin/master: no .git, detached HEAD, never fetched, behind and up to date; left: git log failing, and a pinned versions[] entry (PluginPinnedVerdict)
 www/api/controllers/plugin.php	PluginUpdateStateRead	5130	3	12	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginUpdateStateWrite	5153	5	14	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginUpdateStateUpdate	5175	2	15	todo		auto: not examined yet
