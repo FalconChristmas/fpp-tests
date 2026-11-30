@@ -125,6 +125,16 @@ test('Script Repository and Output Processors are in the menus only from the Adv
   await expect(entry('outputprocessors.php')).toBeVisible();
 });
 
+test('the memory-map and Settings help topics answer on their own', async ({ request }) => {
+  const memory = await request.get('/help/channelmemorymaps.php');
+  expect(memory.status()).toBe(200);
+  expect(await memory.text()).toContain('Memory Mapped Channel Block Field Descriptions');
+
+  const settings = await request.get('/help/settings.php');
+  expect(settings.status()).toBe(200);
+  expect(await settings.text()).toContain('Searching');
+});
+
 test('the Help menu leaves out the links that leave the player when external URLs are hidden', async ({ page }) => {
   // Regression: 0eacb23e1.  A kiosk browser (or a request with the
   // Hide-External-Links header) was offered the Donate and SSH Shell menu

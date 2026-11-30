@@ -11,18 +11,18 @@ scripts/genXlightsSubmodels.php	normName	51	1	1	skip		dev bridge tool run by han
 scripts/genXlightsSubmodels.php	sanitizeName	59	1	1	skip		dev bridge tool run by hand, as its top level: no UI, API or script calls it
 scripts/genXlightsSubmodels.php	expandToken	82	16	16	skip		dev bridge tool run by hand, as its top level: no UI, API or script calls it
 scripts/genXlightsSubmodels.php	expandLine	110	5	5	skip		dev bridge tool run by hand, as its top level: no UI, API or script calls it
-scripts/generateEEPROM	(top level)	0	33	33	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-scripts/generateEEPROM	GenerateEEPROM	60	16	16	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
+scripts/generateEEPROM	(top level)	0	3	33	test	web/tests/eeprom-tool-cli.spec.ts	the CLI generates, reads back, clones, extracts, prints usage and takes a JSON config
+scripts/generateEEPROM	GenerateEEPROM	60	2	16	test	web/tests/eeprom-tool-cli.spec.ts	the CLI generates, reads back, clones, extracts, prints usage and takes a JSON config
 scripts/generateEEPROM	CloneEEPROM	87	10	10	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-scripts/generateEEPROM	DumpEEPROMInfo	105	8	8	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-scripts/generateEEPROM	ExtractFiles	119	7	7	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-scripts/generateEEPROM	ParseJSONConfig	133	22	22	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-scripts/generateEEPROM	CheckSerialNumber	170	12	12	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-scripts/generateEEPROM	CheckOutputFilename	193	6	6	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-scripts/generateEEPROM	SanityCheckOptions	206	16	16	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-scripts/generateEEPROM	GetOptions	235	11	11	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-scripts/generateEEPROM	UsageJSON	272	17	17	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-scripts/generateEEPROM	Usage	291	53	53	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
+scripts/generateEEPROM	DumpEEPROMInfo	105	0	8	test	web/tests/eeprom-tool-cli.spec.ts	the CLI generates, reads back, clones, extracts, prints usage and takes a JSON config
+scripts/generateEEPROM	ExtractFiles	119	0	7	test	web/tests/eeprom-tool-cli.spec.ts	the CLI generates, reads back, clones, extracts, prints usage and takes a JSON config
+scripts/generateEEPROM	ParseJSONConfig	133	5	22	test	web/tests/eeprom-tool-cli.spec.ts	the CLI generates, reads back, clones, extracts, prints usage and takes a JSON config
+scripts/generateEEPROM	CheckSerialNumber	170	9	12	test	web/tests/eeprom-tool-cli.spec.ts	the CLI generates, reads back, clones, extracts, prints usage and takes a JSON config
+scripts/generateEEPROM	CheckOutputFilename	193	2	6	test	web/tests/eeprom-tool-cli.spec.ts	the CLI generates, reads back, clones, extracts, prints usage and takes a JSON config
+scripts/generateEEPROM	SanityCheckOptions	206	2	16	test	web/tests/eeprom-tool-cli.spec.ts	the CLI generates, reads back, clones, extracts, prints usage and takes a JSON config
+scripts/generateEEPROM	GetOptions	235	2	11	test	web/tests/eeprom-tool-cli.spec.ts	the CLI generates, reads back, clones, extracts, prints usage and takes a JSON config
+scripts/generateEEPROM	UsageJSON	272	0	17	test	web/tests/eeprom-tool-cli.spec.ts	the CLI generates, reads back, clones, extracts, prints usage and takes a JSON config
+scripts/generateEEPROM	Usage	291	1	53	test	web/tests/eeprom-tool-cli.spec.ts	the CLI generates, reads back, clones, extracts, prints usage and takes a JSON config
 scripts/handle_boot_actions	(top level)	0	6	25	todo		auto: not examined yet
 scripts/handle_boot_actions	HandleSettings	15	10	35	todo		auto: not examined yet
 scripts/handle_boot_actions	HandleExpandFS	62	8	8	todo		auto: not examined yet
@@ -375,7 +375,7 @@ www/api/controllers/plugin.php	PluginReloadAfterUpgrade	2442	5	11	todo		auto: no
 www/api/controllers/plugin.php	UninstallPlugin	2459	9	65	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginFetchLock	2647	11	23	todo		auto: not examined yet
 www/api/controllers/plugin.php	CheckForPluginUpdates	2710	11	54	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginFetchFailureReason	2825	7	24	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginFetchFailureReason	2825	0	24	test	web/tests/plugin-fetch-verdict.spec.ts	fetch failures, popularity counts and local update verdicts are checked directly
 www/api/controllers/plugin.php	PluginUpdateCheckSrcURL	2871	5	22	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginFetchReinstallTargetByURL	2909	1	8	todo		auto: not examined yet
 www/api/controllers/plugin.php	UndeclaredPackageClaims	2992	1	5	todo		auto: not examined yet
@@ -395,7 +395,7 @@ www/api/controllers/plugin.php	PluginFetchBranch	3633	6	6	todo		auto: not examin
 www/api/controllers/plugin.php	PluginPendingPrivacy	3657	4	41	todo		auto: not examined yet
 www/api/controllers/plugin.php	GetPluginPrivacyStatus	3769	3	21	todo		auto: not examined yet
 www/api/controllers/plugin.php	FetchURLWithGitHubCredentials	3840	15	82	test	plugin-github-fetches.spec.ts plugin-info-fetch-guards.spec.ts	non-http infoURL refused, refs/heads Contents API fallback, 401 hint without PAT, >1MB refused; stream_context branch needs no curl (not reachable on FPP images)
-www/api/controllers/plugin.php	BuildSlimPluginPopularity	4027	10	10	todo		auto: not examined yet
+www/api/controllers/plugin.php	BuildSlimPluginPopularity	4027	1	10	test	web/tests/plugin-fetch-verdict.spec.ts	fetch failures, popularity counts and local update verdicts are checked directly
 www/api/controllers/plugin.php	GetPluginPopularity	4052	12	30	todo		auto: not examined yet
 www/api/controllers/plugin.php	GitHubStatsSearchPage	4126	11	27	todo		auto: not examined yet
 www/api/controllers/plugin.php	GitHubStatsSearchAll	4173	2	28	todo		auto: not examined yet
@@ -582,7 +582,7 @@ www/co-pwm.php	(top level)	0	1	28	test	web/tests/pwm-led-servo-ports.spec.ts	a c
 www/co-pwm.php	outputTypeSelect	3	3	14	test	web/tests/pwm-led-servo-ports.spec.ts	a port the cape fixes to LED shows its type as a label with the select hidden, others offer Servo/LED
 www/co-pwm.php	outputPortRow	25	2	21	test	web/tests/pwm-led-servo-ports.spec.ts	label, no label (Port N), supports16bit false hides the 16 bit box, description
 www/co-universes.php	(top level)	0	1	16	todo		auto: not examined yet
-www/commandPresets.php	(inline script)	0	28	257	test	web/tests/command-presets-save-before-load.spec.ts	LoadCommands' return on an answer with no commands, SaveCommands with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
+www/commandPresets.php	(inline script)	0	28	257	test	web/tests/command-presets-save-before-load.spec.ts	"LoadCommands' return on an answer with no commands, SaveCommands with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md ""Save before the config has loaded"", items 3-5)"
 www/commandhelp.php	(inline script)	0	95	222	todo		auto: not examined yet
 www/commandsocket.php	(top level)	0	1	3	todo		auto: not examined yet
 www/commandsocket.php	SendCommand	15	19	51	todo		auto: not examined yet
@@ -620,7 +620,7 @@ www/common.php	IfSettingInListPrint	1211	6	12	todo		auto: not examined yet
 www/common.php	LoadPluginSettingInfos	1243	1	11	todo		auto: not examined yet
 www/common.php	filterForPlatformControls	1269	7	7	todo		auto: not examined yet
 www/common.php	LoadTroubleShootingCommands	1289	1	9	todo		auto: not examined yet
-www/common.php	ParseBooleanValue	1364	1	1	todo		auto: not examined yet
+www/common.php	ParseBooleanValue	1364	0	1	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
 www/common.php	GetFanThermalZones	1406	38	41	todo		auto: not examined yet
 www/common.php	PrintFanThermalSettings	1476	48	51	skip		renders only from /sys/class/thermal fan-bound trip points; container has none and sysfs is read-only
 www/common.php	ShouldPrintSetting	1541	5	60	todo		auto: not examined yet
@@ -637,20 +637,20 @@ www/common.php	real_filesize	2585	4	7	todo		auto: not examined yet
 www/common.php	get_sequence_file_info	2606	4	52	todo		auto: not examined yet
 www/common.php	media_duration_cache	2765	1	28	todo		auto: not examined yet
 www/common.php	sequence_fps_cache	2832	4	25	todo		auto: not examined yet
-www/common.php	human_playtime	2903	1	4	todo		auto: not examined yet
+www/common.php	human_playtime	2903	0	4	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
 www/common.php	get_server_memory_info	2946	6	37	todo		auto: not examined yet
-www/common.php	file_cache_internal	3030	15	15	todo		auto: not examined yet
+www/common.php	file_cache_internal	3030	0	15	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
 www/common.php	fpp_exec_argv	3089	1	16	todo		auto: not examined yet
 www/common.php	get_cpu_stats	3231	1	17	todo		auto: not examined yet
-www/common.php	get_cpu_stats_raw	3266	2	4	todo		auto: not examined yet
+www/common.php	get_cpu_stats_raw	3266	1	4	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
 www/common.php	get_server_uptime	3324	2	24	todo		auto: not examined yet
 www/common.php	get_fpp_head_version	3366	10	10	todo		auto: not examined yet
 www/common.php	get_git_branch	3387	11	11	todo		auto: not examined yet
 www/common.php	get_remote_git_version	3452	6	52	todo		auto: not examined yet
-www/common.php	MatchesDeviceOSImage	3570	8	24	todo		auto: not examined yet
+www/common.php	MatchesDeviceOSImage	3570	5	24	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
 www/common.php	check_fppstats_updates	3648	2	80	todo		auto: not examined yet
 www/common.php	getFPPVersionDisplay	3836	1	7	todo		auto: not examined yet
-www/common.php	ReplaceIllegalCharacters	3853	5	5	todo		auto: not examined yet
+www/common.php	ReplaceIllegalCharacters	3853	0	5	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
 www/common.php	ApplyEmailConfig	3886	10	79	todo		auto: not examined yet
 www/common.php	DisableOutputBuffering	4109	3	16	todo		auto: not examined yet
 www/common.php	PrintToolTip	4147	1	9	todo		auto: not examined yet
@@ -660,8 +660,8 @@ www/common.php	network_list_interfaces_array	4279	3	11	todo		auto: not examined 
 www/common.php	network_interface_is_hardware	4315	1	4	todo		auto: not examined yet
 www/common.php	ConfigPathIsCredential	4352	1	13	test	web/tests/common-value-checks.spec.ts	dotfiles at any depth, top-level interface.*, outside paths and a non-string
 www/common.php	network_list_interfaces_obj	4377	19	55	todo		auto: not examined yet
-www/common.php	SanitizeDownloadFilename	4530	1	5	test	web/tests/common-value-checks.spec.ts	"..", empty, CR/LF and quotes, single quote kept
-www/common.php	is_valid_domain_name	4540	3	3	todo		auto: not examined yet
+www/common.php	SanitizeDownloadFilename	4530	1	5	test	web/tests/common-value-checks.spec.ts	.., empty, CR/LF and quotes, single quote kept
+www/common.php	is_valid_domain_name	4540	0	3	test	web/tests/common-php-helpers.spec.ts	the helpers are called directly with crafted image names, caches, settings values and files
 www/common.php	getSystemUUID	4629	2	15	todo		auto: not examined yet
 www/common.php	getSystemUUIDSource	4694	3	16	todo		auto: not examined yet
 www/common.php	isValidSystemUUID	4742	6	22	test	web/tests/common-value-checks.spec.ts	non-strings, MAC:, BeagleBoard/GPB serial shape, denylist. Left: second denylist check (whitespace is refused first)
@@ -802,36 +802,36 @@ www/effects.php	PrintEffectRows	149	2	13	todo		auto: not examined yet
 www/filemanager.php	(inline script)	0	175	471	todo		auto: not examined yet
 www/filemanager.php	(top level)	0	1	83	todo		auto: not examined yet
 www/flash-storage.php	(top level)	0	5	33	todo		auto: not examined yet
-www/fppEEPROM.php	(top level)	0	2	2	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	parseData	30	60	60	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	generateData	118	81	81	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	verifySignature	251	23	23	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	setLocation	292	12	12	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	insertFile	312	15	15	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	insertVariable	334	4	4	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	replaceVariable	341	15	15	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	getSetting	366	4	4	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	read	376	5	5	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	write	387	6	6	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	clone	398	17	17	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	sigStatusText	426	6	6	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	dumpInfo	437	38	38	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	dumpTable	489	41	41	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	extractFiles	545	26	26	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	setKeyDir	585	4	4	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	setCapeName	592	2	2	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	setCapeVersion	596	2	2	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	setCapeSerial	600	2	2	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	setDeviceSerial	604	2	2	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	setSigningKey	608	2	2	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	checkSignature	612	1	1	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	getSize	616	1	1	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	getData	620	1	1	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	getCapeName	624	1	1	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	getCapeVersion	628	1	1	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	getCapeSerial	632	1	1	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	getDeviceSerial	636	1	1	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-www/fppEEPROM.php	getVariable	640	11	11	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
+www/fppEEPROM.php	(top level)	0	1	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	parseData	30	0	60	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	generateData	118	6	81	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	verifySignature	251	0	23	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	setLocation	292	0	12	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	insertFile	312	2	15	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	insertVariable	334	0	4	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	replaceVariable	341	5	15	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	getSetting	366	1	4	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	read	376	0	5	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	write	387	0	6	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	clone	398	1	17	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	sigStatusText	426	1	6	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	dumpInfo	437	0	38	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	dumpTable	489	0	41	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	extractFiles	545	0	26	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	setKeyDir	585	0	4	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	setCapeName	592	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	setCapeVersion	596	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	setCapeSerial	600	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	setDeviceSerial	604	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	setSigningKey	608	0	2	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	checkSignature	612	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	getSize	616	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	getData	620	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	getCapeName	624	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	getCapeVersion	628	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	getCapeSerial	632	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	getDeviceSerial	636	0	1	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
+www/fppEEPROM.php	getVariable	640	0	11	test	web/tests/eeprom-tool-cli.spec.ts	the EEPROM tool and its PHP class generate, dump, clone, extract and sign images, with a generated key pair
 www/fppdefines.php	(top level)	0	0	0	gone		auto: no longer in the tree
 www/fppdefines_unknown.php	(top level)	0	1	8	todo		auto: not examined yet
 www/fppunknown_versions.php	(top level)	0	1	2	todo		auto: not examined yet
@@ -839,7 +839,7 @@ www/fppunknown_versions.php	getFPPVersionTriplet	31	1	1	todo		auto: not examined
 www/fppunknown_versions.php	writeFPPVersionJavascriptFunctions	38	2	2	todo		auto: not examined yet
 www/fppversion.php	(top level)	0	0	0	gone		auto: no longer in the tree
 www/gitCheckoutVersion.php	(top level)	0	22	30	todo		auto: not examined yet
-www/gpio.php	(inline script)	0	21	560	test	web/tests/gpio-save-failures-and-led.spec.ts; web/tests/gpio-save-before-load.spec.ts	save refusal/failure alerts, re-enable badges, LED flash label, reserved LED pin, editModalCmd; duplicate-pin alert (775) unreachable from the UI; loadGPIOConfig's .fail and not-a-list branch (gpio-save-before-load, the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5))
+www/gpio.php	(inline script)	0	21	560	test	web/tests/gpio-save-failures-and-led.spec.ts; web/tests/gpio-save-before-load.spec.ts	"save refusal/failure alerts, re-enable badges, LED flash label, reserved LED pin, editModalCmd; duplicate-pin alert (775) unreachable from the UI; loadGPIOConfig's .fail and not-a-list branch (gpio-save-before-load, the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md ""Save before the config has loaded"", items 3-5))"
 www/gpio.php	(top level)	0	57	137	todo		auto: not examined yet
 www/growsd.php	(top level)	0	4	21	todo		auto: not examined yet
 www/hdmi_table.json.php	(top level)	0	2	22	todo		auto: not examined yet
@@ -850,7 +850,7 @@ www/help.php	(inline script)	0	22	125	todo		auto: not examined yet
 www/help/about.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on about.php
 www/help/backup.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on backup.php
 www/help/channelinputs.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on channelinputs.php
-www/help/channelmemorymaps.php	(top level)	0	2	2	skip		orphan: no channelmemorymaps.php page any more (Channel Memory Maps became Pixel Overlay Models), so nothing loads it
+www/help/channelmemorymaps.php	(top level)	0	0	2	test	web/tests/help-pages.spec.ts	the help topic is opened directly
 www/help/channeloutputs.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on channeloutputs.php
 www/help/commandPresets.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on commandPresets.php
 www/help/filemanager.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on filemanager.php
@@ -875,7 +875,7 @@ www/help/settings-privacy.php	(top level)	0	2	2	test	web/tests/page-help-every-p
 www/help/settings-services.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the services settings tab
 www/help/settings-storage.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the storage settings tab
 www/help/settings-system.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on the system settings tab
-www/help/settings.php	(top level)	0	2	2	skip		F1 on Settings always loads the active tab's help (DisplayHelp in fpp.js), so this generic page is never shown
+www/help/settings.php	(top level)	0	0	2	test	web/tests/help-pages.spec.ts	the help topic is opened directly
 www/help/system-stats.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on system-stats.php
 www/help/testing.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on testing.php
 www/help/troubleshooting.php	(top level)	0	2	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on troubleshooting.php
@@ -887,7 +887,7 @@ www/index.php	(inline script)	0	90	842	todo		auto: not examined yet
 www/index.php	(top level)	0	4	52	todo		auto: not examined yet
 www/initialSetup.php	(inline script)	0	158	869	test	web/tests/initial-setup-step-checks-and-save-failure.spec.ts	partly done 2026-11-13 (15 older initial-setup-*.spec.ts; stale count): per-step refusals (privacy rules, lat/lon, host name, UI password choice and mismatch), Back keeps values, a failed setting save stops Finish before initialSetup-02 and the UI password (initial-setup-step-checks-and-save-failure.spec.ts, no fault). Left: restore drag-drop and upload errors (311-384), USB/remote restore refusals (439-464), SSH keys save
 www/initialSetup.php	(top level)	0	20	154	todo		auto: not examined yet
-www/installKiosk.php	(top level)	0	14	14	skip		runs sudo SD/FPP_Kiosk.sh (installs the kiosk packages and changes the OS): not on the shared test player
+www/installKiosk.php	(top level)	0	1	14	test	web/tests/settings-progress-pages.spec.ts	the page runs with a stand-in for the kiosk SD script
 www/jqupload.php	(top level)	0	8	23	todo		auto: not examined yet
 www/jqupload.php	isUploadBlockedExtension	34	2	12	todo		auto: not examined yet
 www/jqupload.php	sanitizeUploadFilename	60	1	3	todo		auto: not examined yet
@@ -1290,9 +1290,9 @@ www/multisync.php	(inline script)	0	403	2579	test	web/tests/multisync-batch-powe
 www/multisync.php	(top level)	0	3	64	todo		auto: not examined yet
 www/networkconfig.php	(inline script)	0	112	1083	test	web/tests/network-interface-advanced-fields-kept.spec.ts	partly done 2026-11-13: also route metric / IP forwarding / DHCP server shown, sent and written at Advanced level, DHCP/Static switch keeps the typed address (network-interface-advanced-fields-kept.spec.ts); test.fail Basic-level Update drops DHCP server/metric/forwarding, WEP key never stored (FUTURE.md). setHostName/setHostDescription (1778-1835) are dead: no caller. Left: scan list signal/security badges (1575-1691), No Interface Selected
 www/networkconfig.php	(top level)	0	2	52	todo		auto: not examined yet
-www/newpartitionsd.php	(top level)	0	11	11	skip		runs sudo SD/newpartition.sh (repartitions the SD card): not on the shared test player
+www/newpartitionsd.php	(top level)	0	1	11	test	web/tests/settings-progress-pages.spec.ts	the page runs with a stand-in for the partition SD script
 www/opus-rtp-config.php	(inline script)	0	119	434	todo		auto: not examined yet
-www/outputprocessors.php	(inline script)	0	21	391	test	web/tests/output-processors-save-before-load.spec.ts	GetOutputProcessors' .fail and a load that throws, SetOutputProcessors with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
+www/outputprocessors.php	(inline script)	0	21	391	test	web/tests/output-processors-save-before-load.spec.ts	"GetOutputProcessors' .fail and a load that throws, SetOutputProcessors with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md ""Save before the config has loaded"", items 3-5)"
 www/packages.php	(inline script)	0	47	314	test	web/tests/packages-lookup-install.spec.ts	2026-11-13: search suggestions (2-letter start, 50 cap, pick), lookup of a not-installed / installed / unknown package, Install and Reinstall stream packagesHelper.php for that package, blank name refused (packages-lookup-install.spec.ts, no fault). Left: list load failures (175-192), status Unknown (341)
 www/packagesHelper.php	(top level)	0	13	75	test	web/tests/packages-uninstall.spec.ts	uninstall (removed, shared, kept, refused, failed+retry, not-from-this-page, unmanaged); reinstall in plugin-packages.spec.ts, installmissing in packages-page.spec.ts
 www/pipewire-audio.php	(inline script)	0	150	928	todo	web/tests/pw-output-groups-page-edit.spec.ts	partly done 2026-11-13: group name/channels/latency, member card/channels/map/rate/period/delay, channel-count map rewrite, EQ panel (bands, live push), empty-name refusal, Save, Save & Apply (apply and restart stubbed), group fader on a live PipeWire (pw-output-groups-page-edit.spec.ts); test.fail non-ASCII group name's sink (FUTURE.md). Left: sync calibration (1575-1673), member fader fallback (1478-1513), USB bandwidth warnings (595-618)
