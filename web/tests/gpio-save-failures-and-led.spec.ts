@@ -154,3 +154,27 @@ test('editing a command on an input changes that command in place', async ({ pag
   expect(posted[0][0].rising.map((c: any) => [c.command, c.args]))
     .toEqual([['OLED Navigation', ['Up']], ['OLED Navigation', ['Back']]]);
 });
+
+test('Save in the edit dialog closes it even while it is still opening', async ({ page }) => {
+  // Regression: a quick Save (the dialog's own, inside Bootstrap's fade-in)
+  // left the dialog up: Bootstrap ignores hide() during the fade, and the
+  // dialog then covered the page's Save.  Saved inside the same task as the
+  // open, so the fade is certainly still running.
+  await open(page, [trigger()], () => refused);
+  const inFade = await page.evaluate(() => {
+    const btn = [...document.querySelectorAll('.gpio-trigger-card button')].find((b) => b.textContent?.includes('Edit')) as HTMLElement;
+    btn.click();
+    const m = (window as any).bootstrap.Modal.getInstance(document.getElementById('gpioEditModal'));
+    const fading = !!(m && m._isShown && m._isTransitioning);
+    (window as any).saveGPIOModal();
+    return fading;
+  });
+  expect(inFade, 'the control: Save ran while the dialog was fading in').toBe(true);
+  // Once Bootstrap is done with it (the fade in, and any close after it), it is closed.
+  await page.waitForFunction(() => {
+    const m = (window as any).bootstrap.Modal.getInstance(document.getElementById('gpioEditModal'));
+    return !m || !m._isTransitioning;
+  });
+  await expect(page.locator('#gpioEditModal')).toBeHidden();
+  await expect(page.locator('.modal-backdrop')).toHaveCount(0);
+});

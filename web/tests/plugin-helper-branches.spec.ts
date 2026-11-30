@@ -75,6 +75,8 @@ echo json_encode(array(
 });
 
 test('package changes are sorted, capped, merged and described without guessing', () => {
+  // The player's own architecture is left off a package name, whichever it is.
+  const arch = inPlayer('dpkg', '--print-architecture').trim();
   const out = pluginPhp(`
 $c = array();
 PluginPackageChangesKeep($c, 'removed', array('zebra', 'alpha 1.0', 'zebra'));
@@ -92,7 +94,7 @@ echo json_encode(array(
   'merged' => $merged,
   'addedOnly' => PluginPackageChangesText('install', 'fpp-tests', array('added' => array('pkg 1.0'), 'addedCount' => 1)),
   'text' => PluginPackageChangesText('install', 'fpp-tests', array(
-    'removed' => array('/etc/apt/sources.list.d/fpp-tests.list:all', 'zebra:amd64 1.0', 'alpha 2.0', 'beta 3.0', 'gamma 4.0', 'delta 5.0', 'epsilon 6.0'),
+    'removed' => array('/etc/apt/sources.list.d/fpp-tests.list:all', 'zebra:${arch} 1.0', 'alpha 2.0', 'beta 3.0', 'gamma 4.0', 'delta 5.0', 'epsilon 6.0'),
     'removedCount' => 9,
     'aptFiles' => array('/etc/apt/sources.list.d/x.list (added)'),
   ), 'installing dependencies'),
