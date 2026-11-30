@@ -356,8 +356,8 @@ def test_the_hostname_check_warns_about_a_name_two_devices_share(tmp_path, scrip
     still listed under its old name, once. Only the streamed check says which
     name: the text one goes in diagnostic reports.
 
-    Regression: FalconChristmas/fpp#3210. It counted rows named FPP, a row per
-    address."""
+    Regression: 036132a96 (FalconChristmas/fpp#3210). It counted rows named
+    FPP, a row per address."""
     if script == "healthCheck":
         out = run_checks(tmp_path, script, HC_MAIN, 'getSetting() { echo stage; }; HC_HostName',
                          APIJSON=fpp_systems(*systems))
