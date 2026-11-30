@@ -909,7 +909,7 @@ www/js/fpp-filemanager.js	RemoveFileManagerRow	706	37	80	test	web/tests/filemana
 www/js/fpp-filemanager.js	GetVideoInfo	830	6	23	todo		auto: not examined yet
 www/js/fpp-filemanager.js	ButtonHandler	854	93	246	test	web/tests/filemanager-play-and-view.spec.ts	Play/Play Here (real fppd) and View added 2026-11-13; still unreached: the 'multiple files' DialogErrors, which the page cannot reach (single-file buttons are disabled with 2+ selected), and the crash-report Upload
 www/js/fpp-filemanager.js	ClearSelections	1129	5	5	todo		auto: not examined yet
-www/js/fpp-filemanager.js	pageSpecific_PageLoad_PostDOMLoad_ActionsSetup	1160	9	104	todo		auto: not examined yet
+www/js/fpp-filemanager.js	pageSpecific_PageLoad_PostDOMLoad_ActionsSetup	1160	9	104	test	web/tests/filemanager-upload-outcomes.spec.ts	an upload the server refuses is reported and moves nothing (added 2026-12-01); still unreached: the row-click handlers of the Effects, Crashes and Backups tabs, the same as the other tabs'
 www/js/fpp-filemanager.js	SetUpShownFileManagerTable	1322	1	16	todo		auto: not examined yet
 www/js/fpp-filemanager.js	BuildRows	1386	5	95	todo		auto: not examined yet
 www/js/fpp-filemanager.js	BulkAddPlaylist	1572	5	47	todo		auto: not examined yet
@@ -1059,7 +1059,7 @@ www/js/fpp.js	GetPlaylistArray	6321	2	19	todo		auto: not examined yet
 www/js/fpp.js	GetSequenceArray	6342	5	16	todo		auto: not examined yet
 www/js/fpp.js	GetMediaArray	6360	13	13	todo		auto: not examined yet
 www/js/fpp.js	GetFiles	6374	102	102	skip		dead: only filemanager.php calls GetFiles, and fpp-filemanager.js's own GetFiles (3 args) replaces this one there
-www/js/fpp.js	moveFile	6501	4	17	todo		auto: not examined yet
+www/js/fpp.js	moveFile	6501	4	17	test	web/tests/filemanager-upload-outcomes.spec.ts	a move refused (a directory where the song would go) says why and keeps the upload; still unreached: the .fail() branch, for a move request that gets no JSON answer
 www/js/fpp.js	updateFPPStatus	6519	3	3	todo		auto: not examined yet
 www/js/fpp.js	changeTemperatureUnit	6613	10	10	todo		auto: not examined yet
 www/js/fpp.js	GetFPPStatus	6623	4	116	todo		auto: not examined yet
