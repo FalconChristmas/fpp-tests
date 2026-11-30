@@ -132,6 +132,44 @@ def test_old_linuxptp_is_given_slaveOnly(fppd, ptp):
     assert conf.get("slaveOnly") == "1" and "clientOnly" not in conf, conf
 
 
+@pytest.mark.parametrize("knows_minor", [True, False], ids=["linuxptp-4", "pre-4.0"])
+def test_ptp4l_speaks_ptp_v2_0(fppd, ptp, knows_minor):
+    """A ptp4l that knows ptp_minor_version (linuxptp 4.0 and later) is given
+    ptp_minor_version 0; one whose parser does not know it is not given the
+    key at all, since an unknown key makes ptp4l exit before it does anything.
+
+    Regression: ce454b02f (#3220) -- linuxptp 4.x sends PTP v2.1 by default,
+    and the Pi 5's MAC does not timestamp received v2.1 event messages, so two
+    Pi 5s never locked to each other. Verified on two Pi 5s with linuxptp 4.2:
+    v2.1 logs "received SYNC without timestamp" forever, v2.0 locks."""
+    if not knows_minor:
+        ptp.unknown_option("ptp_minor_version")
+    ptp.answer(port_state="LISTENING", gm_present="false")
+    write_config(fppd, ptpRole="follower")
+    start(fppd, ptp)
+    conf = fppd.wait_for(lambda: ptp.conf(), timeout=30, what="ptp4l to be started")
+    if knows_minor:
+        assert conf.get("ptp_minor_version") == "0", conf
+    else:
+        assert "ptp_minor_version" not in conf, conf
+    assert conf.get("clientOnly") == "1", conf
+
+
+def test_uncalibrated_with_a_grandmaster_is_not_synced(fppd, ptp):
+    """pmc names a grandmaster (gmPresent true) while the port is UNCALIBRATED
+    with master_offset 0 -- a follower that hears Announce but cannot time
+    Sync: /aes67/status says not synced, not "synced to <gm> (0 ns)".
+
+    Regression: ce454b02f (#3220) -- synced only required gmPresent."""
+    ptp.answer(port_state="UNCALIBRATED", gm_present="true", gm_identity="aabbcc.fffe.ddeeff",
+               master_offset=0)
+    write_config(fppd)
+    start(fppd, ptp)
+    st = ptp_status(fppd)
+    assert st["portState"] == "UNCALIBRATED", st
+    assert st["synced"] is False, st
+
+
 def test_invalid_ptp_domain_and_role_fall_back(fppd, ptp):
     """ptpDomain 200 (a PTP header carries 0-127) and ptpRole "bogus" are
     reported and replaced by domain 0 and role "auto" (priority1 248, not a
