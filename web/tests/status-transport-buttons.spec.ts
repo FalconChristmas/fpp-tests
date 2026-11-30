@@ -115,3 +115,26 @@ test('a stop the player refuses is reported, not silently dropped', async ({ pag
   await expect(page.locator('#jGrowl .jGrowl-notification, .modal.show').filter({ hasText: /stop|fail|unable/i }).first())
     .toBeVisible({ timeout: 5_000 });
 });
+
+test('a Next or Previous the player refuses is reported, and fppd stays on its entry', async ({ page, request }) => {
+  // Regression: 02991c815, for the status page's own NextPlaylistEntry() and
+  // PreviousPlaylistEntry() (index.php): each posts its command with a
+  // .fail() that says the player did not act.  Without it a press against a
+  // busy or unreachable fppd is lost and the page carries on as if it moved.
+  await store(request, [pause(300), pause(301), pause(302)]);
+  await play(page, request);
+  await page.locator('#btnNext').click();
+  await expect.poll(() => index(request), { timeout: 10_000 }).toBe('2');
+  await page.route('**/api/command', (r) =>
+    /(Next|Prev) Playlist Item/.test(r.request().postData() ?? '')
+      ? r.fulfill({ status: 500, body: 'fpp-tests: refused' })
+      : r.continue());
+  const said = (what: RegExp) => page.locator('#jGrowl .jGrowl-notification').filter({ hasText: what });
+
+  await page.locator('#btnNext').click();
+  await expect(said(/Unable to go to the next entry/)).toBeVisible({ timeout: 5_000 });
+  await page.locator('#btnPrev').click();
+  await expect(said(/Unable to go to the previous entry/)).toBeVisible({ timeout: 5_000 });
+  // The control: neither press reached fppd, which is still on entry 2.
+  expect(await index(request)).toBe('2');
+});
