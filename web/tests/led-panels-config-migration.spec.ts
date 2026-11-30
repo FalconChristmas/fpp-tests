@@ -93,7 +93,7 @@ async function panelModels(request: APIRequestContext) {
 // Not in the hidden copy of the header that Zebra_Pin leaves in its place
 // once the page scrolls and pins it.
 const panelSave = (page: Page) => page.locator('#tab-LEDPanels input[type=button][value="Save"]:not(.Zebra_Pin_Clone *)');
-const saveWarning = (page: Page) => page.locator('#SaveChangeWarningLabel');
+const saveWarning = (page: Page) => page.locator('#SaveChangeWarningLabel:not(.Zebra_Pin_Clone *)');
 
 async function saveAndWait(page: Page, request: APIRequestContext, done: (m: any[]) => boolean) {
   const before = JSON.stringify(await savedMatrices(request));
