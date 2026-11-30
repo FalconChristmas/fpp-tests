@@ -37,3 +37,30 @@ test('the volume buttons have names, and the named ones set the volume', async (
     await request.post('/api/system/volume', { data: { volume: was } });
   }
 });
+
+test('the volume buttons stop at 100 and at 0, on the page and in fppd', async ({ page, request }) => {
+  // IncrementVolume() and DecrementVolume() (index.php) step from the number
+  // shown and clamp to 0..100 before showing and sending it; without the
+  // clamp the page shows 101 or -1 and sends that to fppd.
+  const was = await volume(request);
+  const player = page.locator('#playerModeInfo');
+  const sent: number[] = [];
+  page.on('request', (r) => {
+    if (/\/api\/system\/volume$/.test(r.url()) && r.method() === 'POST') sent.push(Number(JSON.parse(r.postData() ?? '{}').volume));
+  });
+  try {
+    for (const [start, button, end] of [[100, 'IncrementVolume', 100], [0, 'DecrementVolume', 0]] as const) {
+      await request.post('/api/system/volume', { data: { volume: start } });
+      await page.goto('/index.php');
+      await expect(page.locator('#volume')).toHaveText(String(start), { timeout: 15_000 });
+      sent.length = 0;
+      await player.getByRole('button', { name: button }).click();
+      await expect.poll(() => sent.length, { timeout: 5_000 }).toBeGreaterThan(0);
+      expect(sent, `${button} at ${start}: the volume sent`).toEqual([end]);
+      await expect(page.locator('#volume')).toHaveText(String(end));
+      expect(await volume(request)).toBe(end);
+    }
+  } finally {
+    await request.post('/api/system/volume', { data: { volume: was } });
+  }
+});
