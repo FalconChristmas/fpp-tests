@@ -1067,7 +1067,7 @@ www/js/fpp.js	isSafeFixUrl	6789	4	10	todo		auto: not examined yet
 www/js/fpp.js	updateWarnings	6808	2	130	todo		auto: not examined yet
 www/js/fpp.js	modeToString	7038	3	13	todo		auto: not examined yet
 www/js/fpp.js	updateSensorStatus	7074	0	60	covered		auto: every line reached
-www/js/fpp.js	parseStatus	7136	0	299	covered		auto: every line reached
+www/js/fpp.js	parseStatus	7136	0	299	test	web/tests/status-paused-playlist.spec.ts	every line reached; a paused playlist's Paused text, held time and Stop buttons now checked against fppd. A paused solo sequence is a test.fail (fppd says playing, and this branch assigns the name over 'Paused ', FUTURE.md)
 www/js/fpp.js	ResetMultiSyncStats	7563	5	5	todo		auto: not examined yet
 www/js/fpp.js	ResetUniverseBytesReceived	7575	12	12	todo		auto: not examined yet
 www/js/fpp.js	GetUniverseBytesReceived	7588	0	92	test	web/tests/status-page-bridge-stats-table.spec.ts	rows, the Suppressed column, the split into two and three tables, tables emptied, the refusal and failure messages; 100 universes in one table is a test.fail() (FUTURE.md)
