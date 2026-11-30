@@ -32,9 +32,11 @@ export function unpreloadDeny() {
   restartPhpFpm('');
 }
 
-// Run fn with these paths refused: write opens of `write`, every open of `read`.
-export async function denying<T>(paths: { write?: string[]; read?: string[] }, fn: () => Promise<T>): Promise<T> {
-  const lines = [...(paths.write ?? []).map((p) => `write ${p}`), ...(paths.read ?? []).map((p) => `read ${p}`)];
+// Run fn with these paths refused: write opens of `write`, every open of
+// `read`, and is_executable() (access X_OK) of the folders in `enter`.
+export async function denying<T>(paths: { write?: string[]; read?: string[]; enter?: string[] }, fn: () => Promise<T>): Promise<T> {
+  const lines = [...(paths.write ?? []).map((p) => `write ${p}`), ...(paths.read ?? []).map((p) => `read ${p}`),
+    ...(paths.enter ?? []).map((p) => `enter ${p}`)];
   putFile(CONTROL, lines.join('\n') + '\n');
   try {
     return await fn();

@@ -718,7 +718,7 @@ www/common/mediaDiagnose.inc.php	MediaDiagnoseSpaceLine	195	1	7	todo		auto: not 
 www/common/mediaDiagnose.inc.php	MediaDiagnoseUnpartitioned	209	23	25	todo		auto: not examined yet
 www/common/mediaDiagnose.inc.php	MediaDiagnoseNearMatches	247	2	15	todo		auto: not examined yet
 www/common/mediaDiagnose.inc.php	MediaDiagnoseFolderContents	273	5	12	todo		auto: not examined yet
-www/common/mediaDiagnose.inc.php	MediaDirectoryProblem	297	29	112	todo	web/tests/media-dir-banners.spec.ts	media_root.txt empty, a folder, unreadable (fakedeny); a dangling symlink onto an unmounted /etc/fstab mount point (noauto, mounted and off-path lines as controls); healthy controls. Left: the other walk causes
+www/common/mediaDiagnose.inc.php	MediaDirectoryProblem	297	29	112	test	web/tests/media-dir-banners.spec.ts	media_root.txt empty, a folder, unreadable (fakedeny); a dangling symlink onto an unmounted /etc/fstab mount point; a folder it cannot enter (fakedeny access X_OK); relative symlinks through . and .., capped at eight; a lookup error (ENAMETOOLONG); healthy controls. Left: a mount point that is not responding (needs CAP_SYS_ADMIN to stack mounts), an unreadable symlink (root reads any), the macOS privacy branch, and "found nothing wrong" (a race)
 www/common/mediaDiagnose.inc.php	MediaSpaceProblem	469	1	21	todo		auto: not examined yet
 www/common/mediaDiagnose.inc.php	MediaMountProblem	506	1	24	todo		auto: not examined yet
 www/common/menuHead.inc	(top level)	0	6	67	todo		auto: not examined yet

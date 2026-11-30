@@ -8,7 +8,9 @@
  * user; a "read <path>" line refuses every open of it.  Other paths go
  * through.  A path is compared resolved too, as PHP opens it.  The control
  * file is read on each call, so the test turns a denial on and off without
- * restarting php-fpm.
+ * restarting php-fpm.  An "enter <path>" line makes access(path, X_OK)
+ * fail, as for a folder the web user has no search permission on: PHP's
+ * is_executable() asks access(), which root always passes on a folder.
  *
  * The calls are the ones PHP's plain-file wrapper opens files with: open,
  * open64, openat, openat64, fopen and fopen64.
@@ -32,7 +34,7 @@ static const char* control(void) {
  * control file holds "write <path>" lines (refuse write opens) and "read
  * <path>" lines (refuse every open).  It is read with the real open, so this
  * never recurses. */
-static int denied(const char* path, int writing) {
+static int listed(const char* path, int writing, int entering) {
     static int (*real_open)(const char*, int, ...);
     if (!real_open)
         real_open = dlsym(RTLD_NEXT, "open");
@@ -52,7 +54,11 @@ static int denied(const char* path, int writing) {
     char* save = NULL;
     for (char* line = strtok_r(buf, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
         const char* p;
-        if (strncmp(line, "read ", 5) == 0)
+        if (entering) {
+            if (strncmp(line, "enter ", 6) != 0)
+                continue;
+            p = line + 6;
+        } else if (strncmp(line, "read ", 5) == 0)
             p = line + 5;
         else if (writing && strncmp(line, "write ", 6) == 0)
             p = line + 6;
@@ -66,6 +72,21 @@ static int denied(const char* path, int writing) {
             return 1;
     }
     return 0;
+}
+
+static int denied(const char* path, int writing) {
+    return listed(path, writing, 0);
+}
+
+int access(const char* path, int amode) {
+    static int (*real)(const char*, int);
+    if (!real)
+        real = dlsym(RTLD_NEXT, "access");
+    if ((amode & X_OK) && listed(path, 0, 1)) {
+        errno = EACCES;
+        return -1;
+    }
+    return real(path, amode);
 }
 
 static int writes(int flags) {

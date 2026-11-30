@@ -323,3 +323,50 @@ test.describe('a media folder on a drive that is not mounted', () => {
     expect(await whyWith(request, `/dev/sdz1 ${MOUNT} vfat defaults,nofail 0 0`)).toBe('');
   });
 });
+
+test.describe('the step of the path the walk stops at', () => {
+  // How MediaDirectoryProblem() walks the path: into each folder it can
+  // enter, through symlinks (relative ones, . and ..) as the kernel does,
+  // and stopping with the reason at the first step that fails.
+  test.beforeAll(() => preloadDeny());
+  test.afterAll(() => {
+    unpreloadDeny();
+    inPlayer('sh', '-c', 'chmod -f 755 /tmp/fpp-tests-noenter; rm -rf /tmp/fpp-tests-noenter /tmp/fpp-tests-hop*');
+  });
+
+  test('is a folder the web server cannot enter, with who it runs as', async ({ request }) => {
+    // Feature: 5b1e3c30c.  A home folder or drive the web user (fpp) has no
+    // search permission on.  fakedeny.so makes is_executable() say no, as
+    // php-fpm runs as root here; media under it is a dangling link, so
+    // config.php's mkdir cannot make it either.
+    inPlayer('sh', '-c', 'mkdir -m 700 /tmp/fpp-tests-noenter && ln -s /proc/fpp-tests-missing /tmp/fpp-tests-noenter/media');
+    const text = await denying({ enter: ['/tmp/fpp-tests-noenter'] },
+      async () => banner((await pageWith(request, '/tmp/fpp-tests-noenter/media')).body, /does not/));
+    // (mkdir's "File exists" after it is this setup's dangling link.)
+    expect(text).toMatch(new RegExp('Why: the web server cannot enter /tmp/fpp-tests-noenter \\(root:root 0700\\)\\. ' +
+      'Details: web server runs as root \\(uid 0, groups [^)]*\\); /tmp/fpp-tests-noenter is on tmpfs mounted at /tmp \\(tmpfs\\)[;.]'));
+    // The control: once it can go in, the walk carries on to the real gap.
+    expect(banner((await pageWith(request, '/tmp/fpp-tests-noenter/media')).body, /does not/))
+      .toContain('Why: /proc/fpp-tests-missing does not exist.');
+  });
+
+  test('follows relative symlinks through . and .., and lists only the first eight', async ({ request }) => {
+    // Feature: 5b1e3c30c.  Ten links, each relative, the last climbing out
+    // of /tmp with ./.. to a folder under /proc that is not there.
+    const hops = Array.from({ length: 10 }, (_, i) => `/tmp/fpp-tests-hop${i}`);
+    inPlayer('sh', '-c', hops.slice(0, 9).map((h, i) => `ln -sfn fpp-tests-hop${i + 1} ${h}`).join(' && ') +
+      ` && ln -sfn ./../proc/fpp-tests-missing/media ${hops[9]}`);
+    const text = banner((await pageWith(request, hops[0])).body, /does not/);
+    expect(text).toContain('Why: /proc/fpp-tests-missing does not exist.');
+    expect(text).toContain('Details: ' + hops.slice(0, 8).map((h, i) => `${h} is a symlink to fpp-tests-hop${i + 1}`).join('; ') +
+      '; and 2 more symlinks; /proc (');
+    expect(text).not.toContain('creating it');
+  });
+
+  test('is a name too long to look up, with the error', async ({ request }) => {
+    // Feature: 5b1e3c30c.  Any lookup error but "not there" is given as is.
+    const long = `/tmp/${'x'.repeat(300)}`;
+    expect(banner((await pageWith(request, `${long}/media`)).body, /does not/))
+      .toContain(`Why: ${long} cannot be looked up: File name too long.`);
+  });
+});
