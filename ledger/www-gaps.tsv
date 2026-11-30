@@ -887,7 +887,7 @@ www/index.php	(inline script)	0	90	842	todo		auto: not examined yet
 www/index.php	(top level)	0	4	52	todo		auto: not examined yet
 www/initialSetup.php	(inline script)	0	158	869	test	web/tests/initial-setup-step-checks-and-save-failure.spec.ts	partly done 2026-11-13 (15 older initial-setup-*.spec.ts; stale count): per-step refusals (privacy rules, lat/lon, host name, UI password choice and mismatch), Back keeps values, a failed setting save stops Finish before initialSetup-02 and the UI password (initial-setup-step-checks-and-save-failure.spec.ts, no fault). Left: restore drag-drop and upload errors (311-384), USB/remote restore refusals (439-464), SSH keys save
 www/initialSetup.php	(top level)	0	20	154	todo		auto: not examined yet
-www/installKiosk.php	(top level)	0	1	14	test	web/tests/settings-progress-pages.spec.ts	the page runs with a stand-in for the kiosk SD script
+www/installKiosk.php	(top level)	0	1	14	test	web/tests/settings-progress-pages.spec.ts	run from the CLI with a stand-in sudo first on PATH: checks it hands sudo SD/FPP_Kiosk.sh and prints its banner; the script itself never runs (it installs the kiosk packages)
 www/jqupload.php	(top level)	0	8	23	todo		auto: not examined yet
 www/jqupload.php	isUploadBlockedExtension	34	2	12	todo		auto: not examined yet
 www/jqupload.php	sanitizeUploadFilename	60	1	3	todo		auto: not examined yet
@@ -1290,7 +1290,7 @@ www/multisync.php	(inline script)	0	403	2579	test	web/tests/multisync-batch-powe
 www/multisync.php	(top level)	0	3	64	todo		auto: not examined yet
 www/networkconfig.php	(inline script)	0	112	1083	test	web/tests/network-interface-advanced-fields-kept.spec.ts	partly done 2026-11-13: also route metric / IP forwarding / DHCP server shown, sent and written at Advanced level, DHCP/Static switch keeps the typed address (network-interface-advanced-fields-kept.spec.ts); test.fail Basic-level Update drops DHCP server/metric/forwarding, WEP key never stored (FUTURE.md). setHostName/setHostDescription (1778-1835) are dead: no caller. Left: scan list signal/security badges (1575-1691), No Interface Selected
 www/networkconfig.php	(top level)	0	2	52	todo		auto: not examined yet
-www/newpartitionsd.php	(top level)	0	1	11	test	web/tests/settings-progress-pages.spec.ts	the page runs with a stand-in for the partition SD script
+www/newpartitionsd.php	(top level)	0	1	11	test	web/tests/settings-progress-pages.spec.ts	run from the CLI with a stand-in sudo first on PATH: checks it hands sudo SD/newpartition.sh; the script itself never runs (it repartitions the SD card)
 www/opus-rtp-config.php	(inline script)	0	119	434	todo		auto: not examined yet
 www/outputprocessors.php	(inline script)	0	21	391	test	web/tests/output-processors-save-before-load.spec.ts	GetOutputProcessors' .fail and a load that throws, SetOutputProcessors with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
 www/packages.php	(inline script)	0	47	314	test	web/tests/packages-lookup-install.spec.ts	2026-11-13: search suggestions (2-letter start, 50 cap, pick), lookup of a not-installed / installed / unknown package, Install and Reinstall stream packagesHelper.php for that package, blank name refused (packages-lookup-install.spec.ts, no fault). Left: list load failures (175-192), status Unknown (341)
