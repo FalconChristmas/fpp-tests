@@ -256,6 +256,34 @@ def test_a_video_inserted_to_play_next_starts_prepared(fppd, audio):
         "the inserted video was built when it started, not prepared"
 
 
+def test_an_inserted_playlist_with_a_text_random_field_is_prepared(fppd, audio):
+    """An inserted playlist whose file holds "random": "0" -- a string, which
+    the playlist loader has always accepted -- is prepared and plays. Reading
+    it with asInt() threw from Playlist::PrepareInsertedPlaylist(), nothing
+    caught it, and fppd aborted the moment the playlist was inserted.
+
+    Fixed by 1b7d8ffba (one reader for "random"; the prepare's reads can't
+    throw out of it)."""
+    make_video(os.path.join(fppd.media, "videos", "First.mkv"), seconds=4)
+    make_video(os.path.join(fppd.media, "videos", "Requested.mkv"), seconds=2)
+    fppd.write("playlists/Show.json", {"name": "Show", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                       "leadOut": [], "mainPlaylist": [media_entry("First.mkv")]})
+    fppd.write("playlists/Request.json", {"name": "Request", "repeat": 0, "loopCount": 0, "random": "0",
+                                          "leadIn": [], "leadOut": [],
+                                          "mainPlaylist": [media_entry("Requested.mkv")]})
+    fppd.settings(DisableFakeNetworkBridges="1", LogLevel_MediaOut="debug")
+    preload, env = fakedrm.start_env(fppd)
+    fppd.start(preload=preload, extra_env=env)
+    fppd.command("Start Playlist", "Show", "false", "false")
+    fppd.wait_for(lambda: "GStreamer started playing: First.mkv" in fppd.log(), timeout=20, interval=0.1,
+                  what="the first video to play")
+    fppd.command("Insert Playlist After Current", "Request", "0", "0")
+    fppd.wait_for(lambda: "GStreamer started playing: Requested.mkv" in fppd.log(), timeout=15,
+                  what="the inserted video to play")
+    assert "Using Requested.mkv prepared for slot 1" in fppd.log(), \
+        "the inserted video was built when it started, not prepared"
+
+
 
 def test_the_playlist_an_insert_returns_to_starts_its_next_video_prepared(fppd, audio):
     """When an inserted playlist (Insert Playlist After Current: Remote
