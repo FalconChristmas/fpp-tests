@@ -274,3 +274,52 @@ test.describe('a media_root.txt that cannot be used at all', () => {
     expect(banner(await (await request.get(PAGE)).text(), /does not/), 'and gone once it can be read again').toBe('');
   });
 });
+
+test.describe('a media folder on a drive that is not mounted', () => {
+  // The usual shape: the media folder is a symlink onto a USB drive's mount
+  // point, and the drive did not mount.  The link dangles, so config.php's
+  // mkdir only says "File exists", and the banner has to say which step is
+  // missing and that /etc/fstab expected a drive there.
+  const LINK = '/tmp/fpp-tests-media';
+  const MOUNT = '/tmp/fpp-tests-usb';
+  let fstab = '';
+  test.beforeAll(() => {
+    fstab = inPlayer('cat', '/etc/fstab');
+  });
+  test.beforeEach(() => {
+    inPlayer('ln', '-sfn', `${MOUNT}/media`, LINK);
+  });
+  test.afterEach(() => {
+    inPlayer('sh', '-c', `printf '%s' "$1" > /etc/fstab; rm -rf ${LINK} ${MOUNT}`, 'sh', fstab);
+  });
+
+  async function whyWith(request: APIRequestContext, lines: string) {
+    inPlayer('sh', '-c', 'printf \'%s%s\\n\' "$1" "$2" > /etc/fstab', 'sh', fstab, lines);
+    return banner((await pageWith(request, LINK)).body, /does not/);
+  }
+
+  test('names the missing mount point and the /etc/fstab line that should have filled it', async ({ request }) => {
+    // Feature: 5b1e3c30c.
+    const text = await whyWith(request, `/dev/sdz1 ${MOUNT} vfat defaults,nofail 0 0\n` +
+      // The controls: a line for a mount that is there (/tmp is a tmpfs),
+      // and one for somewhere off the path, are not mentioned.
+      'tmpfs /tmp tmpfs defaults 0 0\n/dev/sdy1 /tmp/fpp-tests-elsewhere vfat defaults 0 0');
+    expect(text).toContain(`Why: ${MOUNT} does not exist.`);
+    expect(text).toContain(`Details: ${LINK} is a symlink to ${MOUNT}/media; `);
+    expect(text).toContain('; /tmp is on tmpfs mounted at /tmp (tmpfs); ');
+    expect(text).toMatch(new RegExp(`; /etc/fstab mounts /dev/sdz1 at ${MOUNT} but nothing is mounted there\\.$`));
+    expect(text).not.toContain('sdy1');
+    expect(text).not.toContain('tmpfs at /tmp');
+    // mkdir on a dangling link only ever says "File exists": not evidence.
+    expect(text).not.toContain('creating it');
+
+    expect(await whyWith(request, `/dev/sdz1 ${MOUNT} vfat noauto 0 0`))
+      .toMatch(new RegExp(`; /etc/fstab mounts /dev/sdz1 at ${MOUNT} but nothing is mounted there \\(it is marked noauto\\)\\.$`));
+  });
+
+  test('is gone once the drive is there', async ({ request }) => {
+    // The control: the same link and fstab line with the folder present.
+    inPlayer('mkdir', '-p', `${MOUNT}/media`);
+    expect(await whyWith(request, `/dev/sdz1 ${MOUNT} vfat defaults,nofail 0 0`)).toBe('');
+  });
+});
