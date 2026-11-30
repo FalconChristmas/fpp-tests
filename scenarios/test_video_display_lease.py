@@ -23,17 +23,17 @@ def stops(fppd):
     return sum(1 for e, *_ in display_events(fppd) if e == "stop")
 
 
-def play_with_wedged_teardown(fppd, wedge_ms):
+def play_with_wedged_teardown(fppd, wedge_ms, **kms):
     """Play Media of a 2 s video to the display, whose pipeline's NULL
     transition is held `wedge_ms` (slowstate.c), past fppd's 10 s deadline
     (the display's own, later, is not): returns once the teardown has been
-    abandoned."""
+    abandoned. `kms`: more of fakekms.c's and fakedrm.c's settings."""
     make_video(os.path.join(fppd.media, "videos", "Clip.mkv"), seconds=2)
     fppd.settings(DisableFakeNetworkBridges="1", LogLevel_MediaOut="debug",
                   GStreamerWedgeRebootLimit="0")
     preload, env = fakedrm.start_env(fppd)
     env.update(SLOWSTATE_STATE="1", SLOWSTATE_THREAD="FPP-GstReaper", SLOWSTATE_MS=str(wedge_ms),
-               SLOWSTATE_ONCE="1")
+               SLOWSTATE_ONCE="1", **kms)
     fppd.start(preload=preload + [shims.build("slowstate.c")], extra_env=env)
     fppd.command("Play Media", "Clip.mkv", "1", "0", "1", CONNECTOR)
     fppd.wait_for(lambda: any(e == "frame" for e, *_ in display_events(fppd)), timeout=15,
@@ -54,6 +54,29 @@ def test_a_wedged_pipeline_that_stops_after_all_gives_the_display_back(fppd, aud
                   interval=0.2, what="the wedged teardown to finish")
     fppd.wait_for(lambda: stops(fppd) >= 1, timeout=5, interval=0.2,
                   what="the display to close once the wedged pipeline let go")
+
+
+def test_a_wedged_pipeline_keeps_the_display_s_lease_under_its_frames(fppd, audio):
+    """A video whose frames come from the display's pool (FAKEKMS_POOL) and
+    whose teardown wedges past fppd's deadline: the lease stays open while
+    the abandoned pipeline may still hold those dumb buffers, and closes
+    only once it has let go -- none is on the lease as it closes, and none
+    is released on a closed fd.
+
+    Regression: 5fbef578d. Stop() gave the display back as the teardown was
+    abandoned, so its lease was closed under the wedged decoder's frames."""
+    play_with_wedged_teardown(fppd, 12000, FAKEKMS_POOL="1", FAKEDRM_LOG_DUMBS="1")
+    fppd.wait_for(lambda: "abandoned pipeline teardown eventually completed" in fppd.log(), timeout=10,
+                  interval=0.2, what="the wedged teardown to finish")
+    fppd.wait_for(lambda: "close lease" in fakedrm.log(fppd), timeout=10, interval=0.2,
+                  what="the display to give its lease back")
+    time.sleep(1)
+    events = display_events(fppd)
+    assert any(e == "alloc" for e, *_ in events), \
+        "precondition: the video's frames came from the display's pool"
+    closed, lost = lease_lost_buffers(fppd, events)
+    assert not closed and not lost, \
+        f"the lease was closed under the wedged pipeline's frames: {closed}, {lost} buffers released on a closed fd"
 
 
 def play_from_the_display_s_pool(fppd, seconds=4, **kms):
