@@ -1337,7 +1337,7 @@ www/schedulePreview.php	getItemInfo	119	3	34	todo		auto: not examined yet
 www/schedulePreview.php	showPlaylistEnds	178	3	31	todo		auto: not examined yet
 www/scheduleentry.php	(top level)	0	2	2	skip		dead: nothing includes scheduleentry.php (the ScheduleEntry class is unused since the JSON schedule)
 www/scheduleentry.php	__construct	17	14	14	skip		dead: nothing includes scheduleentry.php (the ScheduleEntry class is unused since the JSON schedule)
-www/scheduler.php	(inline script)	0	52	846	todo	web/tests/scheduler-holiday-rename-and-save-failures.spec.ts	partly done 2026-11-12: holiday rename/delete/save failure, schedule save failure, Specify Date swap. Left: datepicker Holidays button (381), playlist-problem marker (424), sunrise/sunset and day-mask presets (100-167)
+www/scheduler.php	(inline script)	0	52	846	todo	web/tests/scheduler-holiday-rename-and-save-failures.spec.ts; web/tests/scheduler-command-multisync-hosts.spec.ts	partly done 2026-11-12: holiday rename/delete/save failure, schedule save failure, Specify Date swap. 2026-11-30: a MultiSync command's host list through Save (970-973). Left: datepicker Holidays button (381), playlist-problem marker (424), sunrise/sunset and day-mask presets (100-167); the Immediate-repeat reset for commands (960) is unreachable from the UI, which never offers Immediate for a command
 www/scriptbrowser.php	(inline script)	0	18	111	skip		deprecated page (says so; scripts live in File Manager > Scripts); script-repository.spec.ts covers the notice
 www/settings-all.php	(top level)	0	28	62	todo		auto: not examined yet
 www/settings-av.php	(top level)	0	9	39	todo		auto: not examined yet
