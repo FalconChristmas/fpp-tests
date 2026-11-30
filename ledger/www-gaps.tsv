@@ -1007,7 +1007,7 @@ www/js/fpp.js	UpdatePlaylistDurations	3466	4	46	todo		auto: not examined yet
 www/js/fpp.js	GetSequenceDuration	3526	5	43	todo		auto: not examined yet
 www/js/fpp.js	SetPlaylistItemMetaData	3574	0	122	test	web/tests/playlist-entry-measured.spec.ts	media, Seq+Media and sub-playlist lengths, every not-found line, the image list failing; a name with markup rendered as HTML is a test.fail() (FUTURE.md)
 www/js/fpp.js	PopulatePlaylistItemDuration	3708	3	16	todo		auto: not examined yet
-www/js/fpp.js	AddPlaylistEntry	3728	24	127	todo		auto: not examined yet
+www/js/fpp.js	AddPlaylistEntry	3728	24	127	test	web/tests/playlist-entry-bool-args.spec.ts	checkbox args (Script Blocking, Remap Reverse, Dynamic Drain Queue) saved true/false on Add, Edit Save and Save As New, in their own section; Insert with nothing selected refused. Left: the 'array' branch (no entry type has an array arg; its loop tests x < a.keys, not .length), the non-command 'args' branch and the .html() fallback (only Command has args; every arg type is handled above)
 www/js/fpp.js	GetPlaylistEntry	3877	10	76	todo		auto: not examined yet
 www/js/fpp.js	AddPlaylist	3962	8	8	todo		auto: not examined yet
 www/js/fpp.js	SavePlaylist	3971	3	8	todo		auto: not examined yet
@@ -1028,7 +1028,7 @@ www/js/fpp.js	GeoIPTestQuery	4650	2	6	todo		auto: not examined yet
 www/js/fpp.js	ViewLatLon	4657	6	6	todo		auto: not examined yet
 www/js/fpp.js	RemoveIllegalChars	4673	7	7	todo		auto: not examined yet
 www/js/fpp.js	AssignPlaylistEditorFPPCommandArgsFromList	4694	37	37	skip		dead: no caller in the fpp tree
-www/js/fpp.js	EditPlaylistEntry	4732	28	76	todo		auto: not examined yet
+www/js/fpp.js	EditPlaylistEntry	4732	28	76	test	web/tests/playlist-entry-bool-args.spec.ts	sets each checkbox arg from the row, ticked and unticked, for Script, Remap and Dynamic (plugin) entries. Left: the no-selection error (every caller selects the row first) and the non-command 'args' branch (only Command has args)
 www/js/fpp.js	RevealAdvancedArgsWithValues	4834	1	17	todo		auto: not examined yet
 www/js/fpp.js	RemovePlaylistEntry	4855	6	14	todo		auto: not examined yet
 www/js/fpp.js	PingIP	4875	1	23	todo		auto: not examined yet
