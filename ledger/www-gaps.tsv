@@ -905,7 +905,7 @@ www/js/fpp-filemanager.js	next	430	2	24	todo		auto: not examined yet
 www/js/fpp-filemanager.js	QueueGetAllFiles	481	2	9	todo		auto: not examined yet
 www/js/fpp-filemanager.js	LoadSequenceFPS	495	4	42	todo		auto: not examined yet
 www/js/fpp-filemanager.js	FileManagerHideEmptyTabsToggled	686	5	5	todo		auto: not examined yet
-www/js/fpp-filemanager.js	RemoveFileManagerRow	706	37	80	todo		auto: not examined yet
+www/js/fpp-filemanager.js	RemoveFileManagerRow	706	37	80	test	web/tests/filemanager-delete-selected.spec.ts	several files deleted at once on Music (names with & < ' and a literal &amp;, against the row of another file), and a plugin tab's plain table, down to 'No files found.'; still unreached: the return for a dir with no table, and the fallback for a Bootstrap Table data model of another shape
 www/js/fpp-filemanager.js	GetVideoInfo	830	6	23	todo		auto: not examined yet
 www/js/fpp-filemanager.js	ButtonHandler	854	93	246	test	web/tests/filemanager-play-and-view.spec.ts	Play/Play Here (real fppd) and View added 2026-11-13; still unreached: the 'multiple files' DialogErrors, which the page cannot reach (single-file buttons are disabled with 2+ selected), and the crash-report Upload
 www/js/fpp-filemanager.js	ClearSelections	1129	5	5	todo		auto: not examined yet
