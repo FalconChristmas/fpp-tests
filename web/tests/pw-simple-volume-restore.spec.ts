@@ -20,13 +20,19 @@ import { setSettingInFile, snapshotSettings } from './settings-file';
 
 test.skip(!container, 'replaces systemctl and runs a real PipeWire inside the run-web.sh container');
 
-// fppd, restarted with the stack, puts its master volume on the default sink
-// (the only one here): full scale, so it is not what is measured.
+// fppd, restarted with the stack, puts its master volume on the card sinks
+// (fpp_alsa_*), as on a player.  The graph has to have one: with none, fppd
+// falls back to the default sink, which was the group under test, and its
+// write raced the restore's (the restore runs once fppd answers, fppd's
+// volume worker whenever it gets there), so the group came back at the master
+// level in some runs.  The master is a level nothing else writes, so the card
+// reaching it says fppd's write has happened.
+const MASTER = 80;
 let master = 0;
 let restoreSettings: () => void;
 test.beforeEach(async ({ request }) => {
   master = (await (await request.get('/api/system/volume')).json()).volume;
-  await request.post('/api/system/volume', { data: { volume: 100 } });
+  await request.post('/api/system/volume', { data: { volume: MASTER } });
   restoreSettings = snapshotSettings();
   standInSystemctl();
 });
@@ -51,16 +57,22 @@ test("a Simple mode player gets its own group's volume back after an audio resta
   writeFile(`${CONFIG}/pipewire-audio-groups.json`, {
     groups: [{ id: 1, name: 'Main Output', enabled: true, volume: 30, channels: 2, members: [{ cardId: 'X', channels: 2 }] }],
   });
-  // The running Simple graph's group sink, as the stack brings it up: at full level.
-  startPipeWire({ objects: [nullSink('fpp_group_default')], waitFor: ['fpp_group_default'] });
+  // The running Simple graph's group sink and its member card, as the stack
+  // brings them up: at full level.
+  startPipeWire({ objects: [nullSink('fpp_group_default'), nullSink('fpp_alsa_x')] });
   expect(sinkVolume('fpp_group_default')).toBe(100);
+  expect(sinkVolume('fpp_alsa_x')).toBe(100);
 
   const r = await request.post('/api/pipewire/audio/services/restart', { timeout: 120_000 });
   expect(r.ok(), await r.text()).toBe(true);
-  // The control: the restart really restarted the stack (and the sink came back at 100%).
+  // The control: the restart really restarted the stack (and the sinks came back at 100%).
   expect(systemctlCalls()).toContain('restart fpp-pipewire.service');
-  // A suspended sink reports its old volume until it runs; keep it running.
+  // A suspended sink reports its old volume until it runs; keep them running.
   listen('fpp_group_default');
-  await expect.poll(() => { try { return sinkVolume('fpp_group_default'); } catch { return -1; } },
+  listen('fpp_alsa_x');
+  const volume = (sink: string) => () => { try { return sinkVolume(sink); } catch { return -1; } };
+  // fppd's master has landed (on the card), so nothing is left to write the group after this.
+  await expect.poll(volume('fpp_alsa_x'), { timeout: 30_000, message: "fppd's master volume never reached the card" }).toBe(MASTER);
+  await expect.poll(volume('fpp_group_default'),
     { timeout: 15_000, message: 'the saved Simple mode volume was not put back' }).toBe(60);
 });
