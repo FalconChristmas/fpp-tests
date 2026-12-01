@@ -354,19 +354,11 @@ def test_media_that_never_prerolls_is_reported_in_the_ui(fppd, audio, started_by
     assert "failed to preroll" in fppd.log() or "never reached PLAYING" in fppd.log()
 
 
-def test_a_decoder_wedge_that_survives_a_restart_reboots(fppd, audio):
-    """A playlist video whose hardware decoder never loads (vid_hwdecwedge.c,
-    as in test_media.py), with the restart limit at 1 and the reboot limit
-    at 2: the first wedge restarts fppd, the restarted fppd resumes the
-    playlist and wedges again, and that second wedge-triggered restart asks
-    for a reboot instead (med_noreboot.c stands in for /usr/sbin/reboot,
-    so nothing is rebooted) and fppd exits for it.
-
-    Regression: db0f7a394. A wedge in the decoder's firmware survives any
-    number of fppd restarts, and with only the restart rung fppd looped
-    restart, wedge, restart until someone rebooted by hand. Restarts are
-    counted in /run/fppd (tmpfs: kept across fppd restarts, cleared by a
-    reboot)."""
+def _wedging_video_playlist(fppd):
+    """A playlist "Vid" of one video whose hardware decoder never loads
+    (vid_hwdecwedge.c, as in test_media.py), and a clean wedge-restart count
+    in /run/fppd.  Returns the GStreamer environment fppd needs to choose the
+    stand-in decoder; HWDECWEDGE_WEDGE must be added to make it wedge."""
     import subprocess
 
     import pytest
@@ -386,15 +378,35 @@ def test_a_decoder_wedge_that_survives_a_restart_reboots(fppd, audio):
                        capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, f"the stand-in decoder did not register: {r.stderr.strip()[-300:]}"
     os.makedirs("/run/fppd", exist_ok=True)
-    state = "/run/fppd/gstreamer_wedge_restarts"
-    if os.path.exists(state):
-        os.unlink(state)
-    reboots = os.path.join(fppd.media, "tmp", "reboots")
+    if os.path.exists(WEDGE_STATE):
+        os.unlink(WEDGE_STATE)
     make_video(os.path.join(fppd.media, "videos", "Bars.mkv"))
     setup(fppd, [overlay_consumer()])
     fppd.write("playlists/Vid.json", playlist("Vid", [
         {"type": "media", "enabled": 1, "playOnce": 0, "mediaName": "Bars.mkv", "videoOut": "HDMI-A-1"}],
         repeat=1))
+    return gst_env
+
+
+WEDGE_STATE = "/run/fppd/gstreamer_wedge_restarts"
+
+
+def test_a_decoder_wedge_that_survives_a_restart_reboots(fppd, audio):
+    """A playlist video whose hardware decoder never loads (vid_hwdecwedge.c,
+    as in test_media.py), with the restart limit at 1 and the reboot limit
+    at 2: the first wedge restarts fppd, the restarted fppd resumes the
+    playlist and wedges again, and that second wedge-triggered restart asks
+    for a reboot instead (med_noreboot.c stands in for /usr/sbin/reboot,
+    so nothing is rebooted) and fppd exits for it.
+
+    Regression: db0f7a394. A wedge in the decoder's firmware survives any
+    number of fppd restarts, and with only the restart rung fppd looped
+    restart, wedge, restart until someone rebooted by hand. Restarts are
+    counted in /run/fppd (tmpfs: kept across fppd restarts, cleared by a
+    reboot)."""
+    import shims
+    gst_env = _wedging_video_playlist(fppd)
+    reboots = os.path.join(fppd.media, "tmp", "reboots")
     fppd.settings(GStreamerWedgeRestartLimit="1", GStreamerWedgeRebootLimit="2")
     fppd.start(preload=[shims.build("med_noreboot.c")],
                extra_env={**gst_env, "HWDECWEDGE_WEDGE": "1", "NOREBOOT_LOG": reboots})
@@ -407,8 +419,89 @@ def test_a_decoder_wedge_that_survives_a_restart_reboots(fppd, audio):
         assert log.count("Starting main processing loop") == 2, "fppd did not restart once before rebooting"
         assert "REBOOTING the system" in log
     finally:
-        if os.path.exists(state):
-            os.unlink(state)
+        if os.path.exists(WEDGE_STATE):
+            os.unlink(WEDGE_STATE)
+
+
+@pytest.mark.parametrize("stuck", ["oops", "thread"])
+def test_a_decoder_wedge_with_the_kernel_stuck_reboots_at_once(fppd, audio, stuck):
+    """The same wedging video, but the kernel itself is stuck
+    (med_kernelstuck.c): it has oopsed (taint flag D), or a thread of fppd
+    stays in uninterruptible sleep. No fppd restart can finish then, so the
+    first wedge reboots instead of restarting.
+
+    Regression: 60d276cae. A Pi 4's bcm2835-codec oopsed in its buffer
+    callback and left the thread that had stopped the decoder in D for good.
+    The wedge restart's execve waited for that thread forever: no fppd came
+    back, and the reboot rung, which escalates from a second restart, was
+    never reached, until someone rebooted the box by hand."""
+    import shims
+    gst_env = _wedging_video_playlist(fppd)
+    reboots = os.path.join(fppd.media, "tmp", "reboots")
+    fppd.settings(GStreamerWedgeRestartLimit="1", GStreamerWedgeRebootLimit="2")
+    kernel = {"KSTUCK_TAINT": "128"} if stuck == "oops" else {"KSTUCK_THREAD": "1"}
+    fppd.start(preload=[shims.build("med_noreboot.c"), shims.build("med_kernelstuck.c")],
+               extra_env={**gst_env, **kernel, "HWDECWEDGE_WEDGE": "1", "NOREBOOT_LOG": reboots})
+    fppd.exit_expected = True
+    try:
+        fppd.command("Start Playlist", "Vid", "true", "false")
+        fppd.wait_for(lambda: os.path.exists(reboots), timeout=120, interval=1,
+                      what="the first wedge to ask for a reboot")
+        log = fppd.log()
+        assert log.count("Starting main processing loop") == 1, "fppd restarted instead of rebooting"
+        why = "the kernel has oopsed" if stuck == "oops" else "stuck in the kernel"
+        assert why in log and "an fppd restart cannot finish, REBOOTING" in log, log[-2000:]
+    finally:
+        if os.path.exists(WEDGE_STATE):
+            os.unlink(WEDGE_STATE)
+
+
+def test_a_wedge_restart_that_never_completes_reboots(fppd, audio):
+    """The same wedging video with a healthy-looking kernel, so the first
+    wedge restarts fppd, but the restart never completes: execlp waits in
+    uninterruptible sleep (med_kernelstuck.c KSTUCK_EXEC), as execve does
+    behind a thread stuck in a driver. scripts/fppd_restart_watchdog, which
+    fppd starts before restarting, sees the same process with a thread in D
+    and no API for 150 s and reboots (a stand-in `reboot` first in PATH
+    records it).
+
+    Regression: 60d276cae. Nothing outside fppd watched its restart, and an
+    fppd whose restart hung could ask for nothing: the box sat with no fppd
+    until someone rebooted it."""
+    import stat
+
+    import shims
+    gst_env = _wedging_video_playlist(fppd)
+    reboots = os.path.join(fppd.media, "tmp", "reboots")
+    fakebin = os.path.join(fppd.media, "tmp", "fakebin")
+    os.makedirs(fakebin)
+    for cmd in ("reboot", "systemctl"):
+        path = os.path.join(fakebin, cmd)
+        with open(path, "w") as f:
+            # fppd runs systemctl for other things too: record only reboots.
+            f.write(f'#!/bin/sh\ncase "{cmd} $*" in *reboot*) echo "{cmd} $*" >> {reboots} ;; esac\n')
+        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    # A real hung execve has already killed fppd's other threads, the
+    # shutdown watchdog's among them; the stand-in hang leaves it running.
+    fppd.settings(GStreamerWedgeRestartLimit="1", GStreamerWedgeRebootLimit="2",
+                  ShutdownStallTimeout="0")
+    fppd.start(preload=[shims.build("med_kernelstuck.c")],
+               extra_env={**gst_env, "KSTUCK_EXEC": "1", "HWDECWEDGE_WEDGE": "1",
+                          "PATH": fakebin + ":" + os.environ.get("PATH", "")})
+    fppd.exit_expected = True
+    try:
+        fppd.command("Start Playlist", "Vid", "true", "false")
+        fppd.wait_for(lambda: "restarting fppd" in fppd.log(), timeout=120, interval=1,
+                      what="the wedge to restart fppd")
+        fppd.wait_for(lambda: os.path.exists(reboots), timeout=240, interval=2,
+                      what="the restart watchdog to reboot")
+        with open(reboots) as f:
+            assert f.readline().startswith("reboot"), "the watchdog did not run reboot first"
+        log = fppd.log()
+        assert "restart has not completed" in log and "REBOOTING the system" in log, log[-2000:]
+    finally:
+        if os.path.exists(WEDGE_STATE):
+            os.unlink(WEDGE_STATE)
 
 
 def test_script_plugin_callbacks_with_a_long_lived_child(fppd, audio):
