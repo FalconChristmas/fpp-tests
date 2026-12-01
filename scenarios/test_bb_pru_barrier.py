@@ -32,28 +32,44 @@ SENDERS = [
 ]
 
 
-def function_code(lib, function):
+# Where the barrier is when the build doesn't inline it (-O0, as the device
+# coverage nightly builds): the function calls it, through the PLT.
+HELPER = "BBBPru::frameDataBarrier()"
+
+
+def disassembly(lib):
     path = os.path.join(TREE, "src", lib)
     if not os.path.exists(path):
         pytest.skip(f"{lib} is not built (not a BeagleBone build)")
     if not shutil.which("objdump"):
         pytest.skip("needs objdump")
-    out = subprocess.run(["objdump", "-d", "-C", "--no-show-raw-insn", path],
-                         capture_output=True, text=True, timeout=300).stdout
+    return subprocess.run(["objdump", "-d", "-C", "--no-show-raw-insn", path],
+                          capture_output=True, text=True, timeout=300).stdout
+
+
+def function_code(out, lib, function):
     m = re.search(r"^[0-9a-f]+ <" + re.escape(function) + r">:\n(.*?)(?:\n\n|\Z)", out, re.M | re.S)
     assert m, f"{function} not found in {lib}"
     return m.group(1)
 
 
+def barriers(code):
+    return re.findall(r"\bdmb\s+(\w+)", code)
+
+
 @pytest.mark.parametrize("lib,function", SENDERS, ids=[s[0].split("-")[-1][:-3] for s in SENDERS])
 def test_the_frame_handover_has_a_full_system_barrier(lib, function):
     """BBBSerial, BBBMatrix, BBShiftString and BBB48String each have a dmb sy
-    in the function that writes the word starting the PRU on a frame.
+    in the function that writes the word starting the PRU on a frame, or in
+    the BBBPru::frameDataBarrier() it calls when the build doesn't inline it.
 
     Regression: f0a399e16. BBBSerial, BBBMatrix and BBShiftString had only
     the empty asm "memory" clobber, which emits no instruction; BBB48String
     (already a dmb sy) is the control.
     """
-    code = function_code(lib, function)
-    barriers = re.findall(r"\bdmb\s+(\w+)", code)
-    assert "sy" in barriers, f"no dmb sy in {function} (barriers: {barriers or 'none'})"
+    out = disassembly(lib)
+    code = function_code(out, lib, function)
+    found = barriers(code)
+    if "sy" not in found and re.search(r"\bblx?\s+[0-9a-f]+ <" + re.escape(HELPER) + r"(?:@plt)?>", code):
+        found = barriers(function_code(out, lib, HELPER))
+    assert "sy" in found, f"no dmb sy in {function} or a {HELPER} it calls (barriers: {found or 'none'})"
