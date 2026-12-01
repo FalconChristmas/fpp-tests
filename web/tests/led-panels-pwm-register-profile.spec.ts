@@ -128,13 +128,37 @@ async function saveMatrix(page: Page, request: APIRequestContext, done: (o: any)
 }
 
 test.describe('the register profile row', () => {
-  test('is offered for the chips that take a word list, and not for the others', async ({ page }) => {
+  test('is offered for the chips that take a word list or a fixed set, each with its own timing rows', async ({ page }) => {
+    // The word-list chips (FM6373, ICND1065L, SM16380SH) take a catalog or a
+    // pasted payload, and have the upload and OE timing rows; the fixed-set
+    // chips (FM6353, ICND2153, since fpp 5d200c6b6) take pasted words only,
+    // and have the GCLK pulse row instead.
     const { m } = await openPwm(page, { panelType: 0 });
-    const rows = m.locator('.PWMRegProfileRow');
-    await expect(rows).toHaveCount(3);
-    for (const [type, shown] of [['0', false], ['5', true], ['3', false], ['7', true], ['8', true], ['9', false]] as const) {
+    const profile = m.locator('.PWMRegProfileRow');
+    const seqOnly = m.locator('.PWMSeqOnlyRow');
+    const fixedOnly = m.locator('.PWMFixedOnlyRow');
+    await expect(profile).toHaveCount(1);
+    await expect(seqOnly).toHaveCount(2);
+    await expect(fixedOnly).toHaveCount(1);
+    const shown = async (rows: ReturnType<Page['locator']>, want: boolean) => {
+      for (let i = 0; i < await rows.count(); i++)
+        await (want ? expect(rows.nth(i)).toBeVisible() : expect(rows.nth(i)).toBeHidden());
+    };
+    for (const [type, kind] of [['0', ''], ['5', 'seq'], ['3', ''], ['4', 'fixed'], ['7', 'seq'],
+                                ['8', 'seq'], ['9', 'fixed']] as const) {
       await m.locator('.LEDPanelsType').selectOption(type);
-      for (let i = 0; i < 3; i++) await (shown ? expect(rows.nth(i)).toBeVisible() : expect(rows.nth(i)).toBeHidden());
+      await shown(profile, kind !== '');
+      await shown(seqOnly, kind === 'seq');
+      await shown(fixedOnly, kind === 'fixed');
+      if (kind) {
+        await m.locator('.PWMRegProfileToggle').click();
+        await expect(m.locator('.PWMRegProfilePanel')).toBeVisible();
+        await shown(m.locator('.PWMRegProfileCatalog'), kind === 'seq');
+        await expect(m.locator('.PWMRegProfilePasteSeq')).toBeVisible({ visible: kind === 'seq' });
+        await expect(m.locator('.PWMRegProfilePasteFixed')).toBeVisible({ visible: kind === 'fixed' });
+        await m.locator('.PWMRegProfileToggle').click();
+        await expect(m.locator('.PWMRegProfilePanel')).toBeHidden();
+      }
     }
   });
 
