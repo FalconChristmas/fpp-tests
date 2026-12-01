@@ -1060,7 +1060,7 @@ def test_a_card_muted_by_an_earlier_fppd_is_unmuted_by_the_next(fppd):
     them along with setting the level. A stand-in pactl lists one card sink
     and keeps its mute state in a file, as PipeWire keeps it on the node.
 
-    Regression: 3c10de2b9. The unmute ran only when the same process had
+    Regression: 22e23bff4. The unmute ran only when the same process had
     last applied 0; a new fppd starts with no last volume, so it set 50% on
     a sink that stayed muted, and nothing was heard."""
     bindir = os.path.join(fppd.media, "tmp", "bin")
