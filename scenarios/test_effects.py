@@ -456,3 +456,100 @@ def test_fseq_effect_starts_refused_at_the_limit_dont_leak_the_file(fppd):
     assert len(running(fppd)) == 100
     assert open_on_glow() == before, \
         f"{open_on_glow() - before} descriptors on the sequence leaked by 50 refused starts"
+
+
+# --- frame rate --------------------------------------------------------------
+#
+# Regression: 6019acbe3. An effect stepped one file frame per output frame, and
+# the output runs at the playing sequence's rate (or, with no sequence, at
+# the first effect's), so an effect at any other rate played at that one: a
+# 50 ms effect over a 25 ms sequence ran twice as fast, a 25 ms one over a
+# 50 ms sequence half as fast.
+
+def rate_effect(fppd, name, count, step_ms):
+    """An FSEQ effect on MODEL only whose frames name themselves there.
+    Returns {model bytes: frame index}."""
+    frames = unique_frames(count, CHANNELS)
+    write_fseq(os.path.join(fppd.media, "sequences", f"{name}.fseq"), frames,
+               step_ms=step_ms, sparse=[(MODEL.start, SIZE)])
+    lookup = {f[MODEL]: i for i, f in enumerate(frames)}
+    assert len(lookup) == count
+    return lookup
+
+
+def play_once(fppd, rx, name, lookup, timeout=15):
+    """Start `name` once through and return [(time, frame index)] of every
+    packet that showed one of its frames, after it has ended."""
+    since = time.monotonic()
+    fppd.command("FSEQ Effect Start", name, "false", "false", "false", "false")
+    fppd.wait_for(lambda: name not in running(fppd), timeout=timeout,
+                  what=f"{name} to play through and end")
+    time.sleep(0.2)
+    return [(t, lookup[f[MODEL]]) for t, f in rx.snapshot(since) if f[MODEL] in lookup]
+
+
+def assert_plays_at(shown, count, step_ms, min_distinct):
+    # A slower output skips frames, so time the first and last ones shown.
+    t0, i0 = shown[0]
+    t1, i1 = shown[-1]
+    assert i0 <= 1 and i1 >= count - 2, f"the effect ran frames {i0}..{i1} of 0..{count - 1}"
+    want = (i1 - i0) * step_ms / 1000
+    took = t1 - t0
+    assert abs(took - want) < 0.35, \
+        f"frames {i0}..{i1} at {step_ms} ms should take {want:.2f} s on the wire, took {took:.2f} s"
+    distinct = len({i for _, i in shown})
+    assert distinct >= min_distinct, f"only {distinct} of {count} frames reached the wire"
+
+
+@pytest.mark.parametrize("seq_ms,fx_ms", [(25, 50), (50, 25)])
+def test_effect_plays_at_its_own_rate_over_a_sequence(fppd, seq_ms, fx_ms):
+    """An FSEQ effect over a sequence with a different frame rate plays at
+    its own rate: two seconds of effect take two seconds on the wire. When
+    the sequence is the faster one every effect frame is shown."""
+    seq = solid_frames(30000 // seq_ms, CHANNELS, 0x10)  # 30 s
+    count = 2000 // fx_ms
+    with DdpReceiver(CHANNELS) as rx:
+        install(fppd, seq, step_ms=seq_ms)
+        lookup = rate_effect(fppd, "Fx", count, fx_ms)
+        fppd.start()
+        fppd.command("Start Playlist", "Show", "false", "false")
+        wait_output(fppd, rx, lambda f: f == seq[0], "the sequence on the wire")
+        shown = play_once(fppd, rx, "Fx", lookup)
+        assert_plays_at(shown, count, fx_ms, count - 2 if seq_ms < fx_ms else count // 3)
+        assert status(fppd).get("status_name") == "playing"
+
+
+def test_effects_at_two_rates_with_no_sequence(fppd):
+    """With nothing playing, a 25 ms effect started while a 50 ms one runs
+    plays at 25 ms, and the output speeds up to show all of its frames."""
+    outputs_only(fppd)
+    with DdpReceiver(CHANNELS) as rx:
+        slow = solid(20, 6, 0x5E)
+        write_eseq(fppd, "slow", slow, 101)  # ESEQ: always 50 ms
+        lookup = rate_effect(fppd, "Fast", 80, 25)
+        fppd.start()
+        effect_start(fppd, "slow")
+        wait_output(fppd, rx, lambda f: f[100:106] == slow[0], "the 50 ms effect")
+        shown = play_once(fppd, rx, "Fast", lookup)
+        assert_plays_at(shown, 80, 25, 76)
+
+
+def test_effect_at_the_sequence_rate_shows_each_frame_once(fppd):
+    """An effect at the same rate as the sequence under it shows each of
+    its frames in one output frame, in order: none twice, none skipped,
+    though the output wakes a little early or late every frame."""
+    seq = solid_frames(600, CHANNELS, 0x10)
+    count = 60
+    with DdpReceiver(CHANNELS) as rx:
+        install(fppd, seq, step_ms=50)
+        lookup = rate_effect(fppd, "Fx", count, 50)
+        fppd.start()
+        fppd.command("Start Playlist", "Show", "false", "false")
+        wait_output(fppd, rx, lambda f: f == seq[0], "the sequence on the wire")
+        shown = [i for _, i in play_once(fppd, rx, "Fx", lookup)]
+        repeats = len(shown) - len(set(shown))
+        skipped = sorted(set(range(count)) - set(shown))
+        assert shown == sorted(shown), f"frames out of order: {shown}"
+        # The receiver can lose a packet now and then; fppd must not.
+        assert repeats <= 1 and len(skipped) <= 1, \
+            f"{repeats} frames shown twice, skipped {skipped}: {shown}"
