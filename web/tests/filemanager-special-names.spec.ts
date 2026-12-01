@@ -66,6 +66,10 @@ for (const name of [`${P} what?.fseq`, `${P} a+b.fseq`, `${P} 100% on.fseq`, `${
     await page.locator('#tab-sequence input[value="Sequence Info"]').click();
     const dialog = page.locator('#SequenceViewer');
     await expect(dialog).toBeVisible({ timeout: 5000 });
+    // the JSON is under Sequence Info's "Raw data", closed (innerText is then empty)
+    if (await dialog.locator('details').count()) {
+      await dialog.locator('details summary').click();
+    }
     expect(JSON.parse(await dialog.locator('pre').innerText()).Name).toBe(name);
   });
 }

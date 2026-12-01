@@ -16,6 +16,8 @@ test.skip(!container, 'writes sequences and videos inside the run-web.sh contain
 const MEDIA = '/home/fpp/media';
 const SEQ = `${MEDIA}/sequences`;
 const VIDEOS = `${MEDIA}/videos`;
+const MUSIC = `${MEDIA}/music`;
+const EFFECTS = `${MEDIA}/effects`;
 const P = 'fpp-tests-info';
 
 const sh = (script: string) => inPlayer('sh', '-c', script);
@@ -51,7 +53,7 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(() => {
   unlinkRealFfprobe();
-  sh(`rm -f ${SEQ}/${P}* '${SEQ}/${P} #1.fseq' ${VIDEOS}/${P}*`);
+  sh(`rm -f ${SEQ}/${P}* '${SEQ}/${P} #1.fseq' ${VIDEOS}/${P}* ${MUSIC}/${P}* ${EFFECTS}/${P}*`);
 });
 
 function row(page: Page, table: string, name: string) {
@@ -59,17 +61,27 @@ function row(page: Page, table: string, name: string) {
   return page.locator(`#tbl${table} tbody tr`).filter({ has: page.locator('td', { hasText: new RegExp(`^${esc}$`) }) });
 }
 
-async function sequenceInfo(page: Page, name: string) {
+async function sequenceInfo(page: Page, name: string, tab = 'sequence', table = 'Sequences') {
   await page.goto(`/filemanager.php?fpp-tests=${Date.now()}`);
-  await page.locator('#tab-sequence-tab').click();
-  await row(page, 'Sequences', name).click();
-  await page.locator('#tab-sequence input[value="Sequence Info"]').click();
+  await page.locator(`#tab-${tab}-tab`).click();
+  await row(page, table, name).click();
+  await page.locator(`#tab-${tab} input[value="Sequence Info"]`).click();
   return page.locator('#SequenceViewer');
 }
 
-// The JSON a viewer shows (syntax-highlighted in a <pre>).
+// The JSON a viewer shows (syntax-highlighted in a <pre>).  Sequence Info
+// keeps it under a "Raw data" <details>, closed, where innerText is empty.
 async function shownJson(dialog: ReturnType<Page['locator']>) {
+  const raw = dialog.locator('details');
+  if (await raw.count()) {
+    await raw.locator('summary').click();
+  }
   return JSON.parse(await dialog.locator('pre').innerText());
+}
+
+// A row of Sequence Info's summary table, by its label.
+function infoRow(dialog: ReturnType<Page['locator']>, label: string) {
+  return dialog.locator('table tr').filter({ has: dialog.page().locator('th', { hasText: new RegExp(`^${label}\\b`) }) }).locator('td');
 }
 
 test("Sequence Info shows what fsequtils reads from the sequence's header", async ({ page }) => {
@@ -84,6 +96,71 @@ test("Sequence Info shows what fsequtils reads from the sequence's header", asyn
     await dialog.locator('.modal-footer button', { hasText: 'Close' }).click();
     await expect(dialog).toBeHidden({ timeout: 1000 });
   }).toPass();
+});
+
+test.describe("Sequence Info's summary", () => {
+  test('says what a sequence is, how long it plays and which channels it holds', async ({ page }) => {
+    // 2998 frames of 20 ms are 59.96 s: shown as 1:00.0, not 0:60.0
+    const name = `${P}.fseq`;
+    putFile(`${SEQ}/${name}`, fseqV2({ stepMs: 20, channels: 12, frames: 2998, id: 1766040163855000n }));
+    const dialog = await sequenceInfo(page, name);
+    await expect(infoRow(dialog, 'File')).toHaveText(name);
+    await expect(infoRow(dialog, 'Format')).toHaveText('FSEQ v2.0, uncompressed');
+    await expect(infoRow(dialog, 'Rendered')).toContainText('2025'); // the ID, in the browser's own format
+    await expect(infoRow(dialog, 'Type')).toHaveText('Sequence');
+    await expect(infoRow(dialog, 'Length')).toHaveText('1:00.0 (2,998 frames at 20 ms, 50 fps)');
+    await expect(infoRow(dialog, 'Channels')).toHaveText('12 per frame, channels 1-12');
+    await expect(infoRow(dialog, 'Ranges')).toHaveCount(0);
+    await expect(infoRow(dialog, 'Media')).toHaveCount(0);
+  });
+
+  test('leaves out the render time when the ID is not one', async ({ page }) => {
+    const name = `${P}.fseq`;
+    putFile(`${SEQ}/${name}`, fseqV2({ stepMs: 50, channels: 3, frames: 10 }));
+    const dialog = await sequenceInfo(page, name);
+    await expect(infoRow(dialog, 'Type')).toHaveText('Sequence');
+    await expect(infoRow(dialog, 'Rendered')).toHaveCount(0);
+  });
+
+  test("says whether the sequence's media is on this FPP, by the name FPP plays it by", async ({ page }) => {
+    // xLights writes the media's full path; FPP only goes by the file name
+    putFile(`${MUSIC}/${P}-song.mp3`, Buffer.alloc(1024));
+    putFile(`${SEQ}/${P}-found.fseq`, fseqV2({ stepMs: 50, channels: 3, frames: 10, media: `C:\\Shows\\audio\\${P}-song.mp3` }));
+    putFile(`${SEQ}/${P}-missing.fseq`, fseqV2({ stepMs: 50, channels: 3, frames: 10, media: `C:\\Shows\\audio\\${P}-gone.mp3` }));
+    let dialog = await sequenceInfo(page, `${P}-found.fseq`);
+    await expect(infoRow(dialog, 'Media')).toContainText(`C:\\Shows\\audio\\${P}-song.mp3`);
+    await expect(infoRow(dialog, 'Media')).toContainText(`Found in FPP: music/${P}-song.mp3`);
+    dialog = await sequenceInfo(page, `${P}-missing.fseq`);
+    await expect(infoRow(dialog, 'Media')).toContainText('Not found in FPP: music or videos');
+  });
+
+  test("lists a sparse xLights effect sequence's ranges, 1-based, with help on hover", async ({ page }) => {
+    const name = `${P}.fseq`;
+    putFile(`${SEQ}/${name}`, fseqV2({
+      stepMs: 25, channels: 70, frames: 40, ranges: [[100, 50], [300, 20]], headers: [['eS', Buffer.from([1])]],
+    }));
+    const dialog = await sequenceInfo(page, name);
+    await expect(infoRow(dialog, 'Type')).toHaveText('Effect sequence (xLights eS)');
+    await expect(infoRow(dialog, 'Channels')).toHaveText('70 per frame in 2 sparse ranges, highest channel 320');
+    await expect(infoRow(dialog, 'Ranges')).toHaveText('101-150 (50)301-320 (20)');
+    await infoRow(dialog, 'Ranges').locator('xpath=..').locator('.icon-help').hover();
+    await expect(page.locator('.tooltip.show')).toContainText('A sparse file only stores some channels');
+  });
+
+  test('shows where an .eseq effect draws when started without a start channel', async ({ page }) => {
+    const name = `${P}.eseq`;
+    putFile(`${EFFECTS}/${name}`, fseqV2({ stepMs: 50, channels: 8, frames: 20, ranges: [[99, 8]] }));
+    const dialog = await sequenceInfo(page, name, 'effects', 'Effects');
+    await expect(infoRow(dialog, 'Type')).toHaveText('Effect (.eseq)');
+    await expect(infoRow(dialog, 'Channels')).toHaveText('8 per frame, at channels 100-107 unless started with a start channel');
+  });
+
+  test("says it can't read a file that isn't an FSEQ", async ({ page }) => {
+    const name = `${P}.fseq`;
+    putFile(`${SEQ}/${name}`, 'not a sequence\n');
+    const dialog = await sequenceInfo(page, name);
+    await expect(infoRow(dialog, 'Format')).toHaveText('Could not read the file header (not a valid FSEQ, or damaged)');
+  });
 });
 
 test('the sequence meta API answers for a name with # in it when the name is escaped', async ({ request }) => {
