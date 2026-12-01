@@ -1054,6 +1054,60 @@ def test_volume_answers_while_pactl_is_slow(fppd):
     assert fppd.get("/fppd/volume", timeout=3)["volume"] == 50
 
 
+def test_a_card_muted_by_an_earlier_fppd_is_unmuted_by_the_next(fppd):
+    """Volume 0 mutes the card sinks, and the mute stays on the sink after
+    that fppd exits. The next fppd, started at a non-zero volume, unmutes
+    them along with setting the level. A stand-in pactl lists one card sink
+    and keeps its mute state in a file, as PipeWire keeps it on the node.
+
+    Regression: 3c10de2b9. The unmute ran only when the same process had
+    last applied 0; a new fppd starts with no last volume, so it set 50% on
+    a sink that stayed muted, and nothing was heard."""
+    bindir = os.path.join(fppd.media, "tmp", "bin")
+    os.makedirs(bindir)
+    mute = os.path.join(bindir, "mute")
+    calls = os.path.join(bindir, "pactl.log")
+    with open(os.path.join(bindir, "pactl"), "w") as f:
+        f.write(f"""#!/bin/sh
+echo "$*" >> "{calls}"
+case "$1 $2" in
+  "list sinks") printf '1\\tfpp_alsa_card\\tPipeWire\\ts16le 2ch 48000Hz\\tRUNNING\\n' ;;
+  "set-sink-mute fpp_alsa_card") echo "$3" > "{mute}" ;;
+esac
+""")
+    os.chmod(os.path.join(bindir, "pactl"), 0o755)
+    env = {"PATH": bindir + ":" + os.environ["PATH"]}
+
+    def muted():
+        try:
+            with open(mute) as f:
+                return f.read().strip()
+        except FileNotFoundError:
+            return None
+
+    def volumes():
+        try:
+            with open(calls) as f:
+                return [l.split()[-1] for l in f if l.startswith("set-sink-volume fpp_alsa_card")]
+        except FileNotFoundError:
+            return []
+
+    fppd.settings(MediaBackend="pipewire-simple", volume="50")
+    fppd.start(extra_env=env)
+    fppd.post("/fppd/volume/0")
+    fppd.wait_for(lambda: muted() == "1", what=f"the first fppd to mute the card (mute {muted()})")
+    fppd.stop()
+
+    os.unlink(calls)
+    fppd.settings(volume="50")
+    fppd.start(extra_env=env)
+    fppd.wait_for(lambda: "50%" in volumes(), what=f"the second fppd to set the card to 50% ({volumes()})")
+    time.sleep(1)  # an unmute comes in the same pass as the volume
+    with open(calls) as f:
+        log = f.read()
+    assert muted() == "0", f"the card was left muted at 50%; pactl calls:\n{log}"
+
+
 def socket_inodes(pid):
     """The sockets process `pid` holds, by inode."""
     held = set()
