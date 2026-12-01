@@ -223,6 +223,48 @@ def test_a_future_preset_cannot_take_over_fppds_own_timers(fppd):
     assert count(fppd, "Ticks") == 1, f"the preset fired {count(fppd, 'Ticks')} times"
 
 
+def test_future_presets_with_no_identifier_all_fire(fppd):
+    """Two "Trigger Command Preset In Future" calls with a blank identifier
+    are two independent timers: both presets run, each once. Given the same
+    name, a second trigger replaces the pending first, so only it runs.
+
+    Regression: 8d245a791. 4cc34c8b1 prefixed a blank identifier too, so
+    every blank trigger was the timer "preset:" and each replaced the one
+    still pending: an after-show playlist scheduling water_off in 4 minutes
+    and power_curtain_off in 10.5, both blank, lost water_off and the pumps
+    stayed on. The named half passes on both sides."""
+    fppd.write("config/commandPresets.json", {"commands": [
+        preset("WaterOff", counter("Water")), preset("CurtainOff", counter("Curtain")),
+        preset("First", counter("Firsts")), preset("Second", counter("Seconds"))]})
+    fppd.start()
+    fppd.command("Trigger Command Preset In Future", "", "1000", "WaterOff")
+    fppd.command("Trigger Command Preset In Future", "", "1500", "CurtainOff")
+    fppd.command("Trigger Command Preset In Future", "Show", "1000", "First")
+    fppd.command("Trigger Command Preset In Future", "Show", "1500", "Second")
+    fppd.wait_for(lambda: count(fppd, "Curtain") and count(fppd, "Seconds"), timeout=10,
+                  what="the later presets to run")
+    time.sleep(1)
+    ran = {v: count(fppd, v) for v in ("Water", "Curtain", "Firsts", "Seconds")}
+    assert ran == {"Water": 1, "Curtain": 1, "Firsts": 0, "Seconds": 1}, ran
+
+
+def test_a_leading_blank_argument_is_kept_in_the_command_log(fppd):
+    """The "Running command" line shows a blank first argument as a leading
+    comma, so a blank identifier is visible in fppd.log.
+
+    Regression: 8d245a791. The log joined the arguments with a comma only
+    once the line was non-empty, so a blank first argument vanished: the
+    line read "(1000,P)", which hid the blank identifier above."""
+    fppd.settings(LogLevel_Command="info")
+    fppd.write("config/commandPresets.json", {"commands": [preset("P", counter("Logged"))]})
+    fppd.start()
+    fppd.command("Trigger Command Preset In Future", "", "1000", "P")
+    lines = [l for l in fppd.log().splitlines()
+             if "unning command" in l and "Trigger Command Preset In Future(" in l]
+    assert lines and all('In Future(,1000,P)"' in l for l in lines), \
+        "\n".join(lines) or fppd.log()[-3000:]
+
+
 @pytest.mark.parametrize("body", ["[1, 2]", '"Set Variable"', '{"command": 5}',
                                   '{"command": ["Set Variable"]}', "not json"])
 def test_malformed_bare_command_post_is_a_400(fppd, body):
