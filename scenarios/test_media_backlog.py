@@ -23,6 +23,18 @@ from show import CHANNELS, ddp_output, playlist
 from audio import write_tone_wav
 
 
+# --host-audio plays at the device's own volume setting, which the tests leave
+# alone, so what is heard is judged against the loudest sample of the same
+# recording, not a fixed level: at volume 51 a 0.3 tone stayed under the old
+# fixed 0.02 / 0.05 and nothing was "heard". HEARD is the least peak that is
+# sound rather than the card's noise floor.
+HEARD = 0.002
+
+
+def loudest(samples):
+    return max((abs(x) for x in samples), default=0.0)
+
+
 def _song_offsets(fppd, audio, songs, secs, during=None, settings=None):
     """Play `songs` back-to-back sequence+media songs of `secs` s, each with
     one burst 1 s in; return lights minus audio (ms) at each song's burst.
@@ -65,10 +77,11 @@ def _song_offsets(fppd, audio, songs, secs, during=None, settings=None):
             time.sleep(2.5)
             samples = rec.stop()
             light = next((t for t, d in rx.snapshot(seen) if d[:CHANNELS] == bursts[n]), None)
-            thr = 0.05 * max(0.01, max(abs(x) for x in samples))
-            hit = next((i for i, x in enumerate(samples) if abs(x) > max(thr, 0.02)), None)
+            peak = loudest(samples)
+            hit = next((i for i, x in enumerate(samples) if abs(x) > 0.3 * peak), None) \
+                if peak >= HEARD else None
             offs.append(round((light - rec.time_of(hit)) * 1000) if light and hit is not None else None)
-            print(f"song {n}: lights minus audio {offs[-1]} ms", flush=True)
+            print(f"song {n}: lights minus audio {offs[-1]} ms (peak {peak:.4f})", flush=True)
             since = seen + secs / 2
     print(f"lights minus audio at each song's burst (ms): {offs}")
     return offs
@@ -149,12 +162,15 @@ def test_back_to_back_media_keeps_every_head(fppd, audio):
     fppd.command("Start Playlist", "Tones", "false", "false")
     time.sleep(3 * secs + 3)
     samples = rec.stop()
-    # Zero crossings per 10 ms window give each window's pitch.
+    # Zero crossings per 10 ms window give each window's pitch. The tones
+    # are all one amplitude, so a window well under the loudest is silence.
+    peak = loudest(samples)
+    print(f"recording peak {peak:.4f}")
     win = 480
     pitches = []
     for i in range(0, len(samples) - win, win):
         w = samples[i:i + win]
-        if max(abs(x) for x in w) < 0.02:
+        if peak < HEARD or max(abs(x) for x in w) < 0.1 * peak:
             pitches.append(0)
             continue
         pitches.append(sum(1 for a, b in zip(w, w[1:]) if a < 0 <= b) * 100)
@@ -187,16 +203,19 @@ def _stall_mid_song(fppd, audio, stall):
         rec = audio.record(rate=8000)
         time.sleep(max(0, seen0 + end - time.monotonic()))
         samples = rec.stop()
+        peak = loudest(samples)
+        thr = 0.3 * peak if peak >= HEARD else float("inf")
+        print(f"  recording {start}-{end} s: peak {peak:.4f}")
         quiet, out = rec.rate, []
         for i, x in enumerate(samples):
-            if abs(x) > 0.05 and quiet > rec.rate * 0.5:
+            if abs(x) > thr and quiet > rec.rate * 0.5:
                 t = rec.time_of(i)
                 k = round(t - seen0)  # the burst's second in the song
                 light = next((lt for lt, d in rx.snapshot(seen0) if d[:CHANNELS] == frames[k * 20]), None)
                 if light and k % 2 == 1:
                     out.append(round((light - t) * 1000))
                     print(f"  burst {k}s: audio {round((t - seen0 - k) * 1000)} ms, lights {round((light - seen0 - k) * 1000)} ms after nominal")
-            quiet = 0 if abs(x) > 0.05 else quiet + 1
+            quiet = 0 if abs(x) > thr else quiet + 1
         return out
 
     with DdpReceiver(CHANNELS) as rx:
