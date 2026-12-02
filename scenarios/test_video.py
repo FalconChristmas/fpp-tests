@@ -174,7 +174,9 @@ def test_the_video_output_hdmi_is_the_display_not_a_model_of_that_name(fppd, aud
     Regression: 9ddef8c44. Only "--HDMI--" was recognised, and anything else
     was taken for the name of a pixel overlay model. There is no display in
     Docker, so this shows where the video does not go; the connector it does
-    go to is the --host-audio tests'."""
+    go to is the --host-audio tests'. Taken for the display reads as HDMI-A-1
+    "not connected" in Docker, and as the connector chosen under
+    run-local.sh on a device with a screen on HDMI-A-1."""
     make_video(os.path.join(fppd.media, "videos", "Bars.mkv"), seconds=6)
     fppd.write("config/co-universes.json", ddp_output(W * H * 3))
     fppd.write("config/model-overlays.json", {"autoCreate": False, "models": [dict(model(), Name="HDMI")]})
@@ -188,7 +190,9 @@ def test_the_video_output_hdmi_is_the_display_not_a_model_of_that_name(fppd, aud
         assert fppd.get("/overlays/model/HDMI")["isActive"] == 0, "the video went to the model HDMI"
         assert not any(fppd.get("/overlays/model/HDMI/data")["data"]), "the model HDMI shows the video"
         time.sleep(0.2)
-    assert "HDMI-A-1 is not connected" in fppd.log(), "it was not taken for the display"
+    log = fppd.log()
+    assert ("HDMI-A-1 is not connected" in log or "GStreamer HDMI output: connector=HDMI-A-1" in log), \
+        "it was not taken for the display"
 
 
 def test_a_video_with_no_sound_plays_at_its_own_speed(fppd, audio):
