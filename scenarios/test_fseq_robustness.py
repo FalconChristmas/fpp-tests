@@ -478,7 +478,8 @@ def test_output_wider_than_a_sparse_sequence_is_logged(fppd):
         wait_idle(fppd, timeout=20)
         time.sleep(0.3)
         got = [d[:75] for _, d in rx.snapshot(since=since)]
-    assert "Requested output range outside read ranges" in fppd.log(), \
+    # a2813a852 turned the per-read error into one warning per file.
+    assert "does not contain all output channels" in fppd.log(), \
         "no log line for the channels the file doesn't have"
     want = {f[:75] for f in frames}
     assert len(want & set(got)) >= 36, f"{len(want & set(got))} of 40 frames' stored channels seen"
