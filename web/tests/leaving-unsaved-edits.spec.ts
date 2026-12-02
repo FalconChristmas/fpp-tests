@@ -47,6 +47,10 @@ test('the Playlists page asks before the menu takes away unsaved edits', async (
   await page.goto('/playlists.php');
   await page.locator('.playlistCard h3', { hasText: new RegExp(`^${NAME}$`) }).click();
   await expect(page.locator('#playlistEditor')).toHaveClass(/hasPlaylistDetailsLoaded/, { timeout: 15_000 });
+  // EditPlaylist() sets that class before the playlist's GET answers, and the
+  // answer marks the editor unmodified: an edit made sooner is wiped.  The
+  // entries are drawn after that reset, so their row says it has happened.
+  await expect(page.locator('#tblPlaylistMainPlaylist tr.playlistRow')).toHaveCount(1, { timeout: 15_000 });
   await page.evaluate(() => (window as any).markCurrentPlaylistModified(true));
   expect(await leaveByMenu(page)).toEqual({ stayed: true, asked: true });
   await expect(page.locator('#UnsavedPlaylistDialog')).toContainText('has changes that have not been saved');

@@ -88,7 +88,14 @@ const arrow = (page: Page, r: number, c: number) => page.locator(`#panelMatrix1 
 const shown = (page: Page, r: number, c: number) => arrow(page, r, c).getAttribute('data-orientation');
 
 // Saves and waits for the file to have the panel's orientation.
+// Each save puts up a "saved" notice, and on a slow player three of them
+// stack down over the Save button (1920x1080).  jGrowl keeps its notices up
+// while the pointer is on one, as a click's retries keep it, so the click
+// never lands: the pointer goes elsewhere and the notices are closed first.
 async function saveAndExpect(page: Page, request: APIRequestContext, r: number, c: number, orientation: string) {
+  await page.mouse.move(5, 5);
+  await page.evaluate(() => (window as any).$('#jGrowl').jGrowl('close'));
+  await expect(page.locator('#jGrowl .jGrowl-message')).toHaveCount(0, { timeout: 5_000 });
   await panelSave(page).click();
   await expect.poll(async () => (await savedPanel(request, r, c))?.orientation, { timeout: 15_000 }).toBe(orientation);
 }
