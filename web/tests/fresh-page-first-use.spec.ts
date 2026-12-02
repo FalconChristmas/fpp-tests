@@ -65,7 +65,12 @@ test.describe('a new row whose command is picked from its list opens the Command
     try {
       await page.goto('/commandPresets.php');
       const rows = page.locator('#tblCommandsBody > tr');
-      const n = await rows.count();
+      // LoadCommands() has drawn the stored presets: counting before it
+      // has, a stored one lands after n was read and the new row is n + 1.
+      let stored = 0;
+      try { stored = (JSON.parse(before ?? '{}').commands ?? []).length; } catch { /* unreadable: none drawn */ }
+      await expect(rows).toHaveCount(stored, { timeout: 15_000 });
+      const n = stored;
       await page.locator('button[onclick="AddCommand();"]:visible').first().click();
       await expect(rows).toHaveCount(n + 1);
       const row = rows.nth(n);
