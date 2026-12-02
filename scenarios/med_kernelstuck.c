@@ -10,6 +10,10 @@
  *   KSTUCK_EXEC=1     fppd's restart (execlp) never completes: the calling
  *                     thread waits in D the same way.  A real stuck thread
  *                     makes execve wait in the kernel; this stands in for it.
+ *                     execvp is caught too: a --coverage build turns fppd's
+ *                     execlp() into libgcov's __gcov_execlp(), which calls
+ *                     execvp().  Only fppd's own process waits, not the
+ *                     children it forks to run something else.
  *
  * A vfork wait, unlike a thread stuck in a driver, still dies on SIGKILL, so
  * the harness can stop fppd afterwards.  The vforked children are fppd's
@@ -57,9 +61,14 @@ static void* stuck_thread(void* arg) {
     return NULL;
 }
 
+static pid_t fppd_pid;
+
 __attribute__((constructor)) static void start_stuck_thread(void) {
     const char* comm = program_invocation_short_name;
-    if (getenv("KSTUCK_THREAD") && comm && strcmp(comm, "fppd") == 0) {
+    if (comm && strcmp(comm, "fppd") == 0) {
+        fppd_pid = getpid();
+    }
+    if (getenv("KSTUCK_THREAD") && fppd_pid) {
         pthread_t t;
         pthread_create(&t, NULL, stuck_thread, NULL);
         pthread_detach(t);
@@ -100,8 +109,23 @@ FILE* fopen64(const char* path, const char* mode) {
     return real(path, mode);
 }
 
+static int exec_stuck(void) {
+    return getenv("KSTUCK_EXEC") && fppd_pid && getpid() == fppd_pid;
+}
+
+int execvp(const char* file, char* const argv[]) {
+    static int (*real)(const char*, char* const[]);
+    if (exec_stuck()) {
+        wait_in_d();
+    }
+    if (!real) {
+        real = (int (*)(const char*, char* const[]))dlsym(RTLD_NEXT, "execvp");
+    }
+    return real(file, argv);
+}
+
 int execlp(const char* file, const char* arg, ...) {
-    if (getenv("KSTUCK_EXEC")) {
+    if (exec_stuck()) {
         wait_in_d();
     }
     char* argv[64];
