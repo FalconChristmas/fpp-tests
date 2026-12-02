@@ -430,7 +430,7 @@ def test_a_decoder_wedge_with_the_kernel_stuck_reboots_at_once(fppd, audio, stuc
     stays in uninterruptible sleep. No fppd restart can finish then, so the
     first wedge reboots instead of restarting.
 
-    Regression: 60d276cae. A Pi 4's bcm2835-codec oopsed in its buffer
+    Regression: da337d953. A Pi 4's bcm2835-codec oopsed in its buffer
     callback and left the thread that had stopped the decoder in D for good.
     The wedge restart's execve waited for that thread forever: no fppd came
     back, and the reboot rung, which escalates from a second restart, was
@@ -465,7 +465,7 @@ def test_a_wedge_restart_that_never_completes_reboots(fppd, audio):
     and no API for 150 s and reboots (a stand-in `reboot` first in PATH
     records it).
 
-    Regression: 60d276cae. Nothing outside fppd watched its restart, and an
+    Regression: da337d953. Nothing outside fppd watched its restart, and an
     fppd whose restart hung could ask for nothing: the box sat with no fppd
     until someone rebooted it."""
     import stat
