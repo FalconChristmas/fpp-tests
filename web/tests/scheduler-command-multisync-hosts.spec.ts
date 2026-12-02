@@ -39,6 +39,9 @@ const rows = (page: Page) => page.locator('#tblScheduleBody > tr');
 async function openScheduler(page: Page) {
   await page.goto('/scheduler.php');
   await expect(page.locator('.fppTableRowTemplate .schType')).toHaveCount(1);
+  // getSchedule() enables Save once the stored rows are drawn; SaveSchedule()
+  // called before then posts nothing.
+  await expect(page.locator('#btnSaveSchedule')).toBeEnabled({ timeout: 15_000 });
 }
 
 async function save(page: Page, request: APIRequestContext) {
