@@ -85,6 +85,31 @@ def test_fppds_own_events_with_no_preset_defined_log_nothing(fppd):
     assert not lines, "warnings for events no preset was made for:\n" + "\n".join(lines)
 
 
+def test_a_scheduled_countdown_with_no_countdown_presets_logs_nothing(fppd):
+    """A playlist scheduled a few seconds ahead runs the countdown (a
+    PLAYLIST_START_TMINUS_nnn preset each second for the last ten); with
+    none of them defined (only an unrelated preset), the playlist starts
+    and nothing about a missing preset is logged.
+
+    Regression: 3605503f7. RunCountdownPresets() called TriggerPreset() for
+    every countdown name with no HasPreset() check, so each undefined
+    second logged its own "No preset found" (about 20-30 lines for each
+    scheduled start)."""
+    from test_scheduler import reload_schedule, schedule_entry, window
+    fppd.write("config/commandPresets.json", {"commands": [preset("Other", set_variable("X", 1))]})
+    fppd.write("playlists/P.json", playlist("P", [
+        {"type": "pause", "enabled": 1, "playOnce": 0, "duration": 30}]))
+    fppd.start()
+    start_at, end_at = window(12, 120)
+    fppd.write("config/schedule.json", [schedule_entry("P", start_at, end_at)])
+    reload_schedule(fppd)
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "playing", timeout=30, interval=0.5,
+                  what="the scheduled playlist to start")
+    time.sleep(0.5)
+    lines = [l for l in fppd.log().splitlines() if "No preset found" in l]
+    assert not lines, "warnings for countdown presets no one made:\n" + "\n".join(lines)
+
+
 def test_play_media_fires_media_started_and_media_stopped(fppd, audio):
     """Play Media fires the MEDIA_STARTED preset when the file starts and
     MEDIA_STOPPED when it ends by itself, each with %MEDIA_NAME% set to the
