@@ -41,6 +41,9 @@ test('a randomised playlist is marked as such on the status page', async ({ page
       .current_playlist?.playlist).toBe(plain);
     await expect(indicator).toBeHidden({ timeout: 15_000 });
   } finally {
+    // Off the status page first: it asks for the playing playlist, and one
+    // deleted under it answers 404, which fails the test.
+    await page.goto('about:blank');
     await command('Stop Now', []);
     await request.put('/api/settings/verbosePlaylistItemDetails',
       { data: String(verbose?.value ?? '') });
