@@ -32,6 +32,10 @@ function card(page: Page, name: string) {
 
 async function openEditor(page: Page, name = NAME) {
   await page.goto('/playlists.php');
+  // playlistEditor.php sets itself up when the browser is first idle, and
+  // that disables the editor's buttons: a playlist opened before then has
+  // them off. Its making the entry tables sortable says it has run.
+  await expect(page.locator('.playlistEntriesBody.ui-sortable').first()).toBeAttached({ timeout: 15_000 });
   await card(page, name).locator('h3').click();
   await expect(page.locator('#playlistEditor')).toHaveClass(/hasPlaylistDetailsLoaded/);
   await expect(page.locator('#txtPlaylistName')).toHaveValue(name);
@@ -160,6 +164,9 @@ test('the browser\'s Back from the editor returns to the playlist list', async (
   await expect(page).toHaveURL(/playlists\.php/);
   await expect(page.locator('#playlistEditor')).not.toHaveClass(/hasPlaylistDetailsLoaded/);
   await expect(card(page, NAME)).toBeVisible();
+  // Back refreshes the lists; Forward picks the playlist from #playlistSelect,
+  // which holds only "Loading..." until that refresh is done.
+  await expect(page.locator(`#playlistSelect option[value="${NAME}"]`)).toHaveCount(1);
   // Forward opens the playlist again.
   await page.goForward();
   await expect(page.locator('#playlistEditor')).toHaveClass(/hasPlaylistDetailsLoaded/);
