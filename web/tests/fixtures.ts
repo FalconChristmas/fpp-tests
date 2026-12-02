@@ -104,7 +104,17 @@ export const test = base.extend<{ allowPageErrors: boolean; allowFailedRequests:
     page.on('pageerror', (e) => pageErrors.push(e.stack || String(e)));
     const lostScripts: string[] = [];
     page.on('requestfailed', (r) => { if (r.resourceType() === 'script') lostScripts.push(r.url()); });
-    await request.put('/api/settings/themeOverride', { data: '' });
+    // Setup, not what any test checks: a connection Apache drops before
+    // answering ("socket hang up", once in a week of nightlies, nightly
+    // 46830934687) is tried again.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await request.put('/api/settings/themeOverride', { data: '' });
+        break;
+      } catch (e) {
+        if (attempt >= 3 || !/socket hang up|ECONNRESET/.test(String(e))) throw e;
+      }
+    }
     await use(page);
     // A page that polls (status, warnings) can have a routed request in
     // flight when the test ends; its handler's route.fetch() then throws
