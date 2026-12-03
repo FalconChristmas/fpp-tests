@@ -180,6 +180,34 @@ def test_insert_after_current(fppd):
     assert time.monotonic() - t0 >= 1.0
 
 
+def test_insert_after_current_of_a_bare_sequence_warns_nothing(fppd):
+    """Insert Playlist After Current takes a bare .fseq, as Start Playlist
+    does, and plays a playlist made for it on the fly.  The head start for
+    an insert (preparing its first media before the current entry ends) read
+    playlists/<name>.json for it regardless, found no Q.fseq.json, and raised
+    "Could not load playlist" every time the insert ran -- an announcement
+    inserted on a schedule kept the banner up all evening.
+
+    Fixed by ce243a092 (Playlist::PrepareInsertedPlaylist() uses the playlist
+    Load() makes for a bare name)."""
+    import os
+
+    from fseq import solid_frames, write_fseq
+    write_fseq(os.path.join(fppd.media, "sequences", "Q.fseq"), solid_frames(40, 30, 9))  # 2 s
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(3), step(2)]))
+    fppd.start()
+    start(fppd, "P")
+    wait_in_pause(fppd, "1")
+    fppd.command("Insert Playlist After Current", "Q.fseq", "-1", "-1", "false")
+    # The prepare runs 1.5 s before the pause ends; Q then plays.
+    fppd.wait_for(lambda: status(fppd).get("current_sequence") == "Q.fseq", timeout=10, interval=0.05,
+                  what="the inserted sequence to play")
+    wait_idle(fppd)
+    assert trace(fppd) == "12", trace(fppd)
+    warnings = fppd.get("/fppd/status").get("warnings", [])
+    assert not [w for w in warnings if "Could not load playlist" in w], warnings
+
+
 def test_insert_immediate_pauses_and_resumes(fppd):
     """Insert Playlist Immediate pauses the running playlist, plays the
     inserted one at once, then resumes the first where it was."""
