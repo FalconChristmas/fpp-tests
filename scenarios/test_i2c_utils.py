@@ -81,3 +81,36 @@ def test_an_output_whose_chip_is_not_on_the_bus_says_so_and_writes_nothing(fppd)
     log = fppd.log()
     assert log.count("Error opening I2C device for PCF8574 output") == 1, fppd.tail(60)
     assert log.count("PCF8574Output opened I2C device ok") == 1, fppd.tail(60)
+
+
+def i2c_cmd(fppd, name, *args):
+    return str(fppd.command(name, "1", hex(CHIP), *[str(a) for a in args]))
+
+
+def test_i2cutils_byte_and_word_data_reads_and_writes(fppd):
+    """I2CUtils byte-data and word-data read/write go through the fake bus."""
+    install(fppd, features=["NATIVE_I2C"])
+    bus = Bus(fppd, [CHIP])
+    bus.start(fppd)
+
+    assert i2c_cmd(fppd, "Native Test I2C ByteData", hex(0x10), "0xAB") != "-1"
+    assert i2c_cmd(fppd, "Native Test I2C ByteData", hex(0x10), "-1") == "171"
+    assert i2c_cmd(fppd, "Native Test I2C WordData", hex(0x20), "0x1234") != "-1"
+    assert i2c_cmd(fppd, "Native Test I2C WordData", hex(0x20), "-1") == "4660"
+
+
+def test_i2cutils_byte_and_block_operations(fppd):
+    """I2CUtils byte, block, I2C block read/write operations work on the fake bus."""
+    install(fppd, features=["NATIVE_I2C"])
+    bus = Bus(fppd, [CHIP])
+    bus.start(fppd)
+
+    assert i2c_cmd(fppd, "Native Test I2C Byte", "0x55") != "-1"
+    # readByte returns the byte at the current pointer/register-less latch
+    rb = i2c_cmd(fppd, "Native Test I2C Byte", "-1")
+    assert rb != "-1"
+
+    assert i2c_cmd(fppd, "Native Test I2C Block", hex(0x30), "4", "w") != "-1"
+    assert i2c_cmd(fppd, "Native Test I2C Block", hex(0x40), "4", "iw") != "-1"
+    r = i2c_cmd(fppd, "Native Test I2C Block", hex(0x40), "4", "ir")
+    assert r.startswith("4:"), r
