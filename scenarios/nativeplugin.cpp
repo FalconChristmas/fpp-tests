@@ -249,6 +249,65 @@ public:
             return std::to_string(i2c.writeRawI2CBlockData((int)std::strtol(a[2].c_str(), nullptr, 0),
                                                            buf.data(), count));
         });
+        add("Native Test I2C ByteData", [](const std::vector<std::string>& a) {
+            if (a.size() < 4) {
+                return std::string("usage: <bus> <addr> <reg> <value|-1read>");
+            }
+            I2CUtils i2c(std::atoi(a[0].c_str()), (int)std::strtol(a[1].c_str(), nullptr, 0), true);
+            int reg = (int)std::strtol(a[2].c_str(), nullptr, 0);
+            long val = std::strtol(a[3].c_str(), nullptr, 0);
+            if (val < 0)
+                return std::to_string(i2c.readByteData(reg));
+            return std::to_string(i2c.writeByteData(reg, (unsigned)val));
+        });
+        add("Native Test I2C WordData", [](const std::vector<std::string>& a) {
+            if (a.size() < 4) {
+                return std::string("usage: <bus> <addr> <reg> <value|-1read>");
+            }
+            I2CUtils i2c(std::atoi(a[0].c_str()), (int)std::strtol(a[1].c_str(), nullptr, 0), true);
+            int reg = (int)std::strtol(a[2].c_str(), nullptr, 0);
+            long val = std::strtol(a[3].c_str(), nullptr, 0);
+            if (val < 0)
+                return std::to_string(i2c.readWordData(reg));
+            return std::to_string(i2c.writeWordData(reg, (unsigned)val));
+        });
+        add("Native Test I2C Byte", [](const std::vector<std::string>& a) {
+            if (a.size() < 3) {
+                return std::string("usage: <bus> <addr> <value|-1read>");
+            }
+            I2CUtils i2c(std::atoi(a[0].c_str()), (int)std::strtol(a[1].c_str(), nullptr, 0), true);
+            long val = std::strtol(a[2].c_str(), nullptr, 0);
+            if (val < 0)
+                return std::to_string(i2c.readByte());
+            return std::to_string(i2c.writeByte((unsigned)val));
+        });
+        add("Native Test I2C Block", [](const std::vector<std::string>& a) {
+            if (a.size() < 5) {
+                return std::string("usage: <bus> <addr> <reg> <count> <r|w|iw|ir>");
+            }
+            I2CUtils i2c(std::atoi(a[0].c_str()), (int)std::strtol(a[1].c_str(), nullptr, 0), true);
+            int reg = (int)std::strtol(a[2].c_str(), nullptr, 0);
+            int count = std::atoi(a[3].c_str());
+            std::string mode = a[4];
+            std::vector<uint8_t> buf(count > 0 ? count : 0, 0);
+            for (int i = 0; i < count; ++i) buf[i] = (uint8_t)(i + 1);
+            if (mode == "w")
+                return std::to_string(i2c.writeBlockData(reg, buf.data(), count));
+            if (mode == "iw")
+                return std::to_string(i2c.writeI2CBlockData(reg, buf.data(), count));
+            if (mode == "ir") {
+                int r = i2c.readI2CBlockData(reg, buf.data(), count);
+                if (r < 0) return std::string("-1");
+                std::string out = std::to_string(r) + ":";
+                for (int i = 0; i < r; ++i) {
+                    char hex[4];
+                    snprintf(hex, sizeof(hex), "%02x", buf[i]);
+                    out += hex;
+                }
+                return out;
+            }
+            return std::string("bad mode");
+        });
 #endif
 #if defined(NATIVE_LEAKCHECK)
         add("Native Test Leak Check", [](const std::vector<std::string>&) {
