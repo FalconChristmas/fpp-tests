@@ -2,6 +2,8 @@ import { test, expect } from './fixtures';
 import { whenModalShown } from './dialogs';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { container, inPlayer } from './container';
+import { putFile, MEDIA } from './settings-file';
+import { fseqV2 } from './fseq';
 
 // The player answers with an error on purpose here: an entry whose media is gone is one of its tests.
 test.use({ allowFailedRequests: [/^GET \/api\/media\/fpp-tests-gone-\S+ 404/] });
@@ -84,6 +86,293 @@ test('choosing a .flac for a sequence and media entry picks the sequence of the 
     await expect(seq).toHaveValue(`${base}.fseq`);
   } finally {
     inPlayer('rm', '-f', ...files);
+  }
+});
+
+test("editing a sequence and media entry shows its saved song, not the one its sequence names", async ({ page, request }) => {
+  // Regression: FalconChristmas/fpp#3233, fixed in 648cb85b4.  Opening the Edit
+  // dialog ran Auto-Select Matching: SequenceChanged() looked up the song
+  // the .fseq's "mf" header names and put it in Media after the saved one was
+  // filled in, so the dialog showed - and Save stored - that song instead.
+  test.skip(!container, "puts files in the run-web.sh container's media");
+  const P = 'fpp-tests-edit-mf';
+  const music = [`${MEDIA}/music/${P}-saved.mp3`, `${MEDIA}/music/${P}-named.mp3`];
+  const seqs = [`${MEDIA}/sequences/${P}.fseq`, `${MEDIA}/sequences/${P}-other.fseq`];
+  inPlayer('touch', ...music);
+  for (const s of seqs) {
+    putFile(s, fseqV2({ stepMs: 50, channels: 3, frames: 100, media: `C:\\Shows\\Audio\\${P}-named.mp3` }));
+  }
+  try {
+    const stored = { type: 'both', enabled: 1, playOnce: 0, sequenceName: `${P}.fseq`, mediaName: `${P}-saved.mp3` };
+    await storePlaylist(request, [stored]);
+    await openEditor(page);
+    await page.locator('.playlistRowEditButton').first().click();
+    const modal = page.locator('.modal.show');
+    const media = modal.locator('select.arg_mediaName');
+    await expect(modal.locator('select.arg_sequenceName')).toHaveValue(stored.sequenceName);
+    // Let any lookup the dialog started come back before reading the field.
+    await expect.poll(() => page.evaluate(() => (window as any).jQuery.active)).toBe(0);
+    await expect(media).toHaveValue(stored.mediaName);
+    await modal.getByRole('button', { name: 'Save', exact: true }).click();
+    await savePlaylist(page);
+    expect((await storedPlaylist(request)).mainPlaylist[0]).toMatchObject(stored);
+
+    // Control: choosing a sequence in the dialog still picks the song it names.
+    await page.locator('.playlistRowEditButton').first().click();
+    await modal.locator('select.arg_sequenceName').selectOption(`${P}-other.fseq`);
+    await expect(media).toHaveValue(`${P}-named.mp3`);
+  } finally {
+    inPlayer('rm', '-f', ...music, ...seqs);
+  }
+});
+
+// Until the page has no request out: a sequence lookup's reply has landed.
+async function lookupsDone(page: Page) {
+  await expect.poll(() => page.evaluate(() => (window as any).jQuery.active)).toBe(0);
+}
+
+// Holds the next api/sequence/<f>/meta reply (the lookup of the song a
+// sequence names) until release(); seen resolves once it is held.  Only that
+// one: a saved row's duration is read from the same URL with a synchronous
+// request, which, held, would freeze the page.
+async function holdSequenceLookup(page: Page) {
+  let release!: () => void, held!: () => void;
+  const released = new Promise<void>((r) => (release = r));
+  const seen = new Promise<void>((r) => (held = r));
+  let first = true;
+  await page.route('**/api/sequence/*/meta', async (route) => {
+    if (first) {
+      first = false;
+      held();
+      await released;
+    }
+    // The page may be gone by then: a test that failed releases it last.
+    await route.continue().catch(() => {});
+  });
+  return { seen, release };
+}
+
+// Edit on the first entry, once the modal has faded in (a Save clicked
+// before that leaves it open) and anything it started has come back.
+async function editFirstEntry(page: Page) {
+  await whenModalShown(page, () => page.locator('.playlistRowEditButton').first().click());
+  const modal = page.locator('.modal.show');
+  await expect(modal.locator('.modal-title')).toHaveText('Edit Entry');
+  await lookupsDone(page);
+  return modal;
+}
+
+// A new Sequence and Media entry in an empty playlist, with `other` chosen,
+// then the song `media` if given (so Media doesn't start on the file the
+// test expects: the list starts on its first), then `seq` (so choosing it is
+// a change); the modal once their lookups have come back.
+async function chooseSequence(page: Page, other: string, seq?: string, media?: string) {
+  await storePlaylist(page.request, []);
+  await openEditor(page);
+  await openNewEntry(page);
+  const modal = page.locator('.modal.show');
+  await page.selectOption('#pe_type', 'both');
+  const select = modal.locator('select.arg_sequenceName');
+  await expect(select.locator(`option[value="${other}"]`)).toHaveCount(1);
+  await select.selectOption(other);
+  await lookupsDone(page);
+  if (media) {
+    await modal.locator('select.arg_mediaName').selectOption(media);
+    await expect(select).toHaveValue(other);
+  }
+  if (seq) {
+    await select.selectOption(seq);
+    await lookupsDone(page);
+  }
+  return modal;
+}
+
+test('editing an entry keeps its sequence and song when each has a namesake', async ({ page, request }) => {
+  // Regression: FalconChristmas/fpp#3233, fixed in 648cb85b4.  Filling the
+  // Edit dialog ran Auto-Select Matching on the saved values: the sequence
+  // picked the song named like it, or the song the sequence named like it,
+  // so the dialog showed - and Save stored - a pair the entry never had.
+  test.skip(!container, "puts files in the run-web.sh container's media");
+  const P = 'fpp-tests-edit-namesake';
+  const music = [`${MEDIA}/music/${P}-a.mp3`, `${MEDIA}/music/${P}-b.mp3`];
+  const seqs = [`${MEDIA}/sequences/${P}-a.fseq`, `${MEDIA}/sequences/${P}-b.fseq`];
+  inPlayer('touch', ...music);
+  for (const s of seqs) putFile(s, fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
+  try {
+    const stored = { type: 'both', enabled: 1, playOnce: 0, sequenceName: `${P}-a.fseq`, mediaName: `${P}-b.mp3` };
+    await storePlaylist(request, [stored]);
+    await openEditor(page);
+    const modal = await editFirstEntry(page);
+    await expect(modal.locator('select.arg_sequenceName')).toHaveValue(stored.sequenceName);
+    await expect(modal.locator('select.arg_mediaName')).toHaveValue(stored.mediaName);
+    await modal.getByRole('button', { name: 'Save', exact: true }).click();
+    await savePlaylist(page);
+    expect((await storedPlaylist(request)).mainPlaylist[0]).toMatchObject(stored);
+  } finally {
+    inPlayer('rm', '-f', ...music, ...seqs);
+  }
+});
+
+test('a song picked while the sequence lookup is under way is kept', async ({ page, request }) => {
+  // Regression: FalconChristmas/fpp#3233, fixed in 648cb85b4.  Choosing a
+  // sequence looks up the song its "mf" header names; that reply, landing
+  // after a song had been picked by hand, replaced it.
+  test.skip(!container, "puts files in the run-web.sh container's media");
+  const P = 'fpp-tests-edit-picked';
+  const music = [`${MEDIA}/music/${P}-saved.mp3`, `${MEDIA}/music/${P}-named.mp3`, `${MEDIA}/music/${P}-picked.mp3`];
+  const seqs = [`${MEDIA}/sequences/${P}-saved.fseq`, `${MEDIA}/sequences/${P}-chosen.fseq`];
+  inPlayer('touch', ...music);
+  putFile(seqs[0], fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
+  putFile(seqs[1], fseqV2({ stepMs: 50, channels: 3, frames: 100, media: `C:\\Shows\\Audio\\${P}-named.mp3` }));
+  let hold: Awaited<ReturnType<typeof holdSequenceLookup>> | undefined;
+  try {
+    await storePlaylist(request, [{ type: 'both', enabled: 1, playOnce: 0, sequenceName: `${P}-saved.fseq`, mediaName: `${P}-saved.mp3` }]);
+    await openEditor(page);
+    const modal = await editFirstEntry(page);
+    hold = await holdSequenceLookup(page);
+    await modal.locator('select.arg_sequenceName').selectOption(`${P}-chosen.fseq`);
+    await hold.seen;
+    const media = modal.locator('select.arg_mediaName');
+    await media.selectOption(`${P}-picked.mp3`);
+    hold.release();
+    await lookupsDone(page);
+    await expect(media).toHaveValue(`${P}-picked.mp3`);
+  } finally {
+    hold?.release();
+    inPlayer('rm', '-f', ...music, ...seqs);
+  }
+});
+
+test('a sequence lookup that comes back after Save leaves the form alone', async ({ page, request }) => {
+  // Regression: FalconChristmas/fpp#3233, fixed in 9cec8238d.  Saving with
+  // the lookup of the song a chosen sequence names still out let its reply
+  // change the form afterwards, so the next New Entry opened with that song.
+  test.skip(!container, "puts files in the run-web.sh container's media");
+  const P = 'fpp-tests-edit-late';
+  const music = [`${MEDIA}/music/${P}-saved.mp3`, `${MEDIA}/music/${P}-named.mp3`];
+  const seqs = [`${MEDIA}/sequences/${P}-saved.fseq`, `${MEDIA}/sequences/${P}-chosen.fseq`];
+  inPlayer('touch', ...music);
+  putFile(seqs[0], fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
+  putFile(seqs[1], fseqV2({ stepMs: 50, channels: 3, frames: 100, media: `C:\\Shows\\Audio\\${P}-named.mp3` }));
+  let hold: Awaited<ReturnType<typeof holdSequenceLookup>> | undefined;
+  try {
+    await storePlaylist(request, [{ type: 'both', enabled: 1, playOnce: 0, sequenceName: `${P}-saved.fseq`, mediaName: `${P}-saved.mp3` }]);
+    await openEditor(page);
+    const modal = await editFirstEntry(page);
+    hold = await holdSequenceLookup(page);
+    await modal.locator('select.arg_sequenceName').selectOption(`${P}-chosen.fseq`);
+    await hold.seen;
+    await modal.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(modal).toBeHidden();
+    hold.release();
+    await lookupsDone(page);
+    // The form is hidden now, and what the next New Entry starts from.
+    expect(await page.evaluate(() => (window as any).jQuery('.arg_mediaName').val())).not.toBe(`${P}-named.mp3`);
+  } finally {
+    hold?.release();
+    inPlayer('rm', '-f', ...music, ...seqs);
+  }
+});
+
+test('choosing a sequence picks the song of its name in any format fppd plays, never a picture or lyrics', async ({ page }) => {
+  // Regression: FalconChristmas/fpp#3233, fixed in adaa0c002.  The editor
+  // matched a sequence to a song of its name only for .ogg, .mp3, .mp4, .mov,
+  // .m4a and .aac: a .wav (or .flac, .mkv ...) was never picked.
+  test.skip(!container, "puts files in the run-web.sh container's media");
+  const P = 'fpp-tests-match-wav';
+  const music = [`${MEDIA}/music/${P}.jpg`, `${MEDIA}/music/${P}.lrc`, `${MEDIA}/music/${P}.wav`];
+  const seqs = [`${MEDIA}/sequences/${P}.fseq`, `${MEDIA}/sequences/${P}-other.fseq`];
+  inPlayer('touch', ...music);
+  for (const s of seqs) putFile(s, fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
+  try {
+    const modal = await chooseSequence(page, `${P}-other.fseq`, `${P}.fseq`);
+    await expect(modal.locator('select.arg_mediaName')).toHaveValue(`${P}.wav`);
+  } finally {
+    inPlayer('rm', '-f', ...music, ...seqs);
+  }
+});
+
+test('a sequence whose header song is here in another format picks that file', async ({ page }) => {
+  // Regression: FalconChristmas/fpp#3233, fixed in adaa0c002.  Only the exact
+  // file the "mf" header names was looked for: a show's .wav converted to
+  // .ogg on the player was not picked.
+  test.skip(!container, "puts files in the run-web.sh container's media");
+  const P = 'fpp-tests-match-mf-ext';
+  const music = [`${MEDIA}/music/${P}-song.ogg`, `${MEDIA}/music/${P}-before.mp3`];
+  const seqs = [`${MEDIA}/sequences/${P}-seq.fseq`, `${MEDIA}/sequences/${P}-other.fseq`];
+  inPlayer('touch', ...music);
+  putFile(seqs[0], fseqV2({ stepMs: 50, channels: 3, frames: 100, media: `C:\\Shows\\Audio\\${P}-song.wav` }));
+  putFile(seqs[1], fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
+  try {
+    const modal = await chooseSequence(page, `${P}-other.fseq`, `${P}-seq.fseq`, `${P}-before.mp3`);
+    await expect(modal.locator('select.arg_mediaName')).toHaveValue(`${P}-song.ogg`);
+  } finally {
+    inPlayer('rm', '-f', ...music, ...seqs);
+  }
+});
+
+test('a sequence with an .mp3 and an .mp4 of its name picks the .mp3', async ({ page }) => {
+  // Regression: FalconChristmas/fpp#3233, fixed in adaa0c002.  Of several
+  // songs with the sequence's name the editor took the last listed, here the
+  // .mp4; File Manager's Add To Playlist took the .mp3.
+  test.skip(!container, "puts files in the run-web.sh container's media");
+  const P = 'fpp-tests-match-tie';
+  const media = [`${MEDIA}/music/${P}.mp3`, `${MEDIA}/videos/${P}.mp4`];
+  const seqs = [`${MEDIA}/sequences/${P}.fseq`, `${MEDIA}/sequences/${P}-other.fseq`];
+  inPlayer('touch', ...media);
+  for (const s of seqs) putFile(s, fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
+  try {
+    const modal = await chooseSequence(page, `${P}-other.fseq`, `${P}.fseq`);
+    await expect(modal.locator('select.arg_mediaName')).toHaveValue(`${P}.mp3`);
+  } finally {
+    inPlayer('rm', '-f', ...media, ...seqs);
+  }
+});
+
+test('a name with an extension in the middle matches on its real extension', async ({ page }) => {
+  // Regression: FalconChristmas/fpp#3233, fixed in adaa0c002.  The editor cut
+  // the first media extension it found anywhere in a name, so
+  // "X.mp3 remix.mp3" became "X remix.mp3", and matched neither way.
+  test.skip(!container, "puts files in the run-web.sh container's media");
+  const name = 'fpp-tests-match-mid.mp3 remix';
+  const other = 'fpp-tests-match-mid-other';
+  const music = [`${MEDIA}/music/${name}.mp3`, `${MEDIA}/music/${other}.mp3`];
+  const seqs = [`${MEDIA}/sequences/${name}.fseq`, `${MEDIA}/sequences/${other}.fseq`];
+  inPlayer('touch', ...music);
+  for (const s of seqs) putFile(s, fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
+  try {
+    const modal = await chooseSequence(page, `${other}.fseq`, `${name}.fseq`);
+    const seq = modal.locator('select.arg_sequenceName');
+    const media = modal.locator('select.arg_mediaName');
+    await expect(media).toHaveValue(`${name}.mp3`);
+    // And the other way: the song picks its sequence.
+    await media.selectOption(`${other}.mp3`);
+    await expect(seq).toHaveValue(`${other}.fseq`);
+    await media.selectOption(`${name}.mp3`);
+    await expect(seq).toHaveValue(`${name}.fseq`);
+  } finally {
+    inPlayer('rm', '-f', ...music, ...seqs);
+  }
+});
+
+test('choosing a .wav song picks the sequence of its name, whatever the case of .FSEQ', async ({ page }) => {
+  // Regression: FalconChristmas/fpp#3233, fixed in adaa0c002.  Choosing a song
+  // found its sequence only for the extensions the editor listed, which had
+  // no .wav.
+  test.skip(!container, "puts files in the run-web.sh container's media");
+  const P = 'fpp-tests-match-upper';
+  const music = [`${MEDIA}/music/${P}.wav`];
+  const seqs = [`${MEDIA}/sequences/${P}.FSEQ`, `${MEDIA}/sequences/${P}-other.fseq`];
+  inPlayer('touch', ...music);
+  for (const s of seqs) putFile(s, fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
+  try {
+    const modal = await chooseSequence(page, `${P}-other.fseq`);
+    const seq = modal.locator('select.arg_sequenceName');
+    await expect(seq.locator(`option[value="${P}.FSEQ"]`)).toHaveCount(1);
+    await modal.locator('select.arg_mediaName').selectOption(`${P}.wav`);
+    await expect(seq).toHaveValue(`${P}.FSEQ`);
+  } finally {
+    inPlayer('rm', '-f', ...music, ...seqs);
   }
 });
 
