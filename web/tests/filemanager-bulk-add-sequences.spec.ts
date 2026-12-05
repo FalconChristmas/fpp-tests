@@ -1,15 +1,19 @@
 import { test, expect } from './fixtures';
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { container, inPlayer } from './container';
 import { putFile } from './settings-file';
 import { answerUpdateCheck } from './standin-http';
 import { fseqV2 } from './fseq';
 
 // Add To Playlist from the Sequences and Scripts tabs.  A sequence is paired
-// with the song or video its own header names (the "mf" variable header: the
-// path xLights had the audio at), found in the Music and Videos tabs by that
-// file name, or by the same name ending .mp3, .MP3, .mp4 or .MP4; its length
-// is its frames times its step time.  A script becomes a Run Script command.
+// with a song or video in the Music and Videos tabs: the file its own header
+// names (the "mf" variable header: the path xLights had the audio at), then
+// that name as an upload stores it (Rock'n -> Rockn), then that name with any
+// extension fppd plays, then the sequence's own name with any extension fppd
+// plays.  Of several, .mp3 wins, then .mp4, then the first by name; other files
+// there (cover art, lyrics) are never paired.  Its length is its frames times
+// its step time.  A script becomes a Run Script command.  From the Music tab, a
+// song pairs with the sequence of the same name, in any case of .fseq.
 // (filemanager-bulk-add.spec.ts: the Music tab, and Don't automatch.)
 
 test.skip(!container, 'seeds sequences and media and reads the saved playlist inside the run-web.sh container');
@@ -60,6 +64,12 @@ async function bulkAdd(page: Page, tab: string, table: string, files: string[]) 
 
 const saved = () => JSON.parse(sh(`cat ${MEDIA}/playlists/${PLAYLIST}.json`));
 
+// What each row of the dialog will add: [file, media, entry type].
+const listed = (dialog: Locator) => dialog.locator('#bulkAddList tr').evaluateAll((trs) => trs.map((tr) => {
+  const f = tr.querySelector('td.file')!;
+  return [f.getAttribute('file'), f.getAttribute('media'), tr.querySelector('td.type')!.getAttribute('etype')];
+}));
+
 test('each sequence is paired with the song or video its header names, and timed by its frames', async ({ page }) => {
   const seq = (n: string) => `${P}-${n}.fseq`;
   // Paired: the exact file named (from a Windows path) ...
@@ -71,7 +81,8 @@ test('each sequence is paired with the song or video its header names, and timed
   // ... and a video, as an .mp4.
   putFile(`${MEDIA}/sequences/${seq('film')}`, fseqV2({ stepMs: 50, channels: 3, frames: 200, media: `${P}-film.mov` }));
   sh(`printf x > ${MEDIA}/videos/${P}-film.mp4`);
-  // Not paired: no media named, or one that isn't here under any of those names.
+  // Not paired: no media named, or one that isn't here under any name, and no
+  // song named like the sequence either.
   putFile(`${MEDIA}/sequences/${seq('none')}`, fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
   putFile(`${MEDIA}/sequences/${seq('gone')}`, fseqV2({ stepMs: 50, channels: 3, frames: 100, media: `${P}-gone.ogg` }));
 
@@ -112,6 +123,118 @@ test('each sequence is paired with the song or video its header names, and timed
   ]);
   expect(pl.empty).toBe(false);
   expect(pl.playlistInfo).toMatchObject({ total_items: 5, total_duration: 140 });
+});
+
+/**
+ * Regression: FalconChristmas/fpp#3233 follow-up, in adaa0c002.  A sequence
+ * whose header names no song, names one that isn't here, or names only a
+ * folder was added sequence-only, even with a song named like the sequence
+ * right there; the playlist editor paired those.  Now File Manager does too.
+ */
+test('a sequence whose header names no song here is paired with a song named like it', async ({ page }) => {
+  const seq = (n: string) => `${P}-${n}.fseq`;
+  // No mf header at all.
+  putFile(`${MEDIA}/sequences/${seq('none')}`, fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
+  sh(`printf x > ${MEDIA}/music/${P}-none.mp3`);
+  // An mf song that isn't on the player (under any extension).
+  putFile(`${MEDIA}/sequences/${seq('gone')}`, fseqV2({ stepMs: 50, channels: 3, frames: 100, media: `C:\\Shows\\${P}-elsewhere.mp3` }));
+  sh(`printf x > ${MEDIA}/music/${P}-gone.ogg`);
+  // An mf that is only a folder: no file name to try, so it mustn't stop the fallback.
+  putFile(`${MEDIA}/sequences/${seq('dir')}`, fseqV2({ stepMs: 50, channels: 3, frames: 100, media: 'C:\\Audio\\' }));
+  sh(`printf x > ${MEDIA}/music/${P}-dir.wav`);
+
+  const dialog = await bulkAdd(page, 'sequence', 'Sequences', ['dir', 'gone', 'none'].map(seq));
+  await expect(dialog.locator('#bulkAddList tr')).toHaveCount(3);
+  expect(await listed(dialog)).toEqual([
+    [seq('dir'), `${P}-dir.wav`, 'both'],
+    [seq('gone'), `${P}-gone.ogg`, 'both'],
+    [seq('none'), `${P}-none.mp3`, 'both'],
+  ]);
+
+  await dialog.locator('#bulkAddAddButton').click();
+  await expect(page.locator('#jGrowl')).toContainText('Playlist updated');
+  expect(saved().mainPlaylist.map((e: any) => [e.type, e.sequenceName, e.mediaName])).toEqual([
+    ['both', seq('dir'), `${P}-dir.wav`],
+    ['both', seq('gone'), `${P}-gone.ogg`],
+    ['both', seq('none'), `${P}-none.mp3`],
+  ]);
+});
+
+/**
+ * Regression: FalconChristmas/fpp#3233 follow-up, in adaa0c002.  An upload
+ * strips characters such as ' from a song's name, so the song an xLights
+ * header names (Rock'n.mp3) is stored as Rockn.mp3.  fppd and Sequence Info
+ * found it; Add To Playlist added the sequence on its own.  The header's song
+ * also comes before one merely named like the sequence.
+ */
+test("the header's song is found under the name an upload stores it as", async ({ page }) => {
+  const seq = `${P}-rock.fseq`;
+  putFile(`${MEDIA}/sequences/${seq}`, fseqV2({ stepMs: 50, channels: 3, frames: 100, media: `C:\\Shows\\${P}-rock'n.mp3` }));
+  sh(`printf x > ${MEDIA}/music/${P}-rockn.mp3 && printf x > ${MEDIA}/music/${P}-rock.mp3`);
+
+  const dialog = await bulkAdd(page, 'sequence', 'Sequences', [seq]);
+  await expect(dialog.locator('#bulkAddList tr')).toHaveCount(1);
+  expect(await listed(dialog)).toEqual([[seq, `${P}-rockn.mp3`, 'both']]);
+});
+
+/**
+ * Feature: FalconChristmas/fpp#3233 follow-up, in adaa0c002.  Only files fppd
+ * plays are paired: cover art or lyrics kept next to a song never are.  Of
+ * several songs with the sequence's name, .mp3 is picked, then .mp4, whatever
+ * order the Music and Videos lists are in.  (These sequences name no song,
+ * which used to leave every one of them sequence-only.)
+ */
+test('only a file fppd plays is paired, and an .mp3 before an .mp4 before the rest', async ({ page }) => {
+  const seq = (n: string) => `${P}-${n}.fseq`;
+  for (const n of ['v', 'w', 'x', 'y']) {
+    putFile(`${MEDIA}/sequences/${seq(n)}`, fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
+  }
+  // .mp4 (Videos) over .ogg (Music, listed first).
+  sh(`printf x > ${MEDIA}/music/${P}-v.ogg && printf x > ${MEDIA}/videos/${P}-v.mp4`);
+  // .mp3 over .mp4.
+  sh(`printf x > ${MEDIA}/music/${P}-w.mp3 && printf x > ${MEDIA}/videos/${P}-w.mp4`);
+  // The song, not its cover art (which sorts first).
+  sh(`printf x > ${MEDIA}/music/${P}-x.jpg && printf x > ${MEDIA}/music/${P}-x.ogg`);
+  // Lyrics alone: nothing to pair.
+  sh(`printf x > ${MEDIA}/music/${P}-y.lrc`);
+
+  const dialog = await bulkAdd(page, 'sequence', 'Sequences', ['v', 'w', 'x', 'y'].map(seq));
+  await expect(dialog.locator('#bulkAddList tr')).toHaveCount(4);
+  expect(await listed(dialog)).toEqual([
+    [seq('v'), `${P}-v.mp4`, 'both'],
+    [seq('w'), `${P}-w.mp3`, 'both'],
+    [seq('x'), `${P}-x.ogg`, 'both'],
+    [seq('y'), '', 'sequence'],
+  ]);
+});
+
+/**
+ * Regression: FalconChristmas/fpp#3233 follow-up, in adaa0c002.  From the
+ * Music tab a song was paired only with a sequence ending in a lower-case
+ * .fseq; one saved as Song.FSEQ (which the Sequences tab lists, and fppd
+ * plays) left the song media-only.
+ */
+test('from the Music tab, a song pairs with its sequence whatever the case of .fseq', async ({ page }) => {
+  const song = `${P}-z.mp3`, seq = `${P}-z.FSEQ`;
+  putFile(`${MEDIA}/sequences/${seq}`, fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
+  sh(`printf x > ${MEDIA}/music/${song}`);
+
+  await page.goto(`/filemanager.php?fpp-tests=${Date.now()}`);
+  // The pairing reads the Sequences listing: wait for the sequence in it.
+  await expect(row(page, 'Sequences', seq)).toBeAttached();
+  await page.locator('#tab-audio-tab').click();
+  await row(page, 'Music', song).click();
+  await page.locator('#tab-audio input[value="Add To Playlist"]').click();
+  const dialog = page.locator('#bulkAdd');
+  await expect(dialog).toBeVisible();
+  await dialog.locator('#bulkAddPlaylist').selectOption(PLAYLIST);
+  await expect(dialog.locator('#bulkAddType')).toHaveText('Music');
+  await expect(dialog.locator('#bulkAddList tr')).toHaveCount(1);
+  expect(await listed(dialog)).toEqual([[seq, song, 'both']]);
+
+  await dialog.locator('#bulkAddAddButton').click();
+  await expect(page.locator('#jGrowl')).toContainText('Playlist updated');
+  expect(saved().mainPlaylist.map((e: any) => [e.type, e.sequenceName, e.mediaName])).toEqual([['both', seq, song]]);
 });
 
 test('a script is added as a Run Script command, and Cancel adds nothing', async ({ page }) => {
