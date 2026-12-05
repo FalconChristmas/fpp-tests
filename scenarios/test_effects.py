@@ -561,10 +561,9 @@ def test_starting_a_missing_effect_logs_and_fails_cleanly(fppd):
     outputs_only(fppd)
     fppd.start()
     r = fppd.command("Effect Start", "does-not-exist", "0", "false", "false")
-    assert "NOT Started" in str(r) or r is not None
+    assert r == "Effect Started"
     assert running(fppd) == []
-    assert "Unable to open effect" in fppd.log() or "Effect could not be started" in " ".join(
-        w for w in (fppd.get("/fppd/status").get("warnings", []) or []))
+    assert "Unable to open effect: " in fppd.log()
 
 
 def test_starting_an_eseq_with_no_model_range_is_refused(fppd):

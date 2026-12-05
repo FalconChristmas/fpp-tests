@@ -7,6 +7,9 @@ container hasn't got. The Port Status page's half is
 web/tests/port-status-readings.spec.ts.
 """
 
+import os
+import urllib.error
+
 import pytest
 
 import throw_plugin
@@ -106,21 +109,33 @@ def test_port_status_is_published_over_mqtt_when_asked_for(fppd):
 def test_set_port_status_command_controls_all_and_individual_ports(fppd):
     """The Set Port Status command turns all ports on/off with --ALL-- and
     can target a single port; missing args are rejected."""
+    enable = "TF-11"
+    pin = f"/tmp/GPIO-{enable}"
+    if os.path.exists(pin):
+        os.unlink(pin)
+
     throw_plugin.install(fppd, source="pixelcountsim.cpp", name="PixelCountSim")
-    fppd.write("config/co-pixelStrings.json", outputs(fppd, 50, 50))
+    cfg = outputs(fppd, 50, 50)
+    cfg["channelOutputs"][0]["outputs"][0]["simPin"] = {"enablePin": enable}
+    fppd.write("config/co-pixelStrings.json", cfg)
     fppd.start()
     fppd.wait_for(lambda: port(fppd), what=f"{PORT} to be monitored")
 
     # Missing args -> error
-    try:
-        r = fppd.command("Set Port Status")
-        assert "Required arguments not provided" in str(r)
-    except Exception as e:
-        assert "Required arguments not provided" in str(e) or "400" in str(e) or "500" in str(e)
+    with pytest.raises(urllib.error.HTTPError) as e:
+        fppd.command("Set Port Status")
+    assert e.value.code == 500
+    assert 'requires the "Port" argument' in e.value.body
 
     fppd.command("Set Port Status", "--ALL--", "false")
+    assert port(fppd).get("enabled") is False
+
     fppd.command("Set Port Status", "--ALL--", "true")
+    assert port(fppd).get("enabled") is True
+
     fppd.command("Set Port Status", PORT, "false")
+    assert port(fppd).get("enabled") is False
+
     fppd.command("Set Port Status", PORT, "1")
+    assert port(fppd).get("enabled") is True
     fppd.check_alive()
-    assert fppd.get("/fppd/ports")

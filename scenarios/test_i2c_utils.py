@@ -106,11 +106,20 @@ def test_i2cutils_byte_and_block_operations(fppd):
     bus.start(fppd)
 
     assert i2c_cmd(fppd, "Native Test I2C Byte", "0x55") != "-1"
-    # readByte returns the byte at the current pointer/register-less latch
-    rb = i2c_cmd(fppd, "Native Test I2C Byte", "-1")
-    assert rb != "-1"
+    # writeByte sets the pointer/latch; the fake bus logs it as a register-less write
+    writes = bus.writes(CHIP)
+    assert any(reg is None and data == bytes([0x55]) for _, _, reg, data in writes)
+    # readByte reads from the current pointer (0x55 after the write above); that
+    # register is unset on the fake bus, so the read returns 0.
+    assert i2c_cmd(fppd, "Native Test I2C Byte", "-1") == "0"
 
     assert i2c_cmd(fppd, "Native Test I2C Block", hex(0x30), "4", "w") != "-1"
+    regs = bus.registers(CHIP)
+    assert [regs[0x30 + i] for i in range(4)] == [1, 2, 3, 4]
+
     assert i2c_cmd(fppd, "Native Test I2C Block", hex(0x40), "4", "iw") != "-1"
+    regs = bus.registers(CHIP)
+    assert [regs[0x40 + i] for i in range(4)] == [1, 2, 3, 4]
+
     r = i2c_cmd(fppd, "Native Test I2C Block", hex(0x40), "4", "ir")
-    assert r.startswith("4:"), r
+    assert r == "4:01020304", r

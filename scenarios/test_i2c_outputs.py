@@ -344,6 +344,9 @@ def test_pca9685_servo_data_types_and_zero_behaviors(fppd):
     assert vals_zero[1] == vals_full[1], (vals_full[1], vals_zero[1])
     # port 2: off on zero
     assert vals_zero[2] == 0, vals_zero[2]
+    # port 3: reversed scaled 16-bit, zeroBehavior normal->min => min position.
+    # Reversed + MIN drives the max pulse (opposite end from the full-on value).
+    assert vals_zero[3] > vals_full[3], (vals_full[3], vals_zero[3])
     # port 4: absolute 8-bit, hold on zero
     assert vals_zero[4] == vals_full[4], (vals_full[4], vals_zero[4])
     # port 5: off on zero
@@ -370,7 +373,7 @@ def test_pca9685_servo_position_command_errors_and_16bit(fppd):
             fppd.command("Servo Position", *bad)
             pytest.fail(f"bad args {bad} should fail")
         except urllib.error.HTTPError as e:
-            assert e.code in (400, 404, 500), (bad, e.code, e.body)
+            assert e.code == 500, (bad, e.code, e.body)
 
     # Valid moves on 8-bit, 16-bit, reverse
     fppd.command("Servo Position", "1", "50")
