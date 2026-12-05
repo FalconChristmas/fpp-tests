@@ -553,3 +553,27 @@ def test_effect_at_the_sequence_rate_shows_each_frame_once(fppd):
         # The receiver can lose a packet now and then; fppd must not.
         assert repeats <= 1 and len(skipped) <= 1, \
             f"{repeats} frames shown twice, skipped {skipped}: {shown}"
+
+
+def test_starting_a_missing_effect_logs_and_fails_cleanly(fppd):
+    """Starting an effect that does not exist fails without crashing and
+    leaves no running effects."""
+    outputs_only(fppd)
+    fppd.start()
+    r = fppd.command("Effect Start", "does-not-exist", "0", "false", "false")
+    assert r == "Effect Started"
+    assert running(fppd) == []
+    assert "Unable to open effect: " in fppd.log()
+
+
+def test_starting_an_eseq_with_no_model_range_is_refused(fppd):
+    """An .eseq file with no model range is refused with a warning."""
+    # A regular V2 fseq (no sparse ranges) named as .eseq.
+    frames = solid_frames(20, CHANNELS, 0x11)
+    write_fseq(os.path.join(fppd.media, "effects", "norange.eseq"), frames, step_ms=50)
+    outputs_only(fppd)
+    fppd.start()
+    fppd.command("Effect Start", "norange", "0", "false", "false")
+    time.sleep(0.5)
+    assert "norange" not in running(fppd)
+    assert any("no model range" in w for w in fppd.get("/fppd/status").get("warnings", []))

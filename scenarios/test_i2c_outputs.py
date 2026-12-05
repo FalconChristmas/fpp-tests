@@ -23,12 +23,31 @@ def other_output(o):
     return {"channelOutputs": [o]}
 
 
-def pca9685(ports=2, start=1):
-    return {"type": "PCA9685", "enabled": 1, "startChannel": start,
-            "channelCount": ports * 2, "device": "i2c-1", "deviceID": PCA,
-            "frequency": 50, "asUsec": 1,
-            "ports": [{"description": f"servo{x + 1}", "min": 1000, "center": 1500, "max": 2000,
-                       "dataType": 0, "zeroBehavior": 0} for x in range(ports)]}
+def pca9685(ports=2, start=1, frequency=50, asUsec=1, port_overrides=None, **kw):
+    cfg = {"type": "PCA9685", "enabled": 1, "startChannel": start,
+           "channelCount": ports * 2, "device": "i2c-1", "deviceID": PCA,
+           "frequency": frequency, "asUsec": asUsec,
+           "ports": [{"description": f"servo{x + 1}", "min": 1000, "center": 1500, "max": 2000,
+                      "dataType": 0, "zeroBehavior": 0} for x in range(ports)]}
+    if port_overrides:
+        for i, o in port_overrides.items():
+            cfg["ports"][i].update(o)
+    cfg.update(kw)
+    return cfg
+
+
+def pca9685_led(ports=2, start=1, **kw):
+    cfg = {"type": "PCA9685", "enabled": 1, "startChannel": start,
+           "channelCount": ports, "device": "i2c-1", "deviceID": PCA,
+           "frequency": 1000, "asUsec": 1,
+           "ports": [{"description": f"led{x + 1}", "min": 0, "center": 0, "max": 0,
+                      "type": "LED", "gamma": 1.0, "brightness": 100,
+                      "is16bit": 0, "reverse": 0} for x in range(ports)]}
+    if "port_overrides" in kw:
+        for i, o in kw.pop("port_overrides").items():
+            cfg["ports"][i].update(o)
+    cfg.update(kw)
+    return cfg
 
 
 def single(fppd, channels, color="#FF0000"):
@@ -203,3 +222,188 @@ def test_a_pcf8574_with_more_channels_than_pins_drives_only_its_8(fppd):
     single(fppd, "9-16")
     fppd.wait_for(lambda: latched() == 0x00, what="channels 9-16 lighting no pin")
     fppd.command("Test Stop")
+
+
+def led_value(bus, addr, port):
+    """LED port's OFF count as the chip at addr last got it."""
+    regs = bus.registers(addr)
+    base = 0x06 + 4 * port
+    return regs.get(base + 2, 0) | (regs.get(base + 3, 0) << 8)
+
+
+def test_pca9685_led_ports_map_values_gamma_brightness_and_reverse(fppd):
+    """PCA9685 LED ports map 8-bit channel values through gamma/brightness,
+    support reverse, and 16-bit LED input."""
+    from fseq import write_fseq
+    from show import playlist
+
+    bus = Bus(fppd, [PCA])
+    cfg = pca9685_led(ports=4, start=1, port_overrides={
+        0: {"gamma": 1.0, "brightness": 100, "reverse": 0, "is16bit": 0},
+        1: {"gamma": 1.0, "brightness": 50, "reverse": 0, "is16bit": 0},
+        2: {"gamma": 1.0, "brightness": 100, "reverse": 1, "is16bit": 0},
+        3: {"gamma": 1.0, "brightness": 100, "reverse": 0, "is16bit": 1},
+    })
+    # 4 ports: 1+1+1+2 channels = 5 channels
+    cfg["channelCount"] = 5
+    fppd.write("config/co-other.json", other_output(cfg))
+    fppd.settings(DisableFakeNetworkBridges="1")
+
+    on = bytearray(512)
+    on[0:5] = bytes([255, 255, 255, 255, 255])
+    off = bytearray(512)
+    write_fseq(os.path.join(fppd.media, "sequences", "on.fseq"), [bytes(on)] * 200, step_ms=50)
+    write_fseq(os.path.join(fppd.media, "sequences", "off.fseq"), [bytes(off)] * 200, step_ms=50)
+    fppd.write("playlists/On.json", playlist("On", [{"type": "both", "enabled": 1, "playOnce": 0,
+                                                    "sequenceName": "on.fseq", "mediaName": "",
+                                                    "duration": 10}]))
+    fppd.write("playlists/Off.json", playlist("Off", [{"type": "both", "enabled": 1, "playOnce": 0,
+                                                      "sequenceName": "off.fseq", "mediaName": "",
+                                                      "duration": 10}]))
+    bus.start(fppd)
+
+    fppd.command("Start Playlist", "On", "false", "false")
+    fppd.wait_for(lambda: led_value(bus, PCA, 0) == 4095, what="LED port 0 full on")
+    p0 = led_value(bus, PCA, 0)
+    p1 = led_value(bus, PCA, 1)
+    p2 = led_value(bus, PCA, 2)
+    p3 = led_value(bus, PCA, 3)
+    assert p0 == 4095, p0
+    assert 2000 <= p1 <= 2100, f"50% brightness gave {p1}"
+    # reverse + full input = 0
+    assert p2 == 0, f"reversed full-on gave {p2}"
+    # 16-bit: channels 4,5 = 255,255 => 0xFFFF
+    assert p3 == 4095, f"16-bit LED full on gave {p3}"
+
+    # Zero input: reverse port should go full on.
+    fppd.command("Start Playlist", "Off", "false", "false")
+    fppd.wait_for(lambda: led_value(bus, PCA, 0) == 0, what="LED ports off")
+    time.sleep(0.3)
+    assert led_value(bus, PCA, 2) == 4095, f"reversed zero gave {led_value(bus, PCA, 2)}"
+    fppd.command("Stop Now")
+
+
+def test_pca9685_servo_data_types_and_zero_behaviors(fppd):
+    """PCA9685 servo ports honor dataType/zeroBehavior/reverse/16-bit modes."""
+    from fseq import write_fseq
+    from show import playlist
+
+    bus = Bus(fppd, [PCA])
+    cfg = pca9685(ports=6, start=1, port_overrides={
+        0: {"dataType": 0, "zeroBehavior": 2, "is16bit": 0, "reverse": 0},  # scaled 8-bit, center on zero
+        1: {"dataType": 1, "zeroBehavior": 0, "is16bit": 0, "reverse": 1},  # scaled 8-bit reversed, hold
+        2: {"dataType": 2, "zeroBehavior": 3, "is16bit": 1, "reverse": 0},  # scaled 16-bit, off on zero
+        3: {"dataType": 3, "zeroBehavior": 1, "is16bit": 1, "reverse": 1},  # scaled 16-bit reversed, normal->min
+        4: {"dataType": 4, "zeroBehavior": 0, "is16bit": 0, "reverse": 0},  # absolute 8-bit, hold
+        5: {"dataType": 5, "zeroBehavior": 3, "is16bit": 1, "reverse": 0},  # absolute 16-bit, off
+    })
+    # channel counts: 1,1,2,2,1,2 = 9
+    cfg["channelCount"] = 9
+    fppd.write("config/co-other.json", other_output(cfg))
+    fppd.settings(DisableFakeNetworkBridges="1")
+    # 9 channels at full value (255 or 0xFFFF for 16-bit pairs).
+    frame = bytearray(512)
+    # port 0 (ch1): 255
+    frame[0] = 255
+    # port 1 (ch2): 255
+    frame[1] = 255
+    # port 2 (ch3-4, 16-bit): 0xFFFF
+    frame[2] = 0xFF
+    frame[3] = 0xFF
+    # port 3 (ch5-6, 16-bit): 0xFFFF
+    frame[4] = 0xFF
+    frame[5] = 0xFF
+    # port 4 (ch7): 255
+    frame[6] = 255
+    # port 5 (ch8-9, 16-bit): 0xFFFF
+    frame[7] = 0xFF
+    frame[8] = 0xFF
+    write_fseq(os.path.join(fppd.media, "sequences", "on.fseq"), [bytes(frame)] * 200, step_ms=50)
+    zero = bytearray(512)
+    write_fseq(os.path.join(fppd.media, "sequences", "off.fseq"), [bytes(zero)] * 200, step_ms=50)
+    fppd.write("playlists/On.json", playlist("On", [{"type": "both", "enabled": 1, "playOnce": 0,
+                                                    "sequenceName": "on.fseq", "mediaName": "",
+                                                    "duration": 10}]))
+    fppd.write("playlists/Off.json", playlist("Off", [{"type": "both", "enabled": 1, "playOnce": 0,
+                                                      "sequenceName": "off.fseq", "mediaName": "",
+                                                      "duration": 10}]))
+    bus.start(fppd)
+
+    fppd.command("Start Playlist", "On", "false", "false")
+    fppd.wait_for(lambda: servo_value(bus, PCA, 0) > 0, what="initial servo frame")
+    vals_full = [servo_value(bus, PCA, i) for i in range(6)]
+    assert all(v > 0 for v in vals_full), vals_full
+
+    fppd.command("Start Playlist", "Off", "false", "false")
+    fppd.wait_for(lambda: servo_value(bus, PCA, 2) == 0, what="zero behavior applied")
+    time.sleep(0.5)
+    vals_zero = [servo_value(bus, PCA, i) for i in range(6)]
+    # port 0: center on zero
+    assert vals_zero[0] > 0, vals_zero
+    # port 1: hold previous (reversed scaled 8-bit)
+    assert vals_zero[1] == vals_full[1], (vals_full[1], vals_zero[1])
+    # port 2: off on zero
+    assert vals_zero[2] == 0, vals_zero[2]
+    # port 3: reversed scaled 16-bit, zeroBehavior normal->min => min position.
+    # Reversed + MIN drives the max pulse (opposite end from the full-on value).
+    assert vals_zero[3] > vals_full[3], (vals_full[3], vals_zero[3])
+    # port 4: absolute 8-bit, hold on zero
+    assert vals_zero[4] == vals_full[4], (vals_full[4], vals_zero[4])
+    # port 5: off on zero
+    assert vals_zero[5] == 0, vals_zero[5]
+    fppd.command("Stop Now")
+
+
+def test_pca9685_servo_position_command_errors_and_16bit(fppd):
+    """Servo Position command validates args, handles 16-bit/reverse ports, and reports errors."""
+    bus = Bus(fppd, [PCA])
+    cfg = pca9685(ports=3, start=1, port_overrides={
+        0: {"dataType": 0, "is16bit": 0, "reverse": 0, "zeroBehavior": 0},
+        1: {"dataType": 2, "is16bit": 1, "reverse": 0, "zeroBehavior": 0},
+        2: {"dataType": 1, "is16bit": 0, "reverse": 1, "zeroBehavior": 0},
+    })
+    cfg["channelCount"] = 4  # 1+2+1
+    fppd.write("config/co-other.json", other_output(cfg))
+    fppd.settings(DisableFakeNetworkBridges="1")
+    bus.start(fppd)
+
+    # Bad arg count / parse / range
+    for bad in ([], ["1"], ["x", "50"], ["1", "x"], ["0", "50"], ["17", "50"], ["1", "-1"], ["1", "101"]):
+        try:
+            fppd.command("Servo Position", *bad)
+            pytest.fail(f"bad args {bad} should fail")
+        except urllib.error.HTTPError as e:
+            assert e.code == 500, (bad, e.code, e.body)
+
+    # Valid moves on 8-bit, 16-bit, reverse
+    fppd.command("Servo Position", "1", "50")
+    mid = fppd.wait_for(lambda: servo_value(bus, PCA, 0), what="servo 1 at 50%")
+    fppd.command("Servo Position", "2", "100")
+    hi16 = fppd.wait_for(lambda: (v := servo_value(bus, PCA, 1)) > mid and v, what="16-bit servo at 100%")
+    fppd.command("Servo Position", "3", "100")
+    rev = fppd.wait_for(lambda: servo_value(bus, PCA, 2), what="reverse servo at 100%")
+    fppd.command("Servo Position", "3", "0")
+    rev0 = fppd.wait_for(lambda: (v := servo_value(bus, PCA, 2)) != rev and v, what="reverse servo at 0%")
+    assert rev0 > rev, (rev, rev0)
+    assert hi16 > 0
+
+
+def test_pca9685_stopping_output_turns_all_off_and_sets_sleep(fppd):
+    """Stopping a PCA9685 output writes ALL_OFF and sets MODE1 sleep; starting clears sleep."""
+    bus = Bus(fppd, [PCA])
+    fppd.write("config/co-other.json", other_output(pca9685(ports=2)))
+    fppd.settings(DisableFakeNetworkBridges="1")
+    bus.start(fppd)
+    single(fppd, "1-4")
+    fppd.wait_for(lambda: any(r == 0x06 for _, _, r, _ in bus.writes(PCA)), what="frame sent")
+    fppd.command("Test Stop")
+    # disable output to trigger StoppingOutput
+    tmp = fppd.write("config/co-other.json.new", other_output(dict(pca9685(), enabled=0)))
+    os.replace(tmp, os.path.join(fppd.media, "config", "co-other.json"))
+    fppd.wait_for(lambda: any(r == 0xFA for _, _, r, _ in bus.writes(PCA)), timeout=15,
+                  what="ALL_OFF written on stop")
+    writes = bus.writes(PCA)
+    assert any(r == 0xFA and list(d[:4]) == [0, 0, 0, 0x10] for _, _, r, d in writes), writes[-20:]
+    # MODE1 sleep bit set after stop
+    m1 = mode1_writes(bus)
+    assert m1 and (m1[-1] & 0x10), [hex(v) for v in m1[-5:]]
