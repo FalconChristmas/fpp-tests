@@ -133,3 +133,46 @@ def test_a_plugin_hears_the_control_packets_a_remote_receives(fppd):
             "blanking", "plugindata other-plugin 4 D", "command All Lights Off"]
     fppd.wait_for(lambda: all(w in lines() for w in want), timeout=10, interval=0.3,
                   what="the plugin to hear every packet; heard " + str(lines()))
+
+
+def test_a_timecode_plugin_asking_the_playlist_position_while_media_plays(fppd, audio):
+    """A MultiSync plugin whose sync hooks ask the playlist for its position,
+    as fpp-ArtNetAdv's and fpp-smpte's timecode do (and, from the media hook,
+    for its info), is answered while a sequence+media entry plays, and the
+    main loop runs on: the position moves, both hooks keep being called and
+    the status answers.
+
+    Regression: 68809e77d (issue #3245). The media hook runs on the
+    main loop inside PlaylistEntryMedia::Process(), which holds the entry's
+    m_mediaOutputLock; 3d4cf23b3 made GetElapsedMS() take the same
+    (non-recursive) lock, so fppd deadlocked on itself the moment the song
+    started and the main-loop watchdog restarted it, every show.
+    GetConfig(), under GetInfo(), took it the same way.
+    """
+    from audio import write_tone_wav
+    from fseq import write_fseq
+    from show import ddp_output, playlist
+    secs = 8
+    install_plugin(fppd)
+    write_fseq(os.path.join(fppd.media, "sequences", "Song.fseq"), unique_frames(secs * 20, CHANNELS))
+    write_tone_wav(os.path.join(fppd.media, "music", "Song.wav"), secs)
+    fppd.write("playlists/Song.json", playlist("Song", [{
+        "type": "both", "enabled": 1, "playOnce": 0,
+        "sequenceName": "Song.fseq", "mediaName": "Song.wav"}]))
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.settings(DisableFakeNetworkBridges="1", MultiSyncEnabled="1", MultiSyncRemotes=REMOTE)
+    fppd.start()
+    fppd.command("MultiSync Test Plugin Timecode")
+    fppd.command("Start Playlist", "Song", "false", "false", timeout=20)
+
+    def timecodes():
+        return [int(v) for v in str(fppd.command("MultiSync Test Plugin Timecodes", timeout=5)).split()]
+    fppd.wait_for(lambda: timecodes()[1] >= 2000, timeout=15, interval=0.5,
+                  what="the timecode hook to see the playlist 2 s in")
+    calls, _, seq_calls, info_calls = timecodes()
+    assert calls >= 3, f"the media timecode hook was called {calls} times"
+    assert info_calls >= 3, f"the media hook got the playlist's info {info_calls} times"
+    assert seq_calls >= 3, f"the sequence timecode hook was called {seq_calls} times"
+    fppd.check_alive()
+    assert fppd.get("/fppd/status", timeout=5).get("fppd") == "running"
+    fppd.command("Stop Now")

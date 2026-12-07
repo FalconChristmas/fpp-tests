@@ -9,6 +9,14 @@
 //                                       finished, n being how many sync packets
 //                                       the hooks it added were handed; "running"
 //                                       before
+//   "MultiSync Test Plugin Timecode"    registers a hook that, for every media
+//                                       and sequence sync packet, asks the
+//                                       playlist for its position, as a
+//                                       timecode plugin (fpp-ArtNetAdv,
+//                                       fpp-smpte) does; for media it asks for
+//                                       the playlist's info too
+//   "MultiSync Test Plugin Timecodes"   "<media calls> <last position in ms>
+//                                       <sequence calls> <info calls>"
 
 #include <atomic>
 #include <chrono>
@@ -20,6 +28,7 @@
 #include "MultiSync.h"
 #include "Plugin.h"
 #include "commands/Commands.h"
+#include "playlist/Playlist.h"
 
 #ifdef FPP_PLUGIN_SUPPORTS_UNLOAD
 FPP_PLUGIN_SUPPORTS_UNLOAD()
@@ -45,6 +54,36 @@ public:
     }
 };
 static ChurnSyncPlugin* churnPlugins[8];
+
+// What fpp-ArtNetAdv and fpp-smpte do for their timecode: the media sync hook
+// is called on the main loop, from inside the media output's Process(), the
+// sequence one on the channel output thread, and both ask the playlist where
+// it is.  The media hook also asks for the playlist's info, as a plugin
+// reporting status from its hook would.
+static std::atomic<int> timecodeCalls{ 0 };
+static std::atomic<uint64_t> timecodeLastMS{ 0 };
+static std::atomic<int> timecodeSeqCalls{ 0 };
+static std::atomic<int> timecodeInfoCalls{ 0 };
+class TimecodePlugin : public MultiSyncPlugin {
+public:
+    void SendMediaSyncPacket(const std::string& filename, float seconds) override {
+        int pos = 0;
+        uint64_t posms = 0;
+        timecodeLastMS = playlist->GetCurrentPosInMS(pos, posms, false);
+        timecodeCalls++;
+        Json::Value info = playlist->GetInfo();
+        if (info.isObject()) {
+            timecodeInfoCalls++;
+        }
+    }
+    void SendSeqSyncPacket(const std::string& filename, int frames, float seconds) override {
+        int pos = 0;
+        uint64_t posms = 0;
+        playlist->GetCurrentPosInMS(pos, posms, false);
+        timecodeSeqCalls++;
+    }
+};
+static TimecodePlugin* timecodePlugin = nullptr;
 
 // Logs what MultiSync hands a plugin when it receives control packets (a
 // remote), one line each, to $MS_RECV_LOG: test_multisync_plugins.py.
@@ -121,6 +160,17 @@ public:
         }),
         done("MultiSync Test Plugin Churned", [this](const std::vector<std::string>&) {
             return churned ? "done " + std::to_string(churnSyncs.load()) : std::string("running");
+        }),
+        timecode("MultiSync Test Plugin Timecode", [](const std::vector<std::string>&) {
+            if (!timecodePlugin) {
+                timecodePlugin = new TimecodePlugin();
+                MultiSync::INSTANCE.addMultiSyncPlugin(timecodePlugin);
+            }
+            return std::string("registered");
+        }),
+        timecodes("MultiSync Test Plugin Timecodes", [](const std::vector<std::string>&) {
+            return std::to_string(timecodeCalls.load()) + " " + std::to_string(timecodeLastMS.load()) + " " +
+                   std::to_string(timecodeSeqCalls.load()) + " " + std::to_string(timecodeInfoCalls.load());
         }) {
         for (auto*& p : churnPlugins) {
             if (!p) {
@@ -132,19 +182,28 @@ public:
         CommandManager::INSTANCE.addCommand(&data);
         CommandManager::INSTANCE.addCommand(&churn);
         CommandManager::INSTANCE.addCommand(&done);
+        CommandManager::INSTANCE.addCommand(&timecode);
+        CommandManager::INSTANCE.addCommand(&timecodes);
     }
     virtual ~MultiSyncTestPlugin() {
         MultiSync::INSTANCE.removeMultiSyncPlugin(recvPlugin);
+        if (timecodePlugin) {
+            MultiSync::INSTANCE.removeMultiSyncPlugin(timecodePlugin);
+        }
         if (churner.joinable()) {
             churner.join();
         }
         CommandManager::INSTANCE.removeCommand(&data);
         CommandManager::INSTANCE.removeCommand(&churn);
         CommandManager::INSTANCE.removeCommand(&done);
+        CommandManager::INSTANCE.removeCommand(&timecode);
+        CommandManager::INSTANCE.removeCommand(&timecodes);
     }
     FnCommand data;
     FnCommand churn;
     FnCommand done;
+    FnCommand timecode;
+    FnCommand timecodes;
     std::thread churner;
     std::atomic<bool> churned{ false };
 };
