@@ -176,7 +176,7 @@ def test_a_playing_sequence_wins_by_default(fppd):
         fppd.command("Start Playlist", "Show", "false", "false")
         wait_output(fppd, out, lambda f: f == seq[0], "the sequence")
         with Sender(lambda n: [(e131(10, data, seq=n), E131_PORT)]):
-            fppd.wait_for(lambda: any("bridging data while sequence is running" in w
+            fppd.wait_for(lambda: any("while a sequence is running; ignored" in w
                                       for w in fppd.get("/fppd/status").get("warnings", [])),
                           what="the bridging-while-playing warning")
             for _ in range(20):
@@ -205,7 +205,64 @@ def test_prioritize_sequence_drops_bridged_data_without_a_warning(fppd):
                 assert last(out) == seq[0], "bridged data got over the sequence"
                 time.sleep(0.05)
             warnings = fppd.get("/fppd/status").get("warnings", [])
-            assert not any("bridging data while sequence is running" in w for w in warnings), warnings
+            assert not any("while a sequence is running; ignored" in w for w in warnings), warnings
+
+
+@pytest.mark.parametrize("protocol", ["E1.31", "ArtNet", "DDP"])
+def test_bridging_while_playing_warning_names_the_protocol_and_sender(fppd, protocol):
+    """The bridging-while-playing warning names the protocol and the address
+    the data came from, and says the data is ignored.
+
+    Regression: f2b1afb26. Every protocol and sender gave the same
+    "Received bridging data while sequence is running.", with nothing to say
+    which device to look at."""
+    setup(fppd)
+    seq = play_solid_sequence(fppd, 0x03)
+    packet = {
+        "E1.31": lambda n: (e131(10, bytes([0xE0]) * E131_SIZE, seq=n), E131_PORT),
+        "ArtNet": lambda n: (artdmx(ARTNET_UNIVERSE, bytes([0xE0]) * ARTNET_SIZE, seq=n), ARTNET_PORT),
+        "DDP": lambda n: (ddp(0, bytes([0xE0]) * 30, seq=n % 15 + 1), DDP_PORT),
+    }[protocol]
+    expected = f"Received {protocol} data from 127.0.0.1 while a sequence is running; ignored"
+    with Listener(OUT_PORT) as out:
+        fppd.start()
+        fppd.command("Start Playlist", "Show", "false", "false")
+        wait_output(fppd, out, lambda f: f == seq[0], "the sequence")
+        with Sender(lambda n: [packet(n)]):
+            fppd.wait_for(lambda: expected in warnings(fppd), what=f"the warning naming {protocol}")
+            info = [w for w in fppd.get("/fppd/status").get("warningInfo", [])
+                    if w.get("message", "").endswith("while a sequence is running; ignored")]
+            assert [(w.get("id"), w.get("message")) for w in info] == [(11, expected)], info
+            assert last(out) == seq[0], "bridged data got over the sequence"
+
+
+@pytest.mark.skipif(not __import__("sys").platform.startswith("linux"),
+                    reason="sends from 127.0.0.2, which only Linux has without a loopback alias")
+def test_bridging_while_playing_from_a_second_sender_adds_and_others(fppd):
+    """A second device sending while the bridging-while-playing warning
+    stands changes that one warning to name the first sender "and others",
+    rather than adding a warning per sender. The second device is E1.31
+    from another address: two xLights machines, or an "Active" remote and
+    its master.
+
+    Regression: f2b1afb26. With one warning per sender, a flood of
+    source addresses would add warnings without limit."""
+    setup(fppd)
+    seq = play_solid_sequence(fppd, 0x03)
+    data = bytes([0xE0]) * E131_SIZE
+    first = "Received E1.31 data from 127.0.0.1 while a sequence is running; ignored"
+    both = "Received E1.31 data from 127.0.0.1 and others while a sequence is running; ignored"
+    with Listener(OUT_PORT) as out:
+        fppd.start()
+        fppd.command("Start Playlist", "Show", "false", "false")
+        wait_output(fppd, out, lambda f: f == seq[0], "the sequence")
+        with Sender(lambda n: [(e131(10, data, seq=n), E131_PORT)]):
+            fppd.wait_for(lambda: first in warnings(fppd), what="the warning naming the first sender")
+            with Sender(lambda n: [(e131(11, data, seq=n), E131_PORT)], source="127.0.0.2"):
+                fppd.wait_for(lambda: both in warnings(fppd), what='the warning to add "and others"')
+                time.sleep(1)
+                raised = [w for w in warnings(fppd) if w.endswith("while a sequence is running; ignored")]
+                assert raised == [both], raised
 
 
 def test_bridged_data_over_a_playing_sequence(fppd):
@@ -286,6 +343,42 @@ def test_priority_picks_the_higher_source_and_fails_over(fppd):
                 assert int(stats(fppd)["10"]["suppressedPackets"]) > 0
             wait_output(fppd, out, lambda f: region(f, E131_START, E131_SIZE) == lo,
                         "the low source to take over once the high one stopped", timeout=5)
+
+
+@pytest.mark.skipif(not __import__("sys").platform.startswith("linux"),
+                    reason="sends from 127.0.0.2, which only Linux has without a loopback alias")
+def test_artnet_priority_keeps_the_first_sender_and_fails_over(fppd):
+    """With BridgeSourcePriority on, two Art-Net senders on one universe don't
+    fight: Art-Net has no priority field, so the sender's address decides and
+    the first one keeps the universe, the other counted as suppressed; when it
+    stops, the other takes over after the timeout. Each packet's address must
+    be the one it came from: with any other the two would look like one
+    sender and alternate.
+
+    Regression: 3b74aa0aa (Art-Net source priority); f2b1afb26 moved where
+    the bridge keeps the packet's source address."""
+    setup(fppd)
+    fppd.settings(BridgeSourcePriority="1")
+    first = bytes([0xAA]) * ARTNET_SIZE
+    second = bytes([0x55]) * ARTNET_SIZE
+    with Listener(OUT_PORT) as out:
+        fppd.start()
+        a = Sender(lambda n: [(artdmx(ARTNET_UNIVERSE, first, seq=n), ARTNET_PORT)])
+        b = None
+        try:
+            wait_output(fppd, out, lambda f: region(f, ARTNET_START, ARTNET_SIZE) == first, "the first sender")
+            b = Sender(lambda n: [(artdmx(ARTNET_UNIVERSE, second, seq=n), ARTNET_PORT)], source="127.0.0.2")
+            for _ in range(30):
+                assert region(last(out), ARTNET_START, ARTNET_SIZE) == first, "the second sender got through"
+                time.sleep(0.05)
+            assert int(stats(fppd)[str(ARTNET_UNIVERSE)]["suppressedPackets"]) > 0
+            a.close()
+            wait_output(fppd, out, lambda f: region(f, ARTNET_START, ARTNET_SIZE) == second,
+                        "the second sender to take over once the first stopped", timeout=5)
+        finally:
+            a.close()  # closing twice is harmless
+            if b:
+                b.close()
 
 
 def test_sequence_gaps_are_counted_as_errors(fppd):
@@ -797,7 +890,7 @@ def test_bridging_while_playing_warning_has_its_help_entry(fppd):
         wait_output(fppd, out, lambda f: f == seq[0], "the sequence")
         with Sender(lambda n: [(e131(10, data, seq=n), E131_PORT)]):
             w = fppd.wait_for(lambda: [w for w in fppd.get("/fppd/status").get("warningInfo", [])
-                                       if "bridging data while sequence is running" in w.get("message", "")],
+                                       if "while a sequence is running; ignored" in w.get("message", "")],
                               what="the bridging-while-playing warning")
     assert w[0].get("id") == 11, w
     www = os.path.join(fppd.tree, "www")
@@ -922,7 +1015,7 @@ def test_bridging_while_playing_warning_is_refreshed_once_a_second(fppd):
     fppd.settings(LogLevel_General="debug")
     seq = play_solid_sequence(fppd, 0x03)
     data = bytes([0xE0]) * E131_SIZE
-    line = "Adding Warning: Received bridging data while sequence is running"
+    line = "Adding Warning: Received E1.31 data from 127.0.0.1 while a sequence is running; ignored"
     with Listener(OUT_PORT) as out:
         fppd.start()
         fppd.command("Start Playlist", "Show", "false", "false")
@@ -937,7 +1030,7 @@ def test_bridging_while_playing_warning_is_refreshed_once_a_second(fppd):
             refreshed = fppd.log().count(line) - start
     assert rounds > 200, f"only {rounds} rounds of packets were sent, so this proves nothing"
     assert refreshed <= 7, f"the warning was refreshed {refreshed} times in 4 s ({rounds * 2} packets)"
-    assert any("bridging data while sequence is running" in w
+    assert any("while a sequence is running; ignored" in w
                for w in fppd.get("/fppd/status").get("warnings", [])), "the warning is gone"
 
 

@@ -71,13 +71,17 @@ def ddp(offset, data, push=True, seq=0, length=None):
 class Sender:
     """Sends a set of packets to fppd over and over, every `interval`
     seconds, the way a show computer streams to a controller, until stopped.
-    `packets(n)` returns the list of (bytes, port) to send on round n."""
+    `packets(n)` returns the list of (bytes, port) to send on round n.
+    `source` binds the sending address, to look like another device (any
+    127.x.x.x works on Linux; elsewhere only 127.0.0.1 without aliases)."""
 
-    def __init__(self, packets, interval=0.05, host="127.0.0.1"):
+    def __init__(self, packets, interval=0.05, host="127.0.0.1", source=None):
         self.packets = packets
         self.interval = interval
         self.host = host
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        if source:
+            self.sock.bind((source, 0))
         self.rounds = 0
         self.running = True
         self.thread = threading.Thread(target=self._run, daemon=True)
