@@ -698,3 +698,70 @@ def test_a_start_while_the_idle_thread_is_slow_to_wake_runs_one_output_thread(fp
             assert sent <= 50, f"round {round + 1}: {sent} effect frames in 2 s of a 20 fps effect"
             fppd.command("Effects Stop")
             time.sleep(3)  # the thread idles out before the next round
+
+
+def test_hundreds_of_starts_at_once_leave_one_output_thread(fppd):
+    """Bursts of 16 concurrent starts, 400 in all, with no shim: fppd
+    never keeps two output threads.
+
+    Each round stops all output and lets the thread idle. Odd rounds wait
+    until it has gone, so the burst lands on no thread at all. Even rounds
+    fire the burst within 50 ms of its 2.5 s idle timeout, as it decides
+    whether to leave. A burst is eight Effect Starts and eight API
+    switch-ons of an overlay model, from 16 client threads at once. Then
+    a thread is let finish any hand-off, and the output threads are counted
+    while the effects keep output running.
+
+    Regression: 1dd7a7991. StartChannelOutputThread() checked for a running
+    thread and started one under two holds of the status lock, so two starts
+    at once could each start a thread. One landing as the idle thread timed
+    out gave it 10 ms to say it was staying, then started a second beside
+    it. Either way both threads stayed until output stopped. Now a new
+    thread that finds another still running returns at once.
+    """
+    import random
+    import threading
+
+    from test_overlays import matrix
+    write_eseq(fppd, "fx", model_frames(40, FX), CHANNELS - FX + 1)
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.write("config/model-overlays.json", {"autoCreate": False, "models": [matrix("A")]})
+    fppd.settings(DisableFakeNetworkBridges="1")
+    rng = random.Random(1)
+    with DdpReceiver(CHANNELS):
+        fppd.start()
+        for round in range(25):
+            fppd.command("Effects Stop")
+            fppd.request("PUT", "/overlays/model/A/state", {"State": 0})
+            if round % 2:
+                fppd.wait_for(lambda: len(output_threads(fppd.proc.pid)) == 0, timeout=10, interval=0.05,
+                              what="the output thread to idle out")
+            else:
+                time.sleep(2.5 + rng.uniform(-0.05, 0.05))
+            go = threading.Barrier(16)
+            errors = []
+
+            def start(i):
+                try:
+                    go.wait(5)
+                    if i % 2:
+                        fppd.command("Effect Start", "fx", 0, "true", "false")
+                    else:
+                        fppd.request("PUT", "/overlays/model/A/state", {"State": 1})
+                except Exception as e:  # reported from the main thread
+                    errors.append(repr(e))
+
+            clients = [threading.Thread(target=start, args=(i,), daemon=True) for i in range(16)]
+            for c in clients:
+                c.start()
+            for c in clients:
+                c.join(15)
+            assert not errors, f"round {round + 1}: {errors}"
+            time.sleep(1)  # any hand-off is over
+            counts = []
+            for _ in range(5):
+                counts.append(len(output_threads(fppd.proc.pid)))
+                time.sleep(0.1)
+            assert max(counts) <= 1, \
+                f"round {round + 1}: {max(counts)} output threads after the burst ({counts})"
+        fppd.command("Effects Stop")
