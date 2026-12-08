@@ -23,7 +23,7 @@ async function layout(page: Page) {
 
 // Whether the table header is pinned with the page scrolled to y.
 async function pinnedAt(page: Page, y: number) {
-  await page.evaluate((y) => window.scrollTo(0, y), y);
+  await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), y);
   await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(Math.round(y));
   // Zebra Pin acts on the scroll event.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -32,7 +32,7 @@ async function pinnedAt(page: Page, y: number) {
 
 // Back to the top, the table header unpinned.
 async function toTop(page: Page) {
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(page.locator(HEADER).first()).not.toHaveClass(/Zebra_Pin/);
 }
 
