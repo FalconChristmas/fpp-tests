@@ -635,3 +635,66 @@ def test_a_sequence_keeps_its_own_frame_time_over_the_bridging_interval(fppd, br
         send("StopSequence")
     assert 60 <= len(played) <= 100, \
         f"{len(played)} different frames in 2 s of a 40 fps sequence, bridging at {bridge_ms} ms"
+
+
+def output_threads(pid):
+    """The tids of `pid`'s threads named FPP-ChannelOut."""
+    tids = []
+    for tid in os.listdir(f"/proc/{pid}/task"):
+        try:
+            with open(f"/proc/{pid}/task/{tid}/comm") as f:
+                if f.read().strip() == "FPP-ChannelOut":
+                    tids.append(int(tid))
+        except OSError:
+            pass
+    return tids
+
+
+def test_a_start_while_the_idle_thread_is_slow_to_wake_runs_one_output_thread(fppd, tmp_path):
+    """An effect started while the output thread sits in its idle wait, and
+    the thread is slow to come back from it, still has one output thread
+    sending its frames, at the effect's own 20 fps. Three rounds.
+
+    co_slowidlewake.so keeps the woken thread off the status lock for 100 ms,
+    as a busy single-core BeagleBone can. The starter waits only 10 ms for
+    the thread to say it is staying, then takes it for one on its way out
+    and spawns a replacement, which takes the output lock the idle thread let
+    go of. The old thread then sees the start it was woken for and carries
+    on, and both run the loop: each reads and sends a frame per pass, so a
+    sequence advances at twice its rate. With MultiSync on, media sync can
+    only slow each thread by 15 ms a frame, so a 25 ms song settles at one
+    frame every 20 ms and ends at 80% of its length, cutting its sound off
+    (GH #3248, a K16A-B after hours of a show).
+
+    Regression: 1dd7a7991."""
+    frames = model_frames(40, FX)
+    write_eseq(fppd, "fx", frames, 1)
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.settings(DisableFakeNetworkBridges="1")
+    mark = tmp_path / "woken"
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start(preload=[shims.build("co_slowidlewake.c")], extra_env={
+            "CO_SLOWIDLEWAKE_THREAD": "FPP-ChannelOut", "CO_SLOWIDLEWAKE_MS": "100",
+            "CO_SLOWIDLEWAKE_MARK": str(mark)})
+        time.sleep(4)  # past the idle wait fppd's startup leaves the thread in
+        for round in range(3):
+            since = time.monotonic()
+            fppd.command("Effect Start", "fx", 0, "true", "false")
+            fppd.wait_for(lambda: effect_frames_since(rx, frames, since), timeout=6,
+                          what=f"effect frames in round {round + 1}")
+            fppd.command("Effects Stop")
+            time.sleep(0.5)  # idle, well short of the 2.5 s it waits to exit
+            woken = mark.read_text().count("\n") if mark.exists() else 0
+            fppd.command("Effect Start", "fx", 0, "true", "false")
+            fppd.wait_for(lambda: (mark.read_text().count("\n") if mark.exists() else 0) > woken,
+                          timeout=5, what=f"the shim to hold the woken idle wait in round {round + 1}")
+            time.sleep(1)
+            tids = output_threads(fppd.proc.pid)
+            since = time.monotonic()
+            time.sleep(2)
+            sent = len(effect_frames_since(rx, frames, since))
+            assert len(tids) == 1, f"round {round + 1}: FPP-ChannelOut threads {tids}"
+            # one thread: 20 fps, 40 frames in 2 s; two: about twice that
+            assert sent <= 50, f"round {round + 1}: {sent} effect frames in 2 s of a 20 fps effect"
+            fppd.command("Effects Stop")
+            time.sleep(3)  # the thread idles out before the next round
