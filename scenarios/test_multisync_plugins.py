@@ -142,7 +142,7 @@ def test_a_timecode_plugin_asking_the_playlist_position_while_media_plays(fppd, 
     main loop runs on: the position moves, both hooks keep being called and
     the status answers.
 
-    Regression: 68809e77d (issue #3245). The media hook runs on the
+    Regression: 737855625 (issue #3245). The media hook runs on the
     main loop inside PlaylistEntryMedia::Process(), which holds the entry's
     m_mediaOutputLock; 3d4cf23b3 made GetElapsedMS() take the same
     (non-recursive) lock, so fppd deadlocked on itself the moment the song
