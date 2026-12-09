@@ -79,7 +79,18 @@ async function stopCoverage(page: Page) {
   running.delete(page);
   await started;
   if (page.isClosed()) return;
-  record(await page.coverage.stopJSCoverage().catch(() => []));
+  // Bounded for the same reason as the page fixture's unrouteAll: with a
+  // request still intercepted as the test ends (overlay-models-page-save's
+  // closing save), stopJSCoverage can hang until the test's timeout fails a
+  // test that had passed (nightly 48249442527, web-coverage shard 2).  Such
+  // a page's counts are lost; the test's result is not.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const entries = await Promise.race([
+    page.coverage.stopJSCoverage().catch(() => [] as Entry[]),
+    new Promise<Entry[]>((resolve) => { timer = setTimeout(() => resolve([]), 10_000); }),
+  ]);
+  clearTimeout(timer);
+  record(entries);
 }
 
 export async function coveringContext(context: BrowserContext, use: (c: BrowserContext) => Promise<void>) {
