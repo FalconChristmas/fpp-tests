@@ -22,16 +22,18 @@ RENAME_CHOWN = 'rsync: [receiver] rename "/mnt/usr/lib/chown/.x.AbC" -> "usr/lib
 NO_SPACE = 'rsync: [receiver] write failed on "/mnt/usr/lib/libfoo.so": No space left on device (28)'
 
 
-def copy_checks():
-    """COPY_FAILED, the COPY_* patterns and checkCopy(), as written."""
-    return between('COPY_FAILED=""', '\nlogStage "Updating boot filesystem"')
+def copy_checks(tmp_path):
+    """COPY_FAILED, the COPY_* patterns and checkCopy(), as written. The
+    running system's /mnt is moved under tmp_path: the block also writes
+    part2's failed-copy marker there (/mnt/etc/fpp/fppos_copy_failed)."""
+    return between('COPY_FAILED=""', '\nlogStage "Updating boot filesystem"').replace("/mnt/", f"{tmp_path}/mnt/")
 
 
 def check(tmp_path, rc, lines, strict=""):
     """checkCopy on one copy; returns (failed, output)."""
     errs = tmp_path / "rsync.err"
     errs.write_text("".join(l + "\n" for l in lines))
-    script = (copy_checks() + f'\ncheckCopy "boot partition" {rc} {errs} {strict}\n'
+    script = (copy_checks(tmp_path) + f'\ncheckCopy "boot partition" {rc} {errs} {strict}\n'
               'echo "COPY_FAILED=[${COPY_FAILED}]"\n')
     r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -82,8 +84,8 @@ def finish(tmp_path, copy_failed, parent_checks_rc):
     src = part2()
     i = src.find('\nif [ -n "${COPY_FAILED}" ]; then')
     assert i >= 0, "upgradeOS-part2.sh has no failed-copy ending"
-    child = (copy_checks() + f'\nCOPY_FAILED="{copy_failed}"\n'
-             + src[i:].replace("/tmp/rsync-", f"{tmp_path}/rsync-"))
+    child = (copy_checks(tmp_path) + f'\nCOPY_FAILED="{copy_failed}"\n'
+             + src[i:].replace("/tmp/rsync-", f"{tmp_path}/rsync-").replace("/mnt/", f"{tmp_path}/mnt/"))
     write(str(tmp_path / "part2.sh"), child)
     parent = "bash part2.sh\nPART2RC=$?\nexit $PART2RC\n" if parent_checks_rc else "bash part2.sh\nexit $?\n"
     write(str(tmp_path / "part1.sh"), parent)
