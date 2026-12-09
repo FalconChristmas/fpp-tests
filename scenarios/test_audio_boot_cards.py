@@ -207,12 +207,16 @@ def test_a_board_with_no_sound_card_gets_a_null_sink_that_plays_in_real_time(fpp
         assert p.returncode == 0 and 2.7 <= took <= 6, f"3 s into the null sink: exit {p.returncode} after {took:.2f} s\n{g.daemon_log()}"
 
 
-def test_an_audio_format_with_a_bit_depth_is_stored_as_its_rate(fppinit):
-    """AudioFormat values that carried a sample format as well as a rate
-    (2 and 3 for 44100, 5 and 6 for 48000, 8 and 9 for 96000) are folded
-    onto the rate's own value (1, 4, 7) at boot, which is all the A/V
-    settings page now offers; a plain rate is left alone.
+def test_an_audio_format_code_is_stored_as_its_rate_in_hz(fppinit):
+    """AudioFormat is stored in Hz. The codes it used to hold -- rate and
+    bit depth pairs (2 and 3 for 44100, 5 and 6 for 48000, 8 and 9 for
+    96000) and the plain rates 1, 4 and 7 -- are folded onto their rate in
+    Hz at boot; a rate in Hz is left alone, 88200 and 176400 included,
+    which no code could say; and a value no card could run goes back to
+    Default (0).
 
+    Regression: the commit that stored Hz. The codes had no room for the
+    88200 and 176400 a 22.5792 MHz clocked cape runs at.
     Regression: a67486841 (the boot half). The page dropped the bit-depth
     variants, but a box that had one stored kept it, which the dropdown
     showed as no selection and saved as 44100 the first time the page was
@@ -220,13 +224,61 @@ def test_an_audio_format_with_a_bit_depth_is_stored_as_its_rate(fppinit):
     from test_fppinit_audio_cards import set_setting
     maps = fake_boards(fppinit)
     seen = {}
-    for stored, want in (("5", "4"), ("9", "7"), ("2", "1"), ("4", "4")):
+    for stored, want in (("5", "48000"), ("9", "96000"), ("2", "44100"), ("1", "44100"),
+                         ("4", "48000"), ("7", "96000"), ("48000", "48000"), ("88200", "88200"),
+                         ("176400", "176400"), ("12", "0")):
         set_setting(fppinit, AudioFormat=stored)
         out, _ = setup_audio(fppinit, maps)
         lines = [l for l in open(os.path.join(fppinit.media, "settings")).read().splitlines()
                  if l.split("=", 1)[0].strip() == "AudioFormat"]
         seen[stored] = lines
         assert lines == [f'AudioFormat = "{want}"'], (seen, out[-2000:])
+    # Default left unset stays unset: most boxes never touch the setting.
+    path = os.path.join(fppinit.media, "settings")
+    kept = [l for l in open(path).read().splitlines() if l.split("=", 1)[0].strip() != "AudioFormat"]
+    with open(path, "w") as f:
+        f.write("\n".join(kept) + "\n")
+    out, _ = setup_audio(fppinit, maps)
+    lines = [l for l in open(path).read().splitlines() if l.split("=", 1)[0].strip() == "AudioFormat"]
+    assert lines == [], (lines, out[-2000:])
+
+
+def test_a_selected_card_the_probe_could_not_open_is_reprobed_once_it_opens(fppinit):
+    """A cape card the first probe could not open -- its overlay bound a
+    codec whose rate list left every PCM open failing -- so the sink conf
+    has no adapter for the selected card and the graph clock is the
+    configured 48000. Once the card opens (a 22.5792 MHz clocked cape: a
+    48000 open lands on 44100), the next run re-probes, though the card set
+    and AudioFormat are unchanged, writes the adapter and clocks the graph
+    at 44100. The run after that keeps the conf: the control, the check
+    doesn't re-probe every boot.
+
+    Regression: the commit that added the check. The failed probe's conf
+    matched the card set and the configured rate, so it was kept on every
+    boot after, clocking the graph at a rate the card can't run."""
+    from setupaudio import adapter, box, dump, probe_result
+    from test_fppinit_audio_cards import SINKS, carry
+    cid, n = "KulpLightsHIFI", "kulplightshifi"
+    card = [(0, cid, "simple-card", "KulpLights-HIFI")]
+    maps = fake_boards(fppinit, cards=f" 0 [{cid:<15}]: simple-card - KulpLights-HIFI\n{'':22}KulpLights-HIFI\n")
+    box(fppinit, "pipewire-simple", cid, dumps={}, cards=card, proc_faked=True)
+    set_setting(fppinit, AudioFormat="48000")
+    out, _ = setup_audio(fppinit, maps)
+    sinks = fppinit.written(SINKS)
+    assert adapter(sinks, f"fpp_alsa_{n}") is None, f"precondition: the card did not open\n{sinks}\n{out[-3000:]}"
+    assert "default.clock.rate = 48000" in sinks, sinks
+    carry(fppinit)
+    fppinit.stub_output("aplay", f"hw:{cid}", dump(cid, "S16_LE S32_LE", rates="[11025 176400]"))
+    for fmt in ("S16_LE", "S32_LE"):
+        probe_result(fppinit, f"hw:{cid}", fmt, 44100)
+    out, _ = setup_audio(fppinit, maps)
+    assert f"the selected card {cid} has no adapter in the ALSA sink config; re-probing" in out, out[-3000:]
+    sinks = fppinit.written(SINKS)
+    assert adapter(sinks, f"fpp_alsa_{n}") is not None, f"{sinks}\n{out[-3000:]}"
+    assert "default.clock.rate = 44100" in sinks, f"{sinks}\n{out[-3000:]}"
+    carry(fppinit)
+    out, _ = setup_audio(fppinit, maps)
+    assert "ALSA sink adapters already match present cards; skipping probe" in out, out[-3000:]
 
 
 HDMI_AND_JACK = (" 0 [vc4hdmi0      ]: vc4-hdmi - vc4-hdmi-0\n                      vc4-hdmi-0\n"

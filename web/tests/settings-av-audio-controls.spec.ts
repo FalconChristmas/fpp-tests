@@ -8,8 +8,9 @@ import { setSettingInFile, snapshotSettings } from './settings-file';
 // AudioLayout, read only by the deleted SDL output, and AudioBufferSize,
 // read only by the retired ALSA backend's asoundrc, and AudioFormat as
 // rate/bit-depth pairs when only the rate is used. Now neither of the two
-// is on the page, and AudioFormat lists only the rates: 1 (44100), 4
-// (48000), 7 (96000), besides the default.
+// is on the page, and AudioFormat lists only rates, in Hz, besides the
+// default (0): the ones the selected card runs at, or -- with no card to
+// open, as here -- 44100, 48000 and 96000.
 
 test.skip(!container, 'needs the player run-web.sh serves (FPP_TESTS_WEB_CONTAINER)');
 
@@ -28,5 +29,6 @@ test('the Audio/Video tab offers no audio settings that do nothing', async ({ pa
   await expect(page.locator('#AudioBufferSize'), 'AudioBufferSize is still offered').toHaveCount(0);
   const values = await page.locator('#AudioFormat option').evaluateAll(
     (opts) => opts.map((o) => (o as HTMLOptionElement).value));
-  expect(values.filter((v) => v !== '0').sort(), 'AudioFormat options').toEqual(['1', '4', '7']);
+  expect(values.filter((v) => v !== '0').sort(), 'AudioFormat options').toEqual(['44100', '48000', '96000']);
+  expect(values, 'AudioFormat keeps Default').toContain('0');
 });

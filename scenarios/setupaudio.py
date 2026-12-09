@@ -144,7 +144,7 @@ exit 0
 """
 
 
-def box(sb, backend, selected, dumps=None, groups=None, cards=None, names=None):
+def box(sb, backend, selected, dumps=None, groups=None, cards=None, names=None, proc_faked=False):
     """sb as a box whose AudioOutput is `selected` (an ALSA card ID, or
     whatever the setting should hold), with no PipeWire config of the
     device's own: the first run probes from scratch. dumps: {card id: aplay
@@ -153,13 +153,17 @@ def box(sb, backend, selected, dumps=None, groups=None, cards=None, names=None):
     open. groups: an Advanced groups JSON. cards: the card list to show
     instead of the device's own ([(index, id, driver, name)], also bound
     over /proc/asound/cards); names: {card id: the bracketed name and
-    device text of its "aplay -l" line}, for a card to look like another."""
+    device text of its "aplay -l" line}, for a card to look like another.
+    proc_faked: /proc/asound/cards is already faked (fake_boards() in
+    test_audio_boot_cards.py, for a machine with none, like Docker), so
+    `cards` is not bound over it."""
     pcms = proc_pcms()
     if cards is None:
         cards = proc_cards()
     else:
-        sb.fake_path("/proc/asound/cards", "".join(
-            f"{i:2d} [{cid:<15}]: {drv} - {name}\n{'':22}{name}\n" for i, cid, drv, name in cards))
+        if not proc_faked:
+            sb.fake_path("/proc/asound/cards", "".join(
+                f"{i:2d} [{cid:<15}]: {drv} - {name}\n{'':22}{name}\n" for i, cid, drv, name in cards))
         real = {c[1]: c[0] for c in proc_cards()}
         pcms = {i: pcms.get(real.get(cid), ("USB Audio", True, False)) for i, cid, drv, name in cards}
     set_setting(sb, MediaBackend=backend, AudioOutput=selected)
