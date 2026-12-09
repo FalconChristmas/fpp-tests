@@ -137,13 +137,14 @@ test('a card with no PipeWire sink gets an FPP ALSA adapter instead of being ski
 
 // A 6-channel member on card A and on card B, each of which has only a
 // WirePlumber (stereo) sink, and the ALSA rates aplay reports for them.
-async function sixChannelGroup(request: APIRequestContext, rates: { A: string; B: string }) {
+async function sixChannelGroup(request: APIRequestContext, rates: { A: string; B: string },
+  runs: Record<string, number[]> = {}) {
   fakeSoundCards([{ id: 'A' }, { id: 'B' }]);
   standInPwDump([wpSink(40, 'alsa_output.card_a.analog-stereo', 0), wpSink(41, 'alsa_output.card_b.analog-stereo', 1)]);
   standInAplay({
     'hw:A': hwParams({ channels: '6', rate: rates.A }),
     'hw:B': hwParams({ channels: '6', rate: rates.B }),
-  });
+  }, runs);
   return applyGroups(request, [{ id: 1, name: 'Surround', enabled: true, channels: 6,
     members: [{ cardId: 'A', channels: 6 }, { cardId: 'B', channels: 6 }] }]);
 }
@@ -170,14 +171,17 @@ test('a member wider than stereo gets an adapter that opens the card with all it
   expect(reaches(graph(), 'fpp_group_surround', 'alsa_output.card_a.analog-stereo'), 'the stereo node is still fed').toBe(false);
 });
 
-test("an FPP adapter runs at a rate the card supports, read from its ALSA hw params", async ({ request }) => {
+test('an FPP adapter runs at a rate the card supports, found by opening it', async ({ request }) => {
   // Regression: 64c8bcc8b. The adapter's rate came from the global
-  // AudioFormat setting (44100 by default) whatever the card supports.  It
-  // is now the best of PipeWire's allowed rates (44100/48000/96000) that the
-  // card's hw params list -- a set, a range, or a single rate.
+  // AudioFormat setting (44100 by default) whatever the card supports.
   // Regression: 6725aac37. In between (40ae2a523 dropped the lookup) the
   // adapter was written with "audio.rate = 0".
-  const conf = await sixChannelGroup(request, { A: '{ 44100 48000 }', B: '[88200 192000]' });
+  // Since a25fa3805 the rates come from opening the card at each one, not
+  // from its hw params, which cover rates the card cannot run (both say
+  // 8000-192000 here).  The adapter takes the setting's rate (Default,
+  // 44100) when the card runs it, else the lowest rate the card does run.
+  const conf = await sixChannelGroup(request, { A: '[8000 192000]', B: '[8000 192000]' },
+    { 'hw:A': [48000, 96000], 'hw:B': [96000, 192000] });
   expect(value(adapter(conf, 'fpp_alsa_a'), 'audio.rate')).toBe('48000');
   expect(value(adapter(conf, 'fpp_alsa_b'), 'audio.rate')).toBe('96000');
 

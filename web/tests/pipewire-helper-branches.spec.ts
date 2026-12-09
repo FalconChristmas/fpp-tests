@@ -14,14 +14,20 @@ const BIN = '/tmp/fpp-tests-pw-helpers';
 function fakeAplay() {
   inPlayer('mkdir', '-p', BIN);
   writeFile(`${BIN}/aplay`, `#!/bin/sh
+args="$*"; rate=; fmt=
+while [ $# -gt 0 ]; do case "$1" in -r) rate="$2"; shift ;; -f) fmt="$2"; shift ;; esac; shift; done
 case "$FPP_TESTS_APLAY" in
-  rates) echo '  RATE: { 44100 48000 }' ;;
-  range) echo '  RATE: [8000 192000]' ;;
-  single) echo '  RATE: 96000' ;;
+  runs|runsNoS16)
+    if [ "$FPP_TESTS_APLAY" = runsNoS16 ] && [ "$fmt" = S16_LE ]; then echo 'Sample format non available'; exit 1; fi
+    echo 'Playing raw data'
+    case " $FPP_TESTS_APLAY_RATES " in
+      *" $rate "*) ;;
+      *) echo "warning: rate is not accurate (requested = $rate""Hz, got = $(echo $FPP_TESTS_APLAY_RATES | cut -d' ' -f1)Hz)" ;;
+    esac ;;
   exact) echo 'Playing raw data' ;;
   refined) echo 'Playing raw data'
           echo 'warning: rate is not accurate (requested = 44100Hz, got = 48000Hz)' ;;
-  widenDown) case "$*" in
+  widenDown) case "$args" in
       *S16_LE*) echo 'Playing raw data' ;;
       *) echo 'warning: rate is not accurate (requested = 44100Hz, got = 22050Hz)' ;;
     esac ;;
@@ -46,28 +52,45 @@ ${code}
 }
 
 test.beforeEach(fakeAplay);
-test.afterEach(() => inPlayer('rm', '-rf', BIN));
+test.afterEach(() => inPlayer('rm', '-rf', BIN, '/home/fpp/media/tmp/audio-card-rates.json'));
 
-test('a card best rate comes from a discrete list, a range or a single rate', () => {
+test('a card best rate is the one asked for if the card runs it, else the lowest it runs', () => {
+  // Since a25fa3805 the rates a card runs are found by opening it at each
+  // candidate rate (PipeWireCardRates), not read from aplay --dump-hw-params,
+  // and the answer is cached in media/tmp until the next boot.
   const out = pwPhp(`
-function rate($mode, $id, $allowed, $fallback) {
+$cache = $settings['mediaDirectory'] . '/tmp/audio-card-rates.json';
+function runs($mode, $rates, $keepCache = false) {
+  global $cache;
+  if (!$keepCache) @unlink($cache);
   putenv('FPP_TESTS_APLAY=' . $mode);
-  return QueryAlsaCardBestRate($id, $allowed, $fallback);
+  putenv('FPP_TESTS_APLAY_RATES=' . $rates);
 }
-echo json_encode(array(
-  'badId' => rate('rates', 'hw:0;id', array(44100, 48000), 44100),
-  'discrete' => rate('rates', 'Card0', array(44100, 96000), 44100),
-  'range' => rate('range', 'Card0', array(44100, 96000), 44100),
-  'graphClock' => rate('range', 'Card0', array(44100, 48000, 96000), 44100),
-  'rangeHigh' => rate('range', 'Card0', array(96000, 192000), 44100),
-  'single' => rate('single', 'Card0', array(96000, 48000), 44100),
-  'silent' => rate('silent', 'Card0', array(48000), 44100),
-  'unsupported' => rate('single', 'Card0', array(48000), 44100),
-));
+function rate($mode, $rates, $id, $fallback, $keepCache = false) {
+  runs($mode, $rates, $keepCache);
+  return QueryAlsaCardBestRate($id, array(44100, 48000, 96000), $fallback);
+}
+$r = array(
+  'badId' => rate('runs', '44100 48000', 'hw:0;id', 48000),
+  'asked' => rate('runs', '44100 48000', 'Card0', 48000),
+  'lowest' => rate('runs', '48000 96000', 'Card0', 44100),
+  'crystal441' => rate('runs', '44100 88200 176400', 'Card0', 48000),
+  'busy' => rate('fail', '', 'Card0', 96000),
+  'noS16' => rate('runsNoS16', '96000 192000', 'Card0', 44100),
+);
+runs('runs', '44100 88200 176400');
+$r['rates'] = PipeWireCardRates('Card0');
+runs('runs', '48000', true);
+$r['cached'] = PipeWireCardRates('Card0');
+runs('fail', '');
+$r['unknown'] = PipeWireCardRates('Card0');
+$r['unknownNotCached'] = file_exists($cache);
+@unlink($cache);
+echo json_encode($r);
 `);
   expect(out).toEqual({
-    badId: 44100, discrete: 48000, range: 96000, graphClock: 48000, rangeHigh: 192000, single: 96000, silent: 44100,
-    unsupported: 44100,
+    badId: 48000, asked: 48000, lowest: 48000, crystal441: 44100, busy: 96000, noS16: 96000,
+    rates: [44100, 88200, 176400], cached: [44100, 88200, 176400], unknown: null, unknownNotCached: false,
   });
 });
 

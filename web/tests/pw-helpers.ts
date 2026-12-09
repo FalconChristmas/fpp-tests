@@ -6,6 +6,8 @@ import { inPlayer } from './container';
 // stores, not what PipeWire does with it.
 
 export const CONFIG = '/home/fpp/media/config';
+// The rates each card was found to run, cached by PipeWireCardRates().
+export const CARD_RATES_CACHE = '/home/fpp/media/tmp/audio-card-rates.json';
 const PW_DUMP = '/usr/local/bin/pw-dump';
 
 // A file in the player, written from a string or JSON-able value.
@@ -46,7 +48,7 @@ export function cleanupPipeWire() {
   inPlayer('sh', '-c', `cd ${CONFIG} && rm -f pipewire-audio-groups.json pipewire-audio-groups.conf ` +
     `pipewire-input-groups.json pipewire-input-groups.conf pipewire-vban-instances.json pipewire-vban.conf ` +
     `pipewire-stream-slots.json pipewire-video-input-sources.json; ` +
-    `rm -f /etc/pipewire/pipewire.conf.d/9*-fpp-*.conf ${PW_DUMP} /tmp/fpp-tests-pw-dump.json`);
+    `rm -f /etc/pipewire/pipewire.conf.d/9*-fpp-*.conf ${PW_DUMP} /tmp/fpp-tests-pw-dump.json ${CARD_RATES_CACHE}`);
 }
 
 // Stand-ins for the sound hardware the container does not have: a stub
@@ -64,20 +66,38 @@ export function commandLog(name: string): string[] {
 
 // An aplay whose `-D <device> --dump-hw-params` prints the HW params given
 // for that device (and exits 1, as aplay does on /dev/zero); a device not
-// given cannot be opened.  A playback probe of a given device succeeds.
-export function standInAplay(devices: Record<string, string>) {
+// given cannot be opened.  A playback probe of a given device succeeds, at
+// the rate asked for -- or, for a device given in `runs`, only at the rates
+// listed there: any other rate is refined to the first of them, with the
+// warning real aplay prints.  The PHP opens the card at each rate to learn
+// what it runs and caches the answer in media/tmp, so that cache is cleared
+// here and by cleanupPipeWire().
+export function standInAplay(devices: Record<string, string>, runs: Record<string, number[]> = {}) {
+  clearCardRates();
   for (const [dev, params] of Object.entries(devices)) {
     writeFile(`/tmp/fpp-tests-aplay/${dev.replace(/:/g, '_')}`, `HW Params of device "${dev}":\n` +
       `--------------------\n${params}\n--------------------\n`);
   }
+  for (const [dev, rates] of Object.entries(runs)) {
+    writeFile(`/tmp/fpp-tests-aplay/${dev.replace(/:/g, '_')}.runs`, `${rates.join(' ')}\n`);
+  }
   standInCommand('aplay', [
-    'dev=; dump=',
-    'while [ $# -gt 0 ]; do case "$1" in -D) dev="$2"; shift ;; --dump-hw-params) dump=1 ;; esac; shift; done',
+    'dev=; dump=; rate=',
+    'while [ $# -gt 0 ]; do case "$1" in -D) dev="$2"; shift ;; -r) rate="$2"; shift ;; --dump-hw-params) dump=1 ;; esac; shift; done',
     'f=/tmp/fpp-tests-aplay/$(echo "$dev" | tr : _)',
     'if [ ! -f "$f" ]; then echo "aplay: main:831: audio open error: No such file or directory"; exit 1; fi',
     'if [ -n "$dump" ]; then cat "$f"; exit 1; fi',
-    'cat > /dev/null; exit 0',
+    'cat > /dev/null',
+    'echo "Playing raw data \'stdin\'"',
+    'if [ -f "$f.runs" ] && [ -n "$rate" ] && ! grep -qw "$rate" "$f.runs"; then',
+    '  echo "warning: rate is not accurate (requested = ${rate}Hz, got = $(cut -d" " -f1 "$f.runs")Hz)"',
+    'fi',
+    'exit 0',
   ].join('\n') + '\n');
+}
+
+export function clearCardRates() {
+  inPlayer('rm', '-f', CARD_RATES_CACHE);
 }
 
 // HW params as aplay --dump-hw-params prints them.
