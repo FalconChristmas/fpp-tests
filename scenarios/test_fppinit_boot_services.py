@@ -8,6 +8,7 @@ commands it runs, as the stubs record them.
 
 import json
 import os
+import time
 
 import pytest
 
@@ -238,6 +239,65 @@ def test_timezone_is_read_from_the_localtime_link_not_etc_timezone(fppinit):
     assert not [c for c in fppinit.calls() if c.startswith("timedatectl")], fppinit.calls()
     assert_clean(run_with_zone("Europe/London"))
     assert "timedatectl set-timezone America/New_York" in fppinit.calls(), fppinit.calls()
+
+
+def setup_timezone(fppinit, localtime, *setup):
+    """fppinit setupTimezone with /etc/localtime pointing at `localtime`,
+    after the shell commands in `setup`; returns what it printed."""
+    out = fppinit._run(["sh", "-c", "; ".join(setup + (
+        f"ln -sfn /usr/share/zoneinfo/{localtime} /etc/localtime",
+        "exec /opt/fpp/src/fppinit setupTimezone"))])
+    assert_clean(out)
+    return out.stdout + out.stderr
+
+
+def timedatectl_calls(fppinit):
+    return [c for c in fppinit.calls() if c.startswith("timedatectl")]
+
+
+def test_an_old_zone_name_for_the_zone_in_effect_is_not_set_again(fppinit):
+    """A TimeZone setting that is another name for the zone /etc/localtime
+    already points at (US/Eastern, which tzdata-legacy links to
+    America/New_York; tzdata's own setup puts the real name on the link)
+    leaves the zone alone: same file, whatever the name. (The old name is a
+    symlink, as tzdata-legacy ships it.)
+
+    Regression: 781547ba1. The names were compared, so every boot (twice)
+    ran timedatectl, ~15 s on a BeagleBone, to set the zone already set."""
+    fppinit.settings(TimeZone="Fpptests/Eastern")
+    setup_timezone(fppinit, "America/New_York", "mkdir -p /usr/share/zoneinfo/Fpptests",
+                   "ln -s ../America/New_York /usr/share/zoneinfo/Fpptests/Eastern")
+    assert not timedatectl_calls(fppinit), fppinit.calls()
+    # Control: the same setting with the link on another zone is applied.
+    setup_timezone(fppinit, "Europe/London", "mkdir -p /usr/share/zoneinfo/Fpptests",
+                   "ln -s ../America/New_York /usr/share/zoneinfo/Fpptests/Eastern")
+    assert "timedatectl set-timezone Fpptests/Eastern" in fppinit.calls(), fppinit.calls()
+
+
+def test_a_zone_that_is_not_installed_is_not_passed_to_timedatectl(fppinit):
+    """A TimeZone setting naming a zone with no file (US/Eastern on Debian 13
+    without tzdata-legacy) is reported and skipped: timedatectl refuses it
+    anyway.
+
+    Regression: 781547ba1. Every boot (twice) asked timedatectl for it, ~15 s
+    on a BeagleBone each time, and nothing said why the zone never changed."""
+    fppinit.settings(TimeZone="Fpptests/Missing")
+    out = setup_timezone(fppinit, "America/New_York")
+    assert not timedatectl_calls(fppinit), fppinit.calls()
+    assert "TimeZone Fpptests/Missing is not installed" in out, out
+
+
+def test_setting_the_zone_does_not_reconfigure_tzdata(fppinit):
+    """After timedatectl sets the zone, boot does not run dpkg-reconfigure
+    tzdata, which only renamed the link (US/Eastern -> America/New_York).
+
+    Regression: c95e59bdf. It ran in the background after every zone change,
+    racing the /etc/timezone sync."""
+    fppinit.settings(TimeZone="America/New_York")
+    setup_timezone(fppinit, "Europe/London")
+    assert "timedatectl set-timezone America/New_York" in fppinit.calls(), fppinit.calls()
+    time.sleep(2)  # it was started in the background
+    assert not [c for c in fppinit.calls() if c.startswith("dpkg-reconfigure")], fppinit.calls()
 
 
 def apt_get(sb, exit_code):

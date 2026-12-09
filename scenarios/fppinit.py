@@ -44,6 +44,7 @@ STUBS = [
     "parted", "resize2fs", "growpart", "mount", "umount", "pw-cli", "pw-dump", "pactl", "wpctl",
     "vcgencmd", "raspi-config", "rpi-eeprom-config", "apt-get", "dpkg", "update-rc.d",
     "a2enmod", "a2dismod", "apachectl", "ssh-keygen", "chpasswd", "setfont",
+    "dpkg-reconfigure",
 ]
 
 # Stubs whose no-op changes what the filesystem looks like afterwards, so a
