@@ -213,7 +213,11 @@ def test_requests_do_not_pile_up_threads(fppd):
     for _ in range(n):
         http("GET", "/json/info")
     grown = vm_size(fppd.proc.pid) - before
-    assert grown < 64 * 1024 * 1024, f"address space grew {grown // 2**20} MB over {n} requests"
+    # A leaked thread keeps its 8 MB stack mapped, so the bug grows 2.4 GB
+    # here.  The limit leaves room for glibc to open a few malloc arenas
+    # (64 MB of address space each) for the request threads: one more than
+    # usual took a coverage build to 80 MB.
+    assert grown < 512 * 1024 * 1024, f"address space grew {grown // 2**20} MB over {n} requests"
 
 
 def test_a_client_that_stops_reading_does_not_wedge_the_api(fppd):
