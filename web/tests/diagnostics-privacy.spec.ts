@@ -457,13 +457,16 @@ test('Cape Info contacts no signing service and loads no remote script for an un
   const CAPE = `${MEDIA}/tmp/cape-info.json`;
   await keepingFile(CAPE, async () => {
     writeFile(CAPE, JSON.stringify({ id: 'fpp-tests-cape', name: 'Test Cape', designer: 'fpp-tests', version: '1.0' }));
+    // Every request off the box is recorded and refused, so none can hang
+    // (the cape license notice fetches the vendor after load).  A fetch at
+    // ready, or a <script>, is made before the load event that goto waits for.
     const remote: string[] = [];
-    page.on('request', (r) => {
-      const host = new URL(r.url()).hostname;
-      if (host !== '127.0.0.1' && host !== 'localhost') remote.push(r.url());
+    await page.route((u) => u.hostname !== '127.0.0.1' && u.hostname !== 'localhost', (route) => {
+      remote.push(route.request().url());
+      return route.abort();
     });
     await page.goto('/cape-info.php');
-    await page.waitForLoadState('networkidle');
+    await expect(page.getByText('Test Cape').first()).toBeVisible();
     expect(remote.filter((u) => /falconplayer\.com/.test(u)), 'Cape Info contacted the signing API').toEqual([]);
     const html = await page.content();
     expect(html).not.toMatch(/<script[^>]+src=["']https?:\/\/[^"']*falconplayer/);
