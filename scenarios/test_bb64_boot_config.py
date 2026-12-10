@@ -18,6 +18,7 @@ the image's device tree headers). Skipped elsewhere.
 import glob
 import os
 import re
+import struct
 import subprocess
 
 import pytest
@@ -95,6 +96,36 @@ def path_of(dtb, label):
 def prop(dtb, node, name):
     r = subprocess.run(["fdtget", "-t", "s", dtb, node, name], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else None
+
+
+def nodes(dtb):
+    """{path: {property: value}} of a compiled tree, every node under its
+    exact name. fdtget takes a name without a unit address to mean the
+    first node of that name with any address: /sound reads sound@1 when
+    a cape's overlay has put sound@1 first."""
+    with open(dtb, "rb") as f:
+        d = f.read()
+    magic, _, at, strings = struct.unpack_from(">IIII", d)
+    assert magic == 0xD00DFEED, dtb
+    out, stack = {}, []
+    while True:
+        (tok,) = struct.unpack_from(">I", d, at)
+        at += 4
+        if tok == 1:  # FDT_BEGIN_NODE
+            end = d.index(b"\0", at)
+            stack.append(d[at:end].decode())
+            at = (end + 4) & ~3
+            out["/" + "/".join(stack[1:])] = {}
+        elif tok == 2:  # FDT_END_NODE
+            stack.pop()
+        elif tok == 3:  # FDT_PROP
+            size, off = struct.unpack_from(">II", d, at)
+            at += 8
+            name = d[strings + off : d.index(b"\0", strings + off)].decode()
+            out["/" + "/".join(stack[1:])][name] = d[at : at + size].rstrip(b"\0").decode(errors="replace")
+            at = (at + size + 3) & ~3
+        elif tok == 9:  # FDT_END
+            return out
 
 
 def live(node, name):
@@ -219,14 +250,23 @@ def test_a_cape_can_turn_on_audio_with_a_status_change(trees):
     assert prop(base, mcasp, "status") == "disabled"
     assert prop(base, mcasp, "pinctrl-names") == "default"
     assert run("fdtget", base, mcasp, "serial-dir").split() == ["1", "0"]
-    assert prop(base, "/sound", "compatible") == "simple-audio-card"
-    assert prop(base, "/sound", "status") == "disabled"
+    sound = nodes(base)["/sound"]
+    assert sound["compatible"] == "simple-audio-card"
+    assert sound["status"] == "disabled"
     cpu = run("fdtget", base, "/sound/simple-audio-card,cpu", "sound-dai").split()
     assert int(cpu[0]) == int(run("fdtget", base, mcasp, "phandle").split()[0]), cpu
-    if prop(booted, "/sound", "status") == "okay":
-        assert live("/sound", "status") == "okay"
+    # A cape may set /sound okay, or add a card of its own (sound@1).
+    cards = {path: props for path, props in nodes(booted).items()
+             if re.fullmatch(r"/sound(@[^/]+)?", path)
+             and props.get("compatible") == "simple-audio-card"
+             and props.get("status", "okay") == "okay"}
+    for path, props in cards.items():
+        assert (live(path, "status") or "okay") == "okay", f"{path} is not enabled in the running kernel"
         with open("/proc/asound/cards") as f:
-            assert "simple-card" in f.read(), "the cape's overlay enabled audio but no card appeared"
+            text = f.read()
+        assert "simple-card" in text, f"the cape's overlay enabled {path} but no card appeared"
+        if "simple-audio-card,name" in props:
+            assert props["simple-audio-card,name"] in text, text
 
 
 # extlinux.conf
