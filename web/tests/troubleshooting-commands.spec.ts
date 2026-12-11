@@ -113,10 +113,11 @@ printf '%s\\n' "wlan0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500" "  
   expect(out).not.toContain('Settings for wlan0:');
 });
 
-test('a Beagle gets the GPIO tab, and a BeagleBone 64 its pinctrl', async ({ page }) => {
+test('a Beagle gets the GPIO tab with pinctrl, and a Pi does not get that pinctrl', async ({ page }) => {
   // Feature: 4cc8195cd.  The GPIO group (gpiodetect, gpioinfo) was for the
   // Pi only; the Beagles got it, with descriptions, and the 64-bit Beagles
-  // TI's pinctrl -q.
+  // FPP's pinctrl -q.  The BBB got pinctrl -q later: FPP builds the same
+  // tool for both Beagle families.
   // Also a60e125b5: each group and command names the platforms it is for,
   // and the page shows only those that apply to this one.
   standIn(`${BIN}/gpiodetect`, 'echo "gpiochip0 [600000.gpio] (92 lines)"\n');
@@ -137,7 +138,50 @@ test('a Beagle gets the GPIO tab, and a BeagleBone 64 its pinctrl', async ({ pag
   await openTab(page, 'GPIO');
   await output(page, 'GPIO', 'GPIO', 'gpiochip0 [600000.gpio] (92 lines)');
   await expect(hotlink(page, 'GPIO', 'GPIOInfo')).toHaveText('GPIO Info');
-  await expect(hotlink(page, 'GPIO', 'pinctrl'), 'pinctrl -q is the 64-bit Beagles\' tool').toHaveCount(0);
+  await expect(hotlink(page, 'GPIO', 'pinctrl')).toHaveText('pinctrl');
+  await output(page, 'GPIO', 'pinctrl', 'P8_03 : gpio1_6 : mode 7');
+
+  // A Pi's pinctrl is a different tool, with its own command on the Pi tab.
+  setPlatform('Raspberry Pi');
+  await openTab(page, 'GPIO');
+  await expect(hotlink(page, 'GPIO', 'GPIOInfo')).toHaveText('GPIO Info');
+  await expect(hotlink(page, 'GPIO', 'pinctrl'), 'pinctrl -q is the Beagles\' tool').toHaveCount(0);
+});
+
+test('the Outputs tab shows fppd\'s state and sensors, the port monitor, and a Beagle\'s PRUs', async ({ page, request }) => {
+  // Feature: a "port is dark" diagnostic report had no sensor readings, no
+  // test state and no PRU state, so none of it could be checked from the
+  // report.  Real fppd answers here; the container has no cape, so it has
+  // no monitored ports and no remote processors.
+  setPlatform('BeagleBone 64');
+  await openTab(page, 'Outputs');
+  for (const [k, title] of [['FPPDStatusSensors', 'FPPD Status and Sensors'], ['OutputPorts', 'Output Port Monitor'], ['PRUState', 'PRU State']]) {
+    await expect(hotlink(page, 'Outputs', k), k).toHaveText(title);
+  }
+  const status = JSON.parse(await output(page, 'Outputs', 'FPPDStatusSensors', '"sensors"'));
+  expect(Object.keys(status), 'only the fields that are kept, none naming the host').toEqual(
+    ['status_name', 'mode_name', 'testMode', 'bridging', 'powerBad', 'sensors']);
+  expect(status.status_name).toBeTruthy();
+  expect(Array.isArray(status.sensors)).toBe(true);
+  await output(page, 'Outputs', 'OutputPorts', 'No monitored ports');
+
+  // A test that is running shows up, with its channels.
+  const started = await request.post('/api/command', { data: { command: 'Test Start', args: ['1000', 'RGB Cycle', '1-30', 'R-G-B'] } });
+  expect(started.ok(), await started.text()).toBe(true);
+  try {
+    await openTab(page, 'Outputs');
+    const testing = JSON.parse(await output(page, 'Outputs', 'FPPDStatusSensors', '"testing"'));
+    expect(testing.status_name).toBe('testing');
+    expect(JSON.stringify(testing.testMode)).toContain('1-30');
+  } finally {
+    await request.post('/api/command', { data: { command: 'Test Stop', args: [] } });
+  }
+
+  // The PRUs are only on a Beagle.
+  setPlatform('Raspberry Pi');
+  await openTab(page, 'Outputs');
+  await expect(hotlink(page, 'Outputs', 'FPPDStatusSensors')).toHaveText('FPPD Status and Sensors');
+  await expect(hotlink(page, 'Outputs', 'PRUState')).toHaveCount(0);
 });
 
 test('a Pi\'s Video tab runs kmsprint, kmsprint -p and kmsprint -m', async ({ page }) => {
