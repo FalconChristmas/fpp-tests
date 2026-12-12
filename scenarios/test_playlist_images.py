@@ -420,3 +420,35 @@ def test_image_entries_on_one_folder_pick_in_their_own_order(fppd):
     assert len(names) == 6 and all(names), names
     assert len(set(names)) > 1, f"all six entries drew {names[0]}"
     fppd.command("Stop Now")
+
+
+def test_an_image_on_a_group_not_built_yet(fppd):
+    """An image entry whose model is an xLights model group nothing has used
+    yet: the group is built and the image drawn through the group's own
+    layout, its columns landing on the member nodes the group names.
+
+    The group runs along A backwards, so an image drawn in A's order (or
+    not through the group at all) comes out reversed or dark."""
+    from test_overlay_model_groups_api import group, groups_file
+    setup(fppd, [matrix("A", start=1, width=4, height=1)], channels=12)
+    groups_file(fppd, [group("Back", "10,7,4,1", 1)])
+    cols = [(60, 0, 0), (0, 60, 0), (0, 0, 60), (30, 30, 30)]
+    path = os.path.join(fppd.media, "images", "Cols.ppm")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(b"P6\n4 1\n255\n" + b"".join(bytes(c) for c in cols))
+    entry = dict(image_entry("Cols.ppm"), modelName="Back")
+    fppd.write("playlists/Img.json", {"name": "Img", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                      "mainPlaylist": [entry, pause(3)], "leadOut": []})
+    want = b"".join(bytes(c) for c in reversed(cols))
+    with DdpReceiver(12) as rx:
+        fppd.start()
+        # The control: nothing has built the group yet.
+        assert "Back" not in fppd.get("/models?simple=true")
+        fppd.command("Start Playlist", "Img", "false", "false")
+        try:
+            fppd.wait_for(lambda: (rx.last() or b"")[:12] == want, timeout=6,
+                          what="the image on the group")
+        except TimeoutError:
+            raise AssertionError(f"wire has {(rx.last() or b'').hex()}, want {want.hex()}")
+    assert "Invalid Pixel Overlay Model" not in fppd.log()
