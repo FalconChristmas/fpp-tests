@@ -340,3 +340,39 @@ def test_the_channel_range_argument_lists_the_output_ranges_as_choices(fppd):
     assert arg["contentListUrl"] == "api/models?simple=true", arg
     assert arg.get("contents") and "1-" in arg["contents"][0], arg
     assert "default" not in arg, arg
+
+
+def test_ranges_outside_the_outputs_are_logged_once_per_test_start(fppd):
+    """A Test Start with several ranges past this player's outputs logs one
+    warning naming how many and the first, not one per range; the ranges
+    inside the outputs are still tested. A single range outside them logs
+    the message it always did.
+
+    Regression: 703b47c1e (fpp, channeltester). A model group's test from the
+    Display Testing page sends hundreds of ranges, and a remote that outputs
+    none of them wrote that many warnings on every change of the test."""
+    setup(fppd)
+    outside = "the output channels (1-%d)" % CHANNELS
+
+    def warnings():
+        return [l for l in fppd.log().splitlines() if outside in l]
+
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        start_test(fppd, 1000, "Single Channel Fill",
+                   "1-3,200-202,300-302,10-12,400-402,500-502", "200")
+        wait_output(fppd, rx, lambda f: lit(f) == [0, 1, 2, 9, 10, 11],
+                    "the two ranges inside the outputs")
+        fppd.wait_for(warnings, what="the warning for the ranges outside the outputs")
+        time.sleep(1)
+        got = warnings()
+        assert len(got) == 1, "one warning per range:\n" + "\n".join(got)
+        assert "4 test channel ranges, the first '200-202', are outside " + outside in got[0], got[0]
+
+        start_test(fppd, 1000, "Single Channel Fill", "1-3,600-602", "200")
+        fppd.wait_for(lambda: len(warnings()) > 1, what="the single range's warning")
+        time.sleep(1)
+        got = warnings()[1:]
+        assert got == [l for l in got if "Test channel range '600-602' is outside " + outside in l] \
+            and len(got) == 1, "\n".join(got)
+        fppd.command("Test Stop")
