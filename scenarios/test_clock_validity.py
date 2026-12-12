@@ -67,3 +67,33 @@ def test_a_clock_months_behind_the_latest_release_is_not_trusted(fppd):
     time.sleep(3)
     assert not playing(fppd), f"the scheduler ran on a clock before the latest release\n{fppd.tail()}"
     assert "before release), delaying scheduler start" in fppd.log(), fppd.tail()
+    fppd.wait_for(lambda: CLOCK_WARNING in warnings(fppd), timeout=60, what="the clock banner")
+
+
+CLOCK_WARNING = "System clock not set - scheduler start delayed until time sync"
+
+
+def warnings(fppd):
+    return fppd.get("/fppd/status").get("warnings", [])
+
+
+def test_no_clock_banner_while_the_scheduler_is_disabled(fppd):
+    """With DisableScheduler on and the clock before the newest release,
+    there is no "scheduler start delayed" banner: there is no schedule for
+    the clock to delay, and "FPP Scheduler is disabled" already shows. The
+    wrong clock is still logged. The no-RTC show box runs off an
+    FPPD_STARTED preset like this.
+
+    Regression: 89958168c. fppd.cpp raised warning 55 whatever
+    DisableScheduler said, so that box carried a banner nobody could
+    clear."""
+    day = latest_release(fppd) - datetime.timedelta(days=60)
+    fppd.settings(DisableScheduler="1")
+    fppd.start(fake_time=f"{day.isoformat()} 12:00:00", tz=TZ)
+    # The API (and warning 19) come up before the clock check; this line is
+    # logged after it.
+    fppd.wait_for(lambda: "Starting main processing loop" in fppd.log(), timeout=60, what="the main loop")
+    w = warnings(fppd)
+    assert "FPP Scheduler is disabled" in w, f"DisableScheduler did not take, so this proves nothing\n{w}"
+    assert CLOCK_WARNING not in w, f"clock banner raised with the scheduler disabled\n{fppd.tail()}"
+    assert "before release), scheduler is disabled" in fppd.log(), fppd.tail()
