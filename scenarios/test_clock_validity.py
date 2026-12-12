@@ -88,6 +88,9 @@ def test_no_clock_banner_while_the_scheduler_is_disabled(fppd):
     DisableScheduler said, so that box carried a banner nobody could
     clear."""
     day = latest_release(fppd) - datetime.timedelta(days=60)
+    # An enabled entry, so the missing banner is down to DisableScheduler
+    # and not to an empty schedule.
+    install(fppd, day, "11:00:00", "13:00:00")
     fppd.settings(DisableScheduler="1")
     fppd.start(fake_time=f"{day.isoformat()} 12:00:00", tz=TZ)
     # The API (and warning 19) come up before the clock check; this line is
@@ -97,3 +100,80 @@ def test_no_clock_banner_while_the_scheduler_is_disabled(fppd):
     assert "FPP Scheduler is disabled" in w, f"DisableScheduler did not take, so this proves nothing\n{w}"
     assert CLOCK_WARNING not in w, f"clock banner raised with the scheduler disabled\n{fppd.tail()}"
     assert "before release), scheduler is disabled" in fppd.log(), fppd.tail()
+
+
+def entry(playlist="Show", enabled=1, **extra):
+    return {"enabled": enabled, "day": 7, "playlist": playlist, "startTime": "11:00:00",
+            "endTime": "13:00:00", "startDate": "2000-01-01", "endDate": "2099-12-31",
+            "repeat": 0, "stopType": 0, **extra}
+
+
+def start_before_release(fppd):
+    day = latest_release(fppd) - datetime.timedelta(days=60)
+    fppd.start(fake_time=f"{day.isoformat()} 12:00:00", tz=TZ)
+    fppd.wait_for(lambda: "Starting main processing loop" in fppd.log(), timeout=60, what="the main loop")
+    return day
+
+
+def reload_schedule(fppd, entries):
+    fppd.write("config/schedule.json", entries)
+    fppd.post("/fppd/schedule", {"command": "reload"})
+
+
+def test_no_clock_banner_without_an_enabled_schedule_entry(fppd):
+    """With the clock before the newest release and a schedule whose only
+    entry is disabled, there is no "scheduler start delayed" banner: the
+    scheduler has nothing to delay. The wrong clock is still logged.
+
+    Regression: dc3e39d57 (derwin12 on 89958168c). Warning 55 was raised
+    whenever the scheduler was enabled, schedule or not."""
+    install(fppd, latest_release(fppd), "11:00:00", "13:00:00")
+    fppd.write("config/schedule.json", [entry(enabled=0)])
+    start_before_release(fppd)
+    assert "before release), no enabled schedule entries" in fppd.log(), fppd.tail()
+    time.sleep(2)  # warnings reach the status through their own thread
+    assert CLOCK_WARNING not in warnings(fppd), f"clock banner with no enabled entry\n{fppd.tail()}"
+
+
+def test_clock_banner_follows_schedule_saves_while_the_clock_is_wrong(fppd):
+    """Booted before the newest release with no enabled entry: enabling an
+    entry and reloading raises the banner, and the entry (which covers now)
+    still does not start; disabling it again and reloading clears the
+    banner.
+
+    Regression: dc3e39d57. With the banner decided once at startup, an
+    entry added after boot on a wrong clock would wait silently for time
+    sync; the clock gate also held the reload, so fppd never saw the save."""
+    install(fppd, latest_release(fppd), "11:00:00", "13:00:00")
+    fppd.write("config/schedule.json", [entry(enabled=0)])
+    start_before_release(fppd)
+
+    reload_schedule(fppd, [entry()])
+    fppd.wait_for(lambda: CLOCK_WARNING in warnings(fppd), timeout=15, what="the clock banner")
+    time.sleep(3)
+    assert not playing(fppd), f"the reload on a wrong clock started the entry\n{fppd.tail()}"
+
+    reload_schedule(fppd, [entry(enabled=0)])
+    fppd.wait_for(lambda: CLOCK_WARNING not in warnings(fppd), timeout=15, what="the clock banner to clear")
+
+
+def test_clock_banner_for_a_command_entry(fppd):
+    """An enabled command-only entry is held by the clock gate like a
+    playlist, so it raises the banner.
+
+    Regression: dc3e39d57."""
+    fppd.write("config/schedule.json", [entry(playlist="", command="Volume Set", args=["50"],
+                                              multisyncCommand=False, multisyncHosts="")])
+    start_before_release(fppd)
+    fppd.wait_for(lambda: CLOCK_WARNING in warnings(fppd), timeout=15, what="the clock banner")
+
+
+def test_clock_banner_for_an_entry_whose_playlist_is_missing(fppd):
+    """An enabled entry whose playlist does not exist yet still counts: the
+    playlist can be created before the clock is fixed, and the entry then
+    runs late.
+
+    Regression: dc3e39d57."""
+    fppd.write("config/schedule.json", [entry(playlist="NotYetCreated")])
+    start_before_release(fppd)
+    fppd.wait_for(lambda: CLOCK_WARNING in warnings(fppd), timeout=15, what="the clock banner")
