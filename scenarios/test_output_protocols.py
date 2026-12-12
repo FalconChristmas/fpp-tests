@@ -981,7 +981,7 @@ def test_shared_artnet_socket_finishes_a_frame_that_fills_it_repeatedly(fppd, tm
     the end of every frame (here everything past about universe 150) was
     dropped, logged as "sendmmsg() failed ... Resource temporarily
     unavailable". (Unicast from the ArtNet port went out on this socket
-    too until fpp 7e575625e.) The log is read before the interface is
+    too until fpp 5238322a0.) The log is read before the interface is
     deleted: sends after that fail with "Network is unreachable", and a
     frame can go out between the delete and fppd stopping.
     """
@@ -1073,7 +1073,7 @@ def test_artnet_port_unicast_gets_a_paced_socket_per_controller(fppd):
     paced on its own socket, like any unicast controller, and every packet
     still leaves from port 6454.
 
-    Regression: fpp 7e575625e. Every such controller shared the one
+    Regression: fpp 5238322a0. Every such controller shared the one
     Art-Net socket, which could not be paced per controller, so none of
     them was: a large show reached each controller as line-rate bursts
     spread over tens of ms, and the last controllers lost the end of their
@@ -1105,7 +1105,7 @@ def test_artnet_input_still_reaches_the_bridge_beside_per_controller_sockets(fpp
     the port goes to the bridge, from whichever port it is sent: 16
     senders, each from its own port, all land on the input universe.
 
-    Guards fpp 7e575625e: the port's sockets form a reuseport
+    Guards fpp 5238322a0: the port's sockets form a reuseport
     group, which spreads arrivals by their addresses unless the bridge's
     socket steers them all to itself. Without the steering, most of the
     senders here would be handed to a send socket and never seen.
@@ -1198,7 +1198,7 @@ def test_pacing_starts_when_the_show_port_gets_its_address_late(fppd):
     starts, as on a player whose DHCP lease comes after fppd: once the
     address arrives, fppd puts fq on eth71 and paces the controller.
 
-    Regression: fpp fcf0ac9a8. Pacing was decided once, at startup: with no
+    Regression: fpp 779a86f10. Pacing was decided once, at startup: with no
     port on fq then (fppinit sets it at boot only on ports that already
     have an address, which on a DHCP player is none), the player ran
     unpaced until fppd restarted, and the late port never got fq.

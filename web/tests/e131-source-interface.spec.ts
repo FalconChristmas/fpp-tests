@@ -6,7 +6,7 @@ import { container } from './container';
 // multicast and Art-Net port 6454 sockets to that interface's address, so the
 // selector shows whenever an output uses one of them - E1.31 multicast or
 // sync, Art-Net broadcast, Art-Net unicast from the ArtNet port, ArtSync -
-// and only then. Before fpp 674eb910b it showed only for multicast and
+// and only then. Before fpp 10c9b19e6 it showed only for multicast and
 // broadcast, so a player sending Art-Net from port 6454 could be left bound
 // to the wrong port with no way to see or change it.
 
