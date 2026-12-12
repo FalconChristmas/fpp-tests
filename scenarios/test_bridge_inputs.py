@@ -694,14 +694,8 @@ def ddp_drops():
 
 
 def ddp_rcvbuf():
-    """The DDP socket's receive buffer, as ss reports it (skmem rb)."""
-    import re
-    import subprocess
-    out = subprocess.run(["ss", "-u", "-a", "-n", "-m", "sport", "=", f":{DDP_PORT}"],
-                         capture_output=True, text=True, check=True).stdout
-    m = re.search(r"\brb(\d+)", out)
-    assert m, out
-    return int(m.group(1))
+    """The DDP socket's receive buffer (what ss shows as skmem rb)."""
+    return udp_rcvbuf(DDP_PORT)
 
 
 @pytest.mark.parametrize("when", ["at_start", "after_a_reload"])
@@ -754,9 +748,49 @@ def udp_drops(port):
 
 
 def udp_rcvbuf(port):
-    """fppd's socket's receive buffer on UDP `port` (ss skmem rb)."""
+    """The receive buffer of the socket on UDP `port` in this network
+    namespace: SO_RCVBUF read from a copy of the owner's descriptor
+    (pidfd_getfd), which is the rb that ss -m shows. Not ss itself: ss gets
+    socket memory from the udp_diag module, which some kernels don't have
+    (the Pi's 16K-page kernel), and then prints no skmem at all."""
+    import ctypes
     import re
+    import socket as sk
     import subprocess
+    inode = None
+    with open("/proc/net/udp") as f:
+        next(f)
+        for line in f:
+            cols = line.split()
+            if int(cols[1].split(":")[1], 16) == port:
+                inode = cols[9]
+                break
+    assert inode, f"no socket on UDP port {port}"
+    want = f"socket:[{inode}]"
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            fds = os.listdir(f"/proc/{pid}/fd")
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                if os.readlink(f"/proc/{pid}/fd/{fd}") != want:
+                    continue
+            except OSError:
+                continue
+            try:
+                pidfd = os.pidfd_open(int(pid))
+            except (OSError, AttributeError):
+                break
+            try:
+                libc = ctypes.CDLL(None, use_errno=True)
+                got = libc.syscall(438, pidfd, int(fd), 0)  # pidfd_getfd
+                if got >= 0:
+                    with sk.socket(fileno=got) as s:
+                        return s.getsockopt(sk.SOL_SOCKET, sk.SO_RCVBUF)
+            finally:
+                os.close(pidfd)
+            break
     out = subprocess.run(["ss", "-u", "-a", "-n", "-m", "sport", "=", f":{port}"],
                          capture_output=True, text=True, check=True).stdout
     m = re.search(r"\brb(\d+)", out)
