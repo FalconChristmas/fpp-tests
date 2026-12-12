@@ -1013,6 +1013,46 @@ def test_shared_artnet_socket_finishes_a_frame_that_fills_it_repeatedly(fppd, tm
     assert "sendmmsg() failed" not in log, [l for l in log.splitlines() if "sendmmsg() failed" in l][:2]
 
 
+def test_unpaced_controller_finishes_a_frame_that_fills_its_socket(fppd, tmp_path):
+    """One controller, 300 universes, pacing Disabled: its socket (here one
+    on the ArtNet port, type 3, where artnet_eagain.c can reach it) refuses
+    every other send with EAGAIN and takes 16 packets otherwise. Every
+    universe still reaches the wire.
+
+    Regression: fpp b2c7b38f1. An unpaced socket other than the
+    shared Art-Net one gave up a frame after ten EAGAINs even while each
+    retry got more of it out, so a controller whose frames outran its
+    socket lost the same end of every frame (here universe 153 on). Paced
+    sockets and the shared one already kept going while they made progress.
+    """
+    import shims
+    from capture import UdpCapture
+
+    so = shims.build("artnet_eagain.c")
+    counter = tmp_path / "eagain"
+    u = output(3, 1, 1, 510, universes=300)
+    u["address"] = "10.66.0.2"
+    try:
+        count = artnet_on_dummy(fppd, [u], {"threaded": 3, "pacingRate": 0})
+        with UdpCapture(ARTNET_PORT, dst_ip="10.66.0.2", iface=ADDR_IFACE) as cap:
+            fppd.start(preload=[so], extra_env={"ARTNET_EAGAIN_COUNT": str(counter)})
+            fppd.command("Test Start", "100", "RGB Cycle", f"1-{count}", "R-G-B")
+            time.sleep(4)
+            log = fppd.log()
+            seen = {}
+            for _, _, _, p in cap.snapshot():
+                d = parse_artdmx(p)
+                if d:
+                    seen[d["universe"]] = seen.get(d["universe"], 0) + 1
+    finally:
+        ip("link", "del", ADDR_IFACE)
+    assert counter.exists() and int(counter.read_text()) > 64, "the EAGAIN shim never engaged"
+    assert seen.get(1, 0) >= 10, f"universe 1 was sent {seen.get(1, 0)} times"
+    missing = [n for n in range(1, 301) if seen.get(n, 0) == 0]
+    assert not missing, f"{len(missing)} universes never reached the wire, from {missing[0]} to {missing[-1]}"
+    assert "sendmmsg() failed" not in log, [l for l in log.splitlines() if "sendmmsg() failed" in l][:2]
+
+
 SHOW_IFACE = "ethfpp1"  # eth*: a show interface, so fppd paces it
 CONTROLLERS = ("10.68.0.2", "10.68.0.3", "10.68.0.4")
 
