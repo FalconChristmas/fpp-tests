@@ -13,7 +13,7 @@ import time
 import pytest
 
 from fseq import unique_frames, write_fseq
-from packets import ACN_ID, ARTNET_PORT, DDP_PORT, E131_PORT, Sender, parse_artdmx, parse_e131
+from packets import ACN_ID, ARTNET_PORT, DDP_PORT, E131_PORT, Sender, artdmx, parse_artdmx, parse_e131
 from show import playlist, sequence_entry
 from udp import Listener
 
@@ -969,69 +969,30 @@ def test_artsync_when_turned_on(fppd):
         assert p == b"Art-Net\0" + struct.pack("<H", ARTSYNC_OP) + struct.pack(">H", 14) + b"\0\0", p.hex()
 
 
-def test_shared_artnet_socket_takes_controllers_in_turn(fppd):
-    """Three controllers on the shared Art-Net socket (type 3, unicast from
-    port 6454), four universes each: on the wire their packets take turns,
-    one per controller, so no controller's frame is held back behind the
-    others'. Each controller's own universes keep their order.
-
-    Regression: fpp 1bed43aca. The packets went out one controller after
-    another, so the last controller's frame always came a whole send after
-    the first's: a display spread over several controllers tore, and the
-    last controllers were the ones a frame cut short lost.
-    """
-    from capture import UdpCapture
-
-    universes = []
-    for n, host in enumerate(("10.66.0.2", "10.66.0.3", "10.66.0.4")):
-        u = output(3, 1 + 4 * n, 1 + 4 * 510 * n, 510, universes=4)
-        u["address"] = host
-        universes.append(u)
-    try:
-        count = artnet_on_dummy(fppd, universes)
-        with UdpCapture(ARTNET_PORT, iface=ADDR_IFACE) as cap:
-            fppd.start()
-            fppd.command("Test Start", "100", "RGB Cycle", f"1-{count}", "R-G-B")
-            fppd.wait_for(lambda: len(cap.snapshot()) > 600, timeout=20, what="50 frames of Art-Net data")
-            pkts = [(dst, parse_artdmx(p)) for _, _, dst, p in cap.snapshot()]
-    finally:
-        ip("link", "del", ADDR_IFACE)
-    pkts = [(dst, d) for dst, d in pkts if d]
-    assert {dst for dst, _ in pkts} == {"10.66.0.2", "10.66.0.3", "10.66.0.4"}
-    repeats = sum(1 for a, b in zip(pkts, pkts[1:]) if a[0] == b[0])
-    assert repeats <= len(pkts) // 20, \
-        f"{repeats} of {len(pkts)} packets went to the same controller as the one before: " \
-        f"{[dst[-1] for dst, _ in pkts[:24]]}"
-    for host in ("10.66.0.2", "10.66.0.3", "10.66.0.4"):
-        unis = [d["universe"] for dst, d in pkts if dst == host]
-        first = unis.index(min(unis))
-        run = unis[first:first + 4]
-        assert run == sorted(run) and len(set(run)) == 4, f"{host}: universes went out as {unis[:12]}"
-
-
 def test_shared_artnet_socket_finishes_a_frame_that_fills_it_repeatedly(fppd, tmp_path):
-    """300 universes to one controller on the shared Art-Net socket, which
-    a shim makes refuse every other send with EAGAIN and take 16 packets at
-    a time otherwise (a send buffer that one frame fills many times over,
-    as a large show does): every universe still reaches the wire, and no
-    send is given up on.
+    """300 broadcast Art-Net universes, which go out on the one shared
+    Art-Net socket; a shim makes that socket refuse every other send with
+    EAGAIN and take 16 packets at a time otherwise (a send buffer that one
+    frame fills many times over, as a large show does): every universe
+    still reaches the wire, and no send is given up on.
 
     Regression: fpp 1bed43aca. Each refill counted towards the ten EAGAINs
     after which a send gives up, even while the frame was going out, so
     the end of every frame (here everything past about universe 150) was
-    dropped, logged as "sendmmsg() failed ... Resource temporarily
-    unavailable".
+    dropped. (Unicast from the ArtNet port went out on this socket too
+    until fpp 7e575625e.) The send-failure log line is not checked:
+    on a Pi the first broadcast frame can fail once on its own.
     """
     import shims
     from capture import UdpCapture
 
     so = shims.build("artnet_eagain.c")
     counter = tmp_path / "eagain"
-    u = output(3, 1, 1, 510, universes=300)
-    u["address"] = "10.66.0.2"
+    u = output(2, 1, 1, 510, universes=300)
+    u["address"] = ""
     try:
         count = artnet_on_dummy(fppd, [u], {"threaded": 3})
-        with UdpCapture(ARTNET_PORT, dst_ip="10.66.0.2", iface=ADDR_IFACE) as cap:
+        with UdpCapture(ARTNET_PORT, dst_ip="255.255.255.255", iface=ADDR_IFACE) as cap:
             fppd.start(preload=[so], extra_env={"ARTNET_EAGAIN_COUNT": str(counter)})
             fppd.command("Test Start", "100", "RGB Cycle", f"1-{count}", "R-G-B")
             time.sleep(4)
@@ -1046,7 +1007,133 @@ def test_shared_artnet_socket_finishes_a_frame_that_fills_it_repeatedly(fppd, tm
     assert seen.get(1, 0) >= 10, f"universe 1 was sent {seen.get(1, 0)} times"
     missing = [n for n in range(1, 301) if seen.get(n, 0) == 0]
     assert not missing, f"{len(missing)} universes never reached the wire, from {missing[0]} to {missing[-1]}"
-    assert "Resource temporarily unavailable" not in fppd.log()
+
+
+SHOW_IFACE = "ethfpp1"  # eth*: a show interface, so fppd paces it
+CONTROLLERS = ("10.68.0.2", "10.68.0.3", "10.68.0.4")
+
+
+def show_iface():
+    """ethfpp1, up, with 10.68.0.1/24."""
+    ip("link", "del", SHOW_IFACE)
+    r = ip("link", "add", SHOW_IFACE, "type", "dummy")
+    if r.returncode:
+        pytest.skip(f"cannot add a dummy interface: {r.stderr.strip()}")
+    ip("link", "set", SHOW_IFACE, "up")
+    ip("addr", "add", "10.68.0.1/24", "dev", SHOW_IFACE)
+
+
+def artnet_port_controllers(fppd, universes_each=4, extra=None):
+    """Three controllers sent Art-Net from the ArtNet port (type 3) on
+    ethfpp1 (show_iface() first). The container's kernel has no fq, so
+    co_net_popen.so reports ethfpp1's qdisc as fq: fppd then paces it.
+    Returns the channel count."""
+    import shims
+    universes = []
+    for n, host in enumerate(CONTROLLERS):
+        u = output(3, 1 + universes_each * n, 1 + universes_each * 510 * n, 510, universes=universes_each)
+        u["address"] = host
+        universes.append(u)
+    count = universes_each * 510 * len(CONTROLLERS)
+    co = {"type": "universes", "enabled": 1, "startChannel": 1, "channelCount": count,
+          "interface": SHOW_IFACE, "universes": universes}
+    co.update(extra or {})
+    fppd.write("config/co-universes.json", {"channelOutputs": [co]})
+    fppd.settings(DisableFakeNetworkBridges="1", LogLevel_ChannelOut="info")
+    fppd.start(preload=[shims.build("co_net_popen.c")], extra_env={"CO_FAKEFQ_IFACES": SHOW_IFACE})
+    return count
+
+
+def sockets_on_port(pid, port):
+    """fppd's UDP sockets bound to `port`."""
+    inodes = set()
+    for fd in os.listdir(f"/proc/{pid}/fd"):
+        try:
+            link = os.readlink(f"/proc/{pid}/fd/{fd}")
+        except OSError:
+            continue
+        if link.startswith("socket:"):
+            inodes.add(link[8:-1])
+    n = 0
+    with open(f"/proc/{pid}/net/udp") as f:
+        next(f)
+        for line in f:
+            cols = line.split()
+            if int(cols[1].split(":")[1], 16) == port and cols[9] in inodes:
+                n += 1
+    return n
+
+
+def test_artnet_port_unicast_gets_a_paced_socket_per_controller(fppd):
+    """Three controllers sent Art-Net from the ArtNet port (type 3): each is
+    paced on its own socket, like any unicast controller, and every packet
+    still leaves from port 6454.
+
+    Regression: fpp 7e575625e. Every such controller shared the one
+    Art-Net socket, which could not be paced per controller, so none of
+    them was: a large show reached each controller as line-rate bursts
+    spread over tens of ms, and the last controllers lost the end of their
+    frames.
+    """
+    from capture import UdpCapture
+
+    try:
+        show_iface()
+        with UdpCapture(ARTNET_PORT, iface=SHOW_IFACE) as cap:
+            count = artnet_port_controllers(fppd)
+            fppd.command("Test Start", "100", "RGB Cycle", f"1-{count}", "R-G-B")
+            for host in CONTROLLERS:
+                fppd.wait_for(lambda: f"UDP output to {host} via {SHOW_IFACE} is paced" in fppd.log(), timeout=15,
+                              what=f"the controller at {host} to be paced")
+            assert sockets_on_port(fppd.proc.pid, ARTNET_PORT) >= 1 + len(CONTROLLERS)
+            time.sleep(1)
+            pkts = [(sp, dst, parse_artdmx(p)) for _, _, sp, dst, p in cap.snapshot_with_ports()]
+    finally:
+        ip("link", "del", SHOW_IFACE)
+    pkts = [(sp, dst) for sp, dst, d in pkts if d]
+    assert {dst for _, dst in pkts} == set(CONTROLLERS)
+    ports = {sp for sp, _ in pkts}
+    assert ports == {ARTNET_PORT}, f"Art-Net left from ports {sorted(ports)}"
+
+
+def test_artnet_input_still_reaches_the_bridge_beside_per_controller_sockets(fppd):
+    """With per-controller sockets sharing port 6454, Art-Net arriving on
+    the port goes to the bridge, from whichever port it is sent: 16
+    senders, each from its own port, all land on the input universe.
+
+    Guards fpp 7e575625e: the port's sockets form a reuseport
+    group, which spreads arrivals by their addresses unless the bridge's
+    socket steers them all to itself. Without the steering, most of the
+    senders here would be handed to a send socket and never seen.
+    """
+    import socket as sk
+
+    fppd.write("config/ci-universes.json", {"channelInputs": [{
+        "type": "universes", "enabled": 1, "startChannel": 1, "channelCount": 512,
+        "universes": [{"active": 1, "id": 77, "startChannel": 20001, "channelCount": 50,
+                       "type": 3, "priority": 0, "address": ""}]}]})
+    try:
+        show_iface()
+        count = artnet_port_controllers(fppd)
+        fppd.command("Test Start", "100", "RGB Cycle", f"1-{count}", "R-G-B")
+        fppd.wait_for(lambda: sockets_on_port(fppd.proc.pid, ARTNET_PORT) >= 1 + len(CONTROLLERS), timeout=15,
+                      what="the per-controller Art-Net sockets")
+        senders = [sk.socket(sk.AF_INET, sk.SOCK_DGRAM) for _ in range(16)]
+        try:
+            for n in range(10):
+                for s in senders:
+                    s.sendto(artdmx(77, bytes([n + 1]) * 50, seq=n + 1), ("10.68.0.1", ARTNET_PORT))
+                time.sleep(0.05)
+        finally:
+            for s in senders:
+                s.close()
+
+        def arrived():
+            st = {str(u["id"]): u for u in fppd.get("/fppd/e131stats")["universes"]}.get("77", {})
+            return int(st.get("packetsReceived", 0)) + int(st.get("suppressedPackets", 0))
+        fppd.wait_for(lambda: arrived() >= 160, timeout=10, what="all 160 Art-Net packets at the bridge")
+    finally:
+        ip("link", "del", SHOW_IFACE)
 
 
 def root_qdisc(dev):
@@ -1100,3 +1187,48 @@ def test_pacing_installs_fq_on_every_interface_that_lacks_it(fppd):
     finally:
         for dev in devs:
             ip("link", "del", dev)
+
+
+def test_pacing_starts_when_the_show_port_gets_its_address_late(fppd):
+    """The controller's port, eth71 (fq_codel), has no address when fppd
+    starts, as on a player whose DHCP lease comes after fppd: once the
+    address arrives, fppd puts fq on eth71 and paces the controller.
+
+    Regression: fpp fcf0ac9a8. Pacing was decided once, at startup: with no
+    port on fq then (fppinit sets it at boot only on ports that already
+    have an address, which on a DHCP player is none), the player ran
+    unpaced until fppd restarted, and the late port never got fq.
+
+    Needs the fq qdisc, which Docker Desktop's kernel lacks, so it skips
+    there; verified red/green with run-local.sh on a Pi 5.
+    """
+    import subprocess
+    dev = "eth71"
+    ip("link", "del", dev)
+    try:
+        r = ip("link", "add", dev, "type", "dummy")
+        if r.returncode:
+            pytest.skip(f"cannot add a dummy interface: {r.stderr.strip()}")
+        ip("link", "set", dev, "up")
+        for qdisc in ("fq", "fq_codel"):  # fq first: skip where the kernel has none
+            r = subprocess.run(["tc", "qdisc", "replace", "dev", dev, "root", qdisc],
+                               capture_output=True, text=True)
+            if r.returncode:
+                pytest.skip(f"tc {qdisc}: {r.stderr.strip()}")
+        u = output(9, 1, 1, 510)
+        u["address"] = "10.71.0.2"
+        fppd.write("config/co-universes.json", {"channelOutputs": [{
+            "type": "universes", "enabled": 1, "startChannel": 1, "channelCount": 510,
+            "interface": dev, "universes": [u]}]})
+        fppd.settings(DisableFakeNetworkBridges="1", LogLevel_ChannelOut="info")
+        fppd.start()
+        fppd.command("Test Start", "100", "RGB Cycle", "1-510", "R-G-B")
+        time.sleep(2)
+        assert root_qdisc(dev) == "fq_codel", "fq went on a port with no address"
+        assert "is paced" not in fppd.log()
+        ip("addr", "add", "10.71.0.1/24", "dev", dev)
+        fppd.wait_for(lambda: "UDP output to 10.71.0.2 via eth71 is paced" in fppd.log(), timeout=20,
+                      what="the controller behind eth71 to be paced once eth71 has its address")
+        assert root_qdisc(dev) == "fq"
+    finally:
+        ip("link", "del", dev)

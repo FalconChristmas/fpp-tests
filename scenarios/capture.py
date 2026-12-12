@@ -18,6 +18,7 @@ class UdpCapture:
         self.dst_ip = dst_ip
         self.iface = iface
         self.packets = []  # (monotonic time, src ip, dst ip, payload)
+        self.sports = []  # each packet's source port, in the same order
         self.lock = threading.Lock()
         self.sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(ETH_P_ALL))
         self.sock.bind((iface, 0))
@@ -49,10 +50,16 @@ class UdpCapture:
             payload = ip[ihl + 8:ihl + ulen]
             with self.lock:
                 self.packets.append((time.monotonic(), src, dst, payload))
+                self.sports.append(sport)
 
     def snapshot(self):
         with self.lock:
             return list(self.packets)
+
+    def snapshot_with_ports(self):
+        """(monotonic time, src ip, src port, dst ip, payload) for each packet."""
+        with self.lock:
+            return [(t, src, sp, dst, p) for (t, src, dst, p), sp in zip(self.packets, self.sports)]
 
     def close(self):
         self.running = False
