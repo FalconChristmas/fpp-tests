@@ -332,6 +332,135 @@ def test_next_item_walks_from_the_lead_in_to_the_lead_out(fppd):
     wait_idle(fppd)
 
 
+@pytest.mark.parametrize("args, repeat, stopping, before", [
+    ((), False, "stopping gracefully", "1"),
+    (("true",), True, "stopping gracefully after loop", "12"),
+], ids=["graceful", "after_loop"])
+def test_next_and_prev_step_through_a_graceful_stops_lead_out(fppd, args, repeat, stopping, before):
+    """After Stop Gracefully (or Stop After Loop) the lead-out plays, and
+    Next / Prev Playlist Item step through it: Prev stops at the lead-out's
+    first entry rather than going back into the main section, the player
+    stays stopping until the lead-out ends, and plugins hear each entry as
+    "playing", not the playlist starting again.
+
+    Regression: 9f7014f97. Next and Prev did nothing at all while the
+    playlist was stopping, though the buttons were enabled.
+    """
+    from test_plugin_scripts import playlist_actions, plugin
+    d = plugin(fppd)
+    # Positions: 1 reset, 2 step 1, 3 main pause, 4 step 2, 5 lead-out pause,
+    # 6 step 3, 7 pause, 8 step 4, 9 pause. A graceful stop skips step 2;
+    # stopping after the loop runs it and then, though the playlist repeats,
+    # goes to the lead-out.
+    fppd.write("playlists/P.json", playlist(
+        "P", main=[step(1), pause(2), step(2)],
+        lead_out=[pause(30), step(3), pause(30), step(4), pause(30)]))
+    index = lambda: status(fppd).get("current_playlist", {}).get("index")
+    fppd.start()
+    start(fppd, "P", repeat=repeat)         # after the loop: only a repeating one has a loop
+    wait_in_pause(fppd, "1")
+    fppd.command("Stop Gracefully", *args)
+    fppd.wait_for(lambda: index() == "5", timeout=10, interval=0.1,
+                  what="the lead-out's first pause")
+    assert trace(fppd) == before
+    fppd.command("Prev Playlist Item")      # at the lead-out's first entry: stays there
+    time.sleep(1)
+    assert index() == "5" and trace(fppd) == before, "Prev went back into the main section"
+    assert status_name(fppd) == stopping
+    fppd.command("Next Playlist Item")      # out of the pause, to step 3
+    wait_in_pause(fppd, before + "3")
+    assert status_name(fppd) == stopping
+    fppd.command("Next Playlist Item")      # to step 4
+    wait_in_pause(fppd, before + "34")
+    fppd.command("Prev Playlist Item")      # back to step 4
+    wait_in_pause(fppd, before + "344")
+    assert status_name(fppd) == stopping
+    fppd.command("Next Playlist Item")      # off the end of the lead-out
+    wait_idle(fppd)
+    fppd.wait_for(lambda: "stop" in playlist_actions(d), timeout=10,
+                  what="the playlist's stop event")
+    assert playlist_actions(d).count("start") == 1, playlist_actions(d)
+
+
+@pytest.mark.parametrize("args, repeat, stopping, after", [
+    ((), False, "stopping gracefully", "14"),
+    (("true",), True, "stopping gracefully after loop", "1234"),
+], ids=["graceful", "after_loop"])
+def test_next_in_the_lead_in_while_stopping(fppd, args, repeat, stopping, after):
+    """Next Playlist Item works in the lead-in while the playlist is stopping.
+    Stop Gracefully skips the rest of the lead-in after the current entry, so
+    Next ends that entry and the lead-out plays; Stop After Loop plays the
+    lead-in and the main loop in full, so Next goes on through them as usual.
+    The player stays stopping, and plugins hear the playlist start once.
+
+    Regression: 9f7014f97. Next did nothing while the playlist was
+    stopping.
+    """
+    from test_plugin_scripts import playlist_actions, plugin
+    d = plugin(fppd)
+    fppd.write("playlists/P.json", playlist(
+        "P", lead_in=[step(1), pause(30), step(2)], main=[step(3)],
+        lead_out=[step(4), pause(30)]))
+    fppd.start()
+    start(fppd, "P", repeat=repeat)
+    wait_in_pause(fppd, "1")
+    fppd.command("Stop Gracefully", *args)
+    fppd.command("Next Playlist Item")      # out of the lead-in's pause
+    wait_in_pause(fppd, after)
+    assert status_name(fppd) == stopping
+    fppd.command("Next Playlist Item")      # off the end of the lead-out
+    wait_idle(fppd)
+    fppd.wait_for(lambda: "stop" in playlist_actions(d), timeout=10,
+                  what="the playlist's stop event")
+    assert playlist_actions(d).count("start") == 1, playlist_actions(d)
+
+
+def test_next_in_the_main_section_while_stopping_gracefully_goes_to_the_lead_out(fppd):
+    """With Stop Gracefully, Next Playlist Item in the main section ends the
+    current entry and the lead-out plays, skipping the rest of the main
+    section as the stop would have once that entry finished.
+
+    Regression: 9f7014f97. Next did nothing while the playlist was
+    stopping.
+    """
+    fppd.write("playlists/P.json", playlist(
+        "P", main=[step(1), pause(30), step(2)], lead_out=[step(4), pause(30)]))
+    fppd.start()
+    start(fppd, "P")
+    wait_in_pause(fppd, "1")
+    fppd.command("Stop Gracefully")
+    fppd.command("Next Playlist Item")      # out of the main pause, to the lead-out
+    wait_in_pause(fppd, "14")
+    assert status_name(fppd) == "stopping gracefully"
+    fppd.command("Next Playlist Item")
+    wait_idle(fppd)
+
+
+def test_next_while_stopping_after_the_loop_ends_the_loop(fppd):
+    """With Stop After Loop on a repeating playlist, Next Playlist Item steps
+    through the main section as usual, and on its last entry goes on to the
+    lead-out rather than round to the start of the main section again.
+
+    Regression: 9f7014f97. Next did nothing while the playlist was
+    stopping; let through, its end-of-main wrap for a repeating playlist
+    would have skipped the stop.
+    """
+    fppd.write("playlists/P.json", playlist(
+        "P", main=[step(1), pause(30), step(2), pause(30)],
+        lead_out=[step(4), pause(30)], repeat=1))
+    fppd.start()
+    start(fppd, "P", repeat=True)
+    wait_in_pause(fppd, "1")
+    fppd.command("Stop Gracefully", "true")
+    fppd.command("Next Playlist Item")      # to step 2
+    wait_in_pause(fppd, "12")
+    fppd.command("Next Playlist Item")      # the loop's last entry: on to the lead-out
+    wait_in_pause(fppd, "124")
+    assert status_name(fppd) == "stopping gracefully after loop"
+    fppd.command("Next Playlist Item")
+    wait_idle(fppd)
+
+
 def test_stop_gracefully_takes_its_after_loop_flag(fppd):
     """Stop Gracefully with "true" as its argument stops after the loop, the
     Stop After Loop button's call; with none it stops gracefully.
