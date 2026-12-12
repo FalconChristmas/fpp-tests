@@ -979,9 +979,11 @@ def test_shared_artnet_socket_finishes_a_frame_that_fills_it_repeatedly(fppd, tm
     Regression: fpp 1bed43aca. Each refill counted towards the ten EAGAINs
     after which a send gives up, even while the frame was going out, so
     the end of every frame (here everything past about universe 150) was
-    dropped. (Unicast from the ArtNet port went out on this socket too
-    until fpp 7e575625e.) The send-failure log line is not checked:
-    on a Pi the first broadcast frame can fail once on its own.
+    dropped, logged as "sendmmsg() failed ... Resource temporarily
+    unavailable". (Unicast from the ArtNet port went out on this socket
+    too until fpp 7e575625e.) The log is read before the interface is
+    deleted: sends after that fail with "Network is unreachable", and a
+    frame can go out between the delete and fppd stopping.
     """
     import shims
     from capture import UdpCapture
@@ -996,6 +998,7 @@ def test_shared_artnet_socket_finishes_a_frame_that_fills_it_repeatedly(fppd, tm
             fppd.start(preload=[so], extra_env={"ARTNET_EAGAIN_COUNT": str(counter)})
             fppd.command("Test Start", "100", "RGB Cycle", f"1-{count}", "R-G-B")
             time.sleep(4)
+            log = fppd.log()
             seen = {}
             for _, _, _, p in cap.snapshot():
                 d = parse_artdmx(p)
@@ -1007,6 +1010,7 @@ def test_shared_artnet_socket_finishes_a_frame_that_fills_it_repeatedly(fppd, tm
     assert seen.get(1, 0) >= 10, f"universe 1 was sent {seen.get(1, 0)} times"
     missing = [n for n in range(1, 301) if seen.get(n, 0) == 0]
     assert not missing, f"{len(missing)} universes never reached the wire, from {missing[0]} to {missing[-1]}"
+    assert "sendmmsg() failed" not in log, [l for l in log.splitlines() if "sendmmsg() failed" in l][:2]
 
 
 SHOW_IFACE = "ethfpp1"  # eth*: a show interface, so fppd paces it
