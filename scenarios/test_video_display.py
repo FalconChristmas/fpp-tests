@@ -496,3 +496,61 @@ def test_fppd_stops_cleanly_with_the_next_video_prepared(fppd, audio):
                   what="the next pass to be prepared")
     # The end-of-test checks stop fppd now, with the prepare holding the
     # display, and judge its exit and the sanitizer's report.
+
+
+def unix_sockets(fppd):
+    """The unix sockets fppd holds: GStreamer's GstPoll (every bus, and
+    elements such as kmssink) is a socket pair of them."""
+    pid = fppd.proc.pid
+    with open(f"/proc/{pid}/net/unix") as f:
+        unix = {l.split()[6] for l in f.readlines()[1:] if len(l.split()) > 6}
+    held = set()
+    for fd in os.listdir(f"/proc/{pid}/fd"):
+        try:
+            link = os.readlink(f"/proc/{pid}/fd/{fd}")
+        except OSError:
+            continue
+        if link.startswith("socket:["):
+            held.add(link[8:-1])
+    return len(held & unix)
+
+
+def test_a_display_closed_after_each_video_leaves_no_sockets_behind(fppd, audio):
+    """A looping video started and stopped seven times, so a display is built
+    and closed seven times: fppd holds no more unix sockets after the last
+    than after the first.
+
+    Regression: e40438771. VideoDisplay's bus sync handler dropped messages
+    without unreffing them, and each message holds a ref on the element that
+    posted it, so every closed display stayed alive -- pipeline, kmssink and
+    bus, with the bus's socket pair (and a real kmssink's) open. Players
+    looping videos with pauses between them ran out of descriptors after a
+    few hundred, and kmssink's g_assert(check_fd) aborted fppd."""
+    def stops():
+        return sum(1 for e, *_ in display_events(fppd) if e == "stop")
+
+    def one_display():
+        before = stops()
+        frames = sum(1 for e, *_ in display_events(fppd) if e == "frame")
+        fppd.command("Start Playlist", "Loop", "true", "false")
+        fppd.wait_for(lambda: sum(1 for e, *_ in display_events(fppd) if e == "frame") > frames + 5,
+                      timeout=20, interval=0.1, what="the display to show the video")
+        fppd.command("Stop Now")
+        fppd.wait_for(lambda: stops() > before, timeout=10, interval=0.1, what="the display to close")
+        time.sleep(0.5)
+
+    make_video(os.path.join(fppd.media, "videos", "Loop.mkv"), seconds=2)
+    fppd.write("playlists/Loop.json", video_playlist("Loop", "Loop.mkv"))
+    fppd.settings(DisableFakeNetworkBridges="1", LogLevel_MediaOut="debug")
+    preload, env = fakedrm.start_env(fppd)
+    fppd.start(preload=preload, extra_env=env)
+    # The first display also starts what lives as long as fppd (the system
+    # clock's poll, PipeWire's connection): count from after it.
+    one_display()
+    baseline = unix_sockets(fppd)
+    for _ in range(6):
+        one_display()
+    grown = unix_sockets(fppd) - baseline
+    starts_seen = sum(1 for e, *_ in display_events(fppd) if e == "start")
+    assert starts_seen >= 7, f"only {starts_seen} displays were built, so this proves nothing"
+    assert grown <= 2, f"fppd holds {grown} more unix sockets after six more displays than after the first"
