@@ -188,12 +188,20 @@ def main():
     sh("apache2ctl", "start")
     print("READY", flush=True)
 
+    # A player for the recovery tests (web/tests/recovery-without-fppd.spec.ts)
+    # goes on serving its UI when fppd exits: the test stops it, crashes it
+    # and starts it again (scripts/fppd_respawn.py), as systemd would. Only the
+    # first fppd is judged, and only by what a test cannot have caused: a
+    # sanitizer report, or a wedge while it is still running.
+    may_exit = bool(os.environ.get("FPP_TESTS_FPPD_MAY_EXIT"))
     while not stop.wait(1):
-        if f.proc.poll() is not None:
+        if f.proc.poll() is not None and not may_exit:
             break
+    if may_exit:
+        subprocess.run(["python3", "/tests/scripts/fppd_respawn.py", "stop", "--others", str(f.proc.pid)])
 
     verdict = {"alive": f.proc.poll() is None}
-    failed = not verdict["alive"]
+    failed = not verdict["alive"] and not may_exit
     if verdict["alive"]:
         try:
             f.get("/fppd/status", timeout=10)
@@ -213,7 +221,7 @@ def main():
         verdict["exit"] = f.proc.returncode
     reports = f.sanitizer_reports()
     verdict["sanitizer_reports"] = [r[:8000] for r in reports]
-    failed = failed or verdict["exit"] != 0 or bool(reports)
+    failed = failed or (verdict["exit"] != 0 and not (may_exit and not verdict["alive"])) or bool(reports)
     verdict["ok"] = not failed
 
     os.makedirs(artifacts, exist_ok=True)

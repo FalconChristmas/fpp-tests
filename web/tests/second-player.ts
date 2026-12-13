@@ -21,7 +21,8 @@ export class SecondPlayer {
     this.name = `fpp-tests-peer-${tag}-${process.pid}`;
   }
 
-  start(timeoutMs = 180_000) {
+  // extraEnv: more of web_serve.py's environment, e.g. FPP_TESTS_FPPD_MAY_EXIT.
+  start(timeoutMs = 180_000, extraEnv: Record<string, string> = {}) {
     const env = JSON.parse(docker('inspect', '-f', '{{json .Config.Env}}', container)) as string[];
     const tree = env.find((e) => e.startsWith('FPP_TREE='))!;
     const mounts = JSON.parse(docker('inspect', '-f', '{{json .Mounts}}', container)) as any[];
@@ -36,6 +37,7 @@ export class SecondPlayer {
     docker('run', '-d', '--init', '--name', this.name, '--network', playerAddress().network,
       '--ulimit', 'nofile=1048576:1048576', '-v', 'fpp-tests-work:/work', '-v', `${tests}:/tests:ro`,
       '-e', tree, '-e', 'FPP_TESTS_ARTIFACTS=/tmp/fpp-tests-peer-artifacts', '-e', 'FPP_TESTS_PEER=1',
+      ...Object.entries(extraEnv).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
       '--add-host', 'fppstats.falconchristmas.com:127.0.0.1', '--add-host', 'crashes.falconplayer.com:127.0.0.1',
       '--add-host', 'api.github.com:127.0.0.1', '--add-host', 'github.com:127.0.0.1',
       '--cap-add', 'SYS_PTRACE', '--cap-add', 'SYS_NICE', '--tmpfs', '/tmp:rw,exec,nosuid,size=1g',
