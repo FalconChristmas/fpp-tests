@@ -19,7 +19,7 @@ def test_a_video_to_a_group_not_built_yet_plays_on_it(fppd, audio):
     """A playlist video whose Video Out is a group: the group is built and
     shows the video while it plays.
 
-    Regression: b914eb47a (fpp, overlays). getModelLocked() took the place-holder entry
+    Regression: 4795c4291 (fpp, overlays). getModelLocked() took the place-holder entry
     addModelListener() leaves for a name with no model yet as the model
     itself, and returned null without building the group: GStreamer logged
     "PixelOverlay model 'Row' not found, skipping video" and the lights

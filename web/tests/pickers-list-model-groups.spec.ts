@@ -7,7 +7,7 @@ import { MEDIA, keepingFile, writeFile } from './privacy-helpers';
 // any of them by name.  The pickers that send a model name to fppd list the
 // groups as well, as the Command Editor's overlay pickers already did.
 //
-// Regression: b4bd4b952 (fpp, www). The playlist Video Out list (GetOptions_VideoOutput)
+// Regression: 40e24feac (fpp, www). The playlist Video Out list (GetOptions_VideoOutput)
 // and the Image entry's Pixel Overlay Model list offered only the models
 // already built, so a group could not be picked there.
 
