@@ -186,3 +186,144 @@ def test_a_vpn_tunnel_address_does_not_stop_the_fallback_access_point(fppinit):
     assert_clean(r)
     assert fppinit.written(HOSTAPD_CONF), \
         f"the tunnel's address counted as a connection and tethering stayed off:\n{r.stdout[-2000:]}"
+
+
+# ---------------------------------------------------------------------------
+# Leaving the fallback access point when the Wi-Fi network comes back
+# ---------------------------------------------------------------------------
+
+HOME_SCAN = ("BSS 11:22:33:44:55:66(on wlan0)\n\tfreq: 5180.0\n\tSSID: HomeNet\n"
+             "BSS 22:33:44:55:66:77(on wlan0)\n\tfreq: 2437.0\n\tSSID: Neighbour\n")
+RETURN_TIMER = "fpp-tether-return"
+
+
+def on_the_fallback_access_point(sb, scan=HOME_SCAN, stations="", link="Not connected.\n", **settings):
+    """A player whose Wi-Fi client didn't connect, so it is the tether AP
+    (hostapd running) with its client config, network HomeNet, put away."""
+    with_config_dirs(sb)
+    sb.settings(bootDelay="0", TetherInterface="wlan0", **settings)
+    sb.write("config/interface.wlan0",
+             'INTERFACE="wlan0"\nPROTO="dhcp"\nSSID="HomeNet"\nPSK="secret123"\n')
+    network_ports(sb, wlan0="wifi")
+    sb.service("hostapd", enabled=True, active=True)
+    sb.stub_output("iw", "station", stations)
+    sb.stub_output("iw", "scan", scan)
+    sb.stub_output("iw", "link", link)
+
+
+def check(sb):
+    r = run(sb, "checkTetherReturn", net=True)
+    assert_clean(r)
+    return r
+
+
+def fppd_log(sb):
+    try:
+        with open(os.path.join(sb.media, "logs", "fppd.log")) as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+
+
+def scans(sb):
+    return [c for c in sb.calls() if c.startswith("iw ") and " scan" in c]
+
+
+def test_a_fallback_access_point_watches_for_its_wifi_network(fppinit):
+    """The tether AP brought up because nothing connected starts a timer
+    that runs "fppinit checkTetherReturn" every minute; one turned on by
+    the setting (Enabled) doesn't, as there is nothing to go back to.
+
+    Feature: fpp ec208746e."""
+    tether_on_a_wired_box(fppinit, carrier=0)
+    starts = [c for c in fppinit.calls() if c.startswith("systemd-run ")]
+    assert any(f"--unit={RETURN_TIMER}" in c and c.endswith("checkTetherReturn") for c in starts), starts
+    assert any("--on-unit-active=60" in c for c in starts), starts
+
+    with_config_dirs(fppinit)
+    fppinit.settings(bootDelay="0", EnableTethering="1", TetherInterface="wlan0")
+    fppinit.root_file("/etc/ssh/.fpp-test", "")
+    assert_clean(run(fppinit, "start", net=True))
+    assert fppinit.written(HOSTAPD_CONF), "the Enabled AP wasn't brought up, so this proves nothing"
+    assert not [c for c in fppinit.calls() if c.startswith("systemd-run ")], fppinit.calls()
+
+
+def test_the_wifi_network_back_in_range_takes_the_player_off_the_access_point(fppinit):
+    """On the fallback AP, with the configured network in a scan from AP
+    mode (a directed probe, so a hidden network answers too), the check
+    writes the Wi-Fi client config back and stops the AP; once the client
+    connects, the timer stops and the log says what happened.
+
+    Feature: fpp ec208746e."""
+    on_the_fallback_access_point(fppinit, link="Connected to 11:22:33:44:55:66 (on wlan0)\n")
+    check(fppinit)
+    sc = scans(fppinit)
+    assert sc and "ap-force" in sc[0] and "ssid HomeNet" in sc[0], sc
+    wpa = fppinit.written("/etc/wpa_supplicant/wpa_supplicant-wlan0.conf") or ""
+    assert 'ssid="HomeNet"' in wpa, wpa
+    calls = fppinit.calls()
+    assert "systemctl stop hostapd.service" in " ".join(calls), calls
+    assert f"systemctl stop {RETURN_TIMER}.timer" in calls, calls
+    log = fppd_log(fppinit)
+    assert 'Wi-Fi network "HomeNet" is in range again' in log, log[-2000:]
+    assert "Left the access point" in log, log[-2000:]
+    assert not os.path.exists(os.path.join(fppinit.media, "tmp", "tetherReturn"))
+
+
+def test_a_failed_join_brings_the_access_point_back_and_backs_off(fppinit):
+    """When the network is in range but the client can't join it (a changed
+    password), the AP comes back and the next try waits 5 minutes: a check
+    a minute later doesn't scan or touch the AP.
+
+    Feature: fpp ec208746e."""
+    on_the_fallback_access_point(fppinit, link="Not connected.\n")
+    check(fppinit)
+    calls = " | ".join(fppinit.calls())
+    stop = calls.find("systemctl stop hostapd.service")
+    assert stop >= 0, calls
+    assert "reload-or-restart hostapd.service" in calls[stop:], f"the AP didn't come back: {calls}"
+    assert "trying again in 5 minutes" in fppd_log(fppinit), fppd_log(fppinit)[-2000:]
+    with open(os.path.join(fppinit.media, "tmp", "tetherReturn")) as f:
+        assert f.read().split()[0] == "1"
+
+    fppinit.service("hostapd", enabled=True, active=True)
+    check(fppinit)
+    assert not scans(fppinit), fppinit.calls()
+    assert not any("hostapd" in c and "stop" in c for c in fppinit.calls()), fppinit.calls()
+
+
+@pytest.mark.parametrize("why", ["a device is on the AP", "the network is not in range"])
+def test_the_access_point_stays_and_the_check_says_nothing(fppinit, why):
+    """With a device connected to the AP (someone may be setting the player
+    up through it) nothing is scanned or changed; with the network not in a
+    scan nothing changes either. Neither writes to fppd.log: the check runs
+    every minute.
+
+    Feature: fpp ec208746e."""
+    if why == "a device is on the AP":
+        on_the_fallback_access_point(fppinit, stations="Station aa:bb:cc:dd:ee:ff (on wlan0)\n\tinactive time:\t10 ms\n")
+    else:
+        on_the_fallback_access_point(fppinit, scan="BSS 22:33:44:55:66:77(on wlan0)\n\tSSID: Neighbour\n")
+    before = fppd_log(fppinit)
+    r = check(fppinit)
+    assert (scans(fppinit) == []) == (why == "a device is on the AP"), fppinit.calls()
+    assert fppinit.written("/etc/wpa_supplicant/wpa_supplicant-wlan0.conf") is None
+    assert not any("hostapd" in c for c in fppinit.calls() if not c.startswith("systemctl is-")), fppinit.calls()
+    assert fppd_log(fppinit) == before, fppd_log(fppinit)[len(before):]
+    assert r.stdout.strip() == "", r.stdout
+
+
+@pytest.mark.parametrize("why", ["the AP is now Enabled", "the AP was left another way"])
+def test_the_check_stops_its_timer_when_there_is_no_fallback_ap(fppinit, why):
+    """Tethering set to Enabled (or Disabled), or the AP already gone (the
+    network applied from the UI), stops the timer without scanning.
+
+    Feature: fpp ec208746e."""
+    if why == "the AP is now Enabled":
+        on_the_fallback_access_point(fppinit, EnableTethering="1")
+    else:
+        on_the_fallback_access_point(fppinit)
+        fppinit.service("hostapd", enabled=False, active=False)
+    check(fppinit)
+    assert f"systemctl stop {RETURN_TIMER}.timer" in fppinit.calls(), fppinit.calls()
+    assert not scans(fppinit), fppinit.calls()
