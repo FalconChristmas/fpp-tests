@@ -8,8 +8,8 @@ import { SecondPlayer } from './second-player';
 // and get the pages up to do it.  Pages and routes that show or drive fppd
 // must still answer, saying it is not running, rather than hang the browser.
 //
-// Each test runs a second real player (second-player.ts) whose fppd it stops
-// or crashes, which the suite's own player cannot survive: web_serve.py
+// Each test runs a second real player (second-player.ts) whose fppd it stops,
+// freezes or crashes, which the suite's own player cannot survive: web_serve.py
 // keeps that one's UI serving with FPP_TESTS_FPPD_MAY_EXIT, and
 // scripts/fppd_respawn.py stands in for systemd, starting fppd again as the
 // harness first did.  Requests go through the player's own Apache, from inside
@@ -17,11 +17,16 @@ import { SecondPlayer } from './second-player';
 
 test.skip(!container, 'needs the player run-web.sh serves (FPP_TESTS_WEB_CONTAINER)');
 
-// How long anything the user waits on may take with fppd gone.  Generous for a
-// loaded CI machine; a page that waits on a dead fppd waits far longer.
-const LIMIT = 15;
-// A route that is about fppd answers sooner: it should find nobody there.
-const LIVE_LIMIT = 10;
+// How long what the user waits on may take.  Generous for a loaded CI machine;
+// a page that waits on a dead fppd with no limit waits many minutes.
+type Limits = { page: number; live: number; command: number; uninstall: number };
+// fppd stopped: nothing is listening, so everything answers at once.
+const STOPPED: Limits = { page: 15, live: 10, command: 10, uninstall: 15 };
+// fppd wedged: it accepts and never answers, so what asks it waits out a
+// limit -- Apache's 10s for /fppd/, FppdCommand()'s 30s for a command, and
+// the plugin unload's 30s (fpp d8acd55b8).  Before it, the first two were 20
+// minutes and many minutes.
+const WEDGED: Limits = { page: 15, live: 20, command: 40, uninstall: 40 };
 
 type Answer = { status: number; seconds: number; body: string };
 
@@ -52,9 +57,9 @@ function putPlugin(peer: SecondPlayer, name: string) {
 }
 
 // Everything the recovery needs, with fppd in whatever state the caller left it.
-function expectRecoverable(peer: SecondPlayer) {
+function expectRecoverable(peer: SecondPlayer, limits: Limits) {
   const slow: string[] = [];
-  const timed = (what: string, a: Answer, limit = LIMIT) => {
+  const timed = (what: string, a: Answer, limit = limits.page) => {
     if (!(a.seconds < limit)) slow.push(`${what}: ${a.seconds}s (status ${a.status})`);
     return a;
   };
@@ -99,16 +104,16 @@ function expectRecoverable(peer: SecondPlayer) {
 
   // A plugin uninstall: what gets a player whose fppd a plugin crashes going again.
   putPlugin(peer, PLUGIN);
-  expect.soft(timed('uninstall plugin', call(peer, 'DELETE', `/api/plugin/${PLUGIN}`)).status, 'uninstall plugin').toBe(200);
+  expect.soft(timed('uninstall plugin', call(peer, 'DELETE', `/api/plugin/${PLUGIN}`), limits.uninstall).status, 'uninstall plugin').toBe(200);
   expect.soft(peer.sh(`test -e /home/fpp/media/plugins/${PLUGIN} && echo there || echo gone`).trim(),
     'the plugin was not removed').toBe('gone');
 
   // What shows fppd's state answers, and promptly.
-  const status = timed('system status', call(peer, 'GET', '/api/system/status'), LIVE_LIMIT);
+  const status = timed('system status', call(peer, 'GET', '/api/system/status'), limits.live);
   expect.soft(status.status, 'system status').toBe(200);
   // What drives fppd answers too, whatever it answers: it must not hang.
-  timed('fppd status (proxied)', call(peer, 'GET', '/api/fppd/status'), LIVE_LIMIT);
-  timed('stop playlists', call(peer, 'POST', '/api/playlists/stop'), LIVE_LIMIT);
+  timed('fppd status (proxied)', call(peer, 'GET', '/api/fppd/status'), limits.live);
+  timed('stop playlists', call(peer, 'POST', '/api/playlists/stop'), limits.command);
 
   expect.soft(slow, 'took too long without a working fppd').toEqual([]);
 }
@@ -121,10 +126,28 @@ test('without fppd running, the UI still does what a recovery needs', async () =
     respawn(peer, 'stop');
     // The control: fppd really is gone.
     expect(fppdAnswers(peer), 'fppd still answers').toBe(false);
-    expectRecoverable(peer);
+    expectRecoverable(peer, STOPPED);
     const status = JSON.parse(call(peer, 'GET', '/api/system/status').body);
     expect(String(status.fppd ?? status.status_name), 'status does not say fppd is down').toMatch(/not running|stopped/i);
   } finally {
+    const verdict = peer.stop();
+    expect.soft(verdict.ok, verdict.detail).toBe(true);
+  }
+});
+
+test('with fppd wedged, the UI still does what a recovery needs', async () => {
+  // Regression: fpp d8acd55b8 ("a wedged fppd no longer holds the web UI for
+  // 20 minutes"): /api/fppd/status and /api/playlists/stop did not answer in
+  // 90s, and an uninstall took 30s.
+  test.setTimeout(600_000);
+  const peer = new SecondPlayer('wedged').start(180_000, { FPP_TESTS_FPPD_MAY_EXIT: '1' });
+  try {
+    // A deadlocked fppd: its port still accepts, and nothing ever answers.
+    peer.sh('kill -STOP $(pgrep -o -x fppd)');
+    expect(fppdAnswers(peer), 'fppd still answers').toBe(false);
+    expectRecoverable(peer, WEDGED);
+  } finally {
+    peer.sh('kill -CONT $(pgrep -o -x fppd) || true');
     const verdict = peer.stop();
     expect.soft(verdict.ok, verdict.detail).toBe(true);
   }
@@ -155,7 +178,7 @@ test('a plugin that crashes fppd at startup can be uninstalled from the UI, and 
 
     const del = call(peer, 'DELETE', `/api/plugin/${name}`);
     expect(del.status, del.body).toBe(200);
-    expect(del.seconds, 'the uninstall took too long').toBeLessThan(LIMIT);
+    expect(del.seconds, 'the uninstall took too long').toBeLessThan(STOPPED.uninstall);
     expect(peer.sh(`test -e ${dir} && echo there || echo gone`).trim(), 'the plugin was not removed').toBe('gone');
 
     // With it gone, fppd starts and stays up.
