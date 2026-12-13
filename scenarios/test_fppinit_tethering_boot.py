@@ -327,3 +327,80 @@ def test_the_check_stops_its_timer_when_there_is_no_fallback_ap(fppinit, why):
     check(fppinit)
     assert f"systemctl stop {RETURN_TIMER}.timer" in fppinit.calls(), fppinit.calls()
     assert not scans(fppinit), fppinit.calls()
+
+
+def hostapd_restarts(sb):
+    """The calls that restart or reload hostapd. A plain start is not one:
+    on a running hostapd it does nothing, and it merges with a start or
+    restart already queued."""
+    return [c for c in sb.calls()
+            if c.startswith("systemctl ") and c.endswith(" hostapd.service")
+            and any(v in c.split() for v in ("restart", "reload-or-restart", "reload", "try-restart"))]
+
+
+@pytest.mark.parametrize("config", ["no interface config", "an interface config"])
+def test_enabled_tethering_starts_the_access_point_once(fppinit, config):
+    """With tethering Enabled, the network setup the UI runs (and a boot)
+    restarts hostapd at most once, and not at all when nothing changed.
+
+    Regression: fpp 27a93b6a3. setupNetwork restarted it and the tethering step
+    straight after restarted it again, about 0.2s apart: the second caught
+    hostapd mid-start ("SET SSID error -512") and a Pi 4 radio couldn't start
+    an AP again until a reboot. The tethering step also rewrote the .network
+    file setupNetwork had built from the interface config, so every later
+    setup restarted the AP again."""
+    def setup():
+        with_config_dirs(fppinit)
+        fppinit.settings(bootDelay="0", EnableTethering="1", TetherInterface="wlan0")
+        if config == "an interface config":
+            fppinit.write("config/interface.wlan0",
+                          'INTERFACE="wlan0"\nPROTO="static"\nADDRESS="192.168.8.1"\nNETMASK="255.255.255.0"\n')
+        network_ports(fppinit, wlan0="wifi")
+
+    setup()
+    fppinit.service("hostapd", enabled=False, active=False)
+    assert_clean(run(fppinit, "setupNetwork", net=True))
+    conf, net = fppinit.written(HOSTAPD_CONF), fppinit.written(TETHER_NETWORK)
+    assert conf and "interface=wlan0" in conf, conf
+    assert net and "Address=192.168.8.1/24" in net, net
+    assert len(hostapd_restarts(fppinit)) == 1, fppinit.calls()
+
+    # Again, as the UI's next "Restart Network" or a reboot: the files are
+    # what the first run left and the AP is up, so it is left alone.
+    # A boot is "start" (setupNetwork) and then "postNetwork" (tethering).
+    for actions in (["setupNetwork"], ["start", "postNetwork"]):
+        setup()
+        fppinit.root_file(HOSTAPD_CONF, conf)
+        fppinit.root_file(TETHER_NETWORK, net)
+        fppinit.root_file("/etc/ssh/.fpp-test", "")
+        fppinit.service("hostapd", enabled=True, active=True)
+        for action in actions:
+            assert_clean(run(fppinit, action, net=True))
+            assert fppinit.written(TETHER_NETWORK) in (None, net), f"{action} changed the .network file"
+            assert hostapd_restarts(fppinit) == [], f"{action}: {fppinit.calls()}"
+        assert any(c.endswith(" hostapd.service") and " start" in c for c in fppinit.calls()), \
+            f"{action}: the tethering step didn't run, so this proves nothing: {fppinit.calls()}"
+
+
+def test_turning_tethering_on_stops_the_wifi_client(fppinit):
+    """Tethering turned on over a working Wi-Fi client: the network setup
+    stops the client, not just disables it, before it starts the AP.
+
+    Regression: fpp 903ecb135. The client was left running with its old
+    network in memory; a few seconds after the AP came up it joined that
+    network again and took the radio back."""
+    with_config_dirs(fppinit)
+    fppinit.settings(bootDelay="0", EnableTethering="1", TetherInterface="wlan0")
+    fppinit.write("config/interface.wlan0",
+                  'INTERFACE="wlan0"\nPROTO="dhcp"\nSSID="HomeNet"\nPSK="secret123"\n')
+    network_ports(fppinit, wlan0="wifi")
+    fppinit.root_file("/etc/wpa_supplicant/wpa_supplicant-wlan0.conf",
+                      'network={\n\tssid="HomeNet"\n\tpsk="secret123"\n}\n')
+    fppinit.service("wpa_supplicant@wlan0", enabled=True, active=True)
+    fppinit.service("hostapd", enabled=False, active=False)
+    assert_clean(run(fppinit, "setupNetwork", net=True))
+    calls = fppinit.calls()
+    stop = [i for i, c in enumerate(calls) if c.startswith("systemctl stop") and "wpa_supplicant@wlan0" in c]
+    ap = [i for i, c in enumerate(calls) if c in hostapd_restarts(fppinit)]
+    assert ap, f"the AP wasn't started, so this proves nothing: {calls}"
+    assert stop and stop[0] < ap[0], calls
