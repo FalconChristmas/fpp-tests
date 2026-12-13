@@ -24,6 +24,12 @@ test.afterEach(async ({ request }) => {
   await expect.poll(async () => (await request.get('/api/proxies').catch(() => null))?.status(), { timeout: 15_000 }).toBe(200);
 });
 
+// A description's "# D:" line heads its host's block: the WebSocket rules
+// (fpp 55bed7563) come first, then the host's own ^host$ rule.
+const reEsc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const block = (desc: string, host: string) =>
+  new RegExp(`# D:${reEsc(desc)}\n(?:Rewrite[^\n]*\n)*?RewriteRule \\^${reEsc(host)}\\$ `);
+
 const hosts = (list: any[]) => list.filter((p) => !p.dhcp).map((p) => p.host);
 const seed = (request: APIRequestContext) => request.post('/api/proxies', { data: [
   { host: '192.0.2.10', description: 'garage' },
@@ -42,7 +48,8 @@ test('deleting one proxy removes its rules and leaves the others with their desc
   ]);
   const conf = readFile(CONF);
   expect(conf, 'a rule for the deleted host is left').not.toContain('192.0.2.10');
-  expect(conf).toContain('# D:mega tree\nRewriteRule ^192.0.2.11$  192.0.2.11/  [R,L]');
+  expect(conf).toMatch(block('mega tree', '192.0.2.11'));
+  expect(conf).toContain('RewriteRule ^192.0.2.11$  192.0.2.11/  [R,L]');
   expect(conf).toContain('http://fpp-tests-proxy.example/$1');
   expect(hosts(await (await request.get('/api/proxies')).json())).toEqual(['192.0.2.11', 'fpp-tests-proxy.example']);
 });
@@ -54,7 +61,7 @@ test('deleting a host that is only the start of another, or is not listed, delet
     expect(r.status(), host).toBe(200);
     expect(hosts(await r.json()), host).toEqual(['192.0.2.10', '192.0.2.11', 'fpp-tests-proxy.example']);
   }
-  expect(readFile(CONF)).toContain('# D:garage\nRewriteRule ^192.0.2.10$');
+  expect(readFile(CONF)).toMatch(block('garage', '192.0.2.10'));
 });
 
 test('deleting the last proxy leaves no rule', async ({ request }) => {

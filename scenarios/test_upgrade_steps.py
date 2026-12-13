@@ -657,4 +657,7 @@ def test_upgrade_99_recopies_the_apache_site_with_the_proxy_rules_first(fppinit)
     assert [c for c in fppinit.calls() if "reload apache2" in c], fppinit.calls()
     with open(os.path.join(fppinit.tree, "etc/apache2.site")) as f:
         site = f.read()
-    assert site.index("config/proxy-config.conf") < site.index("RewriteRule ^(192"), "the proxy rules come after the generic api rules"
+    # The generic rule, not fpp 8cfd748ca's [P,NE] one for the same subnet
+    # (http://%1/...), which comes first on purpose and goes to the same host.
+    generic = r"RewriteRule ^(192\.168\.\d{1,3}\.\d{1,3})/api/?(.*)$ http://$1/api/"
+    assert site.index("config/proxy-config.conf") < site.index(generic), "the proxy rules come after the generic api rules"

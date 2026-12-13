@@ -11,6 +11,9 @@ import {
 test.skip(!container, 'writes the proxy file inside the run-web.sh container');
 
 const HOST = '192.0.2.50';
+// The "# D:" line heads the host's block: its WebSocket rules (fpp
+// 55bed7563) come first, then its own ^host$ rule.
+const reEsc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const DESC = 'fpp-tests Mega Tree';
 
 test.afterAll(() => {
@@ -32,7 +35,8 @@ test('a proxy keeps its description in the API, the proxy file and the page', as
   // that keeps a description in the proxy file.
   const r = await request.post('/api/proxies', { data: [{ host: HOST, description: DESC }] });
   expect(r.ok()).toBe(true);
-  expect(inPlayer('cat', PROXY_CONF)).toContain(`# D:${DESC}\nRewriteRule ^${HOST}$`);
+  expect(inPlayer('cat', PROXY_CONF)).toMatch(
+    new RegExp(`# D:${reEsc(DESC)}\n(?:Rewrite[^\n]*\n)*?RewriteRule \\^${reEsc(HOST)}\\$ `));
   const list = await (await request.get('/api/proxies')).json();
   expect(list).toMatchObject([{ host: HOST, description: DESC }]);
 

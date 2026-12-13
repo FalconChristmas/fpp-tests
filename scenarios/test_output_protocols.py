@@ -969,6 +969,8 @@ def test_artsync_when_turned_on(fppd):
         assert p == b"Art-Net\0" + struct.pack("<H", ARTSYNC_OP) + struct.pack(">H", 14) + b"\0\0", p.hex()
 
 
+@pytest.mark.skipif(__import__("fppd").sanitizer() == "tsan",
+                    reason="under TSan the refills run past the 100 ms frame budget, which is a send failure by design")
 def test_shared_artnet_socket_finishes_a_frame_that_fills_it_repeatedly(fppd, tmp_path):
     """300 broadcast Art-Net universes, which go out on the one shared
     Art-Net socket; a shim makes that socket refuse every other send with
@@ -1269,7 +1271,9 @@ def test_pacing_starts_when_the_show_port_gets_its_address_late(fppd):
         fppd.command("Test Start", "100", "RGB Cycle", "1-510", "R-G-B")
         time.sleep(2)
         assert root_qdisc(dev) == "fq_codel", "fq went on a port with no address"
-        assert "is paced" not in fppd.log()
+        # Only eth71: with no address there, 10.71.0.2 is routed by the
+        # default route, and that port may be paced (eth0 on CI).
+        assert "via eth71 is paced" not in fppd.log()
         ip("addr", "add", "10.71.0.1/24", "dev", dev)
         fppd.wait_for(lambda: "UDP output to 10.71.0.2 via eth71 is paced" in fppd.log(), timeout=20,
                       what="the controller behind eth71 to be paced once eth71 has its address")

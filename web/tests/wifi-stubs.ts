@@ -6,8 +6,8 @@ import { container, docker, inPlayer } from './container';
 // to the player's network namespace by a sibling container that has
 // NET_ADMIN (the player itself does not); the wireless tools (iw, iwlist,
 // iwconfig, ifconfig, wpa_cli) are stand-in scripts at the paths the PHP runs
-// them from, which answer from canned output and log every call.  Only
-// ifconfig is installed in the player; it is wrapped, not replaced.
+// them from, which answer from canned output and log every call.  A tool the
+// player does have is moved aside while stubbed; ifconfig is wrapped instead.
 
 export const WLAN = 'wlan9';
 export const WLAN_ADDR = '10.254.0.5';
@@ -58,9 +58,10 @@ export function removeWlan() {
 // Install (or replace) the stand-in for one tool.
 export function stub(tool: keyof typeof PATHS | string, answers: Answers = []) {
   const path = PATHS[tool];
-  const existing = inPlayer('sh', '-c', `test -e ${path} && ! grep -q ${MARK} ${path} && echo real || true`).trim();
-  if (existing === 'real') throw new Error(`${path} is a real program in the player; not replacing it`);
-  inPlayer('sh', '-c', `mkdir -p ${DIR} && touch ${LOG} && chmod 666 ${LOG}`);
+  // A real one (the image has iw since fpp-tests e42af90) is moved aside, as
+  // wrap() does, and removeStubs() puts it back.
+  inPlayer('sh', '-c', `mkdir -p ${DIR} && touch ${LOG} && chmod 666 ${LOG}
+    if [ -e ${path} ] && ! grep -q ${MARK} ${path}; then mv ${path} ${path}.fpp-tests-real; fi`);
   const cases = answers.map(([pattern, out, then], i) => {
     writeIn(`${DIR}/${tool}.${i}`, out);
     // Spaces escaped, so a pattern is one case word with its globs intact.
