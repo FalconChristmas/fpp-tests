@@ -605,6 +605,34 @@ def test_crash_context_lists_the_code_addresses_on_the_stack(fppd, tmp_path):
         f"no return address into libfpp among the stack's code addresses:\n{section}"
 
 
+def test_crash_report_names_the_code_addresses_on_the_stack(fppd, tmp_path):
+    """A stack-traces-only report carries fppd_crash_stack.log: the crash
+    context's stack code addresses resolved on the device to function names,
+    one line per address in the same order, and the libfpp ones name a real
+    function in our own source.
+
+    Added in a2bcebb5c. The stack section is module+offset only, and the
+    crash server has no binaries to resolve it against; only the device
+    knows which build crashed."""
+    crash_with_curl_stub(fppd, tmp_path, "1")
+    texts = report_texts(fppd, os.path.join(fppd.media, "crashes"))
+    context = next((t for n, t in texts.items() if n.endswith("fppd_crash_context.log")), "")
+    assert "=== code addresses on stack" in context, \
+        f"no stack section in the crash context, so this proves nothing:\n{context[:3000]}"
+    stack = next((t for n, t in texts.items() if n.endswith("fppd_crash_stack.log")), None)
+    assert stack is not None, f"no fppd_crash_stack.log in the report: {sorted(texts)}"
+    section = context.split("=== code addresses on stack", 1)[1].split("\n", 1)[1].split("\n===", 1)[0]
+    want = [l.split(":", 1)[0] for l in section.splitlines() if l.startswith("sp+")]
+    lines = [l for l in stack.splitlines() if l.startswith("sp+")]
+    assert [l.split(" ", 1)[0] for l in lines] == want[:len(lines)] and lines, \
+        f"the resolved lines don't follow the context's:\n{stack}\n---\n{section}"
+    ours = [l for l in lines if l.split(" ")[2].startswith("libfpp")]
+    named = [l for l in ours if l.split(" ", 3)[3] not in ("??", "")]
+    assert named, f"no libfpp address resolved to a function:\n{stack}"
+    assert re.search(r"^\s+at \S*/src/\S+\.(cpp|h):\d+", stack, re.M), \
+        f"no source line in our own code:\n{stack}"
+
+
 def test_crash_report_kept_locally_is_full_and_never_sent(fppd, tmp_path):
     """ShareCrashData 0 ("Keep locally, do not send") writes a full report,
     settings, configs and logs included, into crashes/, and uploads nothing.
