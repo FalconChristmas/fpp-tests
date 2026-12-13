@@ -203,3 +203,28 @@ def test_a_pcf8574_with_more_channels_than_pins_drives_only_its_8(fppd):
     single(fppd, "9-16")
     fppd.wait_for(lambda: latched() == 0x00, what="channels 9-16 lighting no pin")
     fppd.command("Test Stop")
+
+
+def test_an_active_low_pcf8574_relay_board_is_switched_off_at_startup(fppd):
+    """An active-low 8-relay board (8 channels, every pin inverted) whose
+    chip holds 0x00 - every relay on, as a previous run can leave it - is
+    switched off (0xFF) as soon as fppd starts, with nothing playing.
+
+    Regression: fpp 3d8da05b1. The output assumed the chip already held
+    0xFF and only wrote a byte that differed; with every pin inverted
+    "all off" is 0xFF, so nothing was ever written and the relays stayed
+    as the last run left them until a sequence changed a pin.
+    """
+    bus = Bus(fppd, [PCF])
+    fppd.write("config/co-other.json", other_output(
+        {"type": "PCF8574", "enabled": 1, "startChannel": 1, "channelCount": 8,
+         "device": "i2c-1", "deviceID": PCF, "pinOrderingInvert": 0, "relayNumbering": 0,
+         "ports": [{"invert": 1, "pinMode": 0} for _ in range(8)]}))
+    fppd.settings(DisableFakeNetworkBridges="1")
+    bus.start(fppd)
+    latched = lambda: bus.registers(PCF).get(None)
+    fppd.wait_for(lambda: latched() == 0xFF, timeout=10, what="the relays switched off (0xFF) at startup")
+    single(fppd, "3-3")
+    fppd.wait_for(lambda: latched() == 0xDF, what="channel 3 pulling pin 5 low")
+    fppd.command("Test Stop")
+    fppd.wait_for(lambda: latched() == 0xFF, what="all relays off again")

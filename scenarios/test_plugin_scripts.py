@@ -694,3 +694,39 @@ def test_only_a_native_plugin_that_fails_to_load_raises_a_warning(fppd):
                   timeout=15, what="the native plugin's load warning")
     warnings = fppd.get("/fppd/status").get("warnings", [])
     assert not [w for w in warnings if "fpp-scriptonly" in w or "fpp-pageonly" in w], warnings
+
+
+def playlist_events(d):
+    """The data of each playlist event, in order."""
+    return [json.loads(line[len("playlist --data "):]) for line in events(d)
+            if line.startswith("playlist --data ")]
+
+
+def test_the_stop_event_names_the_playlist_that_stopped(fppd):
+    """A playlist stopped part way through its main section tells plugins
+    which playlist stopped and where: the "stop" event carries its name,
+    size and description, state "idle", and the section and item of the
+    entry that was playing (the last "playing" event's).
+
+    Regression: fpp 995492cc6. The snapshot for the "stop" event was taken
+    after the playlist had gone idle and been cleaned up, so every plugin
+    was told an unnamed playlist (size 0) stopped at item 0 of section
+    "New"."""
+    d = plugin(fppd)
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(10)], desc="the test playlist"))
+    fppd.start()
+    fppd.command("Start Playlist", "P", "false", "false")
+    fppd.wait_for(lambda: [e for e in playlist_events(d) if e["Action"] == "playing" and e["Section"] == "MainPlaylist"
+                           and e.get("currentEntry", {}).get("type") == "pause"],
+                  timeout=15, what="the pause entry playing")
+    time.sleep(0.5)
+    fppd.command("Stop Now")
+    fppd.wait_for(lambda: "stop" in playlist_actions(d), timeout=10, what="the stop event")
+    evs = playlist_events(d)
+    stop = [e for e in evs if e["Action"] == "stop"][-1]
+    playing = [e for e in evs if e["Action"] == "playing"][-1]
+    assert stop["name"] == "P", stop
+    assert stop["desc"] == "the test playlist", stop
+    assert stop["size"] > 0, stop
+    assert stop["currentState"] == "idle", stop
+    assert (stop["Section"], stop["Item"]) == (playing["Section"], playing["Item"]), (stop, playing)

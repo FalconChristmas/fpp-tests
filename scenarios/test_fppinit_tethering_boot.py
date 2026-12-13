@@ -10,6 +10,8 @@ an access point then does.
 import os
 import shutil
 
+import pytest
+
 from fppinit import MEDIA, Link, fppinit  # noqa: F401 -- the fixture
 from test_fppinit import assert_clean
 from test_fppinit_network_boot import network_ports, run, with_config_dirs
@@ -156,3 +158,31 @@ def test_the_ip_announcement_leaves_out_the_tether_addresses(fppinit):
     assert "10.99.0.2" in said, f"announced: {said!r}"
     spoken = [a for a in ("10.99.7.7", "192.168.8.1") if a in said]
     assert not spoken, f"the tether addresses {spoken} were announced: {said!r}"
+
+
+def test_a_vpn_tunnel_address_does_not_stop_the_fallback_access_point(fppinit):
+    """A box with no cable and no network, whose VPN client still holds an
+    address on its tunnel (tailscale0, 100.64.1.2), brings up the tether
+    access point: a tunnel's address says nothing about a real uplink.
+
+    Regression: fpp e6c170524. Every interface but usb* and lo counted
+    as a connection, so a box with Tailscale, WireGuard or similar running
+    never offered its fallback access point once it lost its network."""
+    with_config_dirs(fppinit)
+    fppinit.settings(bootDelay="0", TetherInterface="wlan0")
+    network_ports(fppinit, wlan0="wifi", eth0="wired")
+    fppinit.fake_path("/sys/class/net", {
+        "lo/carrier": "1\n", "lo/flags": "0x9\n",
+        "eth0/carrier": "0\n", "eth0/flags": "0x1003\n", "eth0/device": Link("/tmp/fpp-dev/eth0"),
+        "wlan0/carrier": "0\n", "wlan0/flags": "0x1003\n", "wlan0/device": Link("/tmp/fpp-dev/wlan0"),
+        "wlan0/wireless/.keep": ""})
+    # the tunnel, with its address, in the namespace fppinit runs in
+    script = ("ip link set lo up && ip link add tailscale0 type dummy && "
+              "ip addr add 100.64.1.2/32 dev tailscale0 && ip link set tailscale0 up && "
+              "exec /opt/fpp/src/fppinit setupNetwork")
+    r = fppinit._run(["unshare", "--net", "sh", "-c", script], timeout=300, media_home=True)
+    if r.returncode and "RTNETLINK" in r.stdout + r.stderr:
+        pytest.skip(f"cannot add a dummy interface here: {(r.stdout + r.stderr)[-300:]}")
+    assert_clean(r)
+    assert fppinit.written(HOSTAPD_CONF), \
+        f"the tunnel's address counted as a connection and tethering stayed off:\n{r.stdout[-2000:]}"
