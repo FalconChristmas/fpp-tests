@@ -32,7 +32,8 @@ test('the file-backed routes are compressed and answer a revalidation with a 304
     expect(first.headers['content-encoding'], `${route} was not compressed`).toBe('gzip');
     const etag = first.headers['etag'];
     expect(etag, `${route} has no ETag`).toBeTruthy();
-    // As a browser does: the tag as received (Apache adds -gzip to it).
+    // As a browser does: the tag as received (an Apache before 2.4.58, or
+    // one without DeflateAlterETag NoChange, adds -gzip to it).
     const again = await get(route, { 'Accept-Encoding': 'gzip', 'If-None-Match': etag! });
     expect(again.status, `${route} sent the whole body again`).toBe(304);
     // The control: a tag that does not match gets the body.
@@ -97,13 +98,14 @@ test('a same-size rewrite in the same second is not answered 304', async () => {
 // to allow revalidation after upgrades"). Assets were cached for a year with
 // `immutable`, which a browser does not revalidate even on a reload: one
 // script included without a ?ref= buster stayed stale after an upgrade, and
-// the file manager rendered empty until a hard reload.
-test('scripts and stylesheets are not sent as immutable', async () => {
-  for (const asset of ['/js/fpp.js?ref=1', '/css/fpp.css?ref=1']) {
+// the file manager rendered empty until a hard reload.  Since 524b76125 such
+// a script is kept ten minutes; only its ?ref= URL is kept longer
+// (ui-asset-caching).
+test('scripts and stylesheets without a buster are not sent as immutable', async () => {
+  for (const asset of ['/js/fpp.js', '/css/fpp.css']) {
     const r = await get(asset);
     expect(r.status, asset).toBe(200);
-    expect(r.headers['cache-control'], asset).toMatch(/max-age=[1-9]/);
-    expect(r.headers['cache-control'], `${asset} is immutable`).not.toContain('immutable');
+    expect(r.headers['cache-control'], asset).toBe('max-age=600');
   }
 });
 

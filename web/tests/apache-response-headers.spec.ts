@@ -59,14 +59,14 @@ test('the favicon is sent as image/x-icon', async ({ request }) => {
   expect(header(r, 'content-type')).toBe('image/x-icon');
 });
 
-test('scripts and stylesheets are cached for a year and say their charset', async ({ request }) => {
+test('scripts and stylesheets are cached by their buster and say their charset', async ({ request }) => {
   // Regression: 8e612b365 ("Apache configs for mime and cache control"):
-  // ExpiresDefault of a year for what a page loads (the pages' ?ref= cache
-  // busters change the URL when a file changes), and utf-8 on the text types.
-  // Before it nothing set a lifetime, and a browser revalidated or
-  // heuristically cached every asset.
+  // utf-8 on the text types, and a lifetime for what a page loads.  Since
+  // 524b76125 ("only a versioned file is kept long; revalidate the rest")
+  // the year goes only to a URL carrying the page's ?ref= buster; the same
+  // file asked for without one is revalidated (ui-asset-caching.spec.ts).
   for (const [path, type] of [['/js/fpp.js', 'text/javascript'], ['/css/fpp.css', 'text/css']]) {
-    const r = await request.get(path);
+    const r = await request.get(`${path}?ref=1`);
     expect(r.status(), path).toBe(200);
     expect(header(r, 'cache-control'), path).toMatch(/(^|[ ,])max-age=31536000\b/);
     expect(header(r, 'content-type'), path).toBe(`${type}; charset=utf-8`);
