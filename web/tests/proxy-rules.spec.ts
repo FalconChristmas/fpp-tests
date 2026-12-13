@@ -173,24 +173,121 @@ test('the DHCP server\'s subnet is proxied as fppinit writes it', async () => {
   }
 });
 
-test('a WebSocket through /proxy reaches the controller', async ({ page }) => {
-  // Regression: 0f6e2bca4 ("fix websocket handling in proxies").  The
-  // upgrade rule matched only one-character hosts and paths, and sent them to
-  // this player's own Host: an ESPixelStick's or WLED's live view through
-  // /proxy never connected.
-  // Opened in the browser, as the live view does (the runner's Node has no
-  // WebSocket before 22); a page of the player's own gives it the origin.
+// What a WebSocket opened to /proxy/<path> gets: the controller's first
+// message, "refused" or "timed out".  Opened in the browser, as a live view
+// is (the runner's Node has no WebSocket before 22); a page of the player's
+// own gives it the origin.
+async function wsMessage(page: any, path: string): Promise<string> {
   await page.goto('/api/system/info');
-  const message = await page.evaluate(
-    ([path]) => new Promise<string>((resolve) => {
-      const ws = new WebSocket(`ws://${location.host}${path}`);
+  return page.evaluate(
+    ([p]: string[]) => new Promise<string>((resolve) => {
+      const ws = new WebSocket(`ws://${location.host}${p}`);
       const timer = setTimeout(() => resolve('timed out'), 10_000);
       ws.onmessage = (e) => { clearTimeout(timer); ws.close(); resolve(String(e.data)); };
       ws.onerror = () => { clearTimeout(timer); resolve('refused'); };
     }),
-    [`/proxy/${ctl}/ws`],
+    [`/proxy/${path}`],
   );
-  expect(message).toBe('controller:80:/ws');
+}
+
+test('a WebSocket through /proxy reaches the controller', async ({ page, request }) => {
+  // Regression: 0f6e2bca4 ("fix websocket handling in proxies").  The
+  // upgrade rule matched only one-character hosts and paths, and sent them to
+  // this player's own Host: an ESPixelStick's or WLED's live view through
+  // /proxy never connected.  (Saved first: since 55bed7563 only a proxied
+  // host is reached.)
+  await save(request, [{ host: ctl }]);
+  inPlayer('apache2ctl', 'graceful');
+  expect(await wsMessage(page, `${ctl}/ws`)).toBe('controller:80:/ws');
+});
+
+test('a WebSocket reaches only a proxied host', async ({ page, request }) => {
+  // Regression: 55bed7563.  One rule passed a WebSocket on to any IPv4
+  // address but loopback, saved or not, internet included: /proxy is not
+  // behind the UI password, so the player was a WebSocket relay for anyone
+  // who could reach its web UI.  Plain requests already reached only the
+  // saved hosts and the DHCP clients.
+  expect(await reached(`${ctl}/fpp-tests`), 'the control: plain requests to an unsaved host').toBe('HTTP 404');
+  expect(await wsMessage(page, `${ctl}/ws`), 'an unsaved host').not.toContain('controller:');
+  offerLeases([ctl]);
+  await save(request, [{ host: '192.0.2.50' }]);
+  inPlayer('apache2ctl', 'graceful');
+  expect(await wsMessage(page, `${ctl}/ws`), 'a DHCP client').toBe('controller:80:/ws');
+});
+
+test('a WebSocket reaches a proxy saved by name, and its other ports', async ({ page, request }) => {
+  // Regression: 55bed7563.  The WebSocket rule took a bare address only: a
+  // proxy saved by name, or reached on another port, had its pages proxied
+  // and its live view not.
+  inPlayer('sh', '-c', `grep -v fpp-tests-controller /etc/hosts > /tmp/hosts; echo '${ctl} fpp-tests-controller' >> /tmp/hosts; cat /tmp/hosts > /etc/hosts`);
+  try {
+    await save(request, [{ host: 'fpp-tests-controller' }]);
+    inPlayer('apache2ctl', 'graceful');
+    expect(await reached('fpp-tests-controller/fpp-tests'), 'the control: its pages').toBe('controller:80:/fpp-tests');
+    expect(await wsMessage(page, 'fpp-tests-controller/ws')).toBe('controller:80:/ws');
+    expect(await wsMessage(page, 'fpp-tests-controller:8080/ws')).toBe('controller:8080:/ws');
+  } finally {
+    inPlayer('sh', '-c', 'grep -v fpp-tests-controller /etc/hosts > /tmp/hosts; cat /tmp/hosts > /etc/hosts');
+  }
+});
+
+test('a loopback proxy gets no WebSocket rule', async ({ request }) => {
+  // Regression: 55bed7563.  /proxy is not behind the UI password, and a
+  // request proxied back to this player arrives from a local address; the
+  // catch-all rule refused 127.x and 0.x, and the per-host rules refuse every
+  // way of naming loopback: by name, a numeric form the resolver reads as
+  // 127.0.0.1, and a name /etc/hosts gives a loopback address.
+  inPlayer('sh', '-c', "grep -v fpp-tests-self /etc/hosts > /tmp/hosts; echo '127.0.1.1 fpp-tests-self' >> /tmp/hosts; cat /tmp/hosts > /etc/hosts");
+  try {
+    const hosts = ['localhost', '127.0.0.1', '0.0.0.0', '2130706433', '0x7f.1', 'fpp-tests-self', ctl];
+    await save(request, hosts.map((host) => ({ host })));
+    const conf = inPlayer('cat', PROXY_CONF);
+    for (const h of hosts.slice(0, -1)) {
+      expect(conf, h).toContain(`http://${h}/`);
+      expect(conf, h).not.toContain(`ws://${h}`);
+    }
+    expect(conf, 'the control: a LAN host').toContain(`ws://${ctl}/`);
+  } finally {
+    inPlayer('sh', '-c', 'grep -v fpp-tests-self /etc/hosts > /tmp/hosts; cat /tmp/hosts > /etc/hosts');
+  }
+});
+
+test('a WebSocket reaches the DHCP server\'s subnet, not the player on it', async ({ page }) => {
+  // Regression: 55bed7563.  fppinit's rules for the DHCP server's subnet now
+  // carry a WebSocket rule of their own, which leaves out the player's own
+  // address on the subnet.
+  apacheSystemctl();
+  const net = playerAddress().ip.split('.').slice(0, 3).join('.');
+  const iface = `${MEDIA}/config/interface.eth9`;
+  writeFile(iface, `INTERFACE="eth9"\nPROTO="static"\nADDRESS="${net}.1"\nNETMASK="255.255.255.0"\nDHCPSERVER="1"\n`);
+  try {
+    expect(await wsMessage(page, `${ctl}/ws`), 'the control: before the rules').not.toContain('controller:');
+    inPlayer('sh', '-c', 'timeout 120 /opt/fpp/src/fppinit setupNetwork > /dev/null 2>&1 || true');
+    const conf = inPlayer('sh', '-c', `cat ${MEDIA}/config/dhcp-proxy-config.conf 2>/dev/null || true`);
+    expect(conf).toContain(`!^/proxy/${net.replace(/\./g, '\\.')}\\.1[:/]`);
+    await expect.poll(() => reached(`${ctl}/fpp-tests`), { timeout: 10_000 }).toBe('controller:80:/fpp-tests');
+    expect(await wsMessage(page, `${ctl}/ws`)).toBe('controller:80:/ws');
+  } finally {
+    inPlayer('sh', '-c', `rm -f ${iface} ${MEDIA}/config/dhcp-proxy-config.conf /etc/systemd/network/10-eth9.network; apache2ctl graceful`);
+  }
+});
+
+test('upgrade 170 gives the proxies saved before it their WebSockets', async ({ page }) => {
+  // Regression: 55bed7563.  With the catch-all rule gone, a proxy list saved
+  // by an older FPP has no WebSocket rules until it is written again; the
+  // upgrade step writes it once.
+  writeFile(PROXY_CONF, `# D:fpp-tests old\nRewriteRule ^${ctl}$  ${ctl}/  [R,L]\n` +
+    `RewriteRule ^${ctl}:([0-9]*)$  http://${ctl}:$1/  [P,L]\n` +
+    `RewriteRule ^${ctl}:([0-9]*)/(.*)$  http://${ctl}:$1/$2  [P,L]\n` +
+    `RewriteRule ^${ctl}/(.*)$  http://${ctl}/$1  [P,L]\n\n`);
+  apacheSystemctl();
+  inPlayer('apache2ctl', 'graceful');
+  expect(await reached(`${ctl}/fpp-tests`), 'the control: its pages').toBe('controller:80:/fpp-tests');
+  inPlayer('sh', '-c', '/opt/fpp/upgrade/170/upgrade.sh');
+  const conf = inPlayer('cat', PROXY_CONF);
+  expect(conf).toContain(`ws://${ctl}/`);
+  expect(conf).toContain('# D:fpp-tests old');
+  await expect.poll(() => wsMessage(page, `${ctl}/ws`), { timeout: 15_000 }).toBe('controller:80:/ws');
 });
 
 test('a controller\'s X-Powered-By does not come back through the player', async () => {
