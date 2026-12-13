@@ -27,8 +27,7 @@ const PATHS: Record<string, string> = {
   // php-fpm (PATH) by a stand-in earlier in the path; removeStubs() takes it
   // away and the real one answers again.
   journalctl: '/usr/local/bin/journalctl',
-  networkctl: '/usr/local/bin/networkctl',
-  arp: '/usr/local/bin/arp',
+  busctl: '/usr/local/bin/busctl',
 };
 
 // [shell case pattern over the arguments, output, and optionally a shell
@@ -95,11 +94,11 @@ const REAL_SYNTAX = [
   /^iwlist \S+ scan(ning)?( essid \S+)?( last)?$/,
   /^wpa_cli -i \S+ (status|scan|scan_results)$/,
   /^(ifconfig|iwconfig) \S+$/,
-  // journalctl 257's -u UNIT [--since @EPOCH] -n N --no-pager; networkctl's
-  // --no-legend -l -n N status IF; net-tools arp's -a HOST.
+  // journalctl 257's -u UNIT [--since @EPOCH] -n N --no-pager; busctl 257's
+  // get-property SERVICE OBJECT INTERFACE PROPERTY, on a networkd link (its
+  // object is _3 then the ifindex: the leading digit escaped).
   /^journalctl -u \S+( --since @\d+)? -n \d+ --no-pager$/,
-  /^networkctl --no-legend -l -n \d+ status \S+$/,
-  /^arp -a \S+$/,
+  /^busctl --timeout=3 --json=short get-property org\.freedesktop\.network1 \/org\/freedesktop\/network1\/link\/_3\d+ org\.freedesktop\.network1\.DHCPServer Leases$/,
 ];
 
 // Fails on any recorded call the real tool would refuse.

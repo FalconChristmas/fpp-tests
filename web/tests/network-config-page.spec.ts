@@ -173,3 +173,41 @@ test("a DHCP server's static leases and pool defaults load, and saving keeps the
     inPlayer('rm', '-f', `${MEDIA}/config/interface.${name}`, `${MEDIA}/config/leases.${name}`);
   }
 });
+
+test('a current DHCP lease whose MAC is unknown cannot be made static', async ({ page }) => {
+  // Regression: fpp e292985e3 ("entries" as a lease's MAC). The page lists the
+  // DHCP server's current leases with a box to make each one static. A lease
+  // whose MAC the API didn't have came back as "entries", and ticking that
+  // row failed the whole save on the MAC check. The API now sends an empty
+  // MAC then (network-dhcp-server-leases.spec.ts), and the page disables
+  // that row's box; a lease with a MAC can still be made static.
+  const lease = { '192.168.50.10': '02:00:00:00:50:10' };
+  await savedDNS(page, { DNS1: '192.0.2.53', DNS2: '' });
+  await savedInterface(page, 'eth0', {
+    PROTO: 'static', ADDRESS: '192.168.50.1', NETMASK: '255.255.255.0', DHCPSERVER: '1', StaticLeases: lease,
+    CurrentLeases: { '192.168.50.101': '', '192.168.50.102': '02:00:00:00:50:66' },
+  });
+  let posted: any;
+  await page.route((u) => u.pathname.endsWith('/api/network/interface/eth0'), (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    posted = JSON.parse(route.request().postData()!);
+    return route.fulfill({ json: { status: 'OK' } });
+  });
+  page.on('dialog', (d) => d.accept());
+
+  await page.goto('/networkconfig.php');
+  await page.click('#eth0-tab');
+  await expect(page.locator('#dhcpServer_eth0')).toBeChecked({ timeout: 15_000 });
+  const rows = page.locator('#staticLeasesTable_eth0 > tbody > tr');
+  await expect(rows, 'the static and current leases are not all listed').toHaveCount(3);
+  const row = (ip: string) => rows.filter({ has: page.locator(`.static_ip[value="${ip}"]`) });
+  await expect(row('192.168.50.101').locator('.static_enabled'), 'a lease with no MAC can be ticked').toBeDisabled();
+  const known = row('192.168.50.102').locator('.static_enabled');
+  await expect(known).toBeEnabled();
+  await expect(known).not.toBeChecked();
+  await known.check();
+
+  await page.click('input[value="Update Interface"]');
+  await expect.poll(() => posted, { message: 'nothing was saved' }).toBeTruthy();
+  expect(posted.Leases).toEqual({ ...lease, '192.168.50.102': '02:00:00:00:50:66' });
+});
