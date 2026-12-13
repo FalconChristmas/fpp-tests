@@ -130,11 +130,15 @@ KEYS = ("ssh_host_ed25519_key", "ssh_host_ed25519_key.pub", "ssh_host_rsa_key", 
 UNIT = "etc/systemd/system/multi-user.target.wants/regenerate_ssh_host_keys.service"
 
 
-def upgrade_identity(tmp_path, device_keys=KEYS, image_keys=KEYS):
+def upgrade_identity(tmp_path, device_keys=KEYS, image_keys=KEYS, config_version="165\n"):
     """part2's save of the running Beagle's identity, a stand-in for the root
     rsync that copies a Beagle image over it (first-boot markers and all),
-    then the restore and the post-restore steps. Returns (mnt, output)."""
+    then the restore and the post-restore steps. `config_version` is the
+    running system's /etc/fpp/config_version, None for none. Returns
+    (mnt, output)."""
     mnt = tmp_path / "mnt"
+    if config_version is not None:
+        write(str(mnt / "etc/fpp/config_version"), config_version)
     for k in device_keys:
         write(str(mnt / "etc/ssh" / k), f"device {k}\n")
     write(str(mnt / "etc/hostname"), "fpp-tests\n")
@@ -152,7 +156,11 @@ def upgrade_identity(tmp_path, device_keys=KEYS, image_keys=KEYS):
              f"touch mnt/{UNIT} && echo uninitialized > mnt/etc/machine-id && "
              "cp sysconf.txt mnt/boot/firmware/sysconf.txt && cp sysconf.txt mnt/boot/sysconf.txt\n")
     restore = between("#restore the ssh keys", "#create a file in root")
-    after = between("touch mnt/fppos_upgraded", '\nif [ "${FPPPLATFORM}" = "Raspberry Pi" ]')
+    # Trees before 5b3b9ff5f touch the marker; later ones write the old config version into it.
+    marker = 'echo "${PREV_CFGVERSION}" > mnt/fppos_upgraded'
+    if marker not in part2():
+        marker = "touch mnt/fppos_upgraded"
+    after = between(marker, '\nif [ "${FPPPLATFORM}" = "Raspberry Pi" ]')
     r = subprocess.run(["bash", "-c", save + "\n" + rsync + restore + after], cwd=tmp_path,
                        capture_output=True, text=True, timeout=60)
     assert "syntax error" not in r.stderr, r.stderr
@@ -195,6 +203,27 @@ def test_an_upgrade_leaves_the_marker_that_has_the_next_boot_reinstall_user_pack
     package the user had installed, with nothing to say so."""
     mnt, out = upgrade_identity(tmp_path)
     assert (mnt / "fppos_upgraded").exists(), f"no fppos_upgraded marker in the new root:\n{out}"
+
+
+def test_the_upgrade_marker_holds_the_replaced_systems_config_version(tmp_path):
+    """part2 writes the config version of the system it replaces into
+    /fppos_upgraded, read before the root rsync overwrites
+    /etc/fpp/config_version with the image's; a system with no
+    config_version at all writes 0. fppinit's config migrations
+    (test_multisync_migration.py) run only for settings older than they are.
+
+    Regression: 5b3b9ff5f (#3242). The marker was empty, so the FPP 9 -> 10
+    MultiSync migration ran on every reflash and re-ticked multicast after
+    each 10.x -> 10.x OS update."""
+    mnt, out = upgrade_identity(tmp_path)
+    assert (mnt / "fppos_upgraded").read_text().strip() == "165", \
+        f"the marker doesn't hold the replaced system's config version:\n{out}"
+
+    other = tmp_path / "none"
+    other.mkdir()
+    mnt, out = upgrade_identity(other, config_version=None)
+    assert (mnt / "fppos_upgraded").read_text().strip() == "0", \
+        f"a system with no config_version should write 0:\n{out}"
 
 
 def test_a_beagle_upgrade_without_the_keys_says_so(tmp_path):

@@ -16,11 +16,25 @@ def methods(sb):
     return {k: s[k] for k in METHODS if k in s}
 
 
-def after_reflash(sb):
-    """The first postNetwork after an FPPOS reflash."""
-    sb.root_file("/fppos_upgraded", "")
+def first_boot(sb, reflash=None, restored=False):
+    """postNetwork with /fppos_upgraded holding `reflash` (None: no reflash)
+    and /fpp_restored there or not."""
+    sb.root_file("/fppos_upgraded", reflash)
+    sb.root_file("/fpp_restored", "" if restored else None)
     r = sb._run(["/opt/fpp/src/fppinit", "postNetwork"], timeout=300, media_home=True)
     assert_clean(r)
+
+
+def after_reflash(sb, prev="102"):
+    """The first postNetwork after an FPPOS reflash from a system at config
+    version `prev` (102: FPP 9.5), which upgradeOS-part2.sh writes into the
+    marker; "" for the blank marker of a part2 before 5b3b9ff5f."""
+    first_boot(sb, reflash=prev + "\n" if prev else "")
+
+
+def after_restore(sb):
+    """The first postNetwork after a backup restore."""
+    first_boot(sb, restored=True)
 
 
 def upgrade(sb, n):
@@ -114,3 +128,120 @@ def test_upgrade_122_keeps_a_master_with_no_send_method_on_multicast(fppinit):
     fppinit.write("settings", 'fppMode = "player"\n')
     upgrade(fppinit, 122)
     assert methods(fppinit) == {}, fppinit.media_file("settings")
+
+
+def test_a_reflash_from_fpp_10_leaves_the_send_method_alone(fppinit):
+    """A reflash from an FPP 10 system (config version 165, 10.5) changes no
+    send method: multicast unticked to sync only to selected unicast remotes
+    stays unticked, and a box on the defaults (no method recorded,
+    unicast-to-all) stays on them.
+
+    Regression: 5b3b9ff5f (#3242). The FPP 9 migration ran on every reflash
+    and set multicast on whenever no method was 1, so every 10.x -> 10.x OS
+    update re-ticked it, and moved the default boxes to multicast.
+    """
+    fppinit.write("settings", 'MultiSyncEnabled = "1"\nMultiSyncMulticast = "0"\n'
+                  'MultiSyncRemotes = "192.168.1.50,192.168.1.51"\n')
+    after_reflash(fppinit, prev="165")
+    assert methods(fppinit) == {"MultiSyncMulticast": "0"}, fppinit.media_file("settings")
+
+    fppinit.write("settings", 'MultiSyncEnabled = "1"\n')
+    after_reflash(fppinit, prev="165")
+    assert methods(fppinit) == {}, fppinit.media_file("settings")
+
+
+def test_a_reflash_from_fpp_9_keeps_an_unticked_multicast_off(fppinit):
+    """From FPP 9 (102), only a MISSING multicast key means it was on (FPP 9
+    defaulted it to 1); one the user set to 0 stays 0, and the unrecorded
+    unicast is still pinned off.
+
+    Regression: 5b3b9ff5f (#3242). The migration tested "!= 1" and turned
+    an explicit 0 into 1.
+    """
+    fppinit.write("settings", 'MultiSyncEnabled = "1"\nMultiSyncMulticast = "0"\n')
+    after_reflash(fppinit)
+    assert methods(fppinit) == {"MultiSyncMulticast": "0", "MultiSyncUnicast": "0"}, \
+        fppinit.media_file("settings")
+
+
+def test_a_reflash_counts_a_legacy_master_as_multisync_on(fppinit):
+    """An FPP 9 box still in the legacy fppMode "master" (fppd converts it
+    to MultiSyncEnabled only after these migrations run) is migrated like
+    any MultiSync master.
+
+    Regression: 5b3b9ff5f. Such boxes were skipped and lost multicast.
+    """
+    fppinit.write("settings", 'fppMode = "master"\n')
+    after_reflash(fppinit)
+    assert methods(fppinit) == {"MultiSyncMulticast": "1", "MultiSyncUnicast": "0"}, \
+        fppinit.media_file("settings")
+
+
+def test_a_reflash_from_a_10_0_beta_only_pins_unicast(fppinit):
+    """From a 10.0 beta (config 122-131), which already had unicast but not
+    upgrade 132, only the unicast pin runs: multicast is not added.
+
+    Regression: 5b3b9ff5f (weak: with broadcast chosen the parent gives the
+    same result; this guards the < 132 gate).
+    """
+    fppinit.write("settings", 'MultiSyncEnabled = "1"\nMultiSyncBroadcast = "1"\n')
+    after_reflash(fppinit, prev="128")
+    assert methods(fppinit) == {"MultiSyncBroadcast": "1", "MultiSyncUnicast": "0"}, \
+        fppinit.media_file("settings")
+
+
+def test_a_blank_reflash_marker_runs_no_version_gated_migration(fppinit):
+    """A blank marker comes from an image older than 5b3b9ff5f, whose own
+    fppinit already ran its migrations: nothing is changed.
+
+    Regression: 5b3b9ff5f (#3242).
+    """
+    fppinit.write("settings", 'MultiSyncEnabled = "1"\n')
+    after_reflash(fppinit, prev="")
+    assert methods(fppinit) == {}, fppinit.media_file("settings")
+
+
+def test_a_restore_still_migrates_but_keeps_an_unticked_multicast(fppinit):
+    """A restore carries no config version, so it runs the migrations as it
+    always has: settings with no method recorded (an FPP 9 backup) get
+    multicast, unicast off; an explicit 0 stays 0.
+
+    Regression: 5b3b9ff5f (#3242). The restore turned the explicit 0 into 1.
+    """
+    fppinit.write("settings", 'MultiSyncEnabled = "1"\n')
+    after_restore(fppinit)
+    assert methods(fppinit) == {"MultiSyncMulticast": "1", "MultiSyncUnicast": "0"}, \
+        fppinit.media_file("settings")
+
+    fppinit.write("settings", 'MultiSyncEnabled = "1"\nMultiSyncMulticast = "0"\n')
+    after_restore(fppinit)
+    assert methods(fppinit) == {"MultiSyncMulticast": "0", "MultiSyncUnicast": "0"}, \
+        fppinit.media_file("settings")
+
+
+def test_upgrade_122_keeps_an_unticked_multicast_off_and_counts_a_legacy_master(fppinit):
+    """Upgrade 122 follows the same rules in place: an explicit multicast 0
+    stays, and fppMode "master" counts as MultiSync on.
+
+    Regression: 5b3b9ff5f (#3242).
+    """
+    fppinit.write("settings", 'MultiSyncEnabled = "1"\nMultiSyncMulticast = "0"\n')
+    upgrade(fppinit, 122)
+    assert methods(fppinit) == {"MultiSyncMulticast": "0"}, fppinit.media_file("settings")
+
+    fppinit.write("settings", 'fppMode = "master"\n')
+    upgrade(fppinit, 122)
+    assert methods(fppinit) == {"MultiSyncMulticast": "1", "MultiSyncUnicast": "0"}, \
+        fppinit.media_file("settings")
+
+
+def test_upgrade_132_counts_a_legacy_master(fppinit):
+    """Upgrade 132 pins an unrecorded unicast off on an fppMode "master" box
+    too.
+
+    Regression: 5b3b9ff5f.
+    """
+    fppinit.write("settings", 'fppMode = "master"\nMultiSyncMulticast = "1"\n')
+    upgrade(fppinit, 132)
+    assert methods(fppinit) == {"MultiSyncMulticast": "1", "MultiSyncUnicast": "0"}, \
+        fppinit.media_file("settings")
