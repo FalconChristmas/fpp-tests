@@ -555,6 +555,56 @@ def test_crash_context_records_the_temperature_at_the_fault(fppd, tmp_path):
     assert "=0x" not in thermal, f"the report side would read these as registers:\n{thermal}"
 
 
+def test_crash_context_lists_the_code_addresses_on_the_stack(fppd, tmp_path):
+    """The crash context has a "code addresses on stack" section, ahead of
+    the module map, even at the lowest share level. Each line is a word above
+    the faulting sp that points into executable code, with the module and
+    file offset it falls at, and nothing else from the stack is written. The
+    main thread, parked in its event loop, has a return address into libfpp
+    among them.
+
+    Added in 14b7c309c. A crash inside libarmmem's memcpy (no unwind tables,
+    lr reused as scratch) left a one-frame stack, and the caller's return
+    address, saved on the stack, was never written anywhere."""
+    crash_with_curl_stub(fppd, tmp_path, "1")
+    texts = report_texts(fppd, os.path.join(fppd.media, "crashes"))
+    context = next((t for n, t in texts.items() if n.endswith("fppd_crash_context.log")), "")
+    assert "=== module map" in context, f"no crash context, so this proves nothing:\n{context[:2000]}"
+    header = "=== code addresses on stack"
+    assert header in context, f"no stack section in the crash context:\n{context[:3000]}"
+    section = context.split(header, 1)[1]
+    assert "=== module map" in section, "the stack section came after the module map, which parsers read to the end"
+    section = section.split("\n", 1)[1].split("\n===", 1)[0]
+    assert "=0x" not in section, f"the report side would read these as registers:\n{section}"
+
+    maps = context.split("=== module map", 1)[1].split("\n", 1)[1]
+    exec_ranges = []
+    for line in maps.splitlines():
+        m = re.match(r"([0-9a-f]+)-([0-9a-f]+) (\S{4}) ([0-9a-f]+) \S+ \d+\s*(.*)$", line)
+        if m and m.group(3)[2] == "x":
+            path = m.group(5).strip()
+            name = os.path.basename(path) if path.startswith("/") else (path or "[anon]")
+            exec_ranges.append((int(m.group(1), 16), int(m.group(2), 16), int(m.group(4), 16), name))
+    assert exec_ranges, f"no executable mappings in the module map:\n{maps[:2000]}"
+
+    hits = []
+    for line in section.splitlines():
+        m = re.fullmatch(r"sp\+0x([0-9a-f]+): 0x([0-9a-f]+) (.+)\+0x([0-9a-f]+)", line)
+        assert m, f"not a stack line: {line!r}\n{section}"
+        off, value, name, file_off = int(m.group(1), 16), int(m.group(2), 16), m.group(3), int(m.group(4), 16)
+        owner = [r for r in exec_ranges if r[0] <= value < r[1]]
+        # The privacy guarantee: a word that is not code is never written.
+        assert owner, f"{line!r} is not in any executable mapping, so a data word left the stack"
+        start, _, map_off, map_name = owner[0]
+        assert (name, file_off) == (map_name, value - start + map_off), \
+            f"{line!r}: the map puts it at {map_name}+{value - start + map_off:#x}"
+        hits.append((off, name))
+    offsets = [o for o, _ in hits]
+    assert hits and offsets == sorted(offsets), f"no stack lines, or out of order:\n{section}"
+    assert any(n.startswith("libfpp") for _, n in hits), \
+        f"no return address into libfpp among the stack's code addresses:\n{section}"
+
+
 def test_crash_report_kept_locally_is_full_and_never_sent(fppd, tmp_path):
     """ShareCrashData 0 ("Keep locally, do not send") writes a full report,
     settings, configs and logs included, into crashes/, and uploads nothing.
