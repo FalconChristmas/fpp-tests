@@ -12,9 +12,17 @@ import { writeFile } from './pw-helpers';
 // path it got and carrying an X-Powered-By, as a controller's web server
 // sends; /api/system/info answers as an FPP does; a WebSocket upgrade on
 // either port is accepted and sends one message naming the port and path.
+// Beyond those, for the request-fidelity specs: a HEAD answers with the
+// method, port and path it got in X-Controller-* headers; a POST (Content-
+// Length or chunked) answers "controller:<port>:POST:<path>:len=<bytes>:
+// sha256=<hex>:ct=<Content-Type>" for the body it received; GET
+// /fpp-tests-redirect answers 302 to http://<Host it was asked for>/x; and
+// GET /fpp-tests-gzip answers a gzip body (Content-Encoding: gzip) whose
+// bytes' sha256 it names in X-Controller-Sha256.
 const SERVER = `
-import base64, hashlib, http.server, json, threading
+import base64, gzip, hashlib, http.server, json, threading
 GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
+GZIP_TEXT = b'fpp-tests gzip body. ' * 200
 def handler(port):
     class H(http.server.BaseHTTPRequestHandler):
         protocol_version = 'HTTP/1.1'
@@ -36,6 +44,22 @@ def handler(port):
                     pass
                 self.close_connection = True
                 return
+            if self.path == '/fpp-tests-redirect':
+                self.send_response(302)
+                self.send_header('Location', 'http://' + self.headers.get('Host', '') + '/x')
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return
+            if self.path == '/fpp-tests-gzip':
+                body = gzip.compress(GZIP_TEXT)
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/plain')
+                self.send_header('Content-Encoding', 'gzip')
+                self.send_header('Content-Length', str(len(body)))
+                self.send_header('X-Controller-Sha256', hashlib.sha256(body).hexdigest())
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.path == '/api/system/info':
                 body, ctype = json.dumps({'HostName': 'fpp-tests-dhcp-host'}).encode(), 'application/json'
             else:
@@ -44,6 +68,46 @@ def handler(port):
             self.send_header('Content-Type', ctype)
             self.send_header('Content-Length', str(len(body)))
             self.send_header('X-Powered-By', 'fpp-tests-controller')
+            self.end_headers()
+            self.wfile.write(body)
+        def do_HEAD(self):
+            body = f'controller:{port}:{self.path}'.encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('X-Controller-Method', 'HEAD')
+            self.send_header('X-Controller-Port', str(port))
+            self.send_header('X-Controller-Path', self.path)
+            self.end_headers()
+        def do_POST(self):
+            digest, size = hashlib.sha256(), 0
+            if 'chunked' in self.headers.get('Transfer-Encoding', '').lower():
+                while True:
+                    n = int(self.rfile.readline().split(b';')[0].strip() or b'0', 16)
+                    if n == 0:
+                        while self.rfile.readline().strip():
+                            pass
+                        break
+                    left = n
+                    while left:
+                        data = self.rfile.read(min(left, 1 << 20))
+                        digest.update(data)
+                        size += len(data)
+                        left -= len(data)
+                    self.rfile.readline()
+            else:
+                left = int(self.headers.get('Content-Length', '0'))
+                while left:
+                    data = self.rfile.read(min(left, 1 << 20))
+                    if not data:
+                        break
+                    digest.update(data)
+                    size += len(data)
+                    left -= len(data)
+            body = f'controller:{port}:POST:{self.path}:len={size}:sha256={digest.hexdigest()}:ct={self.headers.get("Content-Type", "")}'.encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain')
+            self.send_header('Content-Length', str(len(body)))
             self.end_headers()
             self.wfile.write(body)
         def log_message(self, *a):

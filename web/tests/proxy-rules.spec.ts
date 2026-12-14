@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import http from 'http';
 import { container, inPlayer, playerAddress } from './container';
 import { writeFile } from './pw-helpers';
+import { exists, putFile, readFile, setSettingInFile, settingInFile, snapshotSettings } from './settings-file';
 import {
   MEDIA, PROXY_CONF, apacheSystemctl, clearProxies, noLeases, offerLeases, realSystemctl, startController,
   stopController,
@@ -65,6 +66,62 @@ test('a controller\'s API on the private network is reached through /proxy uncon
   expect(await reached(`${ctl}/api/fpp-tests`)).toBe('controller:80:/api/fpp-tests');
   // The rest of an unconfigured device stays shut.
   expect(await reached(`${ctl}/fpp-tests`)).toBe('HTTP 404');
+});
+
+test('a saved controller\'s bare /api reaches it as /api, not /api/', async ({ request }) => {
+  test.fail(); // FPP #3263: fails until fpp has the fix; drop this line in the commit that lands it.
+  // Regression: 8cfd748ca (fpp, apache), FPP issue #3263.  Its raw-path
+  // /proxy/<private address>/api rules, ahead of the saved proxies' own
+  // rules, also took a bare /api and passed it on as /api/.  A Falcon V5's UI
+  // posts its status to /proxy/<ip>/api and the controller answers /api/
+  // with a 404, so its page showed "error in http response".  451411658 had
+  // fixed the same thing once by putting the saved proxies' rules first.
+  await save(request, [{ host: ctl }]);
+  inPlayer('apache2ctl', 'graceful');
+  await expect.poll(() => reached(`${ctl}/fpp-tests`)).toBe('controller:80:/fpp-tests');
+  expect(await reached(`${ctl}/api`)).toBe('controller:80:/api');
+  expect(await reached(`${ctl}/api?fpp-tests=1`)).toBe('controller:80:/api?fpp-tests=1');
+  // The control: /api/<path> still goes on as the client escaped it.
+  expect(await reached(`${ctl}/api/fpp-tests%2Bb`)).toBe('controller:80:/api/fpp-tests%2Bb');
+});
+
+test('upgrade 173 brings a site that sends a bare /api on as /api/ up to the shipped one', async ({ request }) => {
+  test.fail(); // FPP #3263: fails until fpp has the fix; drop this line in the commit that lands it.
+  // The stale site is the shipped one with 8cfd748ca's rules as they were.
+  // The step reloads Apache gracefully itself (systemd answered by a
+  // stand-in that reloads the real Apache), and asks for no reboot.
+  const SITE = '/etc/apache2/sites-enabled/000-default.conf';
+  const shipped = readFile('/opt/fpp/etc/apache2.site');
+  const stale = shipped.replace(/^ *RewriteCond %\{HTTP:Upgrade\} !websocket \[NC\]\n/gm, '').replace(/(RewriteCond %\{THE_REQUEST\} .*?\/api)\/\(/g, '$1/?(')
+    .replace(/(RewriteRule .*?\/api)\/(\(\.\*\)\$ http:\/\/%1\/api\/)/g, '$1/?$2');
+  const bare = (site: string) => site.match(/\/api\/\?\(/g)?.length ?? 0;
+  expect(bare(stale) - bare(shipped), 'the stale site was not made').toBe(6);
+  expect(stale).not.toContain('!websocket');
+  const restoreSettings = snapshotSettings();
+  const had = exists(SITE);
+  const saved = had ? readFile(SITE) : '';
+  try {
+    await save(request, [{ host: ctl }]);
+    putFile(SITE, stale);
+    inPlayer('apache2ctl', 'graceful');
+    // The control: the stale site sends a bare /api on as /api/.
+    await expect.poll(() => reached(`${ctl}/api`), { timeout: 10_000 }).toBe('controller:80:/api/');
+
+    setSettingInFile('rebootFlag', '0');
+    apacheSystemctl();
+    const out = inPlayer('sh', '-c', 'bash /opt/fpp/upgrade/173/upgrade.sh 2>&1; echo rc=$?');
+    expect(out).toContain('rc=0');
+    expect(out).toContain('Apache configuration reloaded successfully.');
+    expect(readFile(SITE), 'the deployed site is not the shipped one').toBe(shipped);
+    expect(settingInFile('rebootFlag'), 'the step asked for a reboot').toBe('0');
+    expect(inPlayer('sh', '-c', 'apache2ctl -t 2>&1; echo rc=$?')).toContain('rc=0');
+    await expect.poll(() => reached(`${ctl}/api`), { timeout: 10_000 }).toBe('controller:80:/api');
+  } finally {
+    restoreSettings();
+    if (had) putFile(SITE, saved);
+    inPlayer('apache2ctl', 'graceful');
+    await expect.poll(async () => (await get('/api/fppd/version')).status, { timeout: 10_000 }).toBe(200);
+  }
 });
 
 test('/proxy/<address> with no slash is sent to /proxy/<address>/, configured or not', async ({ request }) => {
