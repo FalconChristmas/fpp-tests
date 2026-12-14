@@ -65,3 +65,43 @@ test('a script, stylesheet or image of a plugin that is not installed is a 404',
     expect(r.status(), url).toBe(404);
   }
 });
+
+test('a plugin\'s files are sent with the type a browser needs', async ({ request, page }) => {
+  // Regression: d72f285fc.  plugin.php sent an SVG as "image/svg;", which is
+  // no image type, so with the site's "nosniff" a browser drew nothing; every
+  // type had a stray ";" after it, a JPEG was "image/jpg", and a font or a
+  // page went out as text/plain.
+  writeFile(`${DIR}/x.svg`,
+    '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="7"><rect width="12" height="7" fill="red"/></svg>\n');
+  // What a user sees: the plugin's SVG drawn on a page, at its own size.
+  await page.goto('/index.php');
+  const size = await page.evaluate(async (url) => {
+    const img = new Image();
+    const done = new Promise((resolve) => { img.onload = img.onerror = resolve; });
+    img.src = url;
+    await done;
+    return [img.naturalWidth, img.naturalHeight];
+  }, `/images/plugin/${NAME}/x.svg`);
+  expect(size, 'the plugin\'s SVG was not drawn').toEqual([12, 7]);
+
+  // PHP adds a charset to a text type itself, so the type is compared
+  // without its parameters, which must not be empty.
+  for (const [file, type] of [
+    ['x.svg', 'image/svg+xml'],
+    ['x.png', 'image/png'],
+    ['x.jpg', 'image/jpeg'],
+    ['x.js', 'text/javascript'],
+    ['x.css', 'text/css'],
+    ['x.json', 'application/json'],
+    ['x.woff2', 'font/woff2'],
+    ['x.html', 'text/html'],
+    ['x.txt', 'text/plain'],
+  ]) {
+    if (!['x.svg', 'x.png', 'x.js', 'x.css'].includes(file)) writeFile(`${DIR}/${file}`, 'x\n');
+    const r = await request.get(`/plugin.php?plugin=${NAME}&file=${file}&nopage=1`);
+    expect(r.status(), file).toBe(200);
+    const ct = r.headers()['content-type'] ?? '';
+    expect(ct.split(';')[0].trim(), file).toBe(type);
+    expect(ct, `${file}: an empty parameter`).not.toMatch(/;\s*(;|$)/);
+  }
+});

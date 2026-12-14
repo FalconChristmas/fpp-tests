@@ -1,0 +1,1805 @@
+{
+ "/api/aes67": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "active": "boolean",
+   "discoveredStreams": [],
+   "graphSampleRate": "number",
+   "pipelines": [],
+   "ptp": {
+    "domain": "number",
+    "enabled": "boolean",
+    "freeRunning": "boolean",
+    "grandmasterAddress": "string",
+    "grandmasterId": "string",
+    "grandmasterViaBoundary": "boolean",
+    "isGrandmaster": "boolean",
+    "lockedAtStart": "boolean",
+    "offsetNs": "null",
+    "portState": "string",
+    "role": "string",
+    "synced": "boolean"
+   }
+  }
+ },
+ "/api/backups/configuration/list": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   {
+    "backup_alternative_location": "boolean",
+    "backup_blob_refs": [],
+    "backup_comment": "string",
+    "backup_filedirectory": "string",
+    "backup_filename": "string",
+    "backup_time": "string",
+    "backup_time_unix": "string",
+    "backup_trigger_source": "null"
+   }
+  ]
+ },
+ "/api/backups/devices": {
+  "status": 200,
+  "type": "application/json",
+  "json": []
+ },
+ "/api/backups/list": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/cape": {
+  "status": 404,
+  "type": "application/json",
+  "json": {
+   "id": "string"
+  }
+ },
+ "/api/cape/defaults": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "jurisdiction": "string",
+   "priorOptIn": "boolean",
+   "refused": {},
+   "settings": {}
+  }
+ },
+ "/api/cape/options": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/cape/panel": {
+  "status": 200,
+  "type": "application/json",
+  "json": []
+ },
+ "/api/cape/strings": {
+  "status": 200,
+  "type": "application/json",
+  "json": []
+ },
+ "/api/channel/input/stats": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "status": "string",
+   "universes": []
+  }
+ },
+ "/api/channel/output/processors": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "outputProcessors": [],
+   "status": "string"
+  }
+ },
+ "/api/channel/output/serialDevices": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "devices": [],
+   "status": "string"
+  }
+ },
+ "/api/commandPresets": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "commands": [
+    {
+     "args": [
+      "string"
+     ],
+     "command": "string",
+     "name": "string",
+     "presetSlot": "number"
+    }
+   ]
+  }
+ },
+ "/api/commands": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   {
+    "args": [
+     {
+      "adjustable": "boolean",
+      "adjustableGetValueURL": "string",
+      "allowBlanks": "boolean",
+      "children": {
+       "Expression": [
+        "string"
+       ],
+       "Increment": [
+        "string"
+       ],
+       "Random": [
+        "string"
+       ],
+       "Value": [
+        "string"
+       ]
+      },
+      "contentListUrl": "string",
+      "contents": [
+       "string"
+      ],
+      "default": "string",
+      "description": "string",
+      "help": "string",
+      "max": "number",
+      "min": "number",
+      "name": "string",
+      "optional": "boolean",
+      "section": "string",
+      "toggleLabel": "string",
+      "toggleStyle": "boolean",
+      "type": "string"
+     }
+    ],
+    "category": "string",
+    "description": "string",
+    "disallowMultisync": "boolean",
+    "level": "number",
+    "name": "string"
+   }
+  ]
+ },
+ "/api/configfile": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "ConfigFiles": [
+    "string"
+   ],
+   "Path": "string"
+  }
+ },
+ "/api/crashes/disclosures": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Status": "string",
+   "goesTo": "string",
+   "rows": [
+    {
+     "body": "string",
+     "depth": "number",
+     "goesTo": "string",
+     "id": "string",
+     "item": "string",
+     "label": "string",
+     "sub": "string"
+    }
+   ]
+  }
+ },
+ "/api/crashes/uploadTarget": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Status": "string",
+   "field": "string",
+   "url": "string"
+  }
+ },
+ "/api/effects": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/effects/ALL": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/errorReport/preview": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Status": "string",
+   "advancedView": {
+    "Branch": "string",
+    "HostDescription": "string",
+    "HostName": "string",
+    "IPs": [
+     "string"
+    ],
+    "Kernel": "string",
+    "LocalGitVersion": "string",
+    "Logo": "string",
+    "Mode": "string",
+    "OSRelease": "string",
+    "Platform": "string",
+    "RemoteGitVersion": "string",
+    "SubPlatform": "string",
+    "UpgradeSource": "string",
+    "Utilization": {
+     "CPU": "number",
+     "Disk": {
+      "Media": {
+       "Free": "number",
+       "Total": "number"
+      },
+      "Root": {
+       "Free": "number",
+       "Total": "number"
+      }
+     },
+     "Memory": "number",
+     "Uptime": "string"
+    },
+    "Variant": "string",
+    "Version": "string",
+    "backgroundColor": "string",
+    "channelInputsEnabled": "boolean",
+    "channelOutputsEnabled": "boolean",
+    "channelRanges": "string",
+    "majorVersion": "number",
+    "minorVersion": "number",
+    "multisync": "boolean",
+    "typeId": "number",
+    "uuid": "string"
+   },
+   "branch": "string",
+   "cape": [],
+   "fppInfo": {
+    "capeInfo": {
+     "present": "boolean"
+    },
+    "channelInputsEnabled": "boolean",
+    "channelOutputsEnabled": "boolean",
+    "channelRanges": "string",
+    "fppMode": "number",
+    "fppModeString": "string",
+    "local": "number",
+    "majorVersion": "number",
+    "minorVersion": "number",
+    "model": "string",
+    "multiSyncCapable": "number",
+    "multisync": "boolean",
+    "type": "string",
+    "typeId": "number",
+    "uuid": "string",
+    "version": "string"
+   },
+   "plugins": [],
+   "version": "string"
+  }
+ },
+ "/api/events": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "*": {
+    "args": [
+     "string"
+    ],
+    "command": "string",
+    "majorId": "number",
+    "minorId": "number",
+    "name": "string"
+   }
+  }
+ },
+ "/api/files/Sequences/fps": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "*": "number"
+  }
+ },
+ "/api/fppd/e131stats": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "respCode": "number",
+   "universes": []
+  }
+ },
+ "/api/fppd/effects": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "respCode": "number",
+   "runningEffects": []
+  }
+ },
+ "/api/fppd/log": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "log": {
+    "ChannelData": "string",
+    "ChannelOut": "string",
+    "Command": "string",
+    "Control": "string",
+    "E131Bridge": "string",
+    "Effect": "string",
+    "GPIO": "string",
+    "General": "string",
+    "HTTP": "string",
+    "MediaOut": "string",
+    "Playlist": "string",
+    "Plugin": "string",
+    "Schedule": "string",
+    "Sequence": "string",
+    "Settings": "string",
+    "Sync": "string"
+   },
+   "respCode": "number"
+  }
+ },
+ "/api/fppd/mqtt/cache": {
+  "status": 400,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "respCode": "number"
+  }
+ },
+ "/api/fppd/multiSyncStats": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "masterHostname": "string",
+   "masterIP": "string",
+   "respCode": "number",
+   "systems": []
+  }
+ },
+ "/api/fppd/multiSyncSystems": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "respCode": "number",
+   "systems": [
+    {
+     "HostDescription": "string",
+     "address": "string",
+     "capeInfo": {
+      "present": "boolean"
+     },
+     "channelInputsEnabled": "boolean",
+     "channelOutputsEnabled": "boolean",
+     "channelRanges": "string",
+     "fppMode": "number",
+     "fppModeString": "string",
+     "hostname": "string",
+     "lastSeen": "number",
+     "lastSeenStr": "string",
+     "local": "number",
+     "majorVersion": "number",
+     "minorVersion": "number",
+     "model": "string",
+     "multiSyncCapable": "number",
+     "multisync": "boolean",
+     "type": "string",
+     "typeId": "number",
+     "uuid": "string",
+     "version": "string"
+    }
+   ]
+  }
+ },
+ "/api/fppd/playlist/config": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "respCode": "number"
+  }
+ },
+ "/api/fppd/playlist/filetime": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "fileTime": "number",
+   "respCode": "number"
+  }
+ },
+ "/api/fppd/playlists": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "playlists": [],
+   "respCode": "number"
+  }
+ },
+ "/api/fppd/ports": {
+  "status": 200,
+  "type": "application/json",
+  "json": []
+ },
+ "/api/fppd/ports/list": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/fppd/recurringtasks": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "respCode": "number",
+   "tasks": []
+  }
+ },
+ "/api/fppd/schedule": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "respCode": "number",
+   "schedule": {
+    "enabled": "number",
+    "entries": [
+     {
+      "day": "number",
+      "dayStr": "string",
+      "enabled": "number",
+      "endDate": "string",
+      "endDateInt": "number",
+      "endDateOffset": "number",
+      "endTime": "string",
+      "endTimeOffset": "number",
+      "endTimeStr": "string",
+      "id": "number",
+      "playlist": "string",
+      "repeat": "number",
+      "repeatInterval": "number",
+      "startDate": "string",
+      "startDateInt": "number",
+      "startDateOffset": "number",
+      "startTime": "string",
+      "startTimeOffset": "number",
+      "startTimeStr": "string",
+      "stopType": "number",
+      "stopTypeStr": "string",
+      "type": "string"
+     }
+    ],
+    "items": [],
+    "scheduleDistance": "number",
+    "schedulesExtendBeyondDistance": "boolean"
+   }
+  }
+ },
+ "/api/fppd/sequence": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "respCode": "number"
+  }
+ },
+ "/api/fppd/status": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "MQTT": {
+    "configured": "boolean",
+    "connected": "boolean"
+   },
+   "branch": "string",
+   "bridging": "boolean",
+   "channelInputsEnabled": "boolean",
+   "channelOutputsEnabled": "boolean",
+   "current_playlist": {
+    "count": "string",
+    "description": "string",
+    "generated": "boolean",
+    "index": "string",
+    "playlist": "string",
+    "type": "string"
+   },
+   "current_sequence": "string",
+   "current_song": "string",
+   "dateStr": "string",
+   "fppd": "string",
+   "global_pause": {
+    "active": "boolean",
+    "configured": "boolean",
+    "duration_ms": "number"
+   },
+   "host_description": "string",
+   "host_name": "string",
+   "media_playing": "boolean",
+   "mode": "number",
+   "mode_name": "string",
+   "multisync": "boolean",
+   "next_playlist": {
+    "playlist": "string",
+    "start_time": "string"
+   },
+   "platform": "string",
+   "powerBad": "boolean",
+   "random": "number",
+   "repeat_mode": "string",
+   "scheduler": {
+    "enabled": "number",
+    "nextPlaylist": {
+     "playlistName": "string",
+     "scheduledStartTime": "number",
+     "scheduledStartTimeStr": "string"
+    },
+    "status": "string"
+   },
+   "seconds_played": "string",
+   "seconds_remaining": "string",
+   "status": "number",
+   "status_name": "string",
+   "streamSlots": [
+    {
+     "isBackground": "boolean",
+     "mediaFilename": "string",
+     "nodeDescription": "string",
+     "nodeName": "string",
+     "slot": "number",
+     "status": "string"
+    }
+   ],
+   "systemUptimeTotalSeconds": "number",
+   "time": "string",
+   "timeStr": "string",
+   "timeStrFull": "string",
+   "time_elapsed": "string",
+   "time_remaining": "string",
+   "uptime": "string",
+   "uptimeDays": "number",
+   "uptimeHours": "number",
+   "uptimeMinutes": "number",
+   "uptimeSeconds": "number",
+   "uptimeStr": "string",
+   "uptimeTotalSeconds": "number",
+   "uuid": "string",
+   "version": "string",
+   "volume": "number",
+   "warningInfo": [
+    {
+     "id": "number",
+     "message": "string"
+    }
+   ],
+   "warnings": [
+    "string"
+   ]
+  }
+ },
+ "/api/fppd/testing": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "config": {
+    "enabled": "number"
+   },
+   "respCode": "number"
+  }
+ },
+ "/api/fppd/testing/tests": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/fppd/version": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "branch": "string",
+   "fppdAPI": "string",
+   "majorVersion": "string",
+   "minorVersion": "string",
+   "respCode": "number",
+   "version": "string"
+  }
+ },
+ "/api/fppd/volume": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Message": "string",
+   "Status": "string",
+   "respCode": "number",
+   "volume": "number"
+  }
+ },
+ "/api/fppd/warnings": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/fppd/warnings_full": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   {
+    "id": "number",
+    "message": "string"
+   }
+  ]
+ },
+ "/api/git/branches": {
+  "status": 200,
+  "type": "application/json",
+  "json": []
+ },
+ "/api/git/status": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "log": "string",
+   "status": "string"
+  }
+ },
+ "/api/gpio": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   {
+    "gpio": "number",
+    "gpioChip": "number",
+    "gpioLine": "number",
+    "pin": "string",
+    "supportsPullDown": "boolean",
+    "supportsPullUp": "boolean"
+   }
+  ]
+ },
+ "/api/help": {
+  "status": 301,
+  "type": "text/html"
+ },
+ "/api/media": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/models": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   {
+    "ChannelCount": "number",
+    "ChannelCountPerNode": "number",
+    "ColorOrder": "string",
+    "Name": "string",
+    "Orientation": "string",
+    "StartChannel": "number",
+    "StartCorner": "string",
+    "StrandsPerString": "number",
+    "StringCount": "number",
+    "Type": "string",
+    "xLights": "boolean"
+   }
+  ]
+ },
+ "/api/network/dns": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "status": "string"
+  }
+ },
+ "/api/network/gateway": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "GATEWAY": "string"
+  }
+ },
+ "/api/network/interface": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   {
+    "addr_info": [
+     {
+      "broadcast": "string",
+      "family": "string",
+      "label": "string",
+      "local": "string",
+      "preferred_life_time": "number",
+      "prefixlen": "number",
+      "scope": "string",
+      "valid_life_time": "number"
+     }
+    ],
+    "address": "string",
+    "broadcast": "string",
+    "flags": [
+     "string"
+    ],
+    "group": "string",
+    "ifindex": "number",
+    "ifname": "string",
+    "link": "null",
+    "link_index": "number",
+    "link_netnsid": "number",
+    "link_type": "string",
+    "mtu": "number",
+    "operstate": "string",
+    "qdisc": "string",
+    "txqlen": "number"
+   }
+  ]
+ },
+ "/api/network/wifi/strength": {
+  "status": 200,
+  "type": "application/json",
+  "json": []
+ },
+ "/api/opusrtp": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "active": "boolean",
+   "pipelines": []
+  }
+ },
+ "/api/overlays/effects": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/overlays/fonts": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/overlays/models": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   {
+    "ChannelCount": "number",
+    "ChannelCountPerNode": "number",
+    "ColorOrder": "string",
+    "Name": "string",
+    "Orientation": "string",
+    "StartChannel": "number",
+    "StartCorner": "string",
+    "StrandsPerString": "number",
+    "StringCount": "number",
+    "Type": "string",
+    "effectRunning": "boolean",
+    "height": "number",
+    "isActive": "number",
+    "width": "number",
+    "xLights": "boolean"
+   }
+  ]
+ },
+ "/api/overlays/running": {
+  "status": 200,
+  "type": "application/json",
+  "json": []
+ },
+ "/api/overlays/settings": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "autoCreate": "boolean"
+  }
+ },
+ "/api/pipewire/aes67/sdp": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "status": "string",
+   "streams": []
+  }
+ },
+ "/api/pipewire/audio/plugin-sources": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "sources": []
+  }
+ },
+ "/api/pipewire/control/groups": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "groups": [],
+   "status": "string"
+  }
+ },
+ "/api/pipewire/control/input-groups": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "inputGroups": [],
+   "status": "string"
+  }
+ },
+ "/api/pipewire/control/routing": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "matrix": [],
+   "status": "string",
+   "volumeSource": "string"
+  }
+ },
+ "/api/pipewire/control/status": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "backend": "string",
+   "inputGroupCount": "number",
+   "inputGroupsEnabled": "number",
+   "outputGroupCount": "number",
+   "outputGroupsEnabled": "number",
+   "pipewireActive": "boolean",
+   "services": {
+    "fpp-pipewire": "string",
+    "fpp-pipewire-pulse": "string",
+    "fpp-wireplumber": "string"
+   },
+   "simpleMode": "boolean",
+   "status": "string"
+  }
+ },
+ "/api/pipewire/control/streams": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "status": "string",
+   "streams": [
+    {
+     "mediaFilename": "string",
+     "nodeName": "string",
+     "slot": "number",
+     "status": "string"
+    }
+   ]
+  }
+ },
+ "/api/player": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "playlists": [
+    {
+     "blankAtEnd": "number",
+     "currentEntry": "null",
+     "currentState": "string",
+     "desc": "string",
+     "details": {
+      "blankAtEnd": "number",
+      "configTime": "number",
+      "currentEntry": "null",
+      "currentState": "string",
+      "desc": "string",
+      "globalPauseBetweenSequencesMS": "number",
+      "loop": "number",
+      "loopCount": "number",
+      "name": "string",
+      "playlistInfo": "null",
+      "random": "number",
+      "repeat": "number",
+      "size": "number"
+     },
+     "lastModified": "number",
+     "loop": "number",
+     "loopCount": "number",
+     "name": "string",
+     "origStartTime": "number",
+     "origStopTime": "number",
+     "position": "number",
+     "priority": "number",
+     "random": "number",
+     "repeat": "number",
+     "scheduled": "boolean",
+     "size": "number",
+     "startTime": "number",
+     "status": "number",
+     "stopMethod": "number",
+     "stopTime": "number"
+    }
+   ]
+  }
+ },
+ "/api/player/current": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "playlist": {
+    "blankAtEnd": "number",
+    "currentEntry": "null",
+    "currentState": "string",
+    "desc": "string",
+    "loop": "number",
+    "loopCount": "number",
+    "name": "string",
+    "random": "number",
+    "repeat": "number",
+    "size": "number"
+   }
+  }
+ },
+ "/api/player/status": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "playlists": [
+    {
+     "blankAtEnd": "number",
+     "currentEntry": "null",
+     "currentState": "string",
+     "desc": "string",
+     "details": {
+      "blankAtEnd": "number",
+      "configTime": "number",
+      "currentEntry": "null",
+      "currentState": "string",
+      "desc": "string",
+      "globalPauseBetweenSequencesMS": "number",
+      "loop": "number",
+      "loopCount": "number",
+      "name": "string",
+      "playlistInfo": "null",
+      "random": "number",
+      "repeat": "number",
+      "size": "number"
+     },
+     "lastModified": "number",
+     "loop": "number",
+     "loopCount": "number",
+     "name": "string",
+     "origStartTime": "number",
+     "origStopTime": "number",
+     "position": "number",
+     "priority": "number",
+     "random": "number",
+     "repeat": "number",
+     "scheduled": "boolean",
+     "size": "number",
+     "startTime": "number",
+     "status": "number",
+     "stopMethod": "number",
+     "stopTime": "number"
+    }
+   ]
+  }
+ },
+ "/api/playlists": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/playlists/playable": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/playlists/validate": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   {
+    "description": "string",
+    "issues": [],
+    "leadIn_items": "number",
+    "leadOut_items": "number",
+    "mainPlaylist_items": "number",
+    "messages": [],
+    "name": "string",
+    "total_duration": "number",
+    "total_items": "number",
+    "valid": "boolean",
+    "version": "number"
+   }
+  ]
+ },
+ "/api/plugin": {
+  "status": 200,
+  "type": "application/json",
+  "json": []
+ },
+ "/api/plugin-apis/fppdws/plugin": {
+  "status": 404,
+  "type": "text/html"
+ },
+ "/api/plugin/headerIndicators": {
+  "status": 200,
+  "type": "application/json",
+  "json": []
+ },
+ "/api/plugin/source": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "level": "string"
+  }
+ },
+ "/api/plugin/updateStatus": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "checked": "boolean",
+   "errors": {},
+   "installed": "number",
+   "lastCheck": "number",
+   "plugins": [],
+   "stale": "boolean",
+   "status": "string",
+   "sweep": {
+    "done": "number",
+    "finishedAt": "number",
+    "message": "string",
+    "result": "string",
+    "total": "number",
+    "trigger": "string"
+   },
+   "unchecked": [],
+   "updatesAvailable": "boolean"
+  }
+ },
+ "/api/privacy/consent": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "consent": {
+    "settings": {
+     "FetchVendorLogos": {
+      "date": "string",
+      "value": "string",
+      "via": "string"
+     },
+     "SendVendorSerial": {
+      "date": "string",
+      "value": "string",
+      "via": "string"
+     },
+     "ShareCrashData": {
+      "date": "string",
+      "value": "string",
+      "via": "string"
+     },
+     "statsPublish": {
+      "date": "string",
+      "value": "string",
+      "via": "string"
+     }
+    },
+    "textHash": "string",
+    "uuid": "string",
+    "version": "number"
+   },
+   "currentTextHash": "string",
+   "currentVersion": "number",
+   "drift": [],
+   "shortfall": "string"
+  }
+ },
+ "/api/proxies": {
+  "status": 200,
+  "type": "application/json",
+  "json": []
+ },
+ "/api/remotes": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "*": "string"
+  }
+ },
+ "/api/rtspoutput": {
+  "status": 404,
+  "type": "text/html"
+ },
+ "/api/schedule": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   {
+    "day": "number",
+    "enabled": "number",
+    "endDate": "string",
+    "endTime": "string",
+    "playlist": "string",
+    "repeat": "number",
+    "startDate": "string",
+    "startTime": "string",
+    "stopType": "number"
+   }
+  ]
+ },
+ "/api/scripts": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/sequence": {
+  "status": 200,
+  "type": "application/json",
+  "json": [
+   "string"
+  ]
+ },
+ "/api/settings": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "attributes": {
+    "default": "string",
+    "gatherStats": "boolean",
+    "level": "number",
+    "reboot": "number",
+    "restart": "number"
+   },
+   "settingGroups": {
+    "*": {
+     "description": "string",
+     "level": "number",
+     "platforms": [
+      "string"
+     ],
+     "settings": [
+      "string"
+     ]
+    }
+   },
+   "settings": {
+    "*": {
+     "Name": "string",
+     "alwaysReset": "number",
+     "buttonText": "string",
+     "checkFile": [
+      "string"
+     ],
+     "checkedValue": "string",
+     "children": {
+      "*": [
+       "string"
+      ]
+     },
+     "comment": "string",
+     "default": "number|string",
+     "description": "string",
+     "exposedAsJSToPages": [
+      "string"
+     ],
+     "fppModes": [
+      "string"
+     ],
+     "gatherStats": "boolean",
+     "icon": "string",
+     "level": "number",
+     "linkUrl": "string",
+     "max": "number",
+     "maxlength": "number",
+     "min": "number",
+     "modalTitle": "string",
+     "modalUrl": "string",
+     "name": "string",
+     "note": "string",
+     "onChange": "string",
+     "optionCanBeBlank": "boolean",
+     "options": {
+      "*": "number|string"
+     },
+     "optionsCommand": "string",
+     "optionsURL": "string",
+     "pii": "boolean",
+     "piiPurpose": "string",
+     "platforms": [
+      "string"
+     ],
+     "reboot": "number",
+     "regex": "string",
+     "regexDesc": "string",
+     "reloadUI": "number",
+     "restart": "number",
+     "settingValues": {
+      "MultiSyncEnabled": "number"
+     },
+     "size": "number",
+     "step": "number",
+     "suffix": "string",
+     "textOnRight": "number",
+     "tip": "string",
+     "transmitRank": {
+      "0": "number",
+      "1": "number",
+      "2": "number",
+      "3": "number",
+      "-1": "number",
+      "Banner": "number",
+      "Disabled": "number",
+      "Enabled": "number"
+     },
+     "type": "string",
+     "uncheckedValue": "string",
+     "unit": "string",
+     "variants": {
+      "BeagleBone Black": [
+       "string"
+      ],
+      "Raspberry Pi": [
+       "string"
+      ]
+     }
+    }
+   }
+  }
+ },
+ "/api/statistics/usage": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "capeInfo": {
+    "name": "string"
+   },
+   "consent": {
+    "date": "string",
+    "textHash": "string",
+    "value": "string",
+    "version": "number",
+    "via": "string"
+   },
+   "files": {
+    "effects": {
+     "bytes": "number",
+     "cnt": "number"
+    },
+    "music": {
+     "bytes": "number",
+     "cnt": "number"
+    },
+    "sequences": {
+     "bytes": "number",
+     "cnt": "number"
+    },
+    "videos": {
+     "bytes": "number",
+     "cnt": "number"
+    }
+   },
+   "installAge": {
+    "ageMonths": "number",
+    "installMonth": "string",
+    "rootfsMonth": "string",
+    "source": "string"
+   },
+   "memory": {
+    "Active": "string",
+    "Cached": "string",
+    "Inactive": "string",
+    "MemAvailable": "string",
+    "MemFree": "string",
+    "MemTotal": "string",
+    "meminfoAvailable": "boolean"
+   },
+   "models": {
+    "count": "number"
+   },
+   "multisync": [
+    {
+     "addressCount": "number",
+     "capeInfo": {
+      "present": "boolean"
+     },
+     "channelInputsEnabled": "boolean",
+     "channelOutputsEnabled": "boolean",
+     "channelRanges": "string",
+     "fppModeString": "string",
+     "ipv4Count": "number",
+     "ipv6Count": "number",
+     "lastSeen": "number",
+     "local": "number",
+     "majorVersion": "number",
+     "minorVersion": "number",
+     "model": "string",
+     "multiSyncCapable": "number",
+     "stack": "string",
+     "type": "string",
+     "typeId": "number",
+     "uuid": "string",
+     "version": "string"
+    }
+   ],
+   "multisyncShape": {
+    "addressesPerDevice": {
+     "*": "number"
+    },
+    "devices": "number",
+    "multiAddress": "number",
+    "rows": "number",
+    "stacks": {
+     "*": "number"
+    }
+   },
+   "network": {
+    "interfaces": {
+     "*": {
+      "ipv4": "boolean",
+      "ipv6": "string",
+      "operstate": "string"
+     }
+    },
+    "stack": "string",
+    "wifi": []
+   },
+   "outputProcessors": [],
+   "output_e131": {
+    "file": "string"
+   },
+   "output_other": {
+    "file": "string",
+    "status": "string"
+   },
+   "output_panel": {
+    "file": "string"
+   },
+   "output_pixel_bbb": {
+    "file": "string",
+    "status": "string"
+   },
+   "output_pixel_pi": {
+    "file": "string",
+    "status": "string"
+   },
+   "output_pwm": {
+    "file": "string",
+    "status": "string"
+   },
+   "plugins": [],
+   "schedule": {
+    "enabled": "number",
+    "types": {
+     "*": "number"
+    }
+   },
+   "sequenceShape": {
+    "channelCountBuckets": {
+     "*": "number"
+    },
+    "compression": {
+     "*": "number"
+    },
+    "fseqVersion": {
+     "*": "number"
+    },
+    "playlistLengthBuckets": {
+     "*": "number"
+    },
+    "playlists": "number",
+    "read": "number",
+    "sequences": "number",
+    "stepTime": {
+     "*": "number"
+    },
+    "totalFrames": "number"
+   },
+   "settings": {
+    "*": "string"
+   },
+   "statsReason": "string",
+   "systemInfo": {
+    "Kernel": "string",
+    "branch": "string",
+    "channelRanges": "string",
+    "fppdMode": "string",
+    "fppdStatus": "string",
+    "fppdUptimeSeconds": "number",
+    "majorVersion": "number",
+    "minorVersion": "number",
+    "mqtt": {
+     "configured": "boolean",
+     "connected": "boolean"
+    },
+    "osRelease": "string",
+    "platform": "string",
+    "platformVariant": "string",
+    "typeId": "number",
+    "utilization": {
+     "CPU": "number",
+     "Disk": {
+      "Media": {
+       "Free": "number",
+       "Total": "number"
+      },
+      "Root": {
+       "Free": "number",
+       "Total": "number"
+      }
+     },
+     "Memory": "number",
+     "Uptime": "string"
+    },
+    "version": "string",
+    "wifiInterfaceCount": "number"
+   },
+   "timezone": "string",
+   "universe_input": {
+    "file": "string"
+   },
+   "uuid": "string",
+   "uuidSource": "string"
+  }
+ },
+ "/api/system/fppd/restartStatus": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "blocked": "boolean"
+  }
+ },
+ "/api/system/info": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "Branch": "string",
+   "HostDescription": "string",
+   "HostName": "string",
+   "IPs": [
+    "string"
+   ],
+   "Kernel": "string",
+   "LocalGitVersion": "string",
+   "Logo": "string",
+   "Mode": "string",
+   "OSRelease": "string",
+   "Platform": "string",
+   "RemoteGitVersion": "string",
+   "SubPlatform": "string",
+   "UpgradeSource": "string",
+   "Utilization": {
+    "CPU": "number",
+    "Disk": {
+     "Media": {
+      "Free": "number",
+      "Total": "number"
+     },
+     "Root": {
+      "Free": "number",
+      "Total": "number"
+     }
+    },
+    "Memory": "number",
+    "Uptime": "string"
+   },
+   "Variant": "string",
+   "Version": "string",
+   "backgroundColor": "string",
+   "channelInputsEnabled": "boolean",
+   "channelOutputsEnabled": "boolean",
+   "channelRanges": "string",
+   "majorVersion": "number",
+   "minorVersion": "number",
+   "multisync": "boolean",
+   "typeId": "number",
+   "uuid": "string"
+  }
+ },
+ "/api/system/status": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "MQTT": {
+    "configured": "boolean",
+    "connected": "boolean"
+   },
+   "advancedView": {
+    "Branch": "string",
+    "HostDescription": "string",
+    "HostName": "string",
+    "IPs": [
+     "string"
+    ],
+    "Kernel": "string",
+    "LocalGitVersion": "string",
+    "Logo": "string",
+    "Mode": "string",
+    "OSRelease": "string",
+    "Platform": "string",
+    "RemoteGitVersion": "string",
+    "SubPlatform": "string",
+    "UpgradeSource": "string",
+    "Utilization": {
+     "CPU": "number",
+     "Disk": {
+      "Media": {
+       "Free": "number",
+       "Total": "number"
+      },
+      "Root": {
+       "Free": "number",
+       "Total": "number"
+      }
+     },
+     "Memory": "number",
+     "Uptime": "string"
+    },
+    "Variant": "string",
+    "Version": "string",
+    "backgroundColor": "string",
+    "channelInputsEnabled": "boolean",
+    "channelOutputsEnabled": "boolean",
+    "channelRanges": "string",
+    "majorVersion": "number",
+    "minorVersion": "number",
+    "multisync": "boolean",
+    "typeId": "number",
+    "uuid": "string"
+   },
+   "bootDelayActive": "number",
+   "branch": "string",
+   "bridging": "boolean",
+   "channelInputsEnabled": "boolean",
+   "channelOutputsEnabled": "boolean",
+   "current_playlist": {
+    "count": "string",
+    "description": "string",
+    "generated": "boolean",
+    "index": "string",
+    "playlist": "string",
+    "type": "string"
+   },
+   "current_sequence": "string",
+   "current_song": "string",
+   "dateStr": "string",
+   "fppd": "string",
+   "fppdRestartBlocked": {
+    "blocked": "boolean"
+   },
+   "global_pause": {
+    "active": "boolean",
+    "configured": "boolean",
+    "duration_ms": "number"
+   },
+   "host_description": "string",
+   "host_name": "string",
+   "interfaces": [
+    {
+     "addr_info": [
+      {
+       "broadcast": "string",
+       "family": "string",
+       "label": "string",
+       "local": "string",
+       "preferred_life_time": "number",
+       "prefixlen": "number",
+       "scope": "string",
+       "valid_life_time": "number"
+      }
+     ],
+     "address": "string",
+     "broadcast": "string",
+     "flags": [
+      "string"
+     ],
+     "group": "string",
+     "ifindex": "number",
+     "ifname": "string",
+     "link": "null",
+     "link_index": "number",
+     "link_netnsid": "number",
+     "link_type": "string",
+     "mtu": "number",
+     "operstate": "string",
+     "qdisc": "string",
+     "txqlen": "number"
+    }
+   ],
+   "media_playing": "boolean",
+   "mode": "number",
+   "mode_name": "string",
+   "multisync": "boolean",
+   "next_playlist": {
+    "playlist": "string",
+    "start_time": "string"
+   },
+   "platform": "string",
+   "pluginHeaderIndicators": [],
+   "powerBad": "boolean",
+   "random": "number",
+   "rebootFlag": "number",
+   "repeat_mode": "string",
+   "restartFlag": "number",
+   "scheduler": {
+    "enabled": "number",
+    "nextPlaylist": {
+     "playlistName": "string",
+     "scheduledStartTime": "number",
+     "scheduledStartTimeStr": "string"
+    },
+    "status": "string"
+   },
+   "seconds_played": "string",
+   "seconds_remaining": "string",
+   "status": "number",
+   "status_name": "string",
+   "streamSlots": [
+    {
+     "isBackground": "boolean",
+     "mediaFilename": "string",
+     "nodeDescription": "string",
+     "nodeName": "string",
+     "slot": "number",
+     "status": "string"
+    }
+   ],
+   "systemUptimeTotalSeconds": "number",
+   "time": "string",
+   "timeStr": "string",
+   "timeStrFull": "string",
+   "time_elapsed": "string",
+   "time_remaining": "string",
+   "updateActivity": {
+    "failed": "boolean",
+    "fppdBinaryExists": "boolean",
+    "inProgress": "boolean",
+    "kind": "string",
+    "logSize": "number",
+    "logUpdatedAt": "number",
+    "op": "string",
+    "runId": "string",
+    "stage": "string",
+    "stale": "boolean",
+    "target": "string"
+   },
+   "uptime": "string",
+   "uptimeDays": "number",
+   "uptimeHours": "number",
+   "uptimeMinutes": "number",
+   "uptimeSeconds": "number",
+   "uptimeStr": "string",
+   "uptimeTotalSeconds": "number",
+   "uuid": "string",
+   "version": "string",
+   "volume": "number",
+   "warningInfo": [
+    {
+     "id": "number",
+     "message": "string"
+    }
+   ],
+   "warnings": [
+    "string"
+   ],
+   "wifi": []
+  }
+ },
+ "/api/system/updateActivity": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "failed": "boolean",
+   "fppdBinaryExists": "boolean",
+   "inProgress": "boolean",
+   "kind": "string",
+   "logSize": "number",
+   "logUpdatedAt": "number",
+   "op": "string",
+   "runId": "string",
+   "stage": "string",
+   "stale": "boolean",
+   "status": "string",
+   "target": "string"
+  }
+ },
+ "/api/system/updateStatus": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "branchUpgradeAvailable": "boolean",
+   "branchUpgradeTarget": "string",
+   "branchUpgradeVersion": "string",
+   "checked": "boolean",
+   "commitUpdateAvailable": "boolean",
+   "currentBranch": "string",
+   "isEndOfLife": "boolean",
+   "isMajorVersionUpgrade": "boolean",
+   "latestMajorVersion": "string",
+   "localCommit": "string",
+   "remoteCommit": "string",
+   "status": "string",
+   "versionUnknown": "boolean"
+  }
+ },
+ "/api/system/volume": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "method": "string",
+   "status": "string",
+   "volume": "number"
+  }
+ },
+ "/api/testmode": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "enabled": "number"
+  }
+ },
+ "/api/time": {
+  "status": 200,
+  "type": "application/json",
+  "json": {
+   "time": "string"
+  }
+ },
+ "/api/variables": {
+  "status": 200,
+  "type": "application/json",
+  "json": "null"
+ }
+}
