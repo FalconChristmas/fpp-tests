@@ -62,6 +62,16 @@ const MAPS: Record<string, string[]> = {
     'sequenceShape.playlistLengthBuckets', 'sequenceShape.stepTime', 'settings'],
 };
 
+// Keys that may be missing, though recorded, because whether they are there
+// is the host's and not FPP's: the interface lists are iproute2's `ip -j`
+// output, which leaves out txqlen when it is 0 and link unless the link's
+// peer is elsewhere.  Docker Desktop's veth has both; a GitHub runner's
+// (kernel 7.0) has neither.  Paths as in MAPS, from the response.
+const OPTIONAL: Record<string, string[]> = {
+  '/api/network/interface': ['[].link', '[].txqlen'],
+  '/api/system/status': ['.interfaces[].link', '.interfaces[].txqlen'],
+};
+
 // A JSON shape: a type name ("string", "number", "boolean", "null", "any"),
 // "a|b" for a value seen as either, [elementShape] for an array ([] when only
 // ever seen empty), {key: shape} for an object, and {"*": shape} for an object
@@ -135,7 +145,7 @@ function isEmpty(s: Shape): boolean {
 // recorded.  A value that is null now, or an empty array now (PHP's empty map
 // as well as an empty list), says nothing about its type, so passes; that is
 // the state of this player, not the contract.
-function breaks(want: Shape, got: Shape, at: string, out: string[]) {
+function breaks(want: Shape, got: Shape, at: string, out: string[], optional: string[] = []) {
   if (want === 'any' || got === 'null' || want === 'null' || isEmpty(got) || isEmpty(want)) return;
   if (typeof want === 'string') {
     if (typeof got !== 'string') return void out.push(`${at}: was ${want}, now ${kind(got)}`);
@@ -147,18 +157,19 @@ function breaks(want: Shape, got: Shape, at: string, out: string[]) {
   if (kind(want) !== kind(got)) return void out.push(`${at}: was ${kind(want)}, now ${typeof got === 'string' ? got : kind(got)}`);
   if (Array.isArray(want)) {
     const g = got as Shape[];
-    if (want.length && g.length) breaks(want[0], g[0], `${at}[]`, out);
+    if (want.length && g.length) breaks(want[0], g[0], `${at}[]`, out, optional);
     return;
   }
   const w = want as Record<string, Shape>, g = got as Record<string, Shape>;
   if ('*' in w) {
-    if ('*' in g) breaks(w['*'], g['*'], `${at}.*`, out);
+    if ('*' in g) breaks(w['*'], g['*'], `${at}.*`, out, optional);
     else out.push(`${at}: was a map, now an object`);
     return;
   }
   for (const k of Object.keys(w)) {
-    if (!(k in g)) out.push(`${at}.${k}: missing`);
-    else breaks(w[k], g[k], `${at}.${k}`, out);
+    if (!(k in g)) {
+      if (!optional.includes(`${at}.${k}`)) out.push(`${at}.${k}: missing`);
+    } else breaks(w[k], g[k], `${at}.${k}`, out, optional);
   }
 }
 
@@ -293,7 +304,7 @@ test('every documented GET still answers the shape it was recorded with', async 
     if (want.type !== got.type) problems.push(`${route}: content type was ${want.type}, now ${got.type}`);
     if (want.json !== undefined && got.json !== undefined) {
       const out: string[] = [];
-      breaks(want.json, got.json, '', out);
+      breaks(want.json, got.json, '', out, OPTIONAL[route]);
       for (const o of out) problems.push(`${route} ${o || '(body)'}`);
     }
   }

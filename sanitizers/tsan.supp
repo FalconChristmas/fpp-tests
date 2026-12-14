@@ -152,6 +152,14 @@ called_from_lib:ld-linux
 # (CRYPTO_malloc), not fppd's (test_wled_api.py's stalled client).
 race:libcrypto.so.3
 called_from_lib:liborc-0.4.so
+# opendir() doesn't tell TSan it made a new descriptor (only open(), socket()
+# and the like do), so the closedir() in WLEDAPIResponder's
+# primaryNetIdentity(), when its directory got a number another thread had
+# just closed, reads as a race with that descriptor's last owner ("file
+# descriptor N destroyed by thread T16"): a trantor socket, or a WLED client
+# closed through test_wled_api.py's slowclose shim. The number was free; the
+# function only reads files of its own and starts no thread.
+race:primaryNetIdentity
 
 # trantor: TcpServer::stop's promise/future (synchronised in libstdc++,
 # which TSan can't see), its teardown, and the eventfd wakeup.

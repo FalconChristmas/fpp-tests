@@ -92,11 +92,16 @@ const shown = (page: Page, r: number, c: number) => arrow(page, r, c).getAttribu
 // stack down over the Save button (1920x1080).  jGrowl keeps its notices up
 // while the pointer is on one, as a click's retries keep it, so the click
 // never lands: the pointer goes elsewhere and the notices are closed first.
+// The file is written before the browser has the answer, so the notice is
+// waited for too: one that came up after the next save's close covered its
+// button for the rest of the test.
 async function saveAndExpect(page: Page, request: APIRequestContext, r: number, c: number, orientation: string) {
   await page.mouse.move(5, 5);
   await page.evaluate(() => (window as any).$('#jGrowl').jGrowl('close'));
   await expect(page.locator('#jGrowl .jGrowl-message')).toHaveCount(0, { timeout: 5_000 });
   await panelSave(page).click();
+  await expect(page.locator('#jGrowl .jGrowl-message', { hasText: 'Channel Output configuration saved' }))
+    .toHaveCount(1, { timeout: 15_000 });
   await expect.poll(async () => (await savedPanel(request, r, c))?.orientation, { timeout: 15_000 }).toBe(orientation);
 }
 

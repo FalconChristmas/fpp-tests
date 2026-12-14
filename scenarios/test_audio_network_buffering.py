@@ -110,13 +110,23 @@ def test_opus_sender_keeps_a_deep_source_pool(fppd, audio):
     while both buffers were taken: dropouts only a restart cleared. With
     the first dequeue held back 80 ms, 2 buffers lost 6.8 s of 15 and 16
     lost nothing. That start-up delay can't be produced on demand here, so
-    this checks the pool the pipeline is built with."""
+    this checks the pool the pipeline is built with, and that a pipeline
+    built with it starts.
+
+    The node is linked as it appears, as an audio group targeting it does:
+    a pipewiresrc nothing links waits 30 s to start and then fails, holding
+    fppd's startup that long (and, under TSan, as long again to take the
+    failed pipeline down)."""
+    from test_rtsp_outputs import link_as_it_appears
     advanced_backend(fppd)
     fppd.write(OPUS_CONFIG, {"requireGroupSource": False, "instances": [
         {"id": 1, "name": "tx", "mode": "send", "enabled": True, "destIP": "127.0.0.1",
          "port": 15004, "channels": 2}]})
-    fppd.start()
-    line = fppd.wait_for(
-        lambda: next((l for l in fppd.log().splitlines() if "Opus RTP send pipeline [1]" in l), None),
-        timeout=60, what="the Opus RTP send pipeline")
-    assert "pipewiresrc name=pwsrc min-buffers=16 " in line, line
+    link_as_it_appears("opusrtp_tx_send")
+    fppd.start(timeout=90)
+    fppd.wait_for(lambda: "Opus RTP send pipeline [1] tx started" in fppd.log()
+                  or "Opus RTP send pipeline [1] failed" in fppd.log(),
+                  timeout=60, what="the Opus RTP send pipeline to start")
+    lines = [l for l in fppd.log().splitlines() if "Opus RTP send pipeline [1]" in l]
+    assert "pipewiresrc name=pwsrc min-buffers=16 " in lines[0], lines[0]
+    assert any("tx started" in l for l in lines), "\n".join(lines)
