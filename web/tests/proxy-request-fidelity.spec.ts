@@ -79,7 +79,7 @@ async function seen(method: string, host: string, path: string): Promise<string>
 // same bytes: so the expectation for a cell is "<port>:<path>" unless the
 // table below says what today's rules do instead.
 const PATHS = [
-  '/api', '/api/', '/api?x=1', '/api/a%2Bb', '/api/a%3Fb', '/api/a+b', '/apifoo', '/',
+  '/api', '/api/', '/api?x=1', '/api/?x=1', '/api/a%2Bb', '/api/a%3Fb', '/api/a+b', '/apifoo', '/',
   '/settings.htm?x=1&y=a%2Bb', '/media/a%2Bb.mp3', '/media/a%3Fb.mp3', '/a%20b',
 ];
 const NOT_FOUND = 'HTTP 404';
@@ -94,27 +94,13 @@ type Kind = {
   today: Record<string, string>;
 };
 
-// Every kind that gets the per-host rules of WriteProxyFile (proxies.php) has
-// the same non-/api behaviour (and, with a port, /api too): mod_rewrite hands "^<host>/(.*)$" the decoded
-// path, so %2B arrives as '+' (the same file name to a strict server, not the
-// same bytes) and a %3F would be read as the start of a query.
-const perHost: Record<string, string> = {
-  '/media/a%2Bb.mp3': '/media/a+b.mp3',
-  // Apache itself answers 403 for the path it decoded to "...a?b.mp3".
-  '/media/a%3Fb.mp3': 'HTTP 403',
-};
-
-// Paths that go on as sent to a saved or leased host only once fpp has the
-// #3263 fix; see the test.fail() in the matrix below.
-const FIX_3263 = new Set(['/api', '/api?x=1', '/apifoo']);
-
 const KINDS: Kind[] = [
   {
     name: 'saved proxy',
     port: 80,
     host: () => ctl,
     setup: (request) => save(request, [{ host: ctl }]),
-    today: { ...perHost },
+    today: {},
   },
   {
     // A lease the player's DHCP server offered, merged into the saved file
@@ -127,20 +113,16 @@ const KINDS: Kind[] = [
       offerLeases([ctl]);
       await save(request, [{ host: '192.0.2.50' }]);
     },
-    today: { ...perHost },
+    today: {},
   },
   {
     // The raw-path /api rules take a bare address only, so with a port the
-    // per-host rules (decoded path) carry /api too.
+    // per-host rules carry /api too.
     name: 'saved proxy with a port',
     port: 8080,
     host: () => `${ctl}:8080`,
     setup: (request) => save(request, [{ host: ctl }]),
-    today: {
-      ...perHost,
-      '/api/a%2Bb': '/api/a+b',
-      '/api/a%3Fb': 'HTTP 403',
-    },
+    today: {},
   },
   {
     // Pre-existing 10.5 behaviour, kept on purpose: an unsaved private host
@@ -183,33 +165,16 @@ for (const kind of KINDS) {
     };
 
     for (const p of PATHS) {
-      const odd = kind.today[p] !== undefined;
       test(`${p} reaches the controller as today's rules send it, by GET, HEAD and POST`, async () => {
-        // Pins the outcome today, for each method alike.  Where it is not
-        // what the client sent (a comment on the kind says why), the
-        // matching "exactly as sent" test below is test.fail().
-        //
-        // FPP #3263: until fpp has the fix, a saved or leased host's /api,
-        // /api?x=1 and /apifoo go on as /api/, /api/?x=1 and /api/foo
-        // (8cfd748ca's raw-path rules took them ahead of the per-host
-        // rules).  Drop this test.fail() in the commit that lands the fix.
-        test.fail(FIX_3263.has(p) && kind.name !== 'unsaved private host' && kind.port === 80);
+        // Pins the outcome, for each method alike: what the client sent,
+        // unless the kind says otherwise (a comment on it says why).  A saved
+        // or leased host's bare /api, /api?x=1 and /apifoo (FPP #3263,
+        // b83dbbe32) and its '%2B' and '%3F' (83019784e) arrive as sent.
         const want = outcome(p, false);
         for (const method of ['GET', 'HEAD', 'POST']) {
           expect(await seen(method, kind.host(), p), `${method} ${p}`).toBe(want);
         }
       });
-      if (odd && kind.name !== 'unsaved private host') {
-        test(`${p} reaches the controller exactly as sent`, async () => {
-          // Known gap, not a regression: these hosts' per-host rules match
-          // the decoded path.  Expected to fail until the non-/api paths of
-          // a saved host are passed on as the client escaped them.
-          test.fail();
-          for (const method of ['GET', 'HEAD', 'POST']) {
-            expect(await seen(method, kind.host(), p), `${method} ${p}`).toBe(outcome(p, true));
-          }
-        });
-      }
     }
   });
 }
@@ -223,7 +188,6 @@ test.describe('bodies, uploads, redirects and gzip through a saved proxy', () =>
   });
 
   test('a POST body reaches a saved host\'s bare /api intact, form-encoded and JSON', async () => {
-  test.fail(); // FPP #3263: fails until fpp has the fix; drop this line in the commit that lands it.
     // Regression: 8cfd748ca / FPP issue #3263.  A Falcon V5's UI posts to
     // /proxy/<ip>/api; the rules that sent it on as /api/ were fixed in the
     // path, and this holds the body to the same standard: every byte, with

@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process';
 import { container, docker, inPlayer, playerAddress } from './container';
 import type { Page } from '@playwright/test';
 import { writeFile } from './pw-helpers';
@@ -18,7 +19,8 @@ import { writeFile } from './pw-helpers';
 // sha256=<hex>:ct=<Content-Type>" for the body it received; GET
 // /fpp-tests-redirect answers 302 to http://<Host it was asked for>/x; and
 // GET /fpp-tests-gzip answers a gzip body (Content-Encoding: gzip) whose
-// bytes' sha256 it names in X-Controller-Sha256.
+// bytes' sha256 it names in X-Controller-Sha256.  PUT, DELETE, OPTIONS and
+// PATCH answer "controller:<port>:<METHOD>:<path>".
 const SERVER = `
 import base64, gzip, hashlib, http.server, json, threading
 GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
@@ -110,6 +112,17 @@ def handler(port):
             self.send_header('Content-Length', str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        def other(self):
+            left = int(self.headers.get('Content-Length', '0') or 0)
+            if left:
+                self.rfile.read(left)
+            body = f'controller:{port}:{self.command}:{self.path}'.encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        do_PUT = do_DELETE = do_OPTIONS = do_PATCH = other
         def log_message(self, *a):
             pass
     return H
@@ -136,6 +149,96 @@ export function startController(): string {
 
 export function stopController() {
   if (name) docker('rm', '-f', name);
+}
+
+// Another controller, in another private range ('10' or '192.168'): on a
+// Docker network of its own that the player is joined to, so the player
+// reaches it as a show network's controller.  Its address, and how to take it
+// all away again.  A network a run that is no longer alive left behind (it
+// was killed before its afterAll) is swept away first.  The subnet is picked
+// from the pid, skipping any this host already routes (Docker only checks
+// its own networks), and the next is tried if another run has it.
+const PROXY_NET = 'fpp-tests-proxy-';
+
+function sweepDeadProxyNetworks() {
+  const nets = docker('network', 'ls', '--filter', `name=${PROXY_NET}`, '--format', '{{.Name}}').split('\n').filter(Boolean);
+  for (const net of nets) {
+    const pid = Number(net.match(/-(\d+)$/)?.[1]);
+    // Dead only when there is no such process: EPERM is a live run by
+    // another user (root and daryl share the Docker daemon).
+    let alive = true;
+    try {
+      process.kill(pid, 0);
+    } catch (e: any) {
+      alive = e?.code !== 'ESRCH';
+    }
+    if (!pid || alive) continue;
+    try {
+      docker('rm', '-f', `fpp-tests-proxy-controller-${net.slice(PROXY_NET.length)}`);
+    } catch {
+      // already gone
+    }
+    let attached: string[];
+    try {
+      attached = docker('network', 'inspect', '-f', '{{range .Containers}}{{.Name}} {{end}}', net).trim().split(/\s+/).filter(Boolean);
+    } catch {
+      continue; // another run swept it first
+    }
+    for (const c of attached) {
+      try {
+        docker('network', 'disconnect', '-f', net, c);
+      } catch {
+        // already gone
+      }
+    }
+    try {
+      docker('network', 'rm', net);
+    } catch {
+      // in use after all: leave it
+    }
+  }
+}
+
+function hostRoutes(): string {
+  try {
+    return execFileSync('ip', ['-4', 'route'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return ''; // no ip(8) (macOS): Docker's own check only
+  }
+}
+
+export function startControllerIn(range: '10' | '192.168'): { ip: string; stop: () => void } {
+  const image = docker('inspect', '-f', '{{.Config.Image}}', container).trim();
+  const net = `${PROXY_NET}${range}-${process.pid}`;
+  const cname = `fpp-tests-proxy-controller-${range}-${process.pid}`;
+  const stop = () => {
+    for (const args of [['rm', '-f', cname], ['network', 'disconnect', '-f', net, container], ['network', 'rm', net]]) {
+      try {
+        docker(...args);
+      } catch {
+        // already gone
+      }
+    }
+  };
+  sweepDeadProxyNetworks();
+  stop();
+  const routes = hostRoutes();
+  for (let i = 0; ; i++) {
+    const n = (process.pid + i) % 32;
+    // Blocks a home or show LAN is unlikely to use.
+    const prefix = range === '10' ? `10.231.${n}` : `192.168.${223 + n}`;
+    if (i < 32 && routes.includes(`${prefix}.`)) continue;
+    try {
+      docker('network', 'create', '--subnet', `${prefix}.0/24`, net);
+      break;
+    } catch (e) {
+      if (i >= 40) throw e;
+    }
+  }
+  docker('network', 'connect', net, container);
+  docker('run', '-d', '--rm', '--network', net, '--name', cname, image, 'python3', '-c', SERVER);
+  const ip = docker('inspect', '-f', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', cname).trim();
+  return { ip, stop };
 }
 
 export const MEDIA = '/home/fpp/media';

@@ -69,7 +69,6 @@ test('a controller\'s API on the private network is reached through /proxy uncon
 });
 
 test('a saved controller\'s bare /api reaches it as /api, not /api/', async ({ request }) => {
-  test.fail(); // FPP #3263: fails until fpp has the fix; drop this line in the commit that lands it.
   // Regression: 8cfd748ca (fpp, apache), FPP issue #3263.  Its raw-path
   // /proxy/<private address>/api rules, ahead of the saved proxies' own
   // rules, also took a bare /api and passed it on as /api/.  A Falcon V5's UI
@@ -86,13 +85,12 @@ test('a saved controller\'s bare /api reaches it as /api, not /api/', async ({ r
 });
 
 test('upgrade 173 brings a site that sends a bare /api on as /api/ up to the shipped one', async ({ request }) => {
-  test.fail(); // FPP #3263: fails until fpp has the fix; drop this line in the commit that lands it.
   // The stale site is the shipped one with 8cfd748ca's rules as they were.
   // The step reloads Apache gracefully itself (systemd answered by a
   // stand-in that reloads the real Apache), and asks for no reboot.
   const SITE = '/etc/apache2/sites-enabled/000-default.conf';
   const shipped = readFile('/opt/fpp/etc/apache2.site');
-  const stale = shipped.replace(/^ *RewriteCond %\{HTTP:Upgrade\} !websocket \[NC\]\n/gm, '').replace(/(RewriteCond %\{THE_REQUEST\} .*?\/api)\/\(/g, '$1/?(')
+  const stale = shipped.replace(/^ *RewriteCond %\{HTTP:Upgrade\} !websocket \[NC(,OR)?\]\n( *RewriteCond %\{HTTP:Connection\} !upgrade \[NC\]\n)?/gm, '').replace(/(RewriteCond %\{THE_REQUEST\} .*?\/api)\/\(/g, '$1/?(')
     .replace(/(RewriteRule .*?\/api)\/(\(\.\*\)\$ http:\/\/%1\/api\/)/g, '$1/?$2');
   const bare = (site: string) => site.match(/\/api\/\?\(/g)?.length ?? 0;
   expect(bare(stale) - bare(shipped), 'the stale site was not made').toBe(6);
@@ -115,6 +113,15 @@ test('upgrade 173 brings a site that sends a bare /api on as /api/ up to the shi
     expect(readFile(SITE), 'the deployed site is not the shipped one').toBe(shipped);
     expect(settingInFile('rebootFlag'), 'the step asked for a reboot').toBe('0');
     expect(inPlayer('sh', '-c', 'apache2ctl -t 2>&1; echo rc=$?')).toContain('rc=0');
+    await expect.poll(() => reached(`${ctl}/api`), { timeout: 10_000 }).toBe('controller:80:/api');
+
+    // Idempotent: run again (a re-run upgrade, or a player that already had
+    // the shipped site), it changes nothing and still reloads cleanly.
+    const again = inPlayer('sh', '-c', 'bash /opt/fpp/upgrade/173/upgrade.sh 2>&1; echo rc=$?');
+    expect(again).toContain('rc=0');
+    expect(again).toContain('Apache configuration reloaded successfully.');
+    expect(readFile(SITE), 'a second run changed the site').toBe(shipped);
+    expect(settingInFile('rebootFlag'), 'a second run asked for a reboot').toBe('0');
     await expect.poll(() => reached(`${ctl}/api`), { timeout: 10_000 }).toBe('controller:80:/api');
   } finally {
     restoreSettings();

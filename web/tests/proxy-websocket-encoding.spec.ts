@@ -118,7 +118,6 @@ for (const [label, setup] of modes) {
     });
 
     test(`a WebSocket under /api reaches the controller (${label})`, async ({ page, request }) => {
-      test.fail(); // FPP #3263: fails until fpp has the fix; drop this line in the commit that lands it.
       // Regression: 55bed7563 (fpp) moved the WebSocket rules into the
       // per-host files, which come after 8cfd748ca's raw-path http [P,L,NE]
       // /api/<x> rules in etc/apache2.site, so an upgrade under /api was
@@ -138,32 +137,31 @@ for (const [label, setup] of modes) {
 // path mod_rewrite decoded.  The controller's answer names the request path
 // it got.
 //
-// Found: an escaped '+' arrives as a bare '+' (a FPP controller reads that as
-// a space, so the file or model is not found), and an escaped '?' is
-// refused with a 403: mod_rewrite will not hand on a path whose decoded
-// %3F it would turn into a query ("AH10508: Unsafe URL with %3f URL
-// rewritten without UnsafeAllow3F").  Both marked fail: the likely FPP bug
-// is that only /api/<x> got the raw-path rules.
-const outside: Array<[string, string, string, boolean]> = [
-  // [what, sent, the controller should receive, known to fail]
-  ['an escaped plus', 'media/a%2Bb.mp3', 'media/a%2Bb.mp3', true],
-  ['an escaped question mark', 'a%3Fb', 'a%3Fb', true],
-  ['a plus', 'media/a+b.mp3', 'media/a+b.mp3', false],
-  ['an escaped space', 'media/a%20b.mp3', 'media/a%20b.mp3', false],
-  ['a query string', 'media/a.mp3?x=%2B1&y=a+b', 'media/a.mp3?x=%2B1&y=a+b', false],
+// Until 83019784e (fpp) an escaped '+' arrived as a bare '+' (a FPP
+// controller reads that as a space, so the file or model is not found),
+// and an escaped '?' was refused with a 403: mod_rewrite will not hand on a
+// path whose decoded %3F it would turn into a query ("AH10508: Unsafe URL
+// with %3f URL rewritten without UnsafeAllow3F").  Only /api/<x> had the
+// raw-path rules; the saved proxies, the leases and the DHCP subnet have
+// them too now.
+const outside: Array<[string, string, string]> = [
+  // [what, sent, the controller should receive]
+  ['an escaped plus', 'media/a%2Bb.mp3', 'media/a%2Bb.mp3'],
+  ['an escaped question mark', 'a%3Fb', 'a%3Fb'],
+  ['a plus', 'media/a+b.mp3', 'media/a+b.mp3'],
+  ['an escaped space', 'media/a%20b.mp3', 'media/a%20b.mp3'],
+  ['a query string', 'media/a.mp3?x=%2B1&y=a+b', 'media/a.mp3?x=%2B1&y=a+b'],
 ];
 
 for (const [label, setup] of modes) {
   test.describe(`escaping, ${label}`, () => {
-    for (const [what, sent, received, fails] of outside) {
+    for (const [what, sent, received] of outside) {
       test(`${what} outside /api reaches the controller as sent (${label})`, async ({ request }) => {
         // Guards: another player's media file or model with '+', '?' or a
         // space in its name, reached through /proxy outside /api (a file
-        // under /media, a page).  8cfd748ca fixed only /api/<x> (FPP issue
-        // #3263: %2B became '+', read as a space; %3F cut the path).  The
-        // per-host rules still hand on the decoded path.  Pinned: the
-        // controller must receive what the client sent.
-        test.fail(fails);
+        // under /media, a page).  8cfd748ca fixed only /api/<x> (%2B became
+        // '+', read as a space; %3F cut the path); 83019784e the rest.
+        // Pinned: the controller must receive what the client sent.
         await setup(request);
         await expect.poll(() => reached(`${ctl}/fpp-tests`), { timeout: 10_000 }).toBe('controller:80:/fpp-tests');
         expect(await reached(`${ctl}/api/a%2Bb`), 'the control: /api/<x> keeps its escaping')
@@ -174,8 +172,19 @@ for (const [label, setup] of modes) {
   });
 }
 
+test('a bare /api reaches a host on the DHCP server\'s subnet as /api', async () => {
+  // A Falcon handed its address by the player's DHCP server, not saved on
+  // the Proxies page: fppinit's subnet rules (dhcp-proxy-config.conf) are
+  // what reach it.  Until the fix the site's raw-path /api rules, ahead of
+  // them, sent a bare /api on as /api/ (#3263).
+  await asSubnet();
+  await expect.poll(() => reached(`${ctl}/fpp-tests`), { timeout: 10_000 }).toBe('controller:80:/fpp-tests');
+  expect(await reached(`${ctl}/api`)).toBe('controller:80:/api');
+  expect(await reached(`${ctl}/api?x=%2B1`)).toBe('controller:80:/api?x=%2B1');
+  expect(await reached(`${ctl}/api/a%2Bb`)).toBe('controller:80:/api/a%2Bb');
+});
+
 test('a saved proxy sends /apifoo on as /apifoo, not /api/foo', async ({ request }) => {
-  test.fail(); // FPP #3263: fails until fpp has the fix; drop this line in the commit that lands it.
   // Regression: 8cfd748ca's rules took "/api" followed by anything and
   // passed it on as /api/<rest>, so 10.6 sent /apifoo as /api/foo.  Only
   // /api/<x> is taken by the raw-path rules now, and the saved proxy's own
