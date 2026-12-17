@@ -318,12 +318,29 @@ for (const autoCreate of [true, false]) {
   });
 }
 
-test('a save that is taken says so and asks for an fppd restart', async ({ page }) => {
+// fppd loads saved models at once (94bf94c61); only the "create
+// automatically" box still needs a restart, as the outputs make those models
+// when fppd starts.
+test('a save that is taken says so, and asks for no fppd restart', async ({ page }) => {
   const { posts, flags } = await open(page, [channel('arch-left')]);
   await saved(page, posts);
   await expect(page.locator('.jGrowl-notification', { hasText: 'Pixel Overlay Models saved.' })).toBeVisible();
-  await expect.poll(() => flags).toContain('restartFlag');
+  await settle(page);
+  expect(flags).not.toContain('restartFlag');
 });
+
+for (const autoCreate of [true, false]) {
+  test(`${autoCreate ? 'clearing' : 'ticking'} "create automatically" asks for an fppd restart at the save, and only that save`, async ({ page }) => {
+    const { posts, flags } = await open(page, [channel('arch-left')], { autoCreate });
+    await page.locator('#AutoCreatePixelOverlays').click();
+    await saved(page, posts);
+    await expect.poll(() => flags).toContain('restartFlag');
+    const raised = flags.length;
+    await saved(page, posts);
+    await settle(page);
+    expect(flags, 'a second save with the box as just saved').toHaveLength(raised);
+  });
+}
 
 test('a save the player does not take is reported, with no restart asked for and the rows as typed', async ({ page }) => {
   const { posts, flags } = await open(page, [channel('arch-left')], { saveStatus: 500 });

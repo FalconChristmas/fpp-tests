@@ -66,7 +66,9 @@ def test_a_removed_model_goes_even_with_an_effect_running(fppd):
                  matrix("B", start=31, width=4, height=1)])
     with DdpReceiver(CHANNELS) as rx:
         fppd.start()
-        effect(fppd, "B", "Color Fade")
+        # Long fades: with none, Color Fade ends a frame or two after it
+        # starts, and a slow (TSan) build is not polled before then.
+        effect(fppd, "B", "Color Fade", fadeIn="10000", fadeOut="10000")
         fppd.wait_for(lambda: (model_status(fppd, "B") or {}).get("effectRunning"),
                       what="B's effect to start")
         post_models(fppd, [matrix("A", start=1, width=4, height=1)])
