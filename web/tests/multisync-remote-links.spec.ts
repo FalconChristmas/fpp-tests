@@ -94,8 +94,13 @@ test("a proxied remote's host name and Modified links open the remote, through /
       await popup.close();
     }
   } finally {
-    clearProxies();
-    const verdict = peer.stop();
-    expect.soft(verdict.ok, verdict.detail).toBe(true);
+    // The peer is stopped even when clearing the proxies fails (it reloads
+    // the web server), so a failed run leaves no container behind.
+    try {
+      clearProxies();
+    } finally {
+      const verdict = peer.stop();
+      expect.soft(verdict.ok, verdict.detail).toBe(true);
+    }
   }
 });

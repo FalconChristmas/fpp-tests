@@ -43,8 +43,13 @@ test("a proxied player's header logo and select arrows stay under its /proxy/ pa
     await page.waitForLoadState('domcontentloaded');
     expect(new URL(page.url()).pathname).toBe(`${prefix}index.php`);
   } finally {
-    clearProxies();
-    const verdict = peer.stop();
-    expect.soft(verdict.ok, verdict.detail).toBe(true);
+    // The peer is stopped even when clearing the proxies fails (it reloads
+    // the web server), so a failed run leaves no container behind.
+    try {
+      clearProxies();
+    } finally {
+      const verdict = peer.stop();
+      expect.soft(verdict.ok, verdict.detail).toBe(true);
+    }
   }
 });
