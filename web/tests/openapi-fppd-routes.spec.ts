@@ -24,3 +24,18 @@ test('the spec lists fppd\'s own routes, and each answers where it says', async 
     expect(r.status(), `GET ${p}`).toBe(200);
   }
 });
+
+test('fppd lists its routes for the spec, and is still answering after', async ({ request }) => {
+  // Regression: fpp 3569a6ad5.  The spec's plugin section comes from fppd's
+  // /internal/pluginApiRoutes, which named each route's method by indexing a
+  // table with drogon's HttpMethod value; drogon after 1.9.0 has more methods
+  // ahead of Invalid, and the lookup read past the table (under ASan, fppd
+  // stopped).  The image's own drogon (1.9.0) cannot show it: it fails before
+  // the fix only run with a newer one, e.g. FPP_TESTS_EXTRA_DEBS pointing at
+  // FPP 11's drogon packages.
+  const spec = await request.get('/api/openapi.json');
+  expect(spec.status()).toBe(200);
+  expect(Object.keys((await spec.json()).paths ?? {}).length).toBeGreaterThan(50);
+  const status = await request.get('/api/fppd/status');
+  expect(status.status(), 'fppd stopped answering after the route list').toBe(200);
+});
