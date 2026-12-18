@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
-import { container } from './container';
+import { container, inPlayer } from './container';
+import { clearProxies, PROXY_CONF } from './proxy-controller';
 import { SecondPlayer } from './second-player';
 
 // The web UI is how a user gets a player out of a broken state, so what they
@@ -40,6 +41,27 @@ function call(peer: SecondPlayer, method: string, path: string, body?: string, m
   return { status: Number(code), seconds: Number(secs), body: out.slice(nl + 1) };
 }
 
+// A fresh player sends every page to its setup wizard, so the pages would
+// never run what they do.  Answer what the wizard asks, as its last steps
+// save it (the jurisdiction, the privacy choices, their consent record, then
+// the completion flag), as the suite's own player has.
+function startPeer(tag: string): SecondPlayer {
+  const peer = new SecondPlayer(tag).start(180_000, { FPP_TESTS_FPPD_MAY_EXIT: '1' });
+  const answers: Record<string, string> = {
+    LegalJurisdiction: 'US', ShareCrashData: '0', FetchVendorLogos: '0', SendVendorSerial: '0', statsPublish: 'Disabled',
+  };
+  for (const [k, v] of Object.entries(answers)) {
+    expect(call(peer, 'PUT', `/api/settings/${k}`, v).status, `setting ${k}`).toBe(200);
+  }
+  const consent = JSON.stringify({ via: 'wizard', date: new Date().toISOString(), settings: answers });
+  peer.writeFile('/tmp/fpp-tests-consent', consent);
+  expect(peer.sh("curl -s -X POST -H 'Content-Type: application/json' --data-binary @/tmp/fpp-tests-consent " +
+    'http://127.0.0.1/api/privacy/consent'), 'the consent record').toContain('"OK"');
+  expect(call(peer, 'PUT', '/api/settings/initialSetup-02', '1').status, 'setup done').toBe(200);
+  expect(call(peer, 'GET', '/index.php').body, 'the peer still sends pages to setup').not.toContain('initialSetup.php?redirect=');
+  return peer;
+}
+
 function respawn(peer: SecondPlayer, ...args: string[]): string {
   return peer.sh(`python3 /tests/scripts/fppd_respawn.py ${args.join(' ')}`).trim();
 }
@@ -65,10 +87,18 @@ function expectRecoverable(peer: SecondPlayer, limits: Limits) {
   };
 
   // The pages a user would open to fix things.
-  for (const page of ['/index.php', '/settings.php', '/plugins.php', '/filemanager.php', '/backup.php', '/about.php']) {
+  // pixeloverlaymodels.php: a model fppd cannot load is a reason it does not
+  // run (fpp ed8ad107e: the page asked fppd for the model names while it was
+  // built, which held it until Apache gave up on a wedged fppd).
+  // channeloutputs.php: an output config is a reason too (fpp 09e3ac2a3: the
+  // Other tabs asked fppd for the models the same way, and for the GPIO pins
+  // straight from its port, past Apache's limits, for up to 900 s).
+  for (const page of ['/index.php', '/settings.php', '/plugins.php', '/filemanager.php', '/backup.php', '/about.php',
+    '/pixeloverlaymodels.php', '/channeloutputs.php']) {
     const a = timed(page, call(peer, 'GET', page));
     expect.soft(a.status, page).toBe(200);
     expect.soft(a.body, `${page} has a PHP error`).not.toMatch(/(Fatal|Parse) error/);
+    expect.soft(a.body, `${page} went to the setup wizard`).not.toContain('initialSetup.php?redirect=');
   }
 
   // A setting, through the API the settings pages use.
@@ -120,7 +150,7 @@ function expectRecoverable(peer: SecondPlayer, limits: Limits) {
 
 test('without fppd running, the UI still does what a recovery needs', async () => {
   test.setTimeout(600_000);
-  const peer = new SecondPlayer('nofppd').start(180_000, { FPP_TESTS_FPPD_MAY_EXIT: '1' });
+  const peer = startPeer('nofppd');
   try {
     respawn(peer, 'save');
     respawn(peer, 'stop');
@@ -140,7 +170,7 @@ test('with fppd wedged, the UI still does what a recovery needs', async () => {
   // 20 minutes"): /api/fppd/status and /api/playlists/stop did not answer in
   // 90s, and an uninstall took 30s.
   test.setTimeout(600_000);
-  const peer = new SecondPlayer('wedged').start(180_000, { FPP_TESTS_FPPD_MAY_EXIT: '1' });
+  const peer = startPeer('wedged');
   try {
     // A deadlocked fppd: its port still accepts, and nothing ever answers.
     peer.sh('kill -STOP $(pgrep -o -x fppd)');
@@ -155,7 +185,7 @@ test('with fppd wedged, the UI still does what a recovery needs', async () => {
 
 test('a plugin that crashes fppd at startup can be uninstalled from the UI, and fppd then starts', async () => {
   test.setTimeout(600_000);
-  const peer = new SecondPlayer('crashplugin').start(180_000, { FPP_TESTS_FPPD_MAY_EXIT: '1' });
+  const peer = startPeer('crashplugin');
   const name = 'fpp-tests-crasher';
   const dir = `/home/fpp/media/plugins/${name}`;
   try {
@@ -188,4 +218,67 @@ test('a plugin that crashes fppd at startup can be uninstalled from the UI, and 
     const verdict = peer.stop();
     expect.soft(verdict.ok, verdict.detail).toBe(true);
   }
+});
+
+// The lines WriteProxyFile() in www/api/controllers/proxies.php writes for a
+// host, so the browser reaches the second player through this one.
+function proxyConf(host: string) {
+  return `# D:fpp-tests peer\n` +
+    `RewriteRule ^${host}$  ${host}/  [R,L]\n` +
+    `RewriteRule ^${host}:([0-9]*)$  http://${host}:$1/  [P,L]\n` +
+    `RewriteRule ^${host}:([0-9]*)/(.*)$  http://${host}:$1/$2  [P,L]\n` +
+    `RewriteRule ^${host}/(.*)$  http://${host}/$1  [P,L]\n\n`;
+}
+
+test.describe('the overlay models page without fppd', () => {
+  // What asks fppd while it is down answers 503 through Apache, as it should.
+  test.use({ allowFailedRequests: [/ \/proxy\/[^/]+\/api\/(overlays|fppd|models|commands?|gpio|player)\b\S* 50\d$/] });
+
+  test('shows the models as saved, and saves them for fppd to load', async ({ page }) => {
+    // Regression: fpp ed8ad107e.  The page took its models from fppd only, so
+    // with fppd down it showed none and refused to save: the one page to fix a
+    // model that stops fppd starting could not.  Now it reads and writes
+    // config/model-overlays.json, which fppd loads when it starts.
+    test.setTimeout(600_000);
+    const peer = startPeer('nofppd-models');
+    const FILE = '/home/fpp/media/config/model-overlays.json';
+    try {
+      const saved = {
+        autoCreate: false,
+        models: [{
+          Name: 'fpp-tests-recovery-model', Type: 'Channel', StartChannel: 1, ChannelCount: 30,
+          ChannelCountPerNode: 3, Orientation: 'horizontal', StartCorner: 'TL', StringCount: 1, StrandsPerString: 1,
+        }],
+      };
+      peer.writeFile(FILE, JSON.stringify(saved, null, 2));
+      respawn(peer, 'save');
+      respawn(peer, 'stop');
+      expect(fppdAnswers(peer), 'fppd still answers').toBe(false);
+
+      inPlayer('sh', '-c', `printf '%s' '${proxyConf(peer.address).replace(/'/g, "'\\''")}' > ${PROXY_CONF} && apache2ctl graceful`);
+      await page.goto(`/proxy/${peer.address}/pixeloverlaymodels.php`);
+      await expect(page.locator('#modelsFromFileNote'), 'the page does not say fppd is down').toBeVisible({ timeout: 30_000 });
+      const row = page.locator('#channelMemMaps tbody tr').filter({ has: page.locator('input.blk') });
+      await expect(row).toHaveCount(1);
+      await expect(row.locator('input.blk')).toHaveValue('fpp-tests-recovery-model');
+      await expect(page.locator('#AutoCreatePixelOverlays'), 'the saved autoCreate').not.toBeChecked();
+
+      // The fix a user makes: the model's start channel.
+      await row.locator('input.start').fill('101');
+      await page.locator("input[type=button][value='Save']").click();
+      await expect(page.getByText('Pixel Overlay Models saved.')).toBeVisible({ timeout: 20_000 });
+      const after = JSON.parse(peer.sh(`cat ${FILE}`));
+      expect(after.models.map((m: any) => [m.Name, m.StartChannel])).toEqual([['fpp-tests-recovery-model', 101]]);
+      expect(after.autoCreate).toBe(false);
+
+      // The receiving end: fppd starts with the model as saved.
+      expect(respawn(peer, 'start', '120')).toBe('running');
+      const live = peer.get('/api/overlays/models').filter((m: any) => m.Name === 'fpp-tests-recovery-model');
+      expect(live.map((m: any) => m.StartChannel)).toEqual([101]);
+    } finally {
+      clearProxies();
+      const verdict = peer.stop();
+      expect.soft(verdict.ok, verdict.detail).toBe(true);
+    }
+  });
 });
