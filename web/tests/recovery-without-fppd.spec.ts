@@ -101,6 +101,18 @@ function expectRecoverable(peer: SecondPlayer, limits: Limits) {
     expect.soft(a.body, `${page} went to the setup wizard`).not.toContain('initialSetup.php?redirect=');
   }
 
+  // The scheduler's previews, which the scheduler page loads into a dialog
+  // (fpp 074e6a0bd: they read fppd's port with no limit, 900 s on a wedged
+  // fppd; with fppd stopped the table view said the scheduler was disabled,
+  // then stopped at count() on the missing schedule).  It says it needs fppd.
+  for (const part of ['/schedulePreview.php', '/scheduleCalendar.php']) {
+    const a = timed(part, call(peer, 'GET', part));
+    expect.soft(a.status, part).toBe(200);
+    expect.soft(a.body, `${part} has a PHP error`).not.toMatch(/(Fatal|Parse) error|Uncaught/);
+  }
+  expect.soft(call(peer, 'GET', '/schedulePreview.php').body, 'the preview does not say why it is empty')
+    .toContain('needs fppd');
+
   // A setting, through the API the settings pages use.
   const value = `fpp-tests recovery ${Date.now()}`;
   const put = timed('PUT setting', call(peer, 'PUT', '/api/settings/HostDescription', value));
