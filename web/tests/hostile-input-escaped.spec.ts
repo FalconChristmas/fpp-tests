@@ -48,13 +48,22 @@ test('runEventScript.php shows an unknown script name escaped', async ({ request
   expect(body).toContain('&lt;img');
 });
 
-test('playlists.php carries ?playlist= into its script as text', async ({ request }) => {
+test('playlists.php carries ?playlist= into its script as text', async ({ request, page }) => {
   // 8d69be318, 30a2d62c3: a quote and a closing script tag broke out of the string.
+  // Since e289e25b3 the page does not echo it at all: its script reads it
+  // from the URL, as text.
   const payload = '";</script><script>alert(1)//';
-  const r = await request.get(`/playlists.php?playlist=${encodeURIComponent(payload)}`);
-  const body = await r.text();
+  const url = `/playlists.php?playlist=${encodeURIComponent(payload)}`;
+  const body = await (await request.get(url)).text();
   expect(body).not.toContain('</script><script>alert(1)');
-  expect(body).toMatch(/var initialPlaylist = "&quot;;&lt;\/script&gt;/);
+  const dialogs: string[] = [];
+  page.on('dialog', (d) => { dialogs.push(d.message()); void d.dismiss(); });
+  await page.goto(url);
+  // Read as a name, and no playlist has it: the list is shown, the editor
+  // stays closed, and nothing ran (an uncaught page error fails the test too).
+  await expect(page.locator('#playlistSelectCount')).not.toHaveText('');
+  await expect(page.locator('#playlistEditor')).not.toHaveClass(/hasPlaylistDetailsLoaded/);
+  expect(dialogs).toEqual([]);
 });
 
 test('backup.php does not copy a non-numeric ?tab= into its script', async ({ request }) => {
