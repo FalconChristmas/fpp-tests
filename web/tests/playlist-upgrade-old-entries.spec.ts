@@ -21,6 +21,9 @@ async function openAndSave(page: Page) {
   await page.goto('/playlists.php');
   await page.locator('.playlistCard h3', { hasText: new RegExp(`^${NAME}$`) }).click();
   await expect(page.locator('#playlistEditor')).toHaveClass(/hasPlaylistDetailsLoaded/);
+  // The class is set when the load starts, not when it ends; Save before the
+  // name is in finds it empty (Scenarios run 49997600678, a coverage build).
+  await expect(page.locator('#txtPlaylistName')).toHaveValue(NAME);
   const saved = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/playlist/${NAME}`);
   await page.getByRole('button', { name: 'Save Playlist' }).click();
   expect((await saved).ok()).toBe(true);
