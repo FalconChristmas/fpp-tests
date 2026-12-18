@@ -26,4 +26,9 @@ test('the proxies list is asked for under the /proxy/ path the page is served fr
   await expect(page.locator('#fppSystems tr.systemRow').first()).toBeAttached({ timeout: 15_000 });
   await expect.poll(() => asked.length, { timeout: 10_000 }).toBeGreaterThan(0);
   expect(asked.every((p) => p === `${PREFIX}api/proxies`), asked.join(' ')).toBe(true);
+  // The page goes on fetching each system's universeOutputs under the prefix.
+  // Leave it while the routes stand in for the proxy: once the fixture drops
+  // them, such a fetch reaches Apache, which has no fpptests-peer and answers
+  // 404 (Scenarios run 50245254605).
+  await page.goto('about:blank');
 });
