@@ -18,6 +18,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scenarios"))
 from fppd import Fppd  # noqa: E402
@@ -185,7 +186,24 @@ def main():
     shutil.copy("/opt/fpp/etc/apache2.status", "/etc/apache2/mods-enabled/status.conf")
     os.makedirs("/run/php", exist_ok=True)
     sh("php-fpm8.4", "-R")
-    sh("apache2ctl", "start")
+    # FPP_TESTS_FRONTDOOR: the tree's own web front door (src/fpp-frontdoor,
+    # FPP 11) answers on port 80 instead of Apache, with the same php-fpm
+    # behind it, to run the suite against it.
+    frontdoor = None
+    if os.environ.get("FPP_TESTS_FRONTDOOR"):
+        os.makedirs(artifacts, exist_ok=True)
+        log = open(os.path.join(artifacts, "fpp-frontdoor.log"), "w")
+        frontdoor = subprocess.Popen(["/opt/fpp/src/fpp-frontdoor", "--port", "80",
+                                      "--php", "unix:/run/php/php8.4-fpm.sock"],
+                                     stdout=log, stderr=subprocess.STDOUT)
+        for _ in range(100):
+            if frontdoor.poll() is not None:
+                raise RuntimeError("fpp-frontdoor exited at start: see fpp-frontdoor.log")
+            if subprocess.run(["curl", "-s", "-o", "/dev/null", "http://127.0.0.1/"]).returncode == 0:
+                break
+            time.sleep(0.1)
+    else:
+        sh("apache2ctl", "start")
     print("READY", flush=True)
 
     # A player for the recovery tests (web/tests/recovery-without-fppd.spec.ts)
@@ -235,8 +253,15 @@ def main():
             print(r[:4000], flush=True)
         print(f.tail(300 if peer else 40), flush=True)
         shutil.copytree(f.media, os.path.join(artifacts, "media"), symlinks=True, dirs_exist_ok=True)
-    shutil.copytree("/var/log/apache2", os.path.join(artifacts, "apache2"), dirs_exist_ok=True)
-    subprocess.run(["apache2ctl", "stop"])
+    if frontdoor:
+        frontdoor.terminate()
+        try:
+            frontdoor.wait(10)
+        except subprocess.TimeoutExpired:
+            frontdoor.kill()
+    else:
+        shutil.copytree("/var/log/apache2", os.path.join(artifacts, "apache2"), dirs_exist_ok=True)
+        subprocess.run(["apache2ctl", "stop"])
     if www_coverage:
         write_php_lines(os.path.join(artifacts, "coverage/www/raw/php-lines.json"))
     f.cleanup()

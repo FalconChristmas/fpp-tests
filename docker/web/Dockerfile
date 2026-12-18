@@ -2,7 +2,8 @@
 # UI on a device -- Apache in front of php-fpm, configured the way
 # configure_apache() in fpp's SD/FPP_Install.sh does it. The site config itself
 # comes from the tree under test at startup (scripts/web_serve.py).
-FROM fpp-tests-env
+ARG BASE=fpp-tests-env
+FROM ${BASE}
 
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \

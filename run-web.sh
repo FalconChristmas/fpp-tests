@@ -2,7 +2,7 @@
 # Build fpp at a given ref, serve its web UI from Docker, and run the
 # Playwright suite in web/ against it from this machine.
 #
-#   ./run-web.sh [--fpp DIR] [--ref REF] [--flavor asan|tsan|debug|optimized|coverage] [--nopch] [--port N] [--artifacts DIR] [playwright args...]
+#   ./run-web.sh [--fpp DIR] [--ref REF] [--flavor asan|tsan|debug|optimized|coverage] [--nopch] [--port N] [--artifacts DIR] [--frontdoor] [playwright args...]
 #
 # The options are run.sh's; --port is where the UI is published on 127.0.0.1
 # (default 8080), and --artifacts where the results go (default
@@ -21,6 +21,10 @@
 # tests' screenshots and traces, fppd.json (fppd's verdict) and, when fppd
 # failed, its media directory and Apache's logs. --flavor coverage also writes
 # coverage/ (scripts/coverage-report.sh): the fppd code the pages reached.
+#
+# --frontdoor serves the UI with the tree's own front door (src/fpp-frontdoor,
+# FPP 11) in place of Apache, the same php-fpm behind it; its log is in the
+# artifacts (fpp-frontdoor.log).
 #
 # --www-coverage writes coverage/www/ (scripts/www-coverage-report.py), with any
 # flavor: the PHP and the JS under www/ the suite ran. Only tests that take the
@@ -44,6 +48,7 @@ while [ $# -gt 0 ]; do
     --nopch) export FPP_TESTS_NOPCH=require; shift ;;
     --serve) SERVE=1; shift ;;
     --www-coverage) WWW_COVERAGE=1; shift ;;
+    --frontdoor) FRONTDOOR=1; shift ;;
     --artifacts) ARTIFACTS="$2"; shift 2 ;;
     *) break ;;
     esac
@@ -54,14 +59,15 @@ ARTIFACTS=$(cd "$ARTIFACTS" && pwd)
 
 . "$HERE/scripts/prepare-tree.sh"
 
-docker build -q -t fpp-tests-web "$HERE/docker/web" > /dev/null
+WEB_IMAGE=fpp-tests-web${TREE_SUFFIX}
+docker build -q -t "$WEB_IMAGE" --build-arg BASE="$ENV_IMAGE" "$HERE/docker/web" > /dev/null
 
 # Emptied through a container: the web container runs as root, and a run that
 # stopped before handing its files back (below) leaves them owned by root,
 # e.g. apache2/, which the next run (and verify-fix.sh's second) can't delete.
 # As in run.sh, a failure here is another run sharing the directory, and
 # doesn't stop this one.
-$DOCKER -v "$ARTIFACTS:/artifacts" fpp-tests-env find /artifacts -mindepth 1 -delete ||
+$DOCKER -v "$ARTIFACTS:/artifacts" "$ENV_IMAGE" find /artifacts -mindepth 1 -delete ||
     echo "warning: could not empty $ARTIFACTS; is another run using it? (--artifacts DIR)" >&2
 
 # Node 20 or later (the header's "Needs Node.js 20+"); a spec written on a newer
@@ -81,7 +87,7 @@ echo "Type-checking the specs (node $(node --version))"
 (cd "$HERE/web" && npx tsc --noEmit -p .) || { echo "error: the specs do not type-check" >&2; exit 1; }
 "$HERE/scripts/lint-web-specs.sh" || { echo "error: the spec lint failed" >&2; exit 1; }
 
-$DOCKER -v "$HERE:/tests:ro" fpp-tests-env /tests/scripts/build-fpp.sh "$TREE" "$FLAVOR"
+$DOCKER -v "$HERE:/tests:ro" "$ENV_IMAGE" /tests/scripts/build-fpp.sh "$TREE" "$FLAVOR"
 
 WWW_ENV=
 if [ -n "$WWW_COVERAGE" ]; then
@@ -89,6 +95,11 @@ if [ -n "$WWW_COVERAGE" ]; then
     mkdir -p "$ARTIFACTS/coverage/www/raw/php" "$ARTIFACTS/coverage/www/raw/js" "$ARTIFACTS/coverage/www/raw/js-src"
     WWW_ENV="-e FPP_TESTS_WWW_COVERAGE=1"
     export FPP_TESTS_WWW_COVERAGE_DIR="$ARTIFACTS/coverage/www/raw"
+fi
+
+FRONTDOOR_ENV=
+if [ -n "$FRONTDOOR" ]; then
+    FRONTDOOR_ENV="-e FPP_TESTS_FRONTDOOR=1"
 fi
 
 # Not --rm: the container's exit code is fppd's verdict, read after it stops.
@@ -100,8 +111,8 @@ ${DOCKER%%--rm*}${DOCKER#*--rm} -d --init --name "$NAME" --network "$NETWORK" -p
     -e FPP_TREE="$TREE" -e FPP_TESTS_ARTIFACTS=/artifacts \
     --cap-add SYS_PTRACE --cap-add SYS_NICE \
     --tmpfs /tmp:rw,exec,nosuid,size=4g \
-    $WWW_ENV \
-    fpp-tests-web python3 /tests/scripts/web_serve.py > /dev/null
+    $WWW_ENV $FRONTDOOR_ENV \
+    "$WEB_IMAGE" python3 /tests/scripts/web_serve.py > /dev/null
 
 echo "waiting for the web UI on 127.0.0.1:$PORT"
 i=0
@@ -137,15 +148,15 @@ rc=0
 docker stop -t 120 "$NAME" > /dev/null
 fppd_rc=$(docker wait "$NAME")
 if [ "$FLAVOR" = coverage ]; then
-    $DOCKER -v "$HERE:/tests:ro" -v "$ARTIFACTS:/artifacts" fpp-tests-env \
+    $DOCKER -v "$HERE:/tests:ro" -v "$ARTIFACTS:/artifacts" "$ENV_IMAGE" \
         /tests/scripts/coverage-report.sh "$TREE" /artifacts/coverage || rc=1
 fi
 if [ -n "$WWW_COVERAGE" ]; then
-    $DOCKER -v "$HERE:/tests:ro" -v "$ARTIFACTS:/artifacts" fpp-tests-env \
+    $DOCKER -v "$HERE:/tests:ro" -v "$ARTIFACTS:/artifacts" "$ENV_IMAGE" \
         python3 /tests/scripts/www-coverage-report.py "$TREE" /artifacts/coverage/www /artifacts/coverage/www/raw || rc=1
 fi
 # Hand what the container wrote (fppd.json, apache2/, media/) back to the caller.
-$DOCKER -v "$ARTIFACTS:/artifacts" fpp-tests-env chown -hR "$(id -u):$(id -g)" /artifacts
+$DOCKER -v "$ARTIFACTS:/artifacts" "$ENV_IMAGE" chown -hR "$(id -u):$(id -g)" /artifacts
 if [ "$fppd_rc" != 0 ]; then
     docker logs "$NAME" 2>&1 | tail -60
     echo "fppd failed under the web suite (exit $fppd_rc); see $ARTIFACTS/fppd.json" >&2

@@ -68,7 +68,7 @@ ARTIFACTS=$(cd "$ARTIFACTS" && pwd)
 # A failure to empty it doesn't stop the run: it is another run sharing the
 # directory, deleting under the same find, and a run that stopped here would
 # fail before any test ran -- which verify-fix.sh would take for a red.
-$DOCKER -v "$ARTIFACTS:/artifacts" fpp-tests-env \
+$DOCKER -v "$ARTIFACTS:/artifacts" "$ENV_IMAGE" \
     find /artifacts -mindepth 1 ! -path /artifacts/web ! -path "/artifacts/web/*" -delete ||
     echo "warning: could not empty $ARTIFACTS; is another run using it? (--artifacts DIR)" >&2
 
@@ -130,7 +130,7 @@ run_scenarios() {
         --cap-add SYS_PTRACE --cap-add SYS_NICE --cap-add NET_ADMIN --cap-add SYS_ADMIN \
         --security-opt apparmor=unconfined \
         --tmpfs /tmp:rw,exec,nosuid,size=4g \
-        fpp-tests-env sh -c "$INNER" sh "$@"
+        "$ENV_IMAGE" sh -c "$INNER" sh "$@"
 }
 
 if [ "$JOBS" -eq 1 ]; then
@@ -152,10 +152,10 @@ for a in "$@"; do
     if [ -e "$HERE/${a%%::*}" ]; then ITEMS="$ITEMS $(quote "$a")"; else OPTS="$OPTS $(quote "$a")"; fi
 done
 # Built once, before the shards start, so a build failure is shown once.
-$DOCKER -v "$HERE:/tests:ro" fpp-tests-env sh -c 'exec 8< "$1" && flock -s 8 &&
+$DOCKER -v "$HERE:/tests:ro" "$ENV_IMAGE" sh -c 'exec 8< "$1" && flock -s 8 &&
     /tests/scripts/build-fpp.sh "$1" "$2"' sh "$TREE" "$FLAVOR"
 eval "set -- $ITEMS"
-SPLIT=$($DOCKER -v "$HERE:/tests:ro" fpp-tests-env sh -c 'n=$1 f=$2; shift 2
+SPLIT=$($DOCKER -v "$HERE:/tests:ro" "$ENV_IMAGE" sh -c 'n=$1 f=$2; shift 2
     for i in $(seq 1 "$n"); do python3 /tests/scripts/shard.py --flavor "$f" "$i" "$n" "$@" | sed "s/^/$i /"; done' sh "$JOBS" "$FLAVOR" "$@")
 eval "set -- $OPTS"
 SHARDS=""
@@ -186,13 +186,13 @@ for s in $SHARDS; do
 done
 NAMES=""
 
-$DOCKER -v "$HERE:/tests:ro" -v "$ARTIFACTS:/artifacts" -e HOST_OWNER="$(id -u):$(id -g)" fpp-tests-env sh -c '
+$DOCKER -v "$HERE:/tests:ro" -v "$ARTIFACTS:/artifacts" -e HOST_OWNER="$(id -u):$(id -g)" "$ENV_IMAGE" sh -c '
     python3 /tests/scripts/merge-junit.py /artifacts/junit.xml "$@"; rc=$?
     rm -f "$@"
     chown "$HOST_OWNER" /artifacts/junit.xml
     exit $rc' sh $JUNITS || RC=1
 if [ "$FLAVOR" = coverage ]; then
-    $DOCKER -v "$HERE:/tests:ro" -v "$ARTIFACTS:/artifacts" -e HOST_OWNER="$(id -u):$(id -g)" fpp-tests-env sh -c '
+    $DOCKER -v "$HERE:/tests:ro" -v "$ARTIFACTS:/artifacts" -e HOST_OWNER="$(id -u):$(id -g)" "$ENV_IMAGE" sh -c '
         /tests/scripts/coverage-report.sh "$1" /artifacts/coverage
         chown -R "$HOST_OWNER" /artifacts/coverage' sh "$TREE" || RC=1
 fi

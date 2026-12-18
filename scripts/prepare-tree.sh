@@ -5,14 +5,26 @@
 # defines make_test_network.
 
 SHA=$(git -C "$FPP" rev-parse --verify "$REF^{commit}")
-TREE="/work/$(echo "$SHA" | cut -c1-12)-$FLAVOR"
 DESCRIBE=$(git -C "$FPP" describe --tags --match='[0-9]*' "$SHA" 2>/dev/null || echo "$SHA")
 echo "fpp $REF = $DESCRIBE ($SHA), flavor $FLAVOR"
 
 docker build -q -t fpp-tests-env "$HERE/docker" > /dev/null
+# FPP_TESTS_EXTRA_DEBS=<dir>: its .debs installed over the image's own (a
+# newer drogon for FPP 11, say, before fpp-apt has it), in images and a work
+# tree of their own, so other runs and their built trees are untouched.
+ENV_IMAGE=fpp-tests-env
+TREE_SUFFIX=
+if [ -n "$FPP_TESTS_EXTRA_DEBS" ]; then
+    EXTRA_HASH=$(cat "$FPP_TESTS_EXTRA_DEBS"/*.deb | shasum | cut -c1-8)
+    ENV_IMAGE="fpp-tests-env-x$EXTRA_HASH"
+    TREE_SUFFIX="-x$EXTRA_HASH"
+    docker build -q -t "$ENV_IMAGE" -f "$HERE/docker/extra-debs.Dockerfile" "$FPP_TESTS_EXTRA_DEBS" > /dev/null
+    echo "with the packages in $FPP_TESTS_EXTRA_DEBS ($ENV_IMAGE)"
+fi
+TREE="/work/$(echo "$SHA" | cut -c1-12)-$FLAVOR$TREE_SUFFIX"
 # build-fpp.sh rebuilds a tree built in another image: what the tree's
 # makefiles found installed (src/.build-features) decides what fppd has in it.
-IMAGE_ID=$(docker image inspect -f '{{.Id}}' fpp-tests-env)
+IMAGE_ID=$(docker image inspect -f '{{.Id}}' "$ENV_IMAGE")
 
 # ccache lives in a named volume, or in a host directory when
 # FPP_TESTS_CCACHE is set (CI caches that directory between runs).
@@ -48,7 +60,7 @@ DOCKER="docker run --rm --ulimit nofile=1048576:1048576 -v fpp-tests-work:/work 
 # exclusive lock is free: with several runs at once (separate fpp-tests
 # copies), plain LRU removed trees that were mid-build or mid-test.
 # (touch only an existing tree: on a new one it would create a plain file.)
-$DOCKER fpp-tests-env sh -c "if [ -d '$TREE' ]; then touch '$TREE'; fi; ls -1dt /work/*/ 2>/dev/null | grep -v '\.tmp/\$' |
+$DOCKER "$ENV_IMAGE" sh -c "if [ -d '$TREE' ]; then touch '$TREE'; fi; ls -1dt /work/*/ 2>/dev/null | grep -v '\.tmp/\$' |
     tail -n +$((${FPP_TESTS_KEEP_TREES:-24} + 1)) | while read -r t; do flock -n -x \"\$t\" rm -rf \"\$t\" || true; done"
 
 # Export the tree once per commit and flavor; flavors can't share object files.
@@ -56,9 +68,9 @@ $DOCKER fpp-tests-env sh -c "if [ -d '$TREE' ]; then touch '$TREE'; fi; ls -1dt 
 # src/EXPORTED_VERSION instead of git describe.
 # A tree with no src/Makefile is what an interrupted export or an old
 # eviction left behind: export it again.
-if ! $DOCKER fpp-tests-env test -f "$TREE/src/Makefile"; then
+if ! $DOCKER "$ENV_IMAGE" test -f "$TREE/src/Makefile"; then
     git -C "$FPP" archive --format=tar "$SHA" |
-        $DOCKER -i fpp-tests-env sh -c "exec 9> /work/.export.lock && flock 9 &&
+        $DOCKER -i "$ENV_IMAGE" sh -c "exec 9> /work/.export.lock && flock 9 &&
             if [ -f '$TREE/src/Makefile' ]; then cat > /dev/null; exit 0; fi &&
             rm -rf '$TREE' '$TREE.tmp' && mkdir -p '$TREE.tmp' && tar -x -C '$TREE.tmp' &&
             printf 'SOURCE_VERSION=%s\\nBRANCH=fpp-tests\\n' '$DESCRIBE' > '$TREE.tmp/src/EXPORTED_VERSION' &&
