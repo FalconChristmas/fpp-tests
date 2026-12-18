@@ -1,7 +1,5 @@
 import { test, expect } from './fixtures';
-import { container, inPlayer } from './container';
-import { clearProxies, PROXY_CONF } from './proxy-controller';
-import { SecondPlayer } from './second-player';
+import { newTarget, RecoveryTarget, targetAvailable } from './recovery-target';
 
 // The web UI is how a user gets a player out of a broken state, so what they
 // need for that must work without fppd: change settings and config files,
@@ -9,14 +7,14 @@ import { SecondPlayer } from './second-player';
 // and get the pages up to do it.  Pages and routes that show or drive fppd
 // must still answer, saying it is not running, rather than hang the browser.
 //
-// Each test runs a second real player (second-player.ts) whose fppd it stops,
-// freezes or crashes, which the suite's own player cannot survive: web_serve.py
-// keeps that one's UI serving with FPP_TESTS_FPPD_MAY_EXIT, and
-// scripts/fppd_respawn.py stands in for systemd, starting fppd again as the
-// harness first did.  Requests go through the player's own Apache, from inside
-// it, as the browser's would.
+// Each test stops, freezes or crashes the fppd of a player kept for it
+// (recovery-target.ts), which the suite's own player cannot survive: a second
+// real player next to run-web.sh's, or a real device over ssh with
+// FPP_TESTS_DEVICE (scripts/web-recovery-on-device.sh), whose settings, files
+// and fppd are put back afterwards.  Requests go through the player's own
+// Apache, from inside it, as the browser's would.
 
-test.skip(!container, 'needs the player run-web.sh serves (FPP_TESTS_WEB_CONTAINER)');
+test.skip(!targetAvailable(), 'needs run-web.sh\'s player, or a device (FPP_TESTS_DEVICE)');
 
 // How long what the user waits on may take.  Generous for a loaded CI machine;
 // a page that waits on a dead fppd with no limit waits many minutes.
@@ -31,7 +29,7 @@ const WEDGED: Limits = { page: 15, live: 20, command: 40, uninstall: 40 };
 
 type Answer = { status: number; seconds: number; body: string };
 
-function call(peer: SecondPlayer, method: string, path: string, body?: string, maxTime = 90): Answer {
+function call(peer: RecoveryTarget, method: string, path: string, body?: string, maxTime = 90): Answer {
   if (body !== undefined) peer.writeFile('/tmp/fpp-tests-body', body);
   const data = body !== undefined ? '--data-binary @/tmp/fpp-tests-body ' : '';
   const out = peer.sh(`curl -s -o /tmp/fpp-tests-out -w '%{http_code} %{time_total}' --max-time ${maxTime} ` +
@@ -41,45 +39,20 @@ function call(peer: SecondPlayer, method: string, path: string, body?: string, m
   return { status: Number(code), seconds: Number(secs), body: out.slice(nl + 1) };
 }
 
-// A fresh player sends every page to its setup wizard, so the pages would
-// never run what they do.  Answer what the wizard asks, as its last steps
-// save it (the jurisdiction, the privacy choices, their consent record, then
-// the completion flag), as the suite's own player has.
-function startPeer(tag: string): SecondPlayer {
-  const peer = new SecondPlayer(tag).start(180_000, { FPP_TESTS_FPPD_MAY_EXIT: '1' });
-  const answers: Record<string, string> = {
-    LegalJurisdiction: 'US', ShareCrashData: '0', FetchVendorLogos: '0', SendVendorSerial: '0', statsPublish: 'Disabled',
-  };
-  for (const [k, v] of Object.entries(answers)) {
-    expect(call(peer, 'PUT', `/api/settings/${k}`, v).status, `setting ${k}`).toBe(200);
-  }
-  const consent = JSON.stringify({ via: 'wizard', date: new Date().toISOString(), settings: answers });
-  peer.writeFile('/tmp/fpp-tests-consent', consent);
-  expect(peer.sh("curl -s -X POST -H 'Content-Type: application/json' --data-binary @/tmp/fpp-tests-consent " +
-    'http://127.0.0.1/api/privacy/consent'), 'the consent record').toContain('"OK"');
-  expect(call(peer, 'PUT', '/api/settings/initialSetup-02', '1').status, 'setup done').toBe(200);
-  expect(call(peer, 'GET', '/index.php').body, 'the peer still sends pages to setup').not.toContain('initialSetup.php?redirect=');
-  return peer;
-}
-
-function respawn(peer: SecondPlayer, ...args: string[]): string {
-  return peer.sh(`python3 /tests/scripts/fppd_respawn.py ${args.join(' ')}`).trim();
-}
-
-function fppdAnswers(peer: SecondPlayer): boolean {
+function fppdAnswers(peer: RecoveryTarget): boolean {
   return peer.sh("curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:32322/fppd/status || true").trim() === '200';
 }
 
 const PLUGIN = 'fpp-tests-recovery-plugin';
 
 // A plugin directory as an install leaves one: a script plugin that does nothing.
-function putPlugin(peer: SecondPlayer, name: string) {
+function putPlugin(peer: RecoveryTarget, name: string) {
   peer.sh(`d=/home/fpp/media/plugins/${name}; rm -rf $d && mkdir -p $d && ` +
     `printf '{"name":"%s","repoName":"%s","author":"fpp-tests","versions":[]}' ${name} ${name} > $d/pluginInfo.json`);
 }
 
 // Everything the recovery needs, with fppd in whatever state the caller left it.
-function expectRecoverable(peer: SecondPlayer, limits: Limits) {
+function expectRecoverable(peer: RecoveryTarget, limits: Limits) {
   const slow: string[] = [];
   const timed = (what: string, a: Answer, limit = limits.page) => {
     if (!(a.seconds < limit)) slow.push(`${what}: ${a.seconds}s (status ${a.status})`);
@@ -140,9 +113,12 @@ function expectRecoverable(peer: SecondPlayer, limits: Limits) {
   expect.soft(log.body.length, 'fppd.log is empty').toBeGreaterThan(0);
 
   // A configuration backup.
-  const before = peer.sh('ls /home/fpp/media/config/backups 2>/dev/null | wc -l').trim();
+  // By name, not by count: a player that keeps its 60 newest prunes an old
+  // one as this one is written.
+  const listBackups = () => peer.sh('ls -1 /home/fpp/media/config/backups 2>/dev/null || true').split('\n').filter(Boolean);
+  const before = new Set(listBackups());
   expect.soft(timed('backup', call(peer, 'POST', '/api/backups/configuration', '')).status, 'backup').toBe(200);
-  expect.soft(peer.sh('ls /home/fpp/media/config/backups 2>/dev/null | wc -l').trim(), 'no backup was written').not.toBe(before);
+  expect.soft(listBackups().filter((f) => !before.has(f)), 'no backup was written').toHaveLength(1);
 
   // A plugin uninstall: what gets a player whose fppd a plugin crashes going again.
   putPlugin(peer, PLUGIN);
@@ -162,17 +138,16 @@ function expectRecoverable(peer: SecondPlayer, limits: Limits) {
 
 test('without fppd running, the UI still does what a recovery needs', async () => {
   test.setTimeout(600_000);
-  const peer = startPeer('nofppd');
+  const peer = newTarget('nofppd');
   try {
-    respawn(peer, 'save');
-    respawn(peer, 'stop');
+    peer.stopFppd();
     // The control: fppd really is gone.
     expect(fppdAnswers(peer), 'fppd still answers').toBe(false);
     expectRecoverable(peer, STOPPED);
     const status = JSON.parse(call(peer, 'GET', '/api/system/status').body);
     expect(String(status.fppd ?? status.status_name), 'status does not say fppd is down').toMatch(/not running|stopped/i);
   } finally {
-    const verdict = peer.stop();
+    const verdict = peer.finish();
     expect.soft(verdict.ok, verdict.detail).toBe(true);
   }
 });
@@ -182,26 +157,24 @@ test('with fppd wedged, the UI still does what a recovery needs', async () => {
   // 20 minutes"): /api/fppd/status and /api/playlists/stop did not answer in
   // 90s, and an uninstall took 30s.
   test.setTimeout(600_000);
-  const peer = startPeer('wedged');
+  const peer = newTarget('wedged');
   try {
     // A deadlocked fppd: its port still accepts, and nothing ever answers.
-    peer.sh('kill -STOP $(pgrep -o -x fppd)');
+    peer.freezeFppd();
     expect(fppdAnswers(peer), 'fppd still answers').toBe(false);
     expectRecoverable(peer, WEDGED);
   } finally {
-    peer.sh('kill -CONT $(pgrep -o -x fppd) || true');
-    const verdict = peer.stop();
+    const verdict = peer.finish();
     expect.soft(verdict.ok, verdict.detail).toBe(true);
   }
 });
 
 test('a plugin that crashes fppd at startup can be uninstalled from the UI, and fppd then starts', async () => {
   test.setTimeout(600_000);
-  const peer = startPeer('crashplugin');
+  const peer = newTarget('crashplugin');
   const name = 'fpp-tests-crasher';
   const dir = `/home/fpp/media/plugins/${name}`;
   try {
-    respawn(peer, 'save');
     // A C++ plugin (its callbacks script lists "c++") whose library crashes as
     // fppd loads it, as a plugin built against another FPP's headers can.
     peer.writeFile(`${dir}/callbacks`, '#!/bin/sh\ncase "$1" in -l|--list) echo "c++";; esac\n');
@@ -212,10 +185,11 @@ test('a plugin that crashes fppd at startup can be uninstalled from the UI, and 
 
     // fppd is restarted, as after the plugin's install, and dies at once --
     // every time, as systemd would find it.
-    respawn(peer, 'stop');
+    peer.stopFppd();
     for (let i = 0; i < 2; i++) {
-      expect(respawn(peer, 'start', '120'), 'fppd did not crash on the plugin').toMatch(/^exited /);
+      expect(peer.startFppd(120), 'fppd did not crash on the plugin').toMatch(/^exited /);
     }
+    peer.stopFppd();
     expect(fppdAnswers(peer)).toBe(false);
 
     const del = call(peer, 'DELETE', `/api/plugin/${name}`);
@@ -224,27 +198,17 @@ test('a plugin that crashes fppd at startup can be uninstalled from the UI, and 
     expect(peer.sh(`test -e ${dir} && echo there || echo gone`).trim(), 'the plugin was not removed').toBe('gone');
 
     // With it gone, fppd starts and stays up.
-    expect(respawn(peer, 'start', '120')).toBe('running');
+    expect(peer.startFppd(120)).toBe('running');
     expect(fppdAnswers(peer)).toBe(true);
   } finally {
-    const verdict = peer.stop();
+    const verdict = peer.finish();
     expect.soft(verdict.ok, verdict.detail).toBe(true);
   }
 });
 
-// The lines WriteProxyFile() in www/api/controllers/proxies.php writes for a
-// host, so the browser reaches the second player through this one.
-function proxyConf(host: string) {
-  return `# D:fpp-tests peer\n` +
-    `RewriteRule ^${host}$  ${host}/  [R,L]\n` +
-    `RewriteRule ^${host}:([0-9]*)$  http://${host}:$1/  [P,L]\n` +
-    `RewriteRule ^${host}:([0-9]*)/(.*)$  http://${host}:$1/$2  [P,L]\n` +
-    `RewriteRule ^${host}/(.*)$  http://${host}/$1  [P,L]\n\n`;
-}
-
 test.describe('the overlay models page without fppd', () => {
   // What asks fppd while it is down answers 503 through Apache, as it should.
-  test.use({ allowFailedRequests: [/ \/proxy\/[^/]+\/api\/(overlays|fppd|models|commands?|gpio|player)\b\S* 50\d$/] });
+  test.use({ allowFailedRequests: [/ (\/proxy\/[^/]+)?\/api\/(overlays|fppd|models|commands?|gpio|player)\b\S* 50\d$/] });
 
   test('shows the models as saved, and saves them for fppd to load', async ({ page }) => {
     // Regression: fpp ed8ad107e.  The page took its models from fppd only, so
@@ -252,7 +216,7 @@ test.describe('the overlay models page without fppd', () => {
     // model that stops fppd starting could not.  Now it reads and writes
     // config/model-overlays.json, which fppd loads when it starts.
     test.setTimeout(600_000);
-    const peer = startPeer('nofppd-models');
+    const peer = newTarget('nofppd-models');
     const FILE = '/home/fpp/media/config/model-overlays.json';
     try {
       const saved = {
@@ -263,12 +227,10 @@ test.describe('the overlay models page without fppd', () => {
         }],
       };
       peer.writeFile(FILE, JSON.stringify(saved, null, 2));
-      respawn(peer, 'save');
-      respawn(peer, 'stop');
+      peer.stopFppd();
       expect(fppdAnswers(peer), 'fppd still answers').toBe(false);
 
-      inPlayer('sh', '-c', `printf '%s' '${proxyConf(peer.address).replace(/'/g, "'\\''")}' > ${PROXY_CONF} && apache2ctl graceful`);
-      await page.goto(`/proxy/${peer.address}/pixeloverlaymodels.php`);
+      await page.goto(`${peer.pagePrefix()}/pixeloverlaymodels.php`);
       await expect(page.locator('#modelsFromFileNote'), 'the page does not say fppd is down').toBeVisible({ timeout: 30_000 });
       const row = page.locator('#channelMemMaps tbody tr').filter({ has: page.locator('input.blk') });
       await expect(row).toHaveCount(1);
@@ -284,12 +246,11 @@ test.describe('the overlay models page without fppd', () => {
       expect(after.autoCreate).toBe(false);
 
       // The receiving end: fppd starts with the model as saved.
-      expect(respawn(peer, 'start', '120')).toBe('running');
+      expect(peer.startFppd(120)).toBe('running');
       const live = peer.get('/api/overlays/models').filter((m: any) => m.Name === 'fpp-tests-recovery-model');
       expect(live.map((m: any) => m.StartChannel)).toEqual([101]);
     } finally {
-      clearProxies();
-      const verdict = peer.stop();
+      const verdict = peer.finish();
       expect.soft(verdict.ok, verdict.detail).toBe(true);
     }
   });
