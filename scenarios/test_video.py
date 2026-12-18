@@ -215,6 +215,68 @@ def test_a_video_with_no_sound_plays_at_its_own_speed(fppd, audio):
     assert took >= 3.5, f"a 4 s video finished after {took:.1f} s"
 
 
+CYCLE = [("red", (1, 0, 0)), ("green", (0, 1, 0)), ("blue", (0, 0, 1)), ("white", (1, 1, 1))]
+
+
+def make_colour_cycle(path, segments=12, segment_frames=5, fps=10):
+    """A VP8 Matroska file that steps through CYCLE's solid colours, one
+    every `segment_frames` frames, with a quiet Vorbis tone track."""
+    caps = f"video/x-raw,width=320,height=240,framerate={fps}/1"
+    cmd = ["gst-launch-1.0", "-q", "matroskamux", "name=mux", "!", "filesink", f"location={path}",
+           "concat", "name=cat", "!", "vp8enc", "deadline=1", "!", "mux."]
+    for i in range(segments):
+        cmd += ["videotestsrc", f"num-buffers={segment_frames}", f"pattern={CYCLE[i % len(CYCLE)][0]}",
+                "!", caps, "!", "cat."]
+    total = segments * segment_frames / fps
+    cmd += ["audiotestsrc", "volume=0.1", "samplesperbuffer=4410", f"num-buffers={int(total * 10)}",
+            "!", "audio/x-raw,rate=44100,channels=2", "!", "audioconvert", "!", "vorbisenc", "!", "mux."]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        pytest.skip(f"cannot make a test video (gst-launch-1.0): {r.stderr.strip()[-300:]}")
+
+
+def test_an_overlay_member_shows_the_video_as_it_plays(fppd, audio):
+    """A video with sound, to a video group with an overlay member and no
+    display, whose picture changes every half second: the model follows
+    it, showing (nearly) every colour in turn, not a frame now and then.
+
+    Regression: 3163f2704 (issue 3282). The branch that publishes
+    playback's video on the slot's channel had a leaky queue in front of
+    its sink. With no display nothing else held the video back (the sound
+    holds it only once the audio queues fill, seconds ahead), so the file
+    decoded several times faster than real time and the queue dropped
+    every frame the waiting sink wasn't holding: the member got about one
+    frame a second, and a matrix fed from it stayed dark or frozen. A still picture, as the bars are,
+    shows the same either way, which is why the scenarios above missed
+    it."""
+    segments = 12
+    make_colour_cycle(os.path.join(fppd.media, "videos", "Cycle.mkv"), segments=segments)
+    setup(fppd, [overlay_consumer()])
+    fppd.start()
+    fppd.command("Play Media", "Cycle.mkv", "1", "0", "1", "HDMI-A-1")
+    shown = []
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        px = pixels(fppd)[H // 2][W // 2]
+        colour = tuple(int(c > 96) for c in px)
+        if any(colour) and (not shown or shown[-1] != colour):
+            shown.append(colour)
+        if status(fppd).get("status_name") == "idle" and shown:
+            break
+        time.sleep(0.05)
+    expected = [c for _, c in CYCLE] * (segments // len(CYCLE))
+    colours = [c for _, c in CYCLE]
+    # The member starts a little after the video does, and a slow build
+    # can miss a segment, so allow a few short of all twelve -- but once it
+    # shows the video, each change is to the next colour: frames dropped in
+    # bulk skip segments.
+    skips = [(a, b) for a, b in zip(shown, shown[1:])
+             if colours.index(b) != (colours.index(a) + 1) % len(colours)]
+    assert len(shown) >= segments - 4 and len(skips) <= 1, \
+        f"the model showed {len(shown)} of the video's {segments} colour changes, skipping {skips}: " \
+        f"{shown} (expected {expected})"
+
+
 def test_play_media_default_video_output_follows_the_setting(fppd, audio):
     """Play Media with the video output "--Default--" plays the video to
     the VideoOutput setting's target, here a pixel overlay model directly.
