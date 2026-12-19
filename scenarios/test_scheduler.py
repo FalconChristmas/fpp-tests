@@ -158,6 +158,22 @@ def test_extend_schedule_refuses_an_argument_that_isnt_a_number(fppd, arg):
     assert playing(fppd)
 
 
+def test_extend_schedule_with_nothing_playing_is_an_error(fppd):
+    """Extend Schedule with nothing playing, which cannot extend anything,
+    is answered 500 with its message, so the Status page's Extend buttons
+    show their "Failed to extend schedule." instead of a success toast.
+
+    Regression: aa98a4706 (FalconChristmas/fpp#3277). The failure was a
+    plain Result, which the command API answers 200."""
+    fppd.start()
+    try:
+        answer = fppd.command("Extend Schedule", "300")
+    except urllib.error.HTTPError as e:
+        assert (e.code, e.body) == (500, "Error extending Schedule")
+    else:
+        pytest.fail(f"answered as a success: {answer!r}")
+
+
 def test_start_next_scheduled_item_starts_it_now(fppd):
     """Start Next Scheduled Item starts the next window's playlist straight
     away, while idle, rather than at its start time.
