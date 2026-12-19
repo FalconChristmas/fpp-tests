@@ -1,6 +1,7 @@
 """A playlist caught between two items: the moments a playlist's position
-or section are left pointing past the end of a section for the main loop's
-next pass to resolve, and the requests from other threads that land there.
+or section are left pointing past the end of a section, or at an entry that
+has finished, for the main loop's next pass to resolve, and the requests
+from other threads that land there.
 
 pl_slowloop.so slows the main loop to one pass every 400 ms while a test
 wants it, so a state one pass leaves behind lasts long enough for requests
@@ -14,7 +15,10 @@ import threading
 import time
 
 import shims
-from test_playlist_commands import start, wait_trace
+from audio import write_tone_wav
+from show import playlist as show_playlist
+from test_media_lifecycle import media_entry
+from test_playlist_commands import start, wait_idle, wait_trace
 from test_playlist_entries import pause, playlist, status, step
 
 
@@ -97,3 +101,53 @@ def test_status_while_a_reload_empties_the_lead_out(fppd):
         os.unlink(slow)
     assert status(fppd).get("status_name") == "idle", "the playlist did not stop"
 
+
+def test_status_while_an_insert_takes_over_and_hands_back(fppd, audio):
+    """Insert Playlist After Current while a song plays: the song plays
+    out, the inserted playlist's song plays, and the player goes back to
+    the first playlist, which sits on its finished song until the main
+    loop's next pass moves it on to the next one. Status polled through
+    all of that never names the finished song with 0 s played, as if it
+    had started over, and does read it in that last moment, at its end.
+    The main loop is slowed while the insert plays, so that moment lasts a
+    whole pass and the poll is sure to land in it.
+
+    Regression: 52cce6104 (FalconChristmas/fpp#3269). A media entry's
+    elapsed time is 0 once its output is closed, while its length stays
+    put, so status read a finished song as just started with its whole
+    length to go: once the insert handed the player back, and when a read
+    that took the playlist before the insert took over got its lock after
+    (too short a moment here to be sure of catching).
+    """
+    for name, seconds in (("A", 3), ("Request", 2), ("B", 2)):
+        write_tone_wav(os.path.join(fppd.media, "music", f"{name}.wav"), seconds)
+    fppd.write("playlists/Show.json",
+               show_playlist("Show", [media_entry("A.wav"), media_entry("B.wav")]))
+    fppd.write("playlists/Request.json", show_playlist("Request", [media_entry("Request.wav")]))
+    slow = slow_loop(fppd)
+    start(fppd, "Show")
+    fppd.wait_for(lambda: status(fppd).get("current_song") == "A.wav" and
+                  int(status(fppd).get("seconds_played", 0)) >= 1, timeout=10, interval=0.1,
+                  what="A.wav to be under way")
+    fppd.command("Insert Playlist After Current", "Request", "-1", "-1", "false")
+    reads = []  # (playlist, song, played, remaining), each change once
+
+    def read():
+        s = status(fppd)
+        r = (s.get("current_playlist", {}).get("playlist"), s.get("current_song"),
+             int(s.get("seconds_played", 0)), int(s.get("seconds_remaining", 0)))
+        if not reads or reads[-1] != r:
+            reads.append(r)
+        return r[1] == "B.wav"
+    open(slow, "w").close()
+    try:
+        fppd.wait_for(read, timeout=20, interval=0.02, what="B.wav after the insert")
+    finally:
+        os.unlink(slow)
+    restarted = [r for r in reads if r[1] == "A.wav" and r[2] == 0]
+    assert not restarted, f"A.wav read as restarted after it had played: {reads}"
+    handed_back = reads[[r[0] for r in reads].index("Request"):]
+    assert any(r[1] == "A.wav" and r[3] == 0 for r in handed_back), \
+        f"A.wav not read at its end between the hand-back and B.wav: {reads}"
+    fppd.command("Stop Now")
+    wait_idle(fppd)
