@@ -369,7 +369,16 @@ def test_a_live_test_pattern_reaches_an_overlay_model(fppd, audio):
 
 def test_an_rtp_jpeg_stream_reaches_an_overlay_model(fppd, audio):
     """A video input source of type rtpsrc taking JPEG over RTP, fed by a
-    sender on this machine: the model shows what was sent."""
+    sender on this machine: the model shows what was sent.
+
+    Regression: issue 3282 follow-up, fixed by df13777a0. On a Pi 3 or 4
+    decodebin picks the hardware JPEG decoder (v4l2jpegdec), which chooses
+    DMABuf output unless it is told what the chain after it takes. Playback
+    tells it; video inputs had nothing for that lookup to find, so the
+    input's videoconvert could not read the frames, the pipeline failed
+    not-negotiated, and the model stayed dark. Hardware only: Docker decodes
+    JPEG in software and passes either way. Proved with run-local.sh on a
+    Pi 3B+ and a Pi 4 (red before, green after, fppd holding /dev/video10)."""
     port = free_udp_port()
     setup(fppd, [overlay_consumer(SOURCE)], [source("rtpsrc", port=port, encoding="JPEG")])
     fppd.start()
@@ -383,6 +392,64 @@ def test_an_rtp_jpeg_stream_reaches_an_overlay_model(fppd, audio):
     finally:
         sender.kill()
         sender.wait()
+
+
+def test_an_rtp_h264_stream_reaches_an_overlay_model(fppd, audio):
+    """A video input source of type rtpsrc taking H.264 over RTP, as a
+    camera sends it, fed by a sender on this machine: the model shows what
+    was sent.
+
+    A guard: on a Pi 3 or 4 the input decodes it with the hardware H.264
+    decoder (v4l2h264dec), which since df13777a0 is told from the start to
+    output the system memory the input's chain takes, as playback always
+    told it; before that it got there by renegotiating. Checked on a Pi 4
+    with run-local.sh before and after: same start time, CPU and decoder.
+    Docker decodes in software."""
+    encoders = {"x264enc": ["x264enc", "tune=zerolatency", "speed-preset=ultrafast", "key-int-max=10"],
+                "openh264enc": ["openh264enc", "gop-size=10"]}
+    encoder = next((e for name, e in encoders.items()
+                    if subprocess.run(["gst-inspect-1.0", name], capture_output=True).returncode == 0), None)
+    if not encoder:
+        pytest.skip("no H.264 encoder (x264enc, openh264enc) to send with")
+    port = free_udp_port()
+    setup(fppd, [overlay_consumer(SOURCE)], [source("rtpsrc", port=port, encoding="H264")])
+    fppd.start()
+    sender = subprocess.Popen(
+        ["gst-launch-1.0", "-q", "videotestsrc", "is-live=true", "pattern=smpte",
+         "!", "video/x-raw,format=I420,width=320,height=240,framerate=10/1",
+         "!", *encoder,
+         "!", "video/x-h264,profile=baseline",
+         "!", "rtph264pay", "config-interval=1", "pt=96",
+         "!", "udpsink", "host=127.0.0.1", f"port={port}"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    try:
+        wait_for_bars(fppd, timeout=20)
+    finally:
+        sender.kill()
+        sender.wait()
+
+
+def test_an_mjpeg_video_reaches_an_overlay_model(fppd, audio):
+    """Play Media of a Motion JPEG video, with an overlay consumer in the
+    video group: the model shows the video's bars.
+
+    A guard, not a regression: on a Pi 3 or 4 playback runs MJPEG through
+    the hardware JPEG decoder (v4l2jpegdec), and works because playback
+    tells that decoder to output system memory. The fix that taught video
+    inputs the same (test_an_rtp_jpeg_stream_reaches_an_overlay_model) must
+    not change this; nor may a later one that skips or demotes the hardware
+    decoder. Elsewhere decodebin picks jpegdec."""
+    path = os.path.join(fppd.media, "videos", "Mjpeg.mkv")
+    r = subprocess.run(["gst-launch-1.0", "-q", "videotestsrc", "num-buffers=60", "pattern=smpte", "!",
+                        "video/x-raw,format=I420,width=320,height=240,framerate=10/1", "!", "jpegenc", "!",
+                        "matroskamux", "!", "filesink", f"location={path}"],
+                       capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        pytest.skip(f"cannot make an MJPEG video (gst-launch-1.0): {r.stderr.strip()[-300:]}")
+    setup(fppd, [overlay_consumer()])
+    fppd.start()
+    fppd.command("Play Media", "Mjpeg.mkv", "1", "0", "1", "HDMI-A-1")
+    wait_for_bars(fppd, timeout=15)
 
 
 def test_a_video_file_as_an_input_source(fppd, audio):
