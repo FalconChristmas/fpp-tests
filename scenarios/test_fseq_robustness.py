@@ -462,6 +462,25 @@ def test_fsequtils_says_when_it_drops_channels(fppd, tmp_path):
     assert "only the first 8388608 channels are used" in out, out
 
 
+@pytest.mark.parametrize("sparse", [None, [(100, 50)]], ids=["plain", "sparse"])
+def test_fsequtils_copy_does_not_warn_about_missing_channels(fppd, tmp_path, sparse):
+    """fsequtils converting a whole file (no -r), plain or sparse, copies it
+    without saying the file lacks output channels.
+
+    Regression: 315dcc92e. With no -r fsequtils asked for channels 1-999999999, more
+    than any file holds, so every plain conversion logged "does not contain
+    all output channels"."""
+    src = str(tmp_path / "plain.fseq")
+    write_fseq_reference(src, unique_frames(10, CHANNELS), step_ms=STEP_MS, sparse=sparse)
+    r = subprocess.run([os.path.join(fppd.tree, "src", "fsequtils"), "-o", str(tmp_path / "out.fseq"), src],
+                       capture_output=True, text=True, timeout=60,
+                       env=dict(os.environ, LD_LIBRARY_PATH=os.path.join(fppd.tree, "src")))
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out
+    assert "does not contain all output channels" not in out, out
+    assert os.path.getsize(tmp_path / "out.fseq") > 0
+
+
 def test_output_wider_than_a_sparse_sequence_is_logged(fppd):
     """A sparse sequence storing only channels 1-75, played to a 150-channel
     output: fppd logs that the output asks for channels the file doesn't
@@ -483,6 +502,30 @@ def test_output_wider_than_a_sparse_sequence_is_logged(fppd):
         "no log line for the channels the file doesn't have"
     want = {f[:75] for f in frames}
     assert len(want & set(got)) >= 36, f"{len(want & set(got))} of 40 frames' stored channels seen"
+
+
+def test_player_without_outputs_does_not_warn_about_a_sparse_sequence(fppd):
+    """A player whose outputs are all turned off (it only drives remotes over
+    MultiSync) plays a sparse sequence holding channels 101-150 without
+    logging that the file lacks output channels.
+
+    Regression: 84955d0a7. With no outputs fppd stands in a channels 1-8 placeholder
+    range, and every sparse sequence that doesn't hold those 8 channels logged
+    "does not contain all output channels. Outputs need 8 channels starting
+    at 1" -- a warning about outputs that don't exist (seen on a 10.6 Pi 5
+    player, once per sequence in the show)."""
+    frames = unique_frames(40, CHANNELS)
+    install(fppd, frames, step_ms=STEP_MS, sparse=[(100, 50)])
+    off = ddp_output(CHANNELS)
+    off["channelOutputs"][0]["universes"][0]["active"] = 0
+    fppd.write("config/co-universes.json", off)
+    fppd.start()
+    start(fppd)
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "playing", timeout=10,
+                  interval=0.1, what="the sequence to start")
+    wait_idle(fppd, timeout=20)
+    assert "does not contain all output channels" not in fppd.log(), \
+        "warned about channels for outputs that are all turned off"
 
 
 def fsequtils_json(fppd, path):
