@@ -59,6 +59,28 @@ test('deleting a playlist that is not there says so, and deleting one removes it
   expect(exists(FILE)).toBe(false);
 });
 
+test('a delete that removes nothing answers 404 or 500, not 200', async ({ request }) => {
+  // Regression: 9c338facb (fpp#3279, "fix(api): DELETE /api/playlist answers 404
+  // or 500 when nothing was deleted").  Both were a 200 with the error only in
+  // the body, which the Playlists page's Delete and Rename took for success.
+  // unlink() can't remove a directory, even as root (php-fpm is root here), so
+  // one where a playlist's file would be is a playlist whose delete fails.
+  const DIR = `${MEDIA}/playlists/${NAME}-dir.json`;
+  inPlayer('mkdir', DIR);
+  try {
+    const missing = await request.delete(`/api/playlist/${NAME}-none`);
+    const stuck = await request.delete(`/api/playlist/${NAME}-dir`);
+    const deleted = await request.delete(`/api/playlist/${NAME}`);
+    expect({ missing: missing.status(), stuck: stuck.status(), deleted: deleted.status() })
+      .toEqual({ missing: 404, stuck: 500, deleted: 200 });
+    expect(await stuck.json()).toEqual({ Status: 'Error', Message: 'Unable to delete Playlist.' });
+    expect(exists(DIR)).toBe(true);
+    expect(exists(FILE)).toBe(false);
+  } finally {
+    inPlayer('rm', '-rf', DIR);
+  }
+});
+
 for (const [what, opts] of [
   ['no body', {}],
   ['a body cut short', raw(SEEDED.slice(0, 120))],
