@@ -157,12 +157,19 @@ def test_a_playing_video_reaches_an_overlay_model(fppd, audio):
     with nothing on the connector, video was disabled even though PipeWire
     routing had a consumer waiting for it.
 
-    Feature: 198974f27 (Play Media's video output argument)."""
+    Feature: 198974f27 (Play Media's video output argument).
+
+    Also guards c5307a317: the overlay member's appsink asked for a 20 ms
+    processing deadline nothing ahead of it buffers, so each start logged
+    GStreamer's "please add queues" warning -- which was taken for the
+    cause of issue 3282."""
     make_video(os.path.join(fppd.media, "videos", "Bars.mkv"))
     setup(fppd, [overlay_consumer()])
     fppd.start()
     fppd.command("Play Media", "Bars.mkv", "1", "0", "1", "HDMI-A-1")
     wait_for_bars(fppd)
+    assert "please add queues" not in fppd.log(), \
+        "\n".join(l for l in fppd.log().splitlines() if "add queues" in l)[-1000:]
     fppd.wait_for(lambda: fppd.get(f"/overlays/model/{MODEL}")["isActive"] == 0, timeout=15,
                   what="the model to be disabled again after the video")
 
