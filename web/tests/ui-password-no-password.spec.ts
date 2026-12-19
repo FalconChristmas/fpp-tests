@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext } from '@playwright/test';
 import http from 'http';
-import { container, inPlayer } from './container';
+import { container, inPlayer, reloadApache } from './container';
 
 // Regression: 7d0727995 ("apply "No Password" as soon as it is selected",
 // #2985). The UI password settings are staged and applied by the Save UI
@@ -29,13 +29,6 @@ function status(path: string, headers: Record<string, string> = {}): Promise<num
   });
 }
 
-async function reloadApache() {
-  const generation = () => Number(/ParentServerConfigGeneration: (\d+)/.exec(
-    inPlayer('curl', '-s', 'http://127.0.0.1/server-status?auto'))?.[1] ?? NaN);
-  const before = generation();
-  inPlayer('apache2ctl', 'graceful');
-  await expect.poll(generation, { timeout: 10_000 }).toBeGreaterThan(before);
-}
 
 async function enablePassword(request: APIRequestContext) {
   expect((await request.put('/api/settings/password?skipBackup=1', { data: PASSWORD })).ok()).toBe(true);

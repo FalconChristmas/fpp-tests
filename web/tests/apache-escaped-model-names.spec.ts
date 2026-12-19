@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import http from 'http';
-import { container, inPlayer, playerAddress } from './container';
+import { container, frontdoor, inPlayer, playerAddress } from './container';
 import { exists, putFile, readFile, setSettingInFile, settingInFile, snapshotSettings } from './settings-file';
 
 // A model or xLights model group name with '+' or '?' in it, escaped by the
@@ -58,6 +58,7 @@ test('escaped + and ? in a model name reach fppd, directly and through /proxy/',
 });
 
 test('upgrade 168 brings a stale Apache site up to the shipped one', async () => {
+  test.skip(frontdoor, "Apache's own site config: the front door reads the tree's");
   // The stale site is the shipped one without the raw-path rules.  The step
   // asks for a reboot rather than reloading Apache (its own output may be
   // streaming through Apache), so the test reloads Apache by hand, as the

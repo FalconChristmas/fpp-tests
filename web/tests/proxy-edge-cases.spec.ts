@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import http from 'http';
 import path from 'path';
-import { container, inPlayer } from './container';
+import { container, frontdoor, inPlayer } from './container';
 import { clearProxies, noLeases, realSystemctl, startController, startControllerIn, stopController } from './proxy-controller';
 
 // The edges of /proxy/<host>/ that proxy-rules, proxy-request-fidelity and
@@ -260,11 +260,12 @@ test('an absolute-form request line still reaches /api, without the raw-path esc
   // a forward proxy, not a browser to a server).  The raw-path rules read
   // THE_REQUEST for "<method> /proxy/", so this one goes to the generic
   // rules, which hand on the decoded path: %2B arrives as '+'.  Harmless; a
-  // browser never sends it.
+  // browser never sends it.  The front door reads the path out of the
+  // request line whatever its form, so it hands this one on as written.
   await expect.poll(() => reached(`${ctl}/api/fpp-tests`), { timeout: 10_000 }).toBe('controller:80:/api/fpp-tests');
   const base = new URL(test.info().project.use.baseURL!);
   expect(await reached(`http://${base.host}/proxy/${ctl}/api/fpp-tests`)).toBe('controller:80:/api/fpp-tests');
-  expect(await reached(`http://${base.host}/proxy/${ctl}/api/a%2Bb`)).toBe('controller:80:/api/a+b');
+  expect(await reached(`http://${base.host}/proxy/${ctl}/api/a%2Bb`)).toBe(frontdoor ? 'controller:80:/api/a%2Bb' : 'controller:80:/api/a+b');
 });
 
 test('an Upgrade: websocket header without Connection: Upgrade is a plain request', async ({ request }) => {
@@ -304,8 +305,11 @@ test('a doubled slash before /api, and an empty query, still reach /api', async 
   // rules see the path, so the generic rules take //api; THE_REQUEST keeps
   // them, so the raw-path rule does not.  An empty query is passed on with
   // its '?', as any query; "/api?" is a bare /api, sent on as /api/ with it.
+  // The front door's server (drogon) does not keep a '?' with nothing after
+  // it, so there it is dropped: the same URL to any server.
+  const q = frontdoor ? '' : '?';
   await expect.poll(() => reached(`${ctl}/api/fpp-tests`), { timeout: 10_000 }).toBe('controller:80:/api/fpp-tests');
   expect(await reached(`${ctl}//api/fpp-tests`)).toBe('controller:80:/api/fpp-tests');
-  expect(await reached(`${ctl}/api/?`)).toBe('controller:80:/api/?');
-  expect(await reached(`${ctl}/api?`)).toBe('controller:80:/api/?');
+  expect(await reached(`${ctl}/api/?`)).toBe(`controller:80:/api/${q}`);
+  expect(await reached(`${ctl}/api?`)).toBe(`controller:80:/api/${q}`);
 });

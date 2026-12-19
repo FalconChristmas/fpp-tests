@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext } from '@playwright/test';
 import http from 'http';
-import { container, inPlayer, playerAddress } from './container';
+import { container, frontdoor, inPlayer, playerAddress, reloadApache } from './container';
 
 // The UI password and /proxy, from fpp d163b8045 ("fix(apache): a localhost
 // kiosk's proxied requests stay local; upgrade 155 rewrites old password
@@ -39,15 +39,6 @@ function status(path: string, headers: Record<string, string> = {}): Promise<num
   });
 }
 
-// Reload Apache and wait until the new configuration is the one answering.
-async function reloadApache() {
-  const generation = () => Number(/ParentServerConfigGeneration: (\d+)/.exec(
-    inPlayer('curl', '-s', 'http://127.0.0.1/server-status?auto'))?.[1] ?? NaN);
-  const before = generation();
-  expect(before).not.toBeNaN();
-  inPlayer('apache2ctl', 'graceful');
-  await expect.poll(generation, { timeout: 10_000 }).toBeGreaterThan(before);
-}
 
 // From the player's own loopback, as its kiosk browser asks.
 function statusFromLoopback(path: string) {
@@ -152,8 +143,10 @@ AuthName "Falcon Player"
 SetEnvIf Host ^ LOCAL_PROTECT=1
 EOF`);
     await reloadApache();
-    // The broken config really is open: no password asked.
-    expect(await status('/api/fppd/version')).toBe(200);
+    // The broken config really is open to Apache: no password asked.  The
+    // front door reads only whether the config asks for a user, so it never
+    // read this one as open.
+    expect(await status('/api/fppd/version')).toBe(frontdoor ? 401 : 200);
 
     try {
       inPlayer('bash', '/opt/fpp/upgrade/156/upgrade.sh');

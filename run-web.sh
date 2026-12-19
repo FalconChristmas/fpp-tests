@@ -100,6 +100,8 @@ fi
 FRONTDOOR_ENV=
 if [ -n "$FRONTDOOR" ]; then
     FRONTDOOR_ENV="-e FPP_TESTS_FRONTDOOR=1"
+    # The specs too: those about Apache itself skip.
+    export FPP_TESTS_FRONTDOOR=1
 fi
 
 # Not --rm: the container's exit code is fppd's verdict, read after it stops.

@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
-import { container, inPlayer } from './container';
+import { container, frontdoor, inPlayer } from './container';
 import { putFile } from './settings-file';
 
 // What the Troubleshooting page's commands print, run by
@@ -219,9 +219,10 @@ test('the Webserver tab shows Apache\'s mod_status page, without curl\'s progres
   // A frame once loaded; output that doesn't start as a page is shown as text.
   const out = page.locator('#pills-Webserver #command_Server-Status');
   const text = () => out.evaluate((e) => e.getAttribute('srcdoc') ?? e.textContent ?? '');
-  await expect.poll(text, { timeout: 30_000 }).toContain('Apache Server Status for localhost');
+  // Under the front door, its own status page, at the same address.
+  await expect.poll(text, { timeout: 30_000 }).toContain(frontdoor ? 'fpp-frontdoor Status for localhost' : 'Apache Server Status for localhost');
   const doc = await text();
-  expect(doc).toContain('Server MPM:');
+  expect(doc).toContain(frontdoor ? 'Total Accesses' : 'Server MPM:');
   expect(doc, 'curl\'s progress meter').not.toMatch(/% Total|Dload|Xferd/);
   expect(await out.evaluate((e) => e.tagName), 'shown as a page').toBe('IFRAME');
 });

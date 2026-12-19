@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { container, inPlayer } from './container';
+import { container, frontdoor, inPlayer } from './container';
 
 // The response headers, types and cache lifetimes etc/apache2.site gives the
 // player's pages and files.  Each check is on a request the real Apache of the
@@ -30,9 +30,10 @@ test('the Server header names Apache and nothing more', async ({ request }) => {
   // Regression: c89ad0b5c ("add apache config to lock down returned
   // headers"), which added ServerTokens Prod: Debian's default (OS) told any
   // client the exact Apache version and the distribution.
+  // The front door sends no Server header at all.
   for (const path of ['/index.php', '/js/fpp.js', '/no-such-file']) {
     const r = await request.get(path);
-    expect(header(r, 'server'), path).toBe('Apache');
+    expect(header(r, 'server'), path).toBe(frontdoor ? '' : 'Apache');
   }
 });
 

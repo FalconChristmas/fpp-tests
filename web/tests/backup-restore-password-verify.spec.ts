@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext } from '@playwright/test';
 import http from 'http';
-import { container, inPlayer } from './container';
+import { container, inPlayer, reloadApache } from './container';
 import { MEDIA, SETTINGS, readFile, setSettingInFile, settingInFile } from './settings-file';
 
 // Regression: 9dab6430f ("Fix password loss and plaintext leak in protected
@@ -43,13 +43,6 @@ function status(path: string, password?: string): Promise<number> {
   });
 }
 
-async function reloadApache() {
-  const generation = () => Number(/ParentServerConfigGeneration: (\d+)/.exec(
-    inPlayer('curl', '-s', 'http://127.0.0.1/server-status?auto'))?.[1] ?? NaN);
-  const before = generation();
-  inPlayer('apache2ctl', 'graceful');
-  await expect.poll(generation, { timeout: 10_000 }).toBeGreaterThan(before);
-}
 
 const hasAccount = () => inPlayer('sh', '-c', 'id fpp >/dev/null 2>&1 && echo y || echo n').trim() === 'y';
 const shadowHash = () => inPlayer('sh', '-c', 'getent shadow fpp | cut -d: -f2').trim();

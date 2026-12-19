@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { container, inPlayer } from './container';
+import { container, frontdoor, inPlayer } from './container';
 import { MEDIA, exists, putFile, readFile, settingInFile, setSettingInFile } from './settings-file';
 
 // The 9.x upgrade steps that move a player onto FPP's own Apache config
@@ -62,6 +62,7 @@ function keep(paths: string[]): () => void {
 // The player here has mod_expires off: a stylesheet goes out with no
 // Cache-Control at all until the step has run.
 test('upgrade 92 enables mod_expires for the shipped site and flags a reboot', async ({ request }) => {
+  test.skip(frontdoor, "Apache's modules");
   const restore = keep([SITE]);
   const css = '/css/filepond.min.css';
   try {
@@ -94,6 +95,7 @@ test('upgrade 92 enables mod_expires for the shipped site and flags a reboot', a
 // is one opened to every host; the request from this test reaches the
 // player from outside it.
 test('upgrade 93 locks /server-status to the player itself and flags a reboot', async ({ request }) => {
+  test.skip(frontdoor, "Apache's mod_status config");
   const restore = keep([STATUS_CONF]);
   try {
     putFile(STATUS_CONF, '<Location /server-status>\n    SetHandler server-status\n    Require all granted\n</Location>\n');
@@ -121,6 +123,7 @@ test('upgrade 93 locks /server-status to the player itself and flags a reboot', 
 // site so an upgraded player picks that file up.  The stale site here is the
 // shipped one without the include: its pages go out with no policy.
 test('upgrade 94 brings in the site that includes the content policy', async ({ request }) => {
+  test.skip(frontdoor, "Apache's own site config: the front door reads the tree's");
   const restore = keep([SITE]);
   try {
     const shipped = readFile(SHIPPED_SITE);

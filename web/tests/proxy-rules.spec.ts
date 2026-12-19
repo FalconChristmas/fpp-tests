@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import http from 'http';
-import { container, inPlayer, playerAddress } from './container';
+import { container, frontdoor, inPlayer, playerAddress } from './container';
 import { writeFile } from './pw-helpers';
 import { exists, putFile, readFile, setSettingInFile, settingInFile, snapshotSettings } from './settings-file';
 import {
@@ -85,6 +85,7 @@ test('a saved controller\'s bare /api reaches it as /api, not /api/', async ({ r
 });
 
 test('upgrade 173 brings a site that sends a bare /api on as /api/ up to the shipped one', async ({ request }) => {
+  test.skip(frontdoor, "Apache's deployed site: the front door reads the tree's own");
   // The stale site is the shipped one with 8cfd748ca's rules as they were.
   // The step reloads Apache gracefully itself (systemd answered by a
   // stand-in that reloads the real Apache), and asks for no reboot.

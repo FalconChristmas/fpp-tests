@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext, Page } from '@playwright/test';
 import http from 'http';
-import { container, inPlayer } from './container';
+import { container, inPlayer, reloadApache } from './container';
 import { keepingSettings, setSettingInFile } from './privacy-helpers';
 import { statusPushes } from './waits';
 
@@ -39,13 +39,6 @@ function status(path: string, password = ''): Promise<number> {
   });
 }
 
-async function reloadApache() {
-  const generation = () => Number(/ParentServerConfigGeneration: (\d+)/.exec(
-    inPlayer('curl', '-s', 'http://127.0.0.1/server-status?auto'))?.[1] ?? NaN);
-  const before = generation();
-  inPlayer('apache2ctl', 'graceful');
-  await expect.poll(generation, { timeout: 10_000 }).toBeGreaterThan(before);
-}
 
 // Whatever the page did, leave the player open for the tests after this one.
 async function disablePassword(request: APIRequestContext) {

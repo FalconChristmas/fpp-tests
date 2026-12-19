@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { container, inPlayer } from './container';
+import { container, frontdoor, inPlayer } from './container';
 import { exists, putFile, readFile } from './settings-file';
 
 // Upgrade 126 on a player whose deployed Apache site predates the plugin-route
@@ -22,6 +22,7 @@ const status = async (request: any, path: string) => (await request.get(path, { 
 // reloaded (the step's own reload needs systemd, which the player lacks) and
 // the request is made through it.
 test('upgrade 126 brings a stale Apache site up to the shipped one', async ({ request }) => {
+  test.skip(frontdoor, "Apache's own site config: the front door reads the tree's");
   const had = exists(SITE);
   const saved = had ? readFile(SITE) : '';
   const shipped = readFile(SHIPPED);

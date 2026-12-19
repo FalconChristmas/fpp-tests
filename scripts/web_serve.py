@@ -192,6 +192,20 @@ def main():
     frontdoor = None
     if os.environ.get("FPP_TESTS_FRONTDOOR"):
         os.makedirs(artifacts, exist_ok=True)
+        # The front door reads its configuration (the /proxy rules) again when
+        # it changes, so the graceful reload PHP and the specs ask Apache for
+        # has nothing to do.  With Apache stopped, "apache2ctl graceful" would
+        # start it on the front door's port instead: the commands that start
+        # or reload it do nothing here.  "apache2ctl -t" still checks the
+        # config.
+        ctl = "/usr/sbin/apache2ctl"
+        if not os.path.exists(ctl + ".fpp-tests-real"):
+            os.rename(ctl, ctl + ".fpp-tests-real")
+            with open(ctl, "w") as shim:
+                shim.write("#!/bin/sh\n"
+                        "case \"$1\" in graceful|restart|start|reload) exit 0 ;; esac\n"
+                        f"exec {ctl}.fpp-tests-real \"$@\"\n")
+            os.chmod(ctl, 0o755)
         log = open(os.path.join(artifacts, "fpp-frontdoor.log"), "w")
         frontdoor = subprocess.Popen(["/opt/fpp/src/fpp-frontdoor", "--port", "80",
                                       "--php", "unix:/run/php/php8.4-fpm.sock"],
