@@ -504,6 +504,29 @@ def test_output_wider_than_a_sparse_sequence_is_logged(fppd):
     assert len(want & set(got)) >= 36, f"{len(want & set(got))} of 40 frames' stored channels seen"
 
 
+@pytest.mark.parametrize("sparse,holds", [
+    ([(0, 75)], "channels 1-75."),
+    ([(0, 30), (40, 20)], "channels 1-30 and 1 more range(s)."),
+])
+def test_missing_channels_warning_names_the_ranges(fppd, sparse, holds):
+    """A sparse sequence that doesn't hold all of a 150-channel output's
+    channels: the warning names the output range it needs and the range the
+    file holds (the first, and how many more), not the file's total.
+
+    Regression: f6cc3182e. The warning said "Outputs need 150 channels
+    starting at 1, sequence has N channels (sparse)", where N is a sparse
+    file's channel count, which spans channels it has no data for: it read
+    as if the needed channels were in the file."""
+    install(fppd, unique_frames(20, CHANNELS), step_ms=STEP_MS, sparse=sparse)
+    fppd.start()
+    start(fppd)
+    wait_idle(fppd, timeout=20)
+    lines = [l for l in fppd.log().splitlines() if "does not contain all output channels" in l]
+    assert lines, "no warning for the channels the file doesn't have"
+    want = f"does not contain all output channels: an output range needs channels 1-{CHANNELS}, the file has {holds}"
+    assert any(want in l for l in lines), f"wanted {want!r}, got {lines}"
+
+
 def test_player_without_outputs_does_not_warn_about_a_sparse_sequence(fppd):
     """A player whose outputs are all turned off (it only drives remotes over
     MultiSync) plays a sparse sequence holding channels 101-150 without
