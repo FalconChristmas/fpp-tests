@@ -19,3 +19,20 @@ test('the busyness help counts the CPU cores and sets the thresholds from them',
   expect(html).toContain(`below ${(cores * 0.7).toFixed(2)}`);
   expect(html).toContain(`above ${(cores * 0.9).toFixed(2)}`);
 });
+
+test('the busyness bars follow the load average the page polls', async ({ page }) => {
+  // Regression: fpp 6e978c57e.  The bars were filled from the load average
+  // PHP wrote into the page when it was served, so the 5 s refresh redrew
+  // the same numbers for as long as the page stayed open.  The load now
+  // comes with the CPU gauge's poll; here that poll answers a load no idle
+  // test player has.
+  await page.route('**/system-stats.php?cpu=1', async (route) => {
+    const real = await route.fetch();
+    const body = await real.json();
+    await route.fulfill({ response: real, json: { ...body, load: [7.77, 5.55, 3.33] } });
+  });
+  await page.goto('/system-stats.php');
+  await expect(page.locator('#load-1min-value'), 'the 1 minute load is the one served with the page').toHaveText('7.77', { timeout: 15_000 });
+  await expect(page.locator('#load-5min-value')).toHaveText('5.55');
+  await expect(page.locator('#load-15min-value')).toHaveText('3.33');
+});

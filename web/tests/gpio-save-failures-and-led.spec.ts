@@ -156,7 +156,7 @@ test('editing a command on an input changes that command in place', async ({ pag
 });
 
 test('Save in the edit dialog closes it even while it is still opening', async ({ page }) => {
-  // Regression: a quick Save (the dialog's own, inside Bootstrap's fade-in)
+  // Regression: fpp d1fe47782.  A quick Save (the dialog's own, inside Bootstrap's fade-in)
   // left the dialog up: Bootstrap ignores hide() during the fade, and the
   // dialog then covered the page's Save.  Saved inside the same task as the
   // open, so the fade is certainly still running.
