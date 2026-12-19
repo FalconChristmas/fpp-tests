@@ -14,6 +14,12 @@ import type { Response } from '@playwright/test';
 // route runs its fppd command through fppd's own HTTP port; a GET there shows
 // up only in fppd.log, from 127.0.0.1.
 
+// The status page's Extend Schedule runs with nothing playing, so there is
+// nothing to extend: since fpp aa98a4706 fppd answers that with a 500
+// ("Error extending Schedule") instead of a success. What is checked here is
+// the method, not the outcome.
+test.use({ allowFailedRequests: [/^POST \/api\/command 500$/] });
+
 const STATE_ROUTE =
   /\/api\/(command(\/|$)|playlists\/(stop|stopgracefully|stopgracefullyafterloop)$|sequence\/current\/(stop|togglePause)$|file\/move\/)/;
 
