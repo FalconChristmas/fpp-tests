@@ -170,7 +170,11 @@ ZRAM = ("/dev/zram0", "partition", 245000)
     (4, "armv7l", meminfo(400000, swap=345400), [ZRAM, ("/home/fpp/media/tmp/swapfile", "file", 100400)], 1),
     # a 64-bit board under 512MB gets one job (its compiles take more memory)
     (4, "aarch64", meminfo(480000), [], 1),
-], ids=["under-1GB", "cma-pool", "zram-only", "disk-swap", "under-425MB-with-swap", "64-bit-under-512MB"])
+    # a 1GB Pi 3B+ with the 256MB CMA pool FPP_Install sets: ~650MB left,
+    # b615e0dec caps it at 2
+    (4, "aarch64", meminfo(910000, cma=262144), [ZRAM], 2),
+], ids=["under-1GB", "cma-pool", "zram-only", "disk-swap", "under-425MB-with-swap", "64-bit-under-512MB",
+        "1GB-with-256MB-cma"])
 def test_build_jobs_fit_the_memory_the_compile_can_use(fppinit, cpus, arch, memory, swap_entries, jobs):
     """ComputeMakeParallelism, the make -j for a build on the device,
     sized from /proc: a 4-core box under 1GB gets 3 jobs; CMA (the Pi's
@@ -184,6 +188,10 @@ def test_build_jobs_fit_the_memory_the_compile_can_use(fppinit, cpus, arch, memo
 
     Also abe237482 (-j picked from the memory, zram swap) and 06b2e7b7b (under
     425MB is one job whatever the swap).
+
+    Regression: b615e0dec. A 1GB Pi 3B+ with 256MB of CMA (about 650MB a
+    compile can use) built at -j3 with fppd running, ran out of memory on
+    zram-only swap, and was reset mid-build with no fppd left.
     """
     build_box(fppinit, cpus, arch, memory, swap_entries)
     r = fppinit._run(["bash", "-c", FUNCTIONS + 'echo "jobs: $(ComputeMakeParallelism)"'], timeout=60)

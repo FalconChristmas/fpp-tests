@@ -2,6 +2,7 @@
 dump output (tools/pixelstringdump.cpp) the way test_pixel_string_output.py
 uses it."""
 
+import json
 import time
 
 from test_pixel_string_output import port_config, start, wire
@@ -47,3 +48,30 @@ def test_an_unknown_string_test_number_lights_nothing(fppd):
     time.sleep(3)
     assert wire(fppd) == bytes([0x40] * 12), wire(fppd)
     fppd.command("Test Stop")
+
+
+def test_ticking_ports_does_not_restart_a_fade(fppd):
+    """The Pixel Strings page re-sends a running test each time a port box
+    is ticked, with only its "ports" list changed. The test keeps its place:
+    a red fade on a 2 s cycle, re-sent every 250 ms, still climbs to full
+    red.
+
+    Regression: 464d06a9c. OutputTester never named its pattern, so every
+    Test Start built a new tester and the fade started again from dark: re-
+    sent every 250 ms it never got past about a quarter of the way up."""
+    start(fppd, port_config(fppd, 4))
+    ports = json.dumps({"ports": [0]})
+    fppd.command("Test Start", "2000", "Output Specific", "--ALL--", "4", ports)
+    # The control: the fade is on the wire.
+    fppd.wait_for(lambda: (wire(fppd) or b"\0")[0] > 0, timeout=15, interval=0.1, what="the red fade on the port")
+    reds = []
+    end = time.monotonic() + 4
+    while time.monotonic() < end:
+        fppd.command("Test Start", "2000", "Output Specific", "--ALL--", "4", ports)
+        for _ in range(5):
+            data = wire(fppd)
+            if data:
+                reds.append(data[0])
+            time.sleep(0.05)
+    fppd.command("Test Stop")
+    assert max(reds) > 200, f"the fade restarted at every re-send: red peaked at {max(reds)} ({reds})"

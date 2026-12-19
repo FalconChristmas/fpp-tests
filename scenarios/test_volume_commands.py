@@ -233,3 +233,28 @@ def test_targeted_volume_from_a_preset_finishes_after_the_preset(fppd):
         time.sleep(0.5)  # the main loop reads the replies and lets them go
     finally:
         api.close()
+
+
+def test_volume_changes_log_no_missing_audio_config_files(fppd):
+    """With no AES67 or Opus RTP sender set up and no audio groups file (the
+    usual player), volume changes log nothing about those files.
+
+    Regression: 7edddbebe. Every volume change, and the restore at startup,
+    loaded pipewire-aes67-instances.json and pipewire-opus-rtp-instances.json
+    (and the audio groups file) through LoadJsonFromFile(), which logs a
+    missing file as an error: one player logged the pair 50 times in a
+    minute while its volume slider was dragged."""
+    for name in ("pipewire-aes67-instances.json", "pipewire-opus-rtp-instances.json",
+                 "pipewire-audio-groups.json"):
+        path = os.path.join(fppd.media, "config", name)
+        if os.path.exists(path):
+            os.remove(path)
+    fppd.start()
+    for v in (40, 60, 50):
+        fppd.command("Volume Set", str(v))
+    # The control: the volume changes went through.
+    fppd.wait_for(lambda: volume(fppd) == 50, timeout=10, what="the volume to be 50")
+    time.sleep(1)
+    missing = [l for l in fppd.log().splitlines()
+               if "does not exist" in l and ("-instances.json" in l or "audio-groups" in l)]
+    assert not missing, f"{len(missing)} lines about missing audio config files: {missing[:3]}"
