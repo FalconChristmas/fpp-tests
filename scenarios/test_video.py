@@ -284,6 +284,48 @@ def test_an_overlay_member_shows_the_video_as_it_plays(fppd, audio):
         f"{shown} (expected {expected})"
 
 
+def make_mp4(path, seconds=4):
+    """An MP4 of a test picture with an AAC tone: its sound is read as two
+    channels, so it plays through the slot's output stream, whose timing
+    sets the picture delay (a Matroska file's channels aren't read)."""
+    r = subprocess.run(["ffmpeg", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", f"testsrc=size=320x240:rate=10:duration={seconds}",
+                        "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=44100:duration={seconds}",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ac", "2", path],
+                       capture_output=True, text=True, timeout=120)
+    if r.returncode:
+        pytest.skip(f"cannot make an MP4 (ffmpeg): {r.stderr.strip()[-300:]}")
+
+
+def test_an_overlay_member_is_held_back_with_the_sound(fppd, audio):
+    """With a real sound card, the picture is held back by the card's
+    queue so that it meets the sound; the slot channel that feeds overlay
+    members is held back with the other video sinks.
+
+    Regression: 17aff95c6 (issue 3282 follow-up). AlignPictureToSound() held
+    back the displays and the video appsink but not the slot channel, so a
+    matrix fed from an overlay member showed each frame before it was heard
+    (68 ms on a Pi 4's headphone output). Needs a real card, so it runs under
+    run-local.sh --host-audio on a device and skips in Docker: red on
+    c5307a317 and green on the fix on a Pi 4 (no display) and a Pi 3B+ (HDMI
+    connected), with MediaBackend pipewire-simple and pipewire."""
+    if not os.environ.get("FPP_TESTS_HOST_AUDIO"):
+        pytest.skip("needs a real sound card: run-local.sh --host-audio")
+    make_mp4(os.path.join(fppd.media, "videos", "Tone.mp4"))
+    setup(fppd, [overlay_consumer()])
+    fppd.settings(LogLevel_MediaOut="debug")
+    fppd.start()
+    fppd.command("Play Media", "Tone.mp4", "1", "0", "1", "HDMI-A-1")
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=20,
+                  interval=0.2, what="the video to end")
+    import re
+    lines = [l for l in fppd.log().splitlines() if "picture held back" in l]
+    if not lines:
+        pytest.skip("no picture delay was measured on this card")
+    assert all(re.search(r"to meet the sound \(.*\bvchsink\b.*\)", l) for l in lines), \
+        "the picture delay did not hold back the slot channel's sink (vchsink):\n" + "\n".join(lines[:5])
+
+
 def test_play_media_default_video_output_follows_the_setting(fppd, audio):
     """Play Media with the video output "--Default--" plays the video to
     the VideoOutput setting's target, here a pixel overlay model directly.
