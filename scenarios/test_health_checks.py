@@ -28,7 +28,8 @@ STUBS = {
             'case " $REACHABLE " in *" $last "*) exit 0 ;; esac\nexit 1\n',
     "netstat": 'cat "$ROUTES"\n',
     "timedatectl": 'echo "$NTPSYNC"\n',
-    "pgrep": 'case "$*" in *chronyd*) [ -n "$CHRONYD" ] && { echo 4242; exit 0; }; exit 1 ;; esac\nexit 1\n',
+    "pgrep": 'case "$*" in *chronyd*) [ -n "$CHRONYD" ] && { echo 4242; exit 0; }; exit 1 ;;\n'
+             '  *fppd*) [ -n "$FPPD_PID" ] && { echo "$FPPD_PID"; exit 0; }; exit 1 ;; esac\nexit 1\n',
     "chronyc": 'echo "Last offset     : ${CHRONY_OFFSET:-+0.000012345} seconds"\n',
     # $APIJSON, when set, is what the API answers
     "curl": 'printf "curl %s\\n" "$*" >> "$CALLS"\n[ -n "$APIJSON" ] && { printf "%s" "$APIJSON"; exit 0; }\nexit 7\n',
@@ -257,6 +258,27 @@ def test_the_health_check_says_when_the_fppd_executable_is_missing(tmp_path):
     (fake / "src").mkdir(parents=True)
     out = run_checks(tmp_path, "healthCheck", HC_MAIN, "HC_FPPD", FPPDIR=str(fake))
     assert "FPPD executable is missing. Rebuild required." in out, out[-2000:]
+
+
+def test_an_fppd_that_does_not_answer_is_not_reported_running(tmp_path):
+    """An fppd process whose API doesn't answer (starting, stopping or hung)
+    is a warning, not "FPPD is running"; one that answers is still a pass.
+
+    Regression: ea9f65aec. The check passed whenever pgrep found a process,
+    so an fppd whose restart hung behind a thread stuck in a driver was
+    reported running while every page's banner said it was stopped."""
+    fake = tmp_path / "fpp"
+    (fake / "src").mkdir(parents=True)
+    with open("/bin/true", "rb") as f:
+        (fake / "src" / "fppd").write_bytes(f.read())
+    (fake / "src" / "fppd").chmod(0o755)
+    # Not a live pid, so no thread of it is stuck in the kernel.
+    out = run_checks(tmp_path, "healthCheck", HC_MAIN, "HC_FPPD", FPPDIR=str(fake), FPPD_PID="999999")
+    assert "FPPD (PID 999999) is running but not responding" in out, out[-2000:]
+    # The control: an fppd that answers its API is running.
+    out = run_checks(tmp_path, "healthCheck", HC_MAIN, "HC_FPPD", FPPDIR=str(fake), FPPD_PID="999999",
+                     APIJSON='{"version": "x"}')
+    assert "FPPD is running at PID 999999" in out, out[-2000:]
 
 
 @pytest.mark.parametrize("status, label", [(1, "Pass"), (2, "Warning"), (0, "Fail")])

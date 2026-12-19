@@ -334,3 +334,25 @@ def test_user_packages_are_retried_next_boot_when_apt_fails(fppinit):
     assert_clean(run(fppinit, "postNetwork", net=True))
     assert "install -y htop" in fppinit.media_file("tmp/apt-get.log"), fppinit.media_file("tmp/apt-get.log")
     assert fppinit.written("/fppos_upgraded") is None, "the marker was left after the packages installed"
+
+
+def test_boot_brings_etc_timezone_in_step_with_the_zone_in_effect(fppinit):
+    """At boot /etc/timezone, when there is one, is rewritten to the zone
+    /etc/localtime points at: a Pi OS image's Europe/London does not stay on
+    a box whose show runs in Chicago.
+
+    Regression: c58932ee9. timedatectl only moves /etc/localtime, so the
+    image's /etc/timezone kept saying Europe/London to every tool that reads
+    it."""
+    fppinit.settings(TimeZone="America/Chicago")
+    fppinit.root_file("/etc/timezone", "Europe/London\n")
+    # root_file puts the image's copy back at each run: read it in this one.
+    r = fppinit._run(["sh", "-c", "ln -sfn /usr/share/zoneinfo/America/Chicago /etc/localtime && "
+                      "/opt/fpp/src/fppinit setupTimezone && echo '== /etc/timezone' && cat /etc/timezone"])
+    assert_clean(r)
+    out = r.stdout + r.stderr
+    # The control: the zone was already in effect, so it was not set again.
+    assert not timedatectl_calls(fppinit), fppinit.calls()
+    assert "== /etc/timezone" in out, out[-2000:]
+    got = out.split("== /etc/timezone\n", 1)[1]
+    assert got.startswith("America/Chicago\n"), f"/etc/timezone says {got!r}"

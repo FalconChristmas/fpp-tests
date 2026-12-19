@@ -55,6 +55,9 @@ def test_the_running_test_is_in_status_and_pushed(fppd):
     tm = fppd.get("/fppd/status").get("testMode")
     assert tm and tm.get("mode") == "Outputs" and tm.get("outputs") == "--ALL--", tm
     assert "config" not in tm, f"the per-output config went into status: {tm}"
+    # Feature: ee82bd46d -- the ports the test is limited to stay in it, so
+    # the Pixel Strings page's ticks can follow a test started elsewhere.
+    assert tm.get("ports") == [1, 2, 3], f"the test's ports are not in status: {tm}"
 
     fppd.command("Test Stop")
     fppd.wait_for(lambda: "testMode" not in fppd.get("/fppd/status"), what="testMode gone after Test Stop")

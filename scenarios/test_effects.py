@@ -553,3 +553,28 @@ def test_effect_at_the_sequence_rate_shows_each_frame_once(fppd):
         # The receiver can lose a packet now and then; fppd must not.
         assert repeats <= 1 and len(skipped) <= 1, \
             f"{repeats} frames shown twice, skipped {skipped}: {shown}"
+
+
+def test_starting_an_effect_logs_no_range_warning(fppd):
+    """Starting an effect logs nothing about the file lacking channels: an
+    ESEQ holds only its model's channels, and nothing asks it for more.
+
+    Regression: 21d49e6af. Effects never prepare a read, so the first frame
+    asked for channel 1 up to the file's last channel, which a model's file
+    never covers: every effect start logged "Requested output range outside
+    read ranges" (~310 lines in one show night from a button re-triggering
+    an effect). a2813a852 later reworded the warning; both are checked."""
+    frames = model_frames(20, SIZE)
+    write_eseq(fppd, "fx", frames, START)
+    outputs_only(fppd)
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        for _ in range(3):
+            effect_start(fppd, "fx")
+            # The control: the effect is on its model's channels.
+            wait_output(fppd, rx, lambda f: f[MODEL] in frames, "the effect on its model's channels")
+            fppd.command("Effect Stop", "fx")
+            fppd.wait_for(lambda: running(fppd) == [], timeout=10, what="the effect to stop")
+    warned = [l for l in fppd.log().splitlines()
+              if "outside read ranges" in l or "does not contain all output channels" in l]
+    assert not warned, f"{len(warned)} range warnings from starting an effect: {warned[:3]}"
