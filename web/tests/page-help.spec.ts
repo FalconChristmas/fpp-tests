@@ -85,7 +85,7 @@ test('the Help menu advertises page help where a page has it', async ({ page }) 
   await expect(toggle).toHaveClass(/has-page-help/);
 
   // effects.php has no help/effects.php.
-  expect(inPlayer('sh', '-c', 'test -e /opt/fpp/www/help/effects.php && echo yes || echo no').trim()).toBe('no');
+  expect((await page.request.get('/help/effects.php')).status()).toBe(404);
   await page.goto('/effects.php');
   await expect(toggle).not.toHaveClass(/has-page-help/);
   await toggle.click();

@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
+import { container } from './container';
 import { settingInFile, setSettingInFile } from './settings-file';
 
 // The header bar every page shows (player state, sensors, FPP mode) and the
@@ -133,7 +134,7 @@ test.describe('the restart banner', () => {
   // banner (the reboot one replaces it), and disableUIWarnings hides both.
   let warningsOff: string | undefined;
   test.beforeEach(async ({ request }) => {
-    warningsOff = settingInFile('disableUIWarnings');
+    warningsOff = String((await (await request.get('/api/settings/disableUIWarnings')).json()).value ?? '0');
     for (const [name, value] of [['restartFlag', '0'], ['rebootFlag', '0'], ['disableUIWarnings', '0']]) {
       expect((await request.put(`/api/settings/${name}`, { data: value })).ok(), name).toBe(true);
     }
@@ -197,6 +198,7 @@ test.describe('the restart banner', () => {
     // the setting's restart flag: opening the page raised "Restart Required"
     // for a value the running fppd never had.  ScheduleDistance (Playback
     // tab, Advanced UI level) needs a restart.
+    test.skip(!container, "writes a value the page doesn't offer into the run-web.sh container's settings file");
     const before = String((await (await request.get('/api/settings/ScheduleDistance')).json()).value ?? '28');
     const level = String((await (await request.get('/api/settings/uiLevel')).json()).value ?? '0');
     await request.put('/api/settings/uiLevel', { data: '1' });

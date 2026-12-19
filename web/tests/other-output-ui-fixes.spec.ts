@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext, Page } from '@playwright/test';
-import { inPlayer } from './container';
+import { container, inPlayer } from './container';
 
 // Small behaviours of the "Other" channel output tabs (co-other.php,
 // co-other-modules.php), each over an output the test saves first.
@@ -86,6 +86,7 @@ test('a PCA9685 port shows and saves its type, brightness and gamma', async ({ p
   // backend's LED mode (type, brightness, gamma) had no controls.  The
   // page offers the I2C outputs when /dev has an i2c-N; a file of that name
   // is all it looks for.
+  test.skip(!container, 'makes /dev/i2c-1 inside the run-web.sh container');
   inPlayer('touch', '/dev/i2c-1');
   try {
     await put(request, [pca([port({ type: 'LED', brightness: 50, gamma: 2.2, description: 'fpp-tests led' })])]);
@@ -112,6 +113,7 @@ test('a PCA9685 port shows and saves its description', async ({ page, request })
   // fppd and the other outputs call a port's label "description"; the
   // PCA9685 page read and wrote "name", so a port's description was not
   // shown and an edit was saved where nothing reads it.
+  test.skip(!container, 'makes /dev/i2c-1 inside the run-web.sh container');
   inPlayer('touch', '/dev/i2c-1');
   try {
     await put(request, [pca([port({ description: 'fpp-tests port zero' }), port({ description: 'fpp-tests port one' })])]);

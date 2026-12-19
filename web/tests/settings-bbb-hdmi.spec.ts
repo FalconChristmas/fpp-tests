@@ -14,7 +14,10 @@ test.skip(!container, 'changes the platform, php-fpm and the boot files inside t
 const PLATFORM = '/etc/fpp/platform';
 const MODEL = '/tmp/fpp-tests-bbb-model';
 const SO = '/tmp/fpp-tests-fakesys.so';
-const BOOT = inPlayer('sh', '-c', '[ -d /boot/firmware ] && echo /boot/firmware || echo /boot').trim();
+// Read at load time, so only where there is a container to ask (the skip
+// above doesn't stop the file loading, and a failed call here stops every
+// spec in the run from loading).
+const BOOT = container ? inPlayer('sh', '-c', '[ -d /boot/firmware ] && echo /boot/firmware || echo /boot').trim() : '/boot';
 const UENV = `${BOOT}/uEnv.txt`;
 
 function restartPhpFpm(env: string) {

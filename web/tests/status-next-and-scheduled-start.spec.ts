@@ -24,13 +24,26 @@ test.afterEach(async ({ request }) => {
   await request.delete(`/api/playlist/${NAME}`);
 });
 
-// The player's wall clock, minutes from now: [YYYY-MM-DD, HH:MM:SS].
+// The player's wall clock, minutes from now: [YYYY-MM-DD, HH:MM:SS].  Read
+// from fppd's own clock, which its scheduler runs on, not worked out from the
+// TimeZone setting: that is empty on a player left on the system's zone, as a
+// desktop install is, and the player's local time is then not UTC.
 async function playerClock(request: APIRequestContext, minutes: number) {
-  const zone = String((await (await request.get('/api/settings/TimeZone')).json()).value || 'UTC');
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', year: 'numeric',
-    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    .formatToParts(new Date(Date.now() + minutes * 60_000)).map((x) => [x.type, x.value]));
-  return [`${p.year}-${p.month}-${p.day}`, `${p.hour}:${p.minute}:00`];
+  const time = String((await (await request.get('/api/fppd/status')).json()).time ?? '');
+  // "Sat Dec 19 16:03:58 EST 2026": fppd's "%a %b %d %H:%M:%S %Z %Y".
+  const m = /^\S+ (\S{3}) +(\d+) (\d\d):(\d\d):(\d\d) .*?(\d{4})$/.exec(time.trim());
+  expect(m, `fppd's time "${time}"`).not.toBeNull();
+  const month = 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m![1]) / 3;
+  expect(Number.isInteger(month), `the month in "${time}"`).toBe(true);
+  const wall = Date.UTC(+m![6], month, +m![2], +m![3], +m![4], +m![5]);
+  // The player's offset from UTC, to the quarter hour every zone's is in;
+  // that also drops the request's own delay.
+  const quarter = 15 * 60_000;
+  const offset = Math.round((wall - Date.now()) / quarter) * quarter;
+  const d = new Date(Date.now() + offset + minutes * 60_000);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return [`${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`,
+    `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:00`];
 }
 
 async function useSchedule(request: APIRequestContext, entries: object[]) {
