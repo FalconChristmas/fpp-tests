@@ -10,6 +10,9 @@ when fppd exits.
                     to go, and SIGKILL what is left
   start [SECONDS]   start fppd as saved; print "running" once its API answers,
                     or "exited <code>" if it dies first, or "timeout"
+  frontdoor PORT    start the tree's front door on PORT running fppd itself
+                    (--run-fppd, as the desktop app does), with the saved
+                    command line and environment; print its pid
 """
 
 import json
@@ -85,6 +88,21 @@ def start(seconds):
     print("timeout")
 
 
+def frontdoor(port):
+    with open(SAVED) as f:
+        launch = json.load(f)
+    media = open(os.path.join(launch["cwd"], "..", "www", "media_root.txt")).read().strip()
+    argv = ["/opt/fpp/src/fpp-frontdoor", "--port", str(port), "--media", media,
+            "--php", "unix:/run/php/php8.4-fpm.sock",
+            "--run-fppd", launch["argv"][0]]
+    for a in launch["argv"][1:]:
+        argv += ["--fppd-arg", a]
+    out = open(os.path.join(media, "logs", "fpp-frontdoor.%d.log" % port), "a")
+    proc = subprocess.Popen(argv, cwd=launch["cwd"], env=launch["env"], stdin=subprocess.DEVNULL,
+                            stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+    print(proc.pid)
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "save":
@@ -94,5 +112,7 @@ if __name__ == "__main__":
         stop(keep)
     elif cmd == "start":
         start(float(sys.argv[2]) if len(sys.argv) > 2 else 120)
+    elif cmd == "frontdoor" and len(sys.argv) > 2:
+        frontdoor(int(sys.argv[2]))
     else:
         sys.exit(__doc__)
