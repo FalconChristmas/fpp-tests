@@ -227,6 +227,28 @@ def test_test_pattern_keeps_cycling_through_a_clock_step(fppd):
         assert len(seen) >= 3, f"the chase stopped moving after the clock stepped back: {len(seen)} frame(s)"
 
 
+def test_a_cycle_longer_than_35_minutes_holds_the_pattern(fppd):
+    """A test cycle longer than 2,147,483 ms (about 35.8 minutes) holds the
+    pattern for that long. The next cycle was due cycleMS * 1000
+    microseconds on, worked out as an int, so it wrapped: the 4,294,968 ms
+    here (about 71.6 minutes) came out as 704 microseconds and the chase
+    moved on every frame. The Channel Fader's 86,400,000 ms came out as
+    about 500 s, after which its held values moved over by one node.
+
+    Regression: cba840d58 (FalconChristmas/fpp#3275, bug #3274)."""
+    setup(fppd)
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        start_test(fppd, 4294968, "RGB Chase", "1-9", "R-G-B")
+        wait_output(fppd, rx, lambda f: any(f), "the chase")
+        since = time.monotonic()
+        time.sleep(2)
+        frames = [f[:9] for _, f in rx.snapshot(since)]
+        moves = sum(a != b for a, b in zip(frames, frames[1:]))
+        assert len(frames) > 1 and moves == 0, \
+            f"the chase moved {moves} times in 2 s ({len(frames)} frames) on a 71.6-minute cycle"
+
+
 def advertised_range(fppd):
     """The channel range Test Start's argument list offers by default: the
     outputs' channels, as the channel tester page fills it in."""
