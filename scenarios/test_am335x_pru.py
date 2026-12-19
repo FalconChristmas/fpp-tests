@@ -715,6 +715,96 @@ def test_starting_and_stopping_an_output_keeps_the_sleep_firmware(fppd):
     assert pru.firmware_link(1) == "am335x-pru1-fw.sleep", pru.firmware_link(1)
 
 
+FAKE_DDR_BASE = 0x8f000000  # fakepruss.c's DDR_BASE
+
+
+def test_a_reloaded_string_output_hands_the_pru_a_black_frame(fppd):
+    """A BBB48String output started by an outputs reload while nothing plays
+    (as an xLights upload reloads them) hands the PRU one frame of zeros,
+    through its own DDR buffer, so the strings go dark whatever they were
+    left showing; over stale words in PRU memory, as an earlier program
+    leaves it. An idle player sends the new output no frame of its own:
+    without this one it would never get any until a sequence played.
+
+    Regression: 0e2aca789. Init() handed the PRU nothing, so the strings kept
+    whatever they had latched across the reload (GH #3287). The frame has
+    to go through the output's own DDR buffer: one handed over before Init()
+    sets the buffers up carries a garbage address.
+
+    Device only (the fake PRU of am335x.py).
+    """
+    pru = FakePruss(fppd)
+    pru.fill_ram(0xA5A5A5A5)
+    cfg = two_port_strings(fppd)
+    fppd.write("config/co-bbbStrings.json", cfg)
+    pru.start()
+    assert ddr_region(fppd, "BBB48String"), fppd.tail()
+
+    # the reloaded strings are 12 pixels, so their frame's length (36 bytes
+    # a string) is not the 30 of the closed output's
+    for o in cfg["channelOutputs"][0]["outputs"]:
+        o["virtualStrings"][0]["pixelCount"] = 12
+    save(fppd, "config/co-bbbStrings.json", cfg)
+
+    def command():
+        return struct.unpack("<I", pru.data_ram(1, 4, 4))[0]
+
+    fppd.wait_for(lambda: command() == 36, timeout=30, what="a frame handed to PRU1 by the reloaded output")
+    frame = 36 * 4  # two strings in four byte lanes
+    assert pru.data_ram(1, 512, frame) == bytes(frame), pru.data_ram(1, 512, frame).hex()
+    region = ddr_region(fppd, "BBB48String")
+    address = struct.unpack("<I", pru.data_ram(1, 0, 4))[0] - FAKE_DDR_BASE
+    assert region[0] <= address < region[1], f"frame address {address:#x}, region {region}"
+
+
+def test_a_closed_string_output_leaves_its_strings_dark_and_its_pins_pulled_low(fppd):
+    """Closing a BBB48String output (here an outputs reload that disables
+    it, as an xLights upload reloads the outputs) hands the PRU one frame of
+    zeros before stopping it, and leaves each data pin an input pulled low
+    ("pinctrl -s <pin> gpio_pd"), never "reset", which is an input with no
+    pull.
+
+    Regression: 0e2aca789. Close() stopped the PRU with the strings showing their
+    last frame and released the data pins to "reset", so each line floated
+    from then until a reloaded output configured it again, which took
+    seconds on a 48-port cape. The cape's buffers turned the noise into data
+    that the strings latched, and an idle player sends no frame to clear it:
+    they showed a full-brightness junk pattern until a sequence played or
+    All Lights Off ran (GH #3287).
+
+    Device only (the fake PRU of am335x.py, run-local.sh's pinctrl stub).
+    Also checked on a BBB with the real PRU and pinctrl: the last frame on the
+    wire before the reload gap is all zero bits, and the pads read pulled
+    down (0x27) with the line an input, where they read 0x2f before.
+    """
+    pru = FakePruss(fppd)
+    cfg = two_port_strings(fppd)
+    fppd.write("config/co-bbbStrings.json", cfg)
+    pru.start()
+    fppd.command("Test Start", "1000", "RGB Single Color", "1-60", "#FFFFFF")
+    # two 10-pixel strings in four byte lanes: 30 bytes per lane
+    frame = 30 * 4
+    fppd.wait_for(lambda: pru.data_ram(1, 512, frame).count(0xFF) == 60, timeout=20,
+                  what="the white test frame in PRU1's memory")
+
+    mark = pinctrl_mark()
+    cfg["channelOutputs"][0]["enabled"] = 0
+    save(fppd, "config/co-bbbStrings.json", cfg)
+    fppd.wait_for(lambda: pru.remoteproc_state(1) == "offline", timeout=30, what="the output to stop")
+    fppd.wait_for(lambda: len([c for c in pinctrl_calls(mark) if c.split()[-1] in ("gpio_pd", "reset")]) >= 2,
+                  timeout=30, what="the data pins to be released")
+
+    last = pru.data_ram(1, 512, frame)
+    assert last == bytes(frame), f"the last frame handed to the PRU was not black: {last.hex()}"
+    pins, _ = string_pins()
+    calls = pinctrl_calls(mark)
+    for pin in (p.replace("-", "_") for p in pins[:2]):
+        mine = [c for c in calls if c.startswith(f"-s {pin} ")]
+        assert f"-s {pin} gpio_pd" in mine, (pin, calls)
+        assert f"-s {pin} reset" not in mine, (pin, calls)
+    fppd.command("Test Stop")
+
+
 def serial_config(enabled=1):
     pins, _ = string_pins()
     write_string_cape("TestSerial", {"serial": [{"pin": p} for p in pins[:2]]})
