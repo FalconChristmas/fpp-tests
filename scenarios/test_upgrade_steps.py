@@ -659,5 +659,6 @@ def test_upgrade_99_recopies_the_apache_site_with_the_proxy_rules_first(fppinit)
         site = f.read()
     # The generic rule, not fpp 8cfd748ca's [P,NE] one for the same subnet
     # (http://%1/...), which comes first on purpose and goes to the same host.
-    generic = r"RewriteRule ^(192\.168\.\d{1,3}\.\d{1,3})/api/?(.*)$ http://$1/api/"
+    # the generic rules' tail: their address pattern has gained an optional port
+    generic = r"/api/?(.*)$ http://$1/api/$2 [P,L]"
     assert site.index("config/proxy-config.conf") < site.index(generic), "the proxy rules come after the generic api rules"

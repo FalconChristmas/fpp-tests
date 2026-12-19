@@ -64,7 +64,7 @@ def hostile_packets():
         base = ping_packet("10.9.8.7", b"H" * 80, version=min(max(v, 1), 4),
                            ver=b"V" * 60, model=b"M" * 60, ranges=b"9" * 200, uuid=b"U" * 90)
         extra = bytes([v]) + base[8:]
-        for n in (168, 169, 170, 213, 214, 215, 293, 294, 295, 358, 359, 360, 1400):
+        for n in (168, 169, 170, 213, 214, 215, 293, 294, 295, 358, 359, 360, 361, 362, 1400):
             body = (extra + b"Z" * 1500)[:n]
             out.append(control_packet(0x04, body))
             out.append(control_packet(0x04, extra[:40], claimed_len=n))

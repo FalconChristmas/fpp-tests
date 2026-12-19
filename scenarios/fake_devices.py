@@ -3,7 +3,7 @@
 fppd only probes devices it can treat as remote: not loopback, and not an
 address on one of its own interfaces. So the devices live in a separate
 network namespace, joined to fppd's by a veth pair, each on its own address
-with an HTTP server on port 80 (fppd's probe URLs have no port). Each device
+with an HTTP server on port 80, or the port fake_devices() is given. Each device
 is a map of path -> response; an unknown path is a 404.
 
 Needs NET_ADMIN and SYS_ADMIN (run.sh has both); skips otherwise.
@@ -48,9 +48,9 @@ def raw(body):
     return {"raw": body, "status": 0, "type": "", "body": "", "headers": {}}
 
 
-def requests_seen(address):
+def requests_seen(address, port=80):
     """The requests a fake device was sent so far, as "GET /path?query"."""
-    out = subprocess.run(["curl", "-s", "-m", "5", f"http://{address}/_requests"],
+    out = subprocess.run(["curl", "-s", "-m", "5", f"http://{address}:{port}/_requests"],
                          capture_output=True, text=True)
     assert out.returncode == 0, f"{address}/_requests: curl exit {out.returncode}"
     return json.loads(out.stdout)
@@ -113,11 +113,11 @@ def wait_ready(proc, address, port=80):
 
 
 @contextlib.contextmanager
-def fake_devices(devices):
-    """devices: {address: {path: page(...)}}. Yields once every server
-    answers."""
+def fake_devices(devices, port=80):
+    """devices: {address: {path: page(...)}}, every one served on `port`.
+    Yields once every server answers."""
     with device_network(devices) as run, tempfile.NamedTemporaryFile("w", suffix=".json") as f:
         json.dump(devices, f)
         f.flush()
-        wait_ready(run(sys.executable, "-I", SERVER, f.name), next(iter(devices)))
+        wait_ready(run(sys.executable, "-I", SERVER, f.name, str(port)), next(iter(devices)), port)
         yield

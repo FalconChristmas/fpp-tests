@@ -59,11 +59,11 @@ def _field(value, size):
     return raw[:size].ljust(size, b"\0")
 
 
-PING_LEN = {1: 98, 2: 214, 3: 294, 4: 359}
+PING_LEN = {1: 98, 2: 214, 3: 294, 4: 359, 5: 361}
 
 
 def ping_packet(ip, hostname, version=4, discover=False, type_id=0x01, major=10, minor=0,
-                mode=0x02, ver="10.0", model="Test", ranges="", uuid=""):
+                mode=0x02, ver="10.0", model="Test", ranges="", uuid="", port=80):
     """A Ping packet (0x04), laid out as docs/ControlProtocol.txt describes.
     The IP field is what fppd records the system under."""
     extra = bytes([version, 1 if discover else 0, type_id]) + struct.pack(">HH", major, minor)
@@ -76,5 +76,7 @@ def ping_packet(ip, hostname, version=4, discover=False, type_id=0x01, major=10,
         extra += bytes(14)
     if version >= 4:
         extra += _field(uuid, 65)
+    if version >= 5:
+        extra += struct.pack(">H", port)  # the web UI's port
     extra = extra[:PING_LEN[version]].ljust(PING_LEN[version], b"\0")
     return control_packet(0x04, extra)

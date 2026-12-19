@@ -386,6 +386,7 @@
    "Status": "string",
    "masterHostname": "string",
    "masterIP": "string",
+   "masterPort": "number",
    "respCode": "number",
    "systems": []
   }
@@ -418,6 +419,7 @@
      "model": "string",
      "multiSyncCapable": "number",
      "multisync": "boolean",
+     "port": "number",
      "type": "string",
      "typeId": "number",
      "uuid": "string",

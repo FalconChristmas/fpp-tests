@@ -1,6 +1,6 @@
 """Serves the fake devices described in a JSON file (see fake_devices.py):
-one HTTP server per address, port 80, each answering from its own map of
-path -> response. Prints "ready" once all are listening. Run inside the
+one HTTP server per address, on port 80 or the port given after the file,
+each answering from its own map of path -> response. Prints "ready" once all are listening. Run inside the
 devices' network namespace.
 
 Each server keeps a log of the requests it was sent ("GET /path?query"), which
@@ -66,16 +66,17 @@ def handler_for(pages):
 
 def main():
     devices = json.load(open(sys.argv[1]))
+    port = int(sys.argv[2]) if len(sys.argv) > 2 else 80
     servers = []
     for addr, pages in devices.items():
-        cls, where = http.server.ThreadingHTTPServer, (addr, 80)
+        cls, where = http.server.ThreadingHTTPServer, (addr, port)
         if ":" in addr:
             cls = type("Server6", (cls,), {"address_family": socket.AF_INET6,
                                            # no getfqdn() of the address: a reverse lookup
                                            # of a link-local one can hang
                                            "server_bind": socketserver.TCPServer.server_bind})
             # "fe80::2%dev": a link-local address binds with its interface's index
-            where = socket.getaddrinfo(addr, 80, socket.AF_INET6, socket.SOCK_STREAM)[0][4]
+            where = socket.getaddrinfo(addr, port, socket.AF_INET6, socket.SOCK_STREAM)[0][4]
         s = cls(where, handler_for(pages))
         s.daemon_threads = True
         servers.append(s)
