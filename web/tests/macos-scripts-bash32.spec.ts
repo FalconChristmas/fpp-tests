@@ -10,7 +10,9 @@ import { container, inPlayer } from './container';
 // associative arrays (bash 4).  Under bash 3.2 every directive name evaluated
 // to the index 0, so each Mac install served one directive named "0", which
 // the browser ignores: no policy at all.  It also asked hostname -I for the
-// LAN addresses and trimmed URLs with GNU sed's \?.
+// LAN addresses and trimmed URLs with GNU sed's \?.  And getSetting
+// (scripts/common) trimmed "name = " with sed's \s, so on a Mac every setting
+// a script read came back as the whole line.
 
 test.skip(!container, "reads the player's own tree");
 
@@ -38,6 +40,9 @@ const RULES: { why: string; match: (code: string) => boolean }[] = [
   // \? and \+ in a basic regex are GNU extensions; BSD sed needs -E for them.
   { why: 'sed \\? or \\+ without -E (GNU only)', match: (c) => /\bsed\b/.test(c) && !/\bsed\s+-[a-zA-Z]*E/.test(c) && /\\[?+]/.test(c) },
   { why: 'sed -r (GNU only)', match: (c) => /\bsed\s+-[a-zA-Z]*r/.test(c) },
+  // \s, \S and \w are GNU extensions in both of sed's regex flavours: BSD sed
+  // matches nothing with them, even with -E.  [[:space:]] works in both.
+  { why: 'sed \\s, \\S or \\w (GNU only)', match: (c) => /\bsed\b/.test(c) && /\\[sSw]/.test(c) },
 ];
 
 test('the scripts macOS runs use nothing bash 3.2, BSD sed or macOS hostname lacks', async () => {
