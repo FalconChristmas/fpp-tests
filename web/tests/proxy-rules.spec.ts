@@ -132,6 +132,40 @@ test('upgrade 173 brings a site that sends a bare /api on as /api/ up to the shi
   }
 });
 
+test('upgrade 174 runs all of upgrade 173 for a player that had only part of it', async ({ request }) => {
+  test.skip(frontdoor, "Apache's deployed site: the front door reads the tree's own");
+  // Regression: 26f2982d3 (#3263).  v10.6 took only the site push of
+  // upgrade 173 (e80770217), so a 10.6.x player is already at 173 and would
+  // skip master's 173 with its saved proxy list rewrite.  Upgrade 174 runs
+  // 173 again.  The player here has an older site and a saved proxy list
+  // written before the rewrite (its rule without NE).
+  const SITE = '/etc/apache2/sites-enabled/000-default.conf';
+  const shipped = readFile('/opt/fpp/etc/apache2.site');
+  const restoreSettings = snapshotSettings();
+  const had = exists(SITE);
+  const saved = had ? readFile(SITE) : '';
+  try {
+    await save(request, [{ host: ctl }]);
+    putFile(PROXY_CONF, readFile(PROXY_CONF).replace(/\[P,L,NE\]/g, '[P,L]'));
+    expect(readFile(PROXY_CONF), 'the stale proxy list was not made').not.toContain('NE]');
+    putFile(SITE, shipped + '\n# fpp-tests: an older site\n');
+    setSettingInFile('rebootFlag', '0');
+    apacheSystemctl();
+    const out = inPlayer('sh', '-c', 'bash /opt/fpp/upgrade/174/upgrade.sh 2>&1; echo rc=$?');
+    expect(out).toContain('rc=0');
+    expect(out).toContain('Proxy list rewritten');
+    expect(readFile(SITE), 'the deployed site is not the shipped one').toBe(shipped);
+    expect(readFile(PROXY_CONF), 'the saved proxy list was not rewritten').toContain('NE]');
+    expect(settingInFile('rebootFlag'), 'the step asked for a reboot').toBe('0');
+    await expect.poll(() => reached(`${ctl}/fpp-tests%2Bb`), { timeout: 10_000 }).toBe('controller:80:/fpp-tests%2Bb');
+  } finally {
+    restoreSettings();
+    if (had) putFile(SITE, saved);
+    inPlayer('apache2ctl', 'graceful');
+    await expect.poll(async () => (await get('/api/fppd/version')).status, { timeout: 10_000 }).toBe(200);
+  }
+});
+
 test('/proxy/<address> with no slash is sent to /proxy/<address>/, configured or not', async ({ request }) => {
   // Regression: 52f75a766 added the redirect; bae9ea1ba ("Move the last "/"
   // check before the configured proxies as well") put it ahead of the saved

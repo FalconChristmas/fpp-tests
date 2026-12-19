@@ -188,7 +188,7 @@ test('dot segments that name another host in the same range do not reach the fir
   // with the path as written, which <a> resolves to /<b>/api/x: outside
   // /api.  Needs <a> and <b> in the same range (each range's rule checks its
   // own).  From 8cfd748ca.  The site now refuses a /proxy request line
-  // with a dot segment, so this gets a 403.
+  // with a dot segment, so this gets a 403 (4844f602c).
   await expect.poll(() => reached(`${ctl}/api/fpp-tests`), { timeout: 10_000 }).toBe('controller:80:/api/fpp-tests');
   const [a, b] = ctl.split('.');
   expect(await reached(`${ctl}/api/../../${a}.${b}.255.254/api/fpp-tests`)).toBe('HTTP 403');
@@ -199,7 +199,7 @@ test('a dot segment with a backslash or an escaped slash is refused', async () =
   // (AllowEncodedSlashes On), so "/api/..\\x", "..%5C" and "..%2F" are not
   // dot segments to it.  A controller whose server takes '\\' as '/' (IIS
   // does) or decodes %2F first would resolve them outside /api: the site
-  // refuses any of them in a /proxy request line.
+  // refuses any of them in a /proxy request line (4844f602c).
   await expect.poll(() => reached(`${ctl}/api/fpp-tests`), { timeout: 10_000 }).toBe('controller:80:/api/fpp-tests');
   for (const t of ['/api/..%5Cfpp-tests', '/api/..\\fpp-tests', '/api/..%2Ffpp-tests', '/api/x/%2e%2e%2Ffpp-tests', '/api/.%2Ffpp-tests']) {
     expect(await reached(`${ctl}${t}`), t).toBe('HTTP 403');
