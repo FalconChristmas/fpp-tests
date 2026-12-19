@@ -68,6 +68,17 @@ test('the default gateway command pings the gateway netstat lists', async ({ pag
   await output(page, 'Networking', 'DefaultGateway', 'stand-in ping: -c 1 10.9.8.7');
 });
 
+test('the Networking tab shows the ARP / neighbour table', async ({ page }) => {
+  // Feature: c69f48501.  "ARP / Neighbour Table" runs `ip neigh show` (or
+  // `arp -an` without ip).  It lists other devices' addresses, so it is pii:
+  // diagnostics-privacy.spec.ts checks every pii command is left out of a
+  // Diagnostic Report.
+  standIn(`${BIN}/ip`, '[ "$1 $2" = "neigh show" ] && { echo "10.9.8.7 dev eth0 lladdr 02:fe:ed:00:00:01 REACHABLE"; exit 0; }\nexec /usr/bin/ip "$@"\n');
+  await openTab(page, 'Networking');
+  await expect(hotlink(page, 'Networking', 'Neighbours')).toBeVisible();
+  await output(page, 'Networking', 'Neighbours', '10.9.8.7 dev eth0 lladdr 02:fe:ed:00:00:01 REACHABLE');
+});
+
 test('the RTC and i2c commands name their configured device, not a placeholder', async ({ page }) => {
   // Regression: 688da9d26.  [[rtcDevice]] and [[i2cDevice]] reached the
   // tools as typed.

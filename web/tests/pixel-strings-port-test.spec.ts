@@ -133,6 +133,20 @@ test('the Test column is the last one, labelled, with its boxes under it', async
   }
 });
 
+test('hiding the Protocol column on a single-protocol cape leaves the Port column', async ({ page }) => {
+  // Regression: fpp bceb0a8c4.  The Protocol column was hidden by position
+  // (the 2nd cell of every row); the Test column put in front of it made the
+  // 2nd body cell the port's, so on a ws281x-only cape every port label
+  // vanished.  It is now hidden by class.
+  await openStrings(page);
+  await page.evaluate(() => document.body.classList.add('noPixelProtocolColumn'));
+  const label = page.locator('#PixelString tbody tr td.vsPortLabel').first();
+  await expect(label, 'the port label hides with the Protocol column').toBeVisible();
+  await expect(label).not.toHaveText('');
+  // The control: the Protocol cells are what went.
+  await expect(page.locator('#PixelString tbody td.pixelProtocolCell').first()).toBeHidden();
+});
+
 test('choosing a pattern with nothing ticked ticks every port, and the boxes then say what is lit', async ({ page }) => {
   await openStrings(page);
   expect(await ticked(page)).toBe(0);
