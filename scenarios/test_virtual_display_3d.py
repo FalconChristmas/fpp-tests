@@ -218,3 +218,36 @@ def test_clients_come_and_go_while_it_streams(fppd):
             a.close()
             if b:
                 b.close()
+
+
+def test_a_viewer_hanging_up_with_frames_unread_is_not_an_error(fppd):
+    """Viewers that take a frame and hang up while more are already waiting
+    for them, as Apache's proxy does when a browser tab is closed during a
+    show: the connection is reset (RST), and fppd logs no error for it.
+
+    Regression: b363b62ab. recv() failing with ECONNRESET was logged at Err
+    as "Read failed for 3D socket N, connection N", about 60 times in 10
+    days on one player with the 3D preview open in a browser."""
+    display(fppd, [(0, 0, 0, 0), (1, 0, 0, 3)])
+    fppd.start()
+    wait_listening(fppd)
+    fppd.request("PUT", "/overlays/range/1-6", {"Value": 255})
+    reset = 0
+    for i in range(20):
+        s = connect(timeout=5)
+        try:
+            got = [e for e, _ in events(0.1, s, first=5) if e in ("message", "ping")]
+            assert got, f"viewer {i} got nothing"
+            # Let more frames (or pings) arrive unread, so close() sends an RST.
+            time.sleep(0.3)
+            try:
+                if s.recv(1, socket.MSG_PEEK | socket.MSG_DONTWAIT):
+                    reset += 1
+            except BlockingIOError:
+                pass
+        finally:
+            s.close()
+    assert reset >= 10, f"only {reset} of 20 viewers hung up with frames unread"
+    time.sleep(1.5)
+    failed = [l for l in fppd.log().splitlines() if "Read failed for 3D socket" in l]
+    assert not failed, f"{len(failed)} error lines for viewers that hung up: {failed[:3]}"

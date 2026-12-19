@@ -106,3 +106,45 @@ def test_preview_clients_come_and_go_while_it_streams(fppd):
             time.sleep(0.1)
     finally:
         fppd.command("Test Stop")
+
+
+def test_a_viewer_hanging_up_with_frames_unread_is_not_an_error(fppd):
+    """Viewers that take a frame and hang up while more are already waiting
+    for them, as Apache's proxy does when a browser tab is closed during a
+    show: the connection is reset (RST), and fppd logs no error for it.
+
+    Regression: b363b62ab. recv() failing with ECONNRESET was logged at Err
+    as "Read failed for socket N, connection N", about 60 times in 10 days
+    on one player with the preview open in a browser."""
+    virtual_display(fppd, ["10,10"] + [f"{i % 10},{i // 10},{i * 3},3,RGB" for i in range(100)], 300)
+    fppd.start()
+    wait_for_display(fppd)
+    fppd.command("Test Start", "100", "RGB Cycle", "1-300", "R-G-B")
+    try:
+        reset = 0
+        for i in range(20):
+            s = socket.create_connection(("127.0.0.1", VD_PORT), timeout=5)
+            try:
+                got = b""
+                end = time.monotonic() + 5
+                while b"data: " not in got and time.monotonic() < end:
+                    chunk = s.recv(65536)
+                    if not chunk:
+                        break
+                    got += chunk
+                assert b"data: " in got, f"viewer {i} got no frame: {got[-200:]!r}"
+                # Let more frames arrive unread, so close() sends an RST.
+                time.sleep(0.3)
+                try:
+                    if s.recv(1, socket.MSG_PEEK | socket.MSG_DONTWAIT):
+                        reset += 1
+                except BlockingIOError:
+                    pass
+            finally:
+                s.close()
+        assert reset >= 10, f"only {reset} of 20 viewers hung up with frames unread"
+        time.sleep(1.5)
+    finally:
+        fppd.command("Test Stop")
+    failed = [l for l in fppd.log().splitlines() if "Read failed for socket" in l]
+    assert not failed, f"{len(failed)} error lines for viewers that hung up: {failed[:3]}"
