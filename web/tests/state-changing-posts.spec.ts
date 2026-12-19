@@ -14,6 +14,13 @@ import type { Response } from '@playwright/test';
 // route runs its fppd command through fppd's own HTTP port; a GET there shows
 // up only in fppd.log, from 127.0.0.1.
 
+// The status page's ExtendSchedule(1) runs with nothing playing, so there is
+// nothing to extend: since fpp aa98a4706 (FalconChristmas/fpp#3277) the command
+// answers that with 500 "Error extending Schedule" instead of 200. The fixture's
+// line for it names no command, so this allows any command's 500, and the status
+// page test itself still fails on a 500 from any command other than Extend Schedule.
+test.use({ allowFailedRequests: [/^POST \/api\/command 500$/] });
+
 const STATE_ROUTE =
   /\/api\/(command(\/|$)|playlists\/(stop|stopgracefully|stopgracefullyafterloop)$|sequence\/current\/(stop|togglePause)$|file\/move\/)/;
 
@@ -59,6 +66,10 @@ test('the status page changes state by POST', async ({ page, request }) => {
   await expect.poll(() => seen.length, { timeout: 30_000 }).toBe(10);
 
   expect(seen.map(describe).filter((d) => !d.startsWith('POST ') || d.includes('(Deprecation)'))).toEqual([]);
+  const failedCommands = seen
+    .filter((r) => r.status() === 500 && new URL(r.url()).pathname === '/api/command')
+    .map((r) => r.request().postDataJSON()?.command);
+  expect(failedCommands.filter((c) => c !== 'Extend Schedule')).toEqual([]);
   expect(await selfCallDeprecations(request)).toEqual([]);
 });
 
