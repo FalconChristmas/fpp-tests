@@ -287,6 +287,38 @@ def test_pause_and_resume(fppd):
     wait_idle(fppd)
 
 
+def test_pause_does_not_start_a_waiting_insert_after_current(fppd):
+    """Pause Playlist while an Insert Playlist After Current waits for the
+    current sequence pauses that sequence; the inserted playlist plays once
+    Resume Playlist has let the sequence finish.
+
+    Regression: 9e79887fa (fpp#3264, #3270). Process() started a waiting
+    insert whenever the current entry was paused, which is how Insert
+    Playlist Immediate hands over, so the Pause started the inserted
+    playlist at once.
+    """
+    import os
+
+    from fseq import solid_frames, write_fseq
+    from show import sequence_entry
+    write_fseq(os.path.join(fppd.media, "sequences", "P.fseq"), solid_frames(80, 30, 9))  # 4 s
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), sequence_entry("P.fseq"), step(2)]))
+    fppd.write("playlists/Q.json", {"name": "Q", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                    "mainPlaylist": [step(7)], "leadOut": []})
+    fppd.start()
+    start(fppd, "P")
+    fppd.wait_for(lambda: status(fppd).get("current_sequence") == "P.fseq", timeout=10,
+                  interval=0.05, what="P's sequence to play")
+    fppd.command("Insert Playlist After Current", "Q", "-1", "-1", "false")
+    fppd.command("Pause Playlist")
+    time.sleep(1)
+    assert trace(fppd) == "1", f"Pause started the waiting insert: trace {trace(fppd)!r}"
+    assert status_name(fppd) == "paused"
+    fppd.command("Resume Playlist")
+    wait_idle(fppd)
+    assert trace(fppd) == "172", trace(fppd)
+
+
 def wait_in_pause(fppd, want):
     """Wait for the trace to read `want` and the playlist to have moved on
     into the pause after it. A command sent as soon as a step has run can
