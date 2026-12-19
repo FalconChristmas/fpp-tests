@@ -7,7 +7,8 @@ thread.
 These are races. Under ASan a lost one is a use-after-free or an uncaught
 exception that kills fppd; the unsynchronized reads behind them show only
 under TSan (run.sh --flavor tsan). Only the image test and the status poll (33998236e)
-are red checks (under TSan); the others are coverage, as each docstring says. The red checks
+are red checks (under TSan), and the status read at a hand-back (0a59acaf5) under
+ASan; the others are coverage, as each docstring says. The red checks
 for 03d956965 and 41cc31f30 read the player from a native plugin's thread
 (test_playlist_plugin_reader.py).
 
@@ -94,6 +95,45 @@ def test_status_polled_while_inserted_playlists_finish(fppd):
                   timeout=10, what="P to be current once the inserts stop")
     assert status_name(fppd) == "playing"
     assert trace(fppd).startswith("17"), trace(fppd)
+    fppd.command("Stop Now")
+    wait_idle(fppd)
+
+
+def test_status_names_a_playlist_as_an_insert_hands_back(fppd):
+    """Status polled from three threads while a playlist inserted with
+    Insert Playlist After Current ends and hands back to the repeating one
+    it interrupted, every half second: every read says "playing" and names
+    one of the two.
+
+    Regression: 0a59acaf5 (FalconChristmas/fpp#3273). The status build read
+    the insert's state without its lock and its playlist fields a moment
+    later under it. A read that waited for the lock while the insert went
+    idle and handed back said "playing" with no playlist and index 0, or
+    "idle" beside the first playlist, which played on. About one hand-back
+    in three shows it; this makes 40.
+    """
+    fppd.write("playlists/P.json", playlist("P", main=[pause(0.2)]))
+    fppd.write("playlists/Q.json", {"name": "Q", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                    "mainPlaylist": [pause(0.1)], "leadOut": []})
+    fppd.start()
+    start(fppd, "P", repeat=True)
+    fppd.wait_for(lambda: status_name(fppd) == "playing", what="P to play")
+    names, bad = set(), []
+
+    def insert():
+        fppd.command("Insert Playlist After Current", "Q", "-1", "-1", "false", timeout=10)
+        time.sleep(0.5)
+
+    def poll():
+        s = fppd.get("/fppd/status", timeout=10)
+        read = (s.get("status_name"), s.get("current_playlist", {}).get("playlist"),
+                s.get("current_playlist", {}).get("index"), s.get("current_sequence"))
+        names.add(read[1])
+        if read[0] != "playing" or read[1] not in ("P", "Q"):
+            bad.append(read)
+    hammer(fppd, 20, insert, poll, poll, poll)
+    assert "Q" in names, f"no read named the inserted playlist: {names}"
+    assert not bad, f"{len(bad)} reads (status_name, playlist, index, sequence): {bad[:5]}"
     fppd.command("Stop Now")
     wait_idle(fppd)
 
