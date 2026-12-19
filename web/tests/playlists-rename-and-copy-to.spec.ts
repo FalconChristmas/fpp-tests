@@ -182,6 +182,36 @@ test.describe('Rename Playlist', () => {
     expect(durations(b.mainPlaylist), 'the other playlist was replaced').toEqual([['pause', 7], ['pause', 8], ['pause', 9]]);
     expect(await names(request)).toContain(A);
   });
+
+  test('a rename whose delete of the old name fails says so, and the page stays to show it', async ({ page, request }) => {
+    // Regression: 34b0e39da ("fix(playlists): a failed delete or rename
+    // stays on the page to say so").  Rename reloaded the page whatever its
+    // delete of the old name answered, so a failed one left the playlist
+    // under both names and nothing on screen said so.
+    await store(request, A, { mainPlaylist: [pause(2)] });
+    await openEditor(page, A);
+    // A stand-in for an unlink() that failed: the server's own answer for it.
+    await page.route(`**/api/playlist/${A}`, (r) => r.request().method() === 'DELETE'
+      ? r.fulfill({ status: 500, json: { Status: 'Error', Message: 'Unable to delete Playlist.' } }) : r.fallback());
+    const { sent, answered } = changes(page);
+    await page.evaluate(() => { (window as any).fppTestsSamePage = true; });
+    await rename(page, B);
+    await expect(errorDialog(page)).toContainText(`Error deleting '${A}' playlist: Unable to delete Playlist.`);
+    await answered();
+    expect(sent).toEqual([`POST ${B}`, `DELETE ${A}`]);
+    expect(await page.evaluate(() => (window as any).fppTestsSamePage), 'the page reloaded').toBe(true);
+    await expect(page.locator('#RenamePlaylistDialog')).toBeHidden();
+    await errorDialog(page).locator('.modal-footer button', { hasText: 'Close' }).click();
+    await expect(errorDialog(page)).toBeHidden();
+    // Both are listed, the new name is in the editor, and its actions work,
+    // so the old one can be deleted from here.
+    expect(await names(request)).toEqual(expect.arrayContaining([A, B]));
+    await expect(card(page, A)).toHaveCount(1);
+    await expect(card(page, B)).toHaveCount(1);
+    await expect(page.locator('#txtPlaylistName')).toHaveValue(B);
+    await expect(page.locator('.playlistEditorHeaderTitle')).toHaveText(B);
+    await expect(page.locator('#playlistEditMoreButton')).toBeEnabled();
+  });
 });
 
 test.describe('Copy Playlist', () => {

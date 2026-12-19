@@ -67,3 +67,56 @@ test("a card's Delete button deletes that playlist, after asking", async ({ page
   expect(await exists(request, COPY)).toBe(true);
   await expect(card(page, NAME)).toHaveCount(0);
 });
+
+test.describe('a delete that fails', () => {
+  // A stand-in for an unlink() that failed (a read-only media drive): the
+  // server's own answer for it.
+  const refuse = (page: Page) => page.route(`**/api/playlist/${NAME}`, (r) => r.request().method() === 'DELETE'
+    ? r.fulfill({ status: 500, json: { Status: 'Error', Message: 'Unable to delete Playlist.' } }) : r.fallback());
+
+  test('says why, and the page stays to show it', async ({ page, request }) => {
+    // Regression: 34b0e39da ("fix(playlists): a failed delete or rename
+    // stays on the page to say so").  Delete reloaded the page straight after
+    // the request, so the error dialog vanished at once, and it gave the HTTP
+    // status text, not the server's message.
+    await store(request, NAME);
+    await page.goto('/playlists.php');
+    await expect(card(page, NAME)).toHaveCount(1);
+    await refuse(page);
+    await page.evaluate(() => { (window as any).fppTestsSamePage = true; });
+    await card(page, NAME).hover();
+    await card(page, NAME).getByRole('button', { name: 'Delete' }).click();
+    const ask = page.locator('#DeletePlaylistDialog');
+    await ask.getByRole('button', { name: 'Delete' }).click();
+    const error = page.locator('#dialogOKPopup');
+    await expect(error).toContainText(`Error deleting '${NAME}' playlist: Unable to delete Playlist.`);
+    await expect(ask).toBeHidden();
+    expect(await page.evaluate(() => (window as any).fppTestsSamePage), 'the page reloaded').toBe(true);
+    await error.locator('.modal-footer button', { hasText: 'Close' }).click();
+    await expect(error).toBeHidden();
+    // Still there, and still listed.
+    expect(await exists(request, NAME)).toBe(true);
+    await expect(card(page, NAME)).toHaveCount(1);
+  });
+});
+
+test.describe('a delete of a playlist already gone', () => {
+  // Its 404 is the point of the test.
+  test.use({ allowFailedRequests: [new RegExp(`^DELETE /api/playlist/${NAME} 404`)] });
+
+  test('deleted elsewhere: the page reloads without it, as before', async ({ page, request }) => {
+    // The control: answered 404 since fpp 9c338facb (#3279), where it was a
+    // 200.  It is gone, as asked, so the page reloads without it.
+    await store(request, NAME);
+    await page.goto('/playlists.php');
+    await expect(card(page, NAME)).toHaveCount(1);
+    expect((await request.delete(`/api/playlist/${NAME}`)).ok()).toBe(true);
+    await card(page, NAME).hover();
+    await card(page, NAME).getByRole('button', { name: 'Delete' }).click();
+    const reloaded = page.waitForEvent('load');
+    await page.locator('#DeletePlaylistDialog').getByRole('button', { name: 'Delete' }).click();
+    await reloaded;
+    await expect(card(page, NAME)).toHaveCount(0);
+    await expect(page.locator('#dialogOKPopup')).toBeHidden();
+  });
+});
