@@ -32,6 +32,11 @@
 //                          with PixelOverlayEffect::AddPixelOverlayEffect() and
 //                          removes it again when the plugin is unloaded; it
 //                          enables the model and fills it with (11, 22, 33)
+//   NATIVE_TIMECODE        "Native Test Timecode <fseq> <first frame> <frames>
+//                          <step ms>" drives the playing sequence's position
+//                          from a thread, as a timecode plugin does: one
+//                          MultiSync::SyncSyncedSequence() per step, from
+//                          <first frame> on
 //   NATIVE_I2C             "Native Test I2C Raw <bus> <addr> <reg> <count>"
 //                          writes <count> bytes (0x5A) to <reg> with
 //                          I2CUtils::writeRawI2CBlockData() and answers what
@@ -88,6 +93,9 @@ struct SetValueAccess : public PixelOverlayModel {
 
 #if defined(NATIVE_I2C)
 #include "util/I2CUtils.h"
+#endif
+#if defined(NATIVE_TIMECODE)
+#include "MultiSync.h"
 #endif
 #if defined(NATIVE_GPIO)
 #include "util/GPIOUtils.h"
@@ -217,6 +225,28 @@ public:
             return std::string("set");
         });
 #endif
+#if defined(NATIVE_TIMECODE)
+        add("Native Test Timecode", [this](const std::vector<std::string>& a) {
+            if (a.size() < 4) {
+                return std::string("usage: <fseq> <first frame> <frames> <step ms>");
+            }
+            stopTimecode();
+            std::string file = a[0];
+            int first = std::atoi(a[1].c_str());
+            int frames = std::atoi(a[2].c_str());
+            int stepMs = std::atoi(a[3].c_str());
+            timecodeStop = false;
+            timecode = std::thread([this, file, first, frames, stepMs]() {
+                auto next = std::chrono::steady_clock::now();
+                for (int i = 0; i < frames && !timecodeStop; i++) {
+                    multiSync->SyncSyncedSequence(file, first + i, 0.0f);
+                    next += std::chrono::milliseconds(stepMs);
+                    std::this_thread::sleep_until(next);
+                }
+            });
+            return std::string("started");
+        });
+#endif
 #if defined(NATIVE_OVERLAY_EFFECT)
         overlayEffect = new NativeTestEffect();
         PixelOverlayEffect::AddPixelOverlayEffect(overlayEffect);
@@ -260,6 +290,9 @@ public:
 #endif
     }
     virtual ~NativeTestPlugin() {
+#if defined(NATIVE_TIMECODE)
+        stopTimecode();
+#endif
 #if defined(NATIVE_OVERLAY_EFFECT)
         PixelOverlayEffect::RemovePixelOverlayEffect(overlayEffect);
         delete overlayEffect;
@@ -299,6 +332,16 @@ private:
         CommandManager::INSTANCE.addCommand(c);
     }
     std::vector<Command*> commands;
+#if defined(NATIVE_TIMECODE)
+    void stopTimecode() {
+        timecodeStop = true;
+        if (timecode.joinable()) {
+            timecode.join();
+        }
+    }
+    std::thread timecode;
+    std::atomic<bool> timecodeStop{ false };
+#endif
 #if defined(NATIVE_OVERLAY_EFFECT)
     PixelOverlayEffect* overlayEffect = nullptr;
 #endif
