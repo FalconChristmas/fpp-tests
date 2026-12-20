@@ -805,6 +805,52 @@ def test_a_closed_string_output_leaves_its_strings_dark_and_its_pins_pulled_low(
     fppd.command("Test Stop")
 
 
+def test_a_string_output_on_one_core_leaves_the_other_cores_data_ram_alone(fppd):
+    """A BBB48String output that runs only PRU1 (no strings on GPIO0, as on
+    every cape with serial ports) keeps its frame out of PRU0's data RAM:
+    the part past PRU1's RAM goes to the shared RAM, and PRU0's RAM keeps
+    the words an earlier program left there.  PRU0 is free for a serial
+    output, which keeps its control block and ring in that RAM.
+
+    Regression: efd1245b8. The frame went on into PRU0's data RAM from offset
+    0x200, for every config of four byte lanes or more (the frame is at
+    least 2400 bytes a lane): pixel data overwrote a PRU serial output's
+    ring and the ring's entries showed as stray pixels (GH #3289).
+
+    Device only (the fake PRU of am335x.py).
+    """
+    pru = FakePruss(fppd)
+    pru.fill_ram(0xA5A5A5A5)
+    pins, _ = string_pins()
+    write_string_cape("TestLong", {"outputs": [{"pin": p} for p in pins[:2]]})
+    # 700 pixels a string: 2100 bytes a lane, in four lanes, so the frame's
+    # bytes from 7624 (lane byte 1906 on) hold pixels
+    cfg = strings_config("BBB48String", "TestLong", [pixel_output(0, 700, 0), pixel_output(1, 700, 2100)])
+    fppd.write("config/co-bbbStrings.json", cfg)
+    pru.start()
+    fppd.command("Test Start", "1000", "RGB Single Color", "1-4200", "#FFFFFF")
+
+    def command():
+        return struct.unpack("<I", pru.data_ram(1, 4, 4))[0]
+
+    fppd.wait_for(lambda: pru.data_ram(1, 512, 7624).count(0xFF) == 7624 // 2, timeout=20,
+                  what="the white frame in PRU1's memory")
+    fppd.wait_for(lambda: command() == 2100, timeout=20, what="a frame handed to PRU1")
+
+    untouched = pru.data_ram(0, 512, 8192 - 512)
+    assert untouched == b"\xa5" * len(untouched), \
+        f"PRU0's data RAM was written from 0x200: {untouched[:64].hex()}"
+    region = ddr_region(fppd, "BBB48String")
+    address = struct.unpack("<I", pru.data_ram(1, 0, 4))[0] - FAKE_DDR_BASE
+    assert region[0] <= address < region[1], f"frame address {address:#x}, region {region}"
+    frame = pru.ddr(address, 2100 * 4)
+    assert frame.count(0xFF) == 4200, "the DDR copy is not the white frame"
+    rest = frame[7624:]
+    assert pru.shared_ram(0, len(rest)) == rest, \
+        f"the shared RAM does not hold the frame from byte 7624: {pru.shared_ram(0, 64).hex()}"
+    fppd.command("Test Stop")
+
+
 def serial_config(enabled=1):
     pins, _ = string_pins()
     write_string_cape("TestSerial", {"serial": [{"pin": p} for p in pins[:2]]})

@@ -20,9 +20,11 @@ import time
 import pytest
 
 from am335x import _bind_tree_sources
-from bbcape import fake_pru, write_string_cape
+from bbcape import fake_pru, pixel_output, strings_config, write_string_cape
 import cape_eeprom as ee
+import pru
 from pru import real_pru  # noqa: F401 (a fixture)
+from test_am62x_string_pins import consumer, gpio_debugfs
 
 VIRTUAL_EEPROM = "/home/fpp/media/config/cape-eeprom.bin"
 
@@ -190,3 +192,71 @@ def test_a_pru_serial_output_builds_its_program_for_the_am62x(fppd):
     delays = re.findall(r"\(\(ns(?: / 2)?\) / (\d+)\)", asm)
     assert delays, "no delay macros in the program"
     assert set(delays) == {"4"}, f"delays divide ns by {sorted(set(delays))}, not the AM62x's 4"
+
+
+STRING_PINS = ["P2-25", "P2-10"]  # as test_am62x_bbb48string.py
+RING, RING_ENTRIES, TAIL = 0x100, 1024, 0x0C  # util/BBBPruSerial.cpp, in PRU0's data RAM
+
+
+def not_a_ring_entry(word):
+    """Anything but an 8N1 character: 10 bits, the count in bits 16-23
+    (BBBPruSerial::frame()) and nothing above. Zero is not one either: the
+    ring is zero only where it has not been written yet."""
+    return (word >> 16) != 10
+
+
+def test_a_pru_serial_output_keeps_its_ring_while_strings_run_on_the_other_pru(real_pru, labelled_cape, fppd):
+    """A GenericSerial output sent from PRU0 (as the test above), alongside
+    a BBB48String output on PRU1 with a chase that changes its frame all
+    the time: once the serial ring in PRU0's data RAM has gone all the way
+    round, every word of it is an 8N1 character.
+
+    Regression: efd1245b8. BBB48String put the part of its frame past PRU1's data
+    RAM (from byte 7624; every frame of four byte lanes or more has one, the
+    frame being at least 2400 bytes a lane) into PRU0's data RAM from
+    0x200, over the ring: each changed frame overwrote characters still
+    queued there, which the PRU then skipped (an entry of zeros) or sent as
+    pixel data, and the entries showed as stray pixels (GH #3289). The
+    strings here are 10 pixels (the test cape is unlicensed, which caps them
+    at 50), so what landed in the ring was 1976 bytes of zeros. The line
+    itself is not decoded: sampled from Python it misreads a few packets in
+    80 with no string output at all.
+    """
+    held = [p for p in STRING_PINS if consumer(gpio_debugfs(), p)]
+    if held:
+        pytest.skip(f"{held} are held on this board")
+    _bind_tree_sources(fppd.tree)
+    fppd.settings(LogLevel_ChannelOut="info")
+    write_string_cape("TestWS2", {"outputs": [{"pin": p} for p in STRING_PINS]})
+    fppd.write("config/co-bbbStrings.json",
+               strings_config("BBB48String", "TestWS2", [pixel_output(0, 10, 0), pixel_output(1, 10, 30)]))
+    fppd.write("config/co-other.json", {"channelOutputs": [{
+        "type": "GenericSerial", "enabled": 1, "startChannel": 5001, "channelCount": 16,
+        "device": "ttyS2", "speed": 9600, "header": "FPP", "footer": ""}]})
+    fppd.start(timeout=90)
+    assert "sending on P1-10 from PRU0 at 9600 baud" in fppd.log(), fppd.tail()
+    fppd.command("Test Start", "25", "RGB Chase", "1-60", "FF0000-00FF00-0000FF")
+    fppd.request("PUT", "/overlays/range/5001-5016", {"Value": 0x41})
+    with pru.Pruss() as p:
+        # the ring wraps every ~3 s here (19 characters a frame, 20 frames
+        # a second); from then on no word of it should be zero
+        prev, laps, scans = p.dram(0, TAIL), 0, 0
+        bad = {}
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline and scans < 40:
+            tail = p.dram(0, TAIL)
+            laps += tail < prev
+            prev = tail
+            if laps:
+                scans += 1
+                for n in range(RING_ENTRIES):
+                    w = p.dram(0, RING + 4 * n)
+                    if not_a_ring_entry(w):
+                        bad.setdefault(RING + 4 * n, w)
+            time.sleep(0.05)
+        running = not p.halted(1)
+    fppd.command("Test Stop")
+    assert running, "the string program is not running on PRU1"
+    assert scans, f"the serial ring did not go round in 15 s (tail {prev})"
+    assert not bad, (f"{len(bad)} words of PRU0's ring are not ring entries, e.g. "
+                     + ", ".join(f"{a:#x}: {w:#010x}" for a, w in sorted(bad.items())[:6]))
