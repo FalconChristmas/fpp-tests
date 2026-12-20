@@ -1308,37 +1308,19 @@ def test_an_overlay_member_that_failed_to_start_is_retried(fppd, audio):
     wait_for_bars(fppd, timeout=15)
 
 
-def test_an_rtsp_stream_of_a_playback_slot_shows_the_video(fppd, audio):
-    """An RTSP stream aimed at playback slot 1 serves the video that plays
-    there: a client pulling it gets the bars, not a flat frame.
-
-    Regression: 3c3784f46. Playback never published its video on the slot's
-    channel, so an RTSP stream of a slot served black (luma 16, variance 0).
-
-    Also covers bb2427000: the stream is an rtsp member of a video output
-    group (pipewire-video-consumers.json) aimed at a stream slot, not a
-    mount with its own source picker."""
+def assert_rtsp_shows_bars(url):
+    """Pull an MJPEG RTSP stream and fail unless its frames have a picture
+    in them (the bars), not a flat frame."""
+    import select
     import statistics
-    if not fppd.built_with("rtsp-server"):
-        pytest.skip("fppd was built without gst-rtsp-server: it has no RTSP output")
-    make_video(os.path.join(fppd.media, "videos", "Bars.mkv"), seconds=30)
-    setup(fppd, [])
-    fppd.write("config/pipewire-rtsp-outputs.json", {"enabled": True, "port": 18554})
-    fppd.write("config/pipewire-video-consumers.json", [
-        {"type": "rtsp", "name": "Slot", "streamSlots": [1], "videoEncoding": "mjpeg",
-         "mountPoint": "/slot"}])
-    fppd.start()
-    fppd.command("Play Media", "Bars.mkv", "1", "0", "1", "HDMI-A-1")
-    time.sleep(2)
     size = W * H * 3
     client = subprocess.Popen(
-        ["gst-launch-1.0", "-q", "rtspsrc", "location=rtsp://127.0.0.1:18554/slot", "protocols=tcp",
+        ["gst-launch-1.0", "-q", "rtspsrc", f"location={url}", "protocols=tcp",
          "!", "rtpjpegdepay", "!", "jpegdec", "!", "videoconvert", "!", "videoscale", "!",
          f"video/x-raw,format=RGB,width={W},height={H}", "!", "fdsink", "fd=1"],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     frames = []
     try:
-        import select
         buf = b""
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline and len(frames) < 20:
@@ -1360,6 +1342,60 @@ def test_an_rtsp_stream_of_a_playback_slot_shows_the_video(fppd, audio):
     spread = max(statistics.pvariance(l) for l in lumas)
     assert spread > 500, \
         f"the stream is flat: mean luma {[round(statistics.fmean(l)) for l in lumas][:5]}, variance at most {spread:.0f}"
+
+
+def test_an_rtsp_stream_of_a_playback_slot_shows_the_video(fppd, audio):
+    """An RTSP stream aimed at playback slot 1 serves the video that plays
+    there: a client pulling it gets the bars, not a flat frame.
+
+    Regression: 3c3784f46. Playback never published its video on the slot's
+    channel, so an RTSP stream of a slot served black (luma 16, variance 0).
+
+    Also covers bb2427000: the stream is an rtsp member of a video output
+    group (pipewire-video-consumers.json) aimed at a stream slot, not a
+    mount with its own source picker."""
+    if not fppd.built_with("rtsp-server"):
+        pytest.skip("fppd was built without gst-rtsp-server: it has no RTSP output")
+    make_video(os.path.join(fppd.media, "videos", "Bars.mkv"), seconds=30)
+    setup(fppd, [])
+    fppd.write("config/pipewire-rtsp-outputs.json", {"enabled": True, "port": 18554})
+    fppd.write("config/pipewire-video-consumers.json", [
+        {"type": "rtsp", "name": "Slot", "streamSlots": [1], "videoEncoding": "mjpeg",
+         "mountPoint": "/slot"}])
+    fppd.start()
+    fppd.command("Play Media", "Bars.mkv", "1", "0", "1", "HDMI-A-1")
+    time.sleep(2)
+    assert_rtsp_shows_bars("rtsp://127.0.0.1:18554/slot")
+
+
+def test_an_rtsp_stream_in_a_group_left_on_its_defaults_shows_the_video(fppd, audio):
+    """An RTSP member of a new Video Output Group, left on Source "Media
+    Playback (Default)" and Stream Slots "All", serves the video playing on
+    slot 1, and fppd does not try to start it as a video consumer of its own.
+
+    Regression: 23769c8d9 (issue #3288). The web UI saves that group as a
+    member with neither sourceNode nor streamSlots.  RTSPOutputManager
+    skipped it as having no video source, so the server never started
+    ("server stopped"), and VideoOutputManager logged "Unknown consumer type
+    'rtsp'" for it."""
+    if not fppd.built_with("rtsp-server"):
+        pytest.skip("fppd was built without gst-rtsp-server: it has no RTSP output")
+    make_video(os.path.join(fppd.media, "videos", "Bars.mkv"), seconds=30)
+    setup(fppd, [])
+    fppd.write("config/pipewire-rtsp-outputs.json", {"enabled": True, "port": 18556})
+    # As ApplyPipeWireVideoGroups() writes a group on its defaults.
+    fppd.write("config/pipewire-video-consumers.json", [
+        {"groupId": 1, "groupName": "Group 1", "groupNodeName": "fpp_video_group_1_group_1",
+         "type": "rtsp", "pipeWireNodeName": "fpp_video_group_1_group_1_m1_rtsp",
+         "name": "RTSP /stream1", "mountPoint": "/stream1", "videoEncoding": "mjpeg"}])
+    fppd.start()
+    fppd.wait_for(lambda: fppd.get("/rtspoutput/status").get("active"), timeout=15,
+                  what="the RTSP server to start")
+    fppd.command("Play Media", "Bars.mkv", "1", "0", "1", "HDMI-A-1")
+    time.sleep(2)
+    assert_rtsp_shows_bars("rtsp://127.0.0.1:18556/stream1")
+    unknown = [l for l in fppd.log().splitlines() if "Unknown consumer type" in l]
+    assert not unknown, "\n".join(unknown[:5])
 
 
 def fake_kms_env(fppd, **extra):
