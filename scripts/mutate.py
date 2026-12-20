@@ -66,7 +66,7 @@ def pytest(tree, artifacts, args, timeout):
     if os.path.exists(junit):
         os.unlink(junit)
     quoted = " ".join(shlex.quote(a) for a in args)
-    rc, out = scenario(tree, artifacts, f"{MAKE} || exit 10; cd /tests; python3 -m pytest -p no:cacheprovider -q "
+    rc, out = scenario(tree, artifacts, f"{MAKE} || exit 10; python3 /tests/scripts/net_guard.py install || exit 11; cd /tests; python3 -m pytest -p no:cacheprovider -q "
                                         f"--junitxml=/artifacts/junit.xml {quoted} 2>&1 | tail -3", timeout)
     failed = {}
     if os.path.exists(junit):

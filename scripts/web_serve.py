@@ -76,6 +76,9 @@ def sh(*cmd):
 
 
 def main():
+    # Before anything under test starts: nothing this container runs may reach
+    # past its Docker networks (scripts/net_guard.py).  No guard, no player.
+    subprocess.run(["python3", "/tests/scripts/net_guard.py", "install"], check=True)
     tree = os.environ["FPP_TREE"]
     # Held while serving, so tree eviction (prepare-tree.sh) skips this tree.
     tree_lock = os.open(tree, os.O_RDONLY)

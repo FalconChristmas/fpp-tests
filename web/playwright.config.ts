@@ -15,6 +15,8 @@ const schemes = themes ? (['light', 'dark'] as const) : (['light'] as const);
 
 export default defineConfig({
   testDir: './tests',
+  // A player not run-web.sh's: refused unless asked for and silent on MultiSync.
+  globalSetup: './global-setup.ts',
   // One fppd behind every test, and the tests change its settings.
   fullyParallel: false,
   workers: 1,

@@ -111,7 +111,7 @@ trap 'docker rm -f "$NAME" > /dev/null 2>&1 || true; remove_test_network' EXIT
 ${DOCKER%%--rm*}${DOCKER#*--rm} -d --init --name "$NAME" --network "$NETWORK" -p "127.0.0.1:$PORT:80" \
     -v "$HERE:/tests:ro" -v "$ARTIFACTS:/artifacts" \
     -e FPP_TREE="$TREE" -e FPP_TESTS_ARTIFACTS=/artifacts \
-    --cap-add SYS_PTRACE --cap-add SYS_NICE \
+    --cap-add SYS_PTRACE --cap-add SYS_NICE --cap-add NET_ADMIN \
     --tmpfs /tmp:rw,exec,nosuid,size=4g \
     $WWW_ENV $FRONTDOOR_ENV \
     "$WEB_IMAGE" python3 /tests/scripts/web_serve.py > /dev/null
@@ -143,6 +143,7 @@ fi
 
 rc=0
 # FPP_TESTS_WEB_CONTAINER: for the tests that act from inside the player.
+rm -f "$ARTIFACTS/off-network.txt"
 (cd "$HERE/web" && PLAYWRIGHT_BASE_URL="http://127.0.0.1:$PORT" FPP_TESTS_WEB_ARTIFACTS="$ARTIFACTS" \
     FPP_TESTS_WEB_CONTAINER="$NAME" npx playwright test "$@") || rc=$?
 
@@ -163,5 +164,9 @@ if [ "$fppd_rc" != 0 ]; then
     docker logs "$NAME" 2>&1 | tail -60
     echo "fppd failed under the web suite (exit $fppd_rc); see $ARTIFACTS/fppd.json" >&2
     [ $rc -ne 0 ] || rc=1
+fi
+f="$ARTIFACTS/off-network.txt"
+if [ -s "$f" ]; then
+    echo "sent off the test network and stopped there: $(cut -f2 "$f" | sort -u | wc -l | tr -d ' ') address(es) from $(cut -f1 "$f" | sort -u | wc -l | tr -d ' ') test(s), see $f"
 fi
 exit $rc

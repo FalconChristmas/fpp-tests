@@ -40,7 +40,8 @@ export class SecondPlayer {
       ...Object.entries(extraEnv).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
       '--add-host', 'fppstats.falconchristmas.com:127.0.0.1', '--add-host', 'crashes.falconplayer.com:127.0.0.1',
       '--add-host', 'api.github.com:127.0.0.1', '--add-host', 'github.com:127.0.0.1',
-      '--cap-add', 'SYS_PTRACE', '--cap-add', 'SYS_NICE', '--tmpfs', '/tmp:rw,exec,nosuid,size=1g',
+      // NET_ADMIN: web_serve.py installs scripts/net_guard.py before fppd starts.
+      '--cap-add', 'SYS_PTRACE', '--cap-add', 'SYS_NICE', '--cap-add', 'NET_ADMIN', '--tmpfs', '/tmp:rw,exec,nosuid,size=1g',
       image, 'python3', '/tests/scripts/web_serve.py');
     const until = Date.now() + timeoutMs;
     while (!docker('logs', this.name).includes('READY')) {

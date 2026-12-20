@@ -1,6 +1,10 @@
+import { appendFileSync } from 'fs';
+import path from 'path';
 import { test as base } from '@playwright/test';
 import type { BrowserContext, Page, Request, Response, Route } from '@playwright/test';
 import { coveringContext, startCoverage } from './www-coverage';
+import { container, inPlayer } from './container';
+import { HOW_TO_SILENCE, multiSyncSendsTo, turnMultiSyncOff } from './real-network';
 
 // Chrome here runs on the host, beside the containers. A container or Docker
 // network coming or going can make it drop requests in flight, and the page
@@ -77,9 +81,48 @@ const BY_DESIGN = [
   /^GET \/api\/file\/Images\/virtualdisplaybackground\.jpg 404$/,
 ];
 
-export const test = base.extend<{ allowPageErrors: boolean; allowFailedRequests: boolean | RegExp[] }>({
+// What the player tried to send past its Docker networks while a test ran:
+// a MultiSync packet, an output's data, a command or a request to an address
+// that is on a developer's own network somewhere -- or on a show's.
+// scripts/net_guard.py sent it nowhere, so the test ran as on a network with
+// nothing at that address, and it is listed: on the test (an annotation) and
+// in off-network.txt beside the run's results.  New tests should not add to
+// it: an address that must answer nothing belongs to the documentation ranges
+// (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24), which the guard does not
+// list; one that must answer is a stand-in on the player's network
+// (standin-http.ts).  Something sent between two tests is charged to the
+// second.  Only with run-web.sh's container: elsewhere nothing is guarded.
+function takeOffNetwork(): string[] {
+  return inPlayer('python3', '/tests/scripts/net_guard.py', 'take').split('\n').filter((l) => l.trim());
+}
+
+export const test = base.extend<{ allowPageErrors: boolean; allowFailedRequests: boolean | RegExp[]; offNetworkGuard: void }>({
   allowPageErrors: [false, { option: true }],
   allowFailedRequests: [false, { option: true }],
+  offNetworkGuard: [async ({ baseURL }, use, testInfo) => {
+    if (!container) {
+      // No guard on a real player's network (tests/real-network.ts): the run
+      // started with MultiSync sending nowhere, and a test that turns it on
+      // is stopped there -- it is turned off again and the test fails.
+      await use();
+      const base = (baseURL ?? '').replace(/\/$/, '');
+      const on = await multiSyncSendsTo(base);
+      if (on.length) {
+        await turnMultiSyncOff(base);
+        throw new Error(`this test turned MultiSync on (${on.join(', ')}) on a player on a real network; it is off again. ` +
+          `Skip it without run-web.sh's container (test.skip(!container, ...)). ${HOW_TO_SILENCE}`);
+      }
+      return;
+    }
+    takeOffNetwork(); // what came before this test is not its doing
+    await use();
+    const stopped = takeOffNetwork();
+    if (stopped.length) {
+      testInfo.annotations.push({ type: 'sent off its network (stopped by net_guard.py)', description: stopped.join('\n') });
+      const where = path.join(testInfo.project.outputDir, '..', 'off-network.txt');
+      appendFileSync(where, stopped.map((l) => `${testInfo.titlePath.slice(1).join(' > ')}\t${l}\n`).join(''));
+    }
+  }, { auto: true }],
   context: async ({ context }, use) => {
     markStubbedFailures(context);
     await coveringContext(context, use);

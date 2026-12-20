@@ -53,6 +53,15 @@ esac
 # Absolute, as Docker mounts it: a relative --artifacts is from where run.sh ran.
 mkdir -p "$ARTIFACTS"
 ARTIFACTS=$(cd "$ARTIFACTS" && pwd)
+rm -f "$ARTIFACTS/off-network.txt"
+
+# What tests had the player send past its Docker network, which
+# scripts/net_guard.py sent nowhere: one line per test and address.
+off_network_summary() {
+    f="$ARTIFACTS/off-network.txt"
+    [ -s "$f" ] || return 0
+    echo "sent off the test network and stopped there: $(cut -f2 "$f" | sort -u | wc -l | tr -d ' ') address(es) from $(cut -f1 "$f" | sort -u | wc -l | tr -d ' ') test(s), see $f"
+}
 
 . "$HERE/scripts/prepare-tree.sh"
 
@@ -93,6 +102,7 @@ trap 'exit 130' INT TERM
 # the caller (HOST_OWNER) when it finishes.
 INNER='exec 8< "$FPP_TREE" && flock -s 8 || exit 1
     /tests/scripts/build-fpp.sh "$FPP_TREE" "$FPP_FLAVOR" || exit $?
+    python3 /tests/scripts/net_guard.py install || exit 1
     cd /tests || exit 1
     junit="$1"; report="$2"; shift 2
     if [ $# -eq 0 ]; then set -- scenarios; fi
@@ -137,8 +147,10 @@ if [ "$JOBS" -eq 1 ]; then
     TTY=""
     [ -t 1 ] && TTY="-t"
     new_environment
-    run_scenarios $TTY -- /artifacts/junit.xml report "$@" || exit $?
-    exit 0
+    rc=0
+    run_scenarios $TTY -- /artifacts/junit.xml report "$@" || rc=$?
+    off_network_summary
+    exit $rc
 fi
 
 # Sharded. The pytest arguments that name scenarios (files, directories, node
@@ -196,4 +208,5 @@ if [ "$FLAVOR" = coverage ]; then
         /tests/scripts/coverage-report.sh "$1" /artifacts/coverage
         chown -R "$HOST_OWNER" /artifacts/coverage' sh "$TREE" || RC=1
 fi
+off_network_summary
 exit $RC

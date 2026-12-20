@@ -47,6 +47,48 @@ def fppd(request):
         f.cleanup()
 
 
+_GUARD = "/tests/scripts/net_guard.py"
+
+
+def _guarded():
+    """run.sh installs scripts/net_guard.py in the container before pytest
+    starts; run-local.sh needs none (each fppd is in a loopback-only network
+    namespace)."""
+    import subprocess
+    try:
+        return subprocess.run(["nft", "list", "table", "inet", "fpp_tests_guard"],
+                              capture_output=True).returncode == 0
+    except OSError:  # no nft (a device)
+        return False
+
+
+def _take_off_network():
+    import subprocess
+    out = subprocess.run(["python3", _GUARD, "take"], capture_output=True, text=True, check=True).stdout
+    return [l for l in out.splitlines() if l.strip()]
+
+
+@pytest.fixture(autouse=True)
+def off_network_guard(request):
+    """Lists what a scenario's fppd sent past the container's Docker networks:
+    a MultiSync packet, an output's data or a request to an address that is
+    on some developer's own network -- or a show's.  scripts/net_guard.py sent
+    it nowhere, so the scenario ran as on a network with nothing at that
+    address; it goes to off-network.txt beside the run's results.  New
+    scenarios should not add to it: an address that must answer nothing is one
+    of the documentation ranges (192.0.2.0/24, 198.51.100.0/24,
+    203.0.113.0/24), which the guard does not list."""
+    if not _guarded():
+        yield
+        return
+    _take_off_network()  # anything before this scenario is not its doing
+    yield
+    stopped = _take_off_network()
+    if stopped and os.environ.get("FPP_TESTS_ARTIFACTS"):
+        with open(os.path.join(os.environ["FPP_TESTS_ARTIFACTS"], "off-network.txt"), "a") as f:
+            f.writelines(f"{request.node.nodeid}\t{l}\n" for l in stopped)
+
+
 def test_failed(request):
     return any(getattr(request.node, "rep_" + when, None) is not None and
                getattr(request.node, "rep_" + when).failed for when in ("setup", "call"))

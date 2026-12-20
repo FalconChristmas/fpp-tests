@@ -52,3 +52,9 @@ RUN for f in /etc/php/*/cli/php.ini; do \
 # FPP's makefiles skip the OLED/cape/RTC tools when this marker exists, and
 # fppd takes its PLATFORM_DOCKER paths.
 RUN mkdir -p /etc/fpp && touch /etc/fpp/container
+
+# scripts/net_guard.py: every container that runs something under test drops
+# what it sends off its Docker networks, so a test fppd's MultiSync, outputs
+# and commands never reach the developer's own network (or a show on it).
+RUN apt-get update && apt-get install -y --no-install-recommends nftables \
+    && rm -rf /var/lib/apt/lists/*

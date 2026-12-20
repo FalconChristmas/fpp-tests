@@ -49,5 +49,16 @@ restore() {
 }
 trap restore EXIT
 trap 'exit 130' INT TERM
+# The device is on a real network, show controllers possibly included, and
+# nothing guards it as run-web.sh's container is (scripts/net_guard.py): for
+# the run it sends MultiSync nowhere (put back with the settings file above),
+# and the suite is told it is on a real network (web/tests/real-network.ts).
+for k in MultiSyncEnabled MultiSyncUnicast MultiSyncMulticast MultiSyncBroadcast; do
+    curl -sf -X PUT --data-binary 0 "http://$host/api/settings/$k" > /dev/null
+done
+for k in MultiSyncRemotes MultiSyncExtraRemotes; do
+    curl -sf -X PUT --data-binary '' "http://$host/api/settings/$k" > /dev/null
+done
+export FPP_TESTS_REAL_NETWORK=1
 # --no-deps: the setup project would walk the device's setup wizard again.
 npx playwright test tests/recovery-without-fppd.spec.ts --project chromium-light --no-deps "$@"

@@ -138,8 +138,26 @@ against it:
 
 It needs Docker and Node.js 20+; the first run installs the suite's packages and Chromium.
 With `--serve` running, `npx playwright test --ui` in `web/` is the quickest way to write a
-test. Any other player works as a target too (`PLAYWRIGHT_BASE_URL=http://<player>`), but the
-tests change its settings, so don't point it at one that matters.
+test (export the `FPP_TESTS_WEB_CONTAINER` it prints).
+
+**Nothing the player sends leaves its Docker network.** A test fppd is a real FPP: it sends
+MultiSync sync and FPP commands to its remotes (the Testing page's Test Start goes to every one),
+its outputs' data, and requests to any address a test gives it, and a Docker network stops only
+broadcast and multicast -- unicast is routed out to the developer's own network, where a show
+may be running (one was put into test mode this way). So every container that runs something
+under test first installs `scripts/net_guard.py`, which sends whatever it sends past its Docker
+networks into a dummy interface instead -- the sender sees a network with nothing at that
+address -- and records it. A run lists what each test sent there in `off-network.txt` in its
+artifacts (and says so at the end). New tests should not add to it: an address that has to
+answer nothing is one of the documentation ranges -- `192.0.2.0/24`, `198.51.100.0/24`,
+`203.0.113.0/24` -- which are routed nowhere and which the guard does not list; one that has to
+answer is a stand-in on the player's network (`web/tests/standin-http.ts`).
+
+Any other player works as a target too (`PLAYWRIGHT_BASE_URL=http://<player>`), but nothing
+guards its network, and the tests change its settings. So the suite refuses one unless
+`FPP_TESTS_REAL_NETWORK=1` says it is on a network kept for testing, and even then only while
+it sends MultiSync nowhere; a test that turns MultiSync on there fails and is undone
+(`web/tests/real-network.ts`).
 
 A test that has to act from inside the player -- a request from its own loopback, a script
 run on it, another host next to it -- uses `web/tests/container.ts`. `run-web.sh` names the
