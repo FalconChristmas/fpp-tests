@@ -505,3 +505,16 @@ test.describe('names, groups, "No matches" and disabled options', () => {
     await expect(select).toHaveValue('Filler 006');
   });
 });
+
+test('Get Help lists the dropdown filter topic and opens its page', async ({ page }) => {
+  // Same path as the MQTT topic in help-pages.spec.ts: a link under Specific Topics opens help/<topic>.php in the help dialog.
+  await page.goto('/help.php');
+  await page.waitForFunction(() => typeof (window as any).DisplayHelp === 'function');
+  const loaded = page.waitForResponse((r) => new URL(r.url()).pathname === '/help/dropdown-filter.php');
+  await page.locator('.pageContent a', { hasText: /Filtering\s+Long\s+Dropdowns/ }).click();
+  expect((await loaded).status()).toBe(200);
+  await expect(page.locator('#helpDialog.show')).toBeVisible();
+  await expect(page.locator('#helpDialogText')).toContainText('type to narrow');
+  // The opt-out is something plugin authors rely on, so the page has to say how.
+  await expect(page.locator('#helpDialogText')).toContainText('data-fpp-filter="off"');
+});
