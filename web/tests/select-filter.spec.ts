@@ -76,7 +76,7 @@ test('Esc and an outside click close with no change; the outside click is swallo
   await expect(panel(page)).toBeHidden();
   expect(await page.evaluate(() => (window as any).trapClicks ?? 0)).toBe(0);
   await select.click(); await select.click();
-  await expect(panel(page)).toBeHidden();
+  await expect(panel(page)).toBeHidden(); await expect(select).toBeFocused();   // the press was on the dropdown: focus stays there
 });
 
 test('a pick selects by index and fires input then change, bubbling; picking the current option fires nothing', async ({ page }) => {
@@ -99,7 +99,78 @@ test('the panel\'s own scroll keeps it open; the page\'s scroll closes it', asyn
   await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   await expect(panel(page)).toBeVisible();
   const vp = page.viewportSize()!; await page.mouse.move(vp.width - 5, vp.height - 5); await page.mouse.wheel(0, 400);
-  await expect(panel(page)).toBeHidden();
+  await expect(panel(page)).toBeHidden(); await expect(select).toBeFocused();
+});
+
+test('a press that only closed the panel swallows its own click and no other: nothing stays armed after one that is never released', async ({ page }) => {
+  const select = await probeSelect(page, FILLER(20));
+  await page.evaluate(() => { const b = document.createElement('button'); b.id = 'trap'; b.style.cssText = 'position: fixed; top: 200px; left: 400px; z-index: 500;'; b.onclick = () => ((window as any).trapClicks = ((window as any).trapClicks ?? 0) + 1); b.textContent = 'trap'; document.body.prepend(b); });
+  const clicks = () => page.evaluate(() => (window as any).trapClicks ?? 0);
+  // A context menu (on a Mac) or a scrollbar can take the release of a press, so no click ever follows it.
+  const pressAway = async (button: number) => {
+    await select.click(); await expect(panel(page)).toBeVisible();
+    await page.evaluate((button) => document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button })), button);
+    await expect(panel(page)).toBeHidden();
+  };
+  await pressAway(2);                                                         // a right-button press is not followed by a click,
+  await page.evaluate(() => document.getElementById('trap')!.click());        // so a click made some other way is not its click
+  expect(await clicks()).toBe(1);
+  await pressAway(0);                                                         // never released:
+  await page.locator('#trap').click();                                        // the next press ends the wait
+  expect(await clicks()).toBe(2);
+  await pressAway(0);
+  await page.locator('#trap').focus(); await page.keyboard.press('Enter');    // and so does the next key
+  expect(await clicks()).toBe(3);
+});
+
+test('the panel stays open while something that does not hold the dropdown scrolls, and closes when a scroller around the dropdown does', async ({ page }) => {
+  const select = await probeSelect(page, FILLER(20));
+  await page.evaluate(() => {
+    const elsewhere = document.createElement('div'); elsewhere.id = 'elsewhere';
+    elsewhere.style.cssText = 'position: fixed; top: 300px; left: 600px; width: 100px; height: 60px; overflow: auto; z-index: 500;';
+    elsewhere.innerHTML = '<div style="height: 500px">x</div>';
+    const around = document.createElement('div'); around.id = 'around';
+    around.style.cssText = 'position: fixed; top: 400px; left: 24px; width: 300px; height: 80px; overflow: auto; z-index: 500;';
+    around.innerHTML = '<div style="height: 500px"></div>';
+    document.body.prepend(elsewhere, around);
+    const probe = document.getElementById('probe')!; probe.style.position = 'static'; around.prepend(probe);
+  });
+  // Scrolls a scroller and answers once its scroll event has gone by, so whatever the page did about it is done.
+  const scrolled = (id: string) => page.evaluate((id) => new Promise<void>((done) => {
+    const el = document.getElementById(id)!; el.addEventListener('scroll', () => done(), { once: true }); el.scrollTop = 50;
+  }), id);
+  await select.click(); await expect(panel(page)).toBeVisible();
+  await scrolled('elsewhere');
+  await expect(panel(page)).toBeVisible();                                      // that did not move the dropdown
+  await scrolled('around');
+  await expect(panel(page)).toBeHidden(); await expect(select).toBeFocused();   // this did
+});
+
+test('keys that compose text, and editing shortcuts with a modifier, are left to the text box', async ({ page }) => {
+  const select = await probeSelect(page, FILLER(20)); await select.click();
+  const box = panel(page).locator('.fpp-select-filter-input');
+  await box.fill('filler 0');
+  const taken = await box.evaluate((el) => {
+    const send = (init: KeyboardEventInit) => { const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }); el.dispatchEvent(e); return e.defaultPrevented; };
+    return {
+      composing: send({ key: 'Enter', isComposing: true }),        // the Enter that commits what an input method composed
+      imeCode: send({ key: 'Enter', keyCode: 229 }),               // as Safari reports it, after the composition ended
+      shiftHome: send({ key: 'Home', shiftKey: true }),
+      ctrlEnd: send({ key: 'End', ctrlKey: true }),
+      metaDown: send({ key: 'ArrowDown', metaKey: true }),         // Cmd+Down: the end of the text on a Mac
+    };
+  });
+  expect(taken).toEqual({ composing: false, imeCode: false, shiftHome: false, ctrlEnd: false, metaDown: false });
+  await expect(panel(page)).toBeVisible(); await expect(select).toHaveValue('Filler 001');   // nothing picked, nothing closed
+});
+
+test('a page that includes the script twice still gets one panel and one change per pick', async ({ page }) => {
+  const select = await probeSelect(page, FILLER(20));
+  await page.addScriptTag({ url: await page.evaluate(() => (document.querySelector('script[src*="fpp-select-filter"]') as HTMLScriptElement).src) });
+  await page.evaluate(() => { (window as any).seen = []; document.addEventListener('change', (e) => (window as any).seen.push(e.type)); });
+  await select.click(); await expect(panel(page)).toBeVisible(); await expect(panel(page)).toHaveCount(1);
+  await rows(page).nth(3).click();
+  expect(await page.evaluate(() => (window as any).seen)).toEqual(['change']);
 });
 
 test('typed text and labels are literal: regex and HTML characters match as text and never become markup', async ({ page }) => {
@@ -128,7 +199,7 @@ test('a window resize closes the panel, which would otherwise be left where the 
   const select = await probeSelect(page, FILLER(20));
   await select.click(); await expect(panel(page)).toBeVisible();
   await page.setViewportSize({ width: 1500, height: 900 });
-  await expect(panel(page)).toBeHidden();
+  await expect(panel(page)).toBeHidden(); await expect(select).toBeFocused();
 });
 
 test('the current choice is highlighted and scrolled into view', async ({ page }) => {
@@ -143,6 +214,7 @@ test('Space, Alt+ArrowDown and F4 open the panel on a focused dropdown; Esc clos
     const select = await probeSelect(page, FILLER(20)); await select.focus();
     await page.keyboard.press(key);
     await expect(panel(page)).toBeVisible();
+    await expect(panel(page).locator('.fpp-select-filter-input')).toHaveValue('');   // the key that opened it types nothing
     await page.keyboard.press('Escape'); await expect(panel(page)).toBeHidden(); await expect(select).toBeFocused();
   }
 });
@@ -156,16 +228,19 @@ test.describe('Model Name from the keyboard', () => {
     active = panel(page).locator('.fpp-select-filter-option.active');
   });
 
-  test('arrows, Home, End and PageDown move the highlight; Enter picks it', async ({ page }) => {
+  test('arrows, Home, End, PageDown and PageUp move the highlight; Enter picks it', async ({ page }) => {
     await select.click();
     await expect(active).toHaveText('-- All Local Channels --');
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
     await expect(active).toHaveText('Synthetic Model 001');
     await page.keyboard.press('End');  await expect(active).toHaveText('Synthetic Model 455');
     await page.keyboard.press('Home'); await expect(active).toHaveText('-- All Local Channels --');
+    // A page is the rows the list shows at once, less one.
+    const page1 = await panel(page).locator('.fpp-select-filter-list').evaluate((l) => Math.floor(l.clientHeight / (l.querySelector('.fpp-select-filter-option') as HTMLElement).offsetHeight) - 1);
     await page.keyboard.press('PageDown');
     const at = await rows(page).evaluateAll((els) => els.findIndex((e) => e.classList.contains('active')));
-    expect(at).toBeGreaterThan(1); expect(at).toBeLessThan(456);
+    expect(at).toBe(page1);
+    await page.keyboard.press('PageUp'); await expect(active).toHaveText('-- All Local Channels --');
     await page.keyboard.press('Home'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
     await expect(panel(page)).toBeHidden(); await expect(select).toHaveValue('0');
     await expect(page.locator('#testModeStartChannel')).toHaveValue('1');
@@ -181,6 +256,7 @@ test.describe('Model Name from the keyboard', () => {
     const was = await select.inputValue();
     await select.click(); await page.keyboard.press('Tab');
     await expect(panel(page)).toBeHidden(); await expect(select).toHaveValue(was); await expect(select).not.toBeFocused();
+    await expect(page.locator('body')).not.toBeFocused();                          // on to the next control, not dropped
   });
 });
 
@@ -376,6 +452,13 @@ test.describe('which dropdowns get the panel', () => {
     expect(await pressed(broken)).toEqual(left);        // the fixtures fail the test on an uncaught page error
   });
 
+  test('an error after the panel is on the page takes the half-built panel away and leaves the browser\'s own list', async ({ page }) => {
+    const broken = await probeSelect(page, FILLER(20));
+    await broken.evaluate((s) => { s.getBoundingClientRect = () => { throw new Error('synthetic failure'); }; });   // read when the panel is placed
+    expect(await pressed(broken)).toEqual(left);
+    await expect(panel(page)).toHaveCount(0);
+  });
+
   test('only the default action is cancelled: a page\'s own press handler on the dropdown still runs', async ({ page }) => {
     const watched = await probeSelect(page, FILLER(20));
     await watched.evaluate((s) => s.addEventListener('mousedown', () => ((window as any).pageSawPress = true)));
@@ -484,6 +567,17 @@ test.describe('names, groups, "No matches" and disabled options', () => {
     await expect(active(page)).toHaveText('Filler 001');                                          // the first one that can be picked
   });
 
+  test('a disabled row looks the same under the mouse: greyed, with no highlight and no shadow', async ({ page }) => {
+    const select = await probeSelect(page, ['Choose…', ...FILLER(19)]);
+    await select.evaluate((s: HTMLSelectElement) => { s.options[0].disabled = true; });          // the usual disabled placeholder
+    await select.click();
+    const look = () => rows(page).first().evaluate((e) => { const c = getComputedStyle(e); return [c.color, c.backgroundColor, c.boxShadow]; });
+    const resting = await look();
+    expect(resting[2]).toBe('none');
+    await rows(page).first().hover();
+    await expect.poll(look).toEqual(resting);
+  });
+
   test('a dropdown whose current choice is disabled opens with nothing highlighted; the first arrow lands on an option that can be picked', async ({ page }) => {
     const select = await probeSelect(page, ['Choose…', ...FILLER(19)]);
     await select.evaluate((s: HTMLSelectElement) => { s.options[0].disabled = true; });          // the usual disabled placeholder
@@ -536,8 +630,9 @@ test('Get Help lists the dropdown filter topic and opens its page', async ({ pag
   await expect(page.locator('#helpDialogText')).toContainText('data-fpp-filter="off"');
 });
 
-test('a list of 5,000 entries opens in under 100 ms', async ({ page }) => {
-  // The press is dispatched synchronously, so this times the panel being built and laid out.
+test('a list of 5,000 entries opens in under 250 ms', async ({ page }) => {
+  // The press is dispatched synchronously, so this times the panel being built and laid out: about 55 ms on a laptop,
+  // so the limit leaves room for a slow runner and still catches a layout per row (seconds).
   const select = await probeSelect(page, Array.from({ length: 5000 }, (_, i) => `Entry ${i}`));
   const ms = await select.evaluate((s) => {
     const t = performance.now();
@@ -545,7 +640,7 @@ test('a list of 5,000 entries opens in under 100 ms', async ({ page }) => {
     document.querySelector('.fpp-select-filter')!.getBoundingClientRect();
     return performance.now() - t;
   });
-  expect(ms).toBeLessThan(100);
+  expect(ms).toBeLessThan(250);
 });
 
 // Census. Every long dropdown on a page gets a panel that works: for each page, the long dropdowns showing as it
