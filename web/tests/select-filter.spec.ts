@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import type { Locator, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 // A filter box for FPP's long dropdowns (www/js/fpp-select-filter.js): a
 // single-choice <select> with 15 or more options opens a panel with a text box
@@ -184,25 +184,31 @@ test.describe('Model Name from the keyboard', () => {
   });
 });
 
+// Saves a playlist with one "both" entry, opens it in Playlists and opens that entry's Edit dialog, with the
+// long lists mocked as above and FPP's auto-match on.
+async function openEditEntry(page: Page, request: APIRequestContext, name: string) {
+  const saved = await request.post(`/api/playlist/${name}`, { data: { name, version: 4, desc: '', repeat: 0, loopCount: 0,
+    leadIn: [], mainPlaylist: [{ type: 'both', enabled: 1, playOnce: 0, sequenceName: 'Song 001.fseq', mediaName: 'Song 001.mp3', videoOut: '--Default--' }],
+    leadOut: [], playlistInfo: {} } });
+  expect(saved.ok(), 'saving the playlist').toBe(true);
+  await mockEditEntryLists(page); await page.goto('/playlists.php');
+  await page.locator('.playlistCard h3', { hasText: new RegExp(`^${name}$`) }).click();
+  await expect(page.locator('#playlistEditor')).toHaveClass(/hasPlaylistDetailsLoaded/);
+  // The Lead In and Lead Out sections have placeholder rows too, so find the entry by its text.
+  // A double-click only loads the form; selecting the row shows its Edit button, which opens the dialog.
+  const entry = page.locator('.playlistEntriesBody tr', { hasText: 'Song 001.fseq' });
+  await entry.click(); await entry.locator('.playlistRowEditButton').click();
+  await expect(page.locator('.arg_sequenceName')).toBeVisible();
+  await page.locator('#autoSelectMatches').setChecked(true);                   // FPP's auto-match, made explicit
+}
+
 test.describe('Edit Entry', () => {
   const NAME = 'fpp-tests-select-filter';
   let seq: Locator;
   let media: Locator;
   test.beforeEach(async ({ page, request }) => {
-    const saved = await request.post(`/api/playlist/${NAME}`, { data: { name: NAME, version: 4, desc: '', repeat: 0, loopCount: 0,
-      leadIn: [], mainPlaylist: [{ type: 'both', enabled: 1, playOnce: 0, sequenceName: 'Song 001.fseq', mediaName: 'Song 001.mp3', videoOut: '--Default--' }],
-      leadOut: [], playlistInfo: {} } });
-    expect(saved.ok(), 'saving the playlist').toBe(true);
-    await mockEditEntryLists(page); await page.goto('/playlists.php');
-    await page.locator('.playlistCard h3', { hasText: new RegExp(`^${NAME}$`) }).click();
-    await expect(page.locator('#playlistEditor')).toHaveClass(/hasPlaylistDetailsLoaded/);
-    // The Lead In and Lead Out sections have placeholder rows too, so find the entry by its text.
-    // A double-click only loads the form; selecting the row shows its Edit button, which opens the dialog.
-    const entry = page.locator('.playlistEntriesBody tr', { hasText: 'Song 001.fseq' });
-    await entry.click(); await entry.locator('.playlistRowEditButton').click();
+    await openEditEntry(page, request, NAME);
     seq = page.locator('.arg_sequenceName'); media = page.locator('.arg_mediaName');
-    await expect(seq).toBeVisible();
-    await page.locator('#autoSelectMatches').setChecked(true);                   // FPP's auto-match, made explicit
   });
   test.afterEach(async ({ request }) => { await request.delete(`/api/playlist/${NAME}`); });
 
@@ -517,4 +523,124 @@ test('Get Help lists the dropdown filter topic and opens its page', async ({ pag
   await expect(page.locator('#helpDialogText')).toContainText('type to narrow');
   // The opt-out is something plugin authors rely on, so the page has to say how.
   await expect(page.locator('#helpDialogText')).toContainText('data-fpp-filter="off"');
+});
+
+test('a list of 5,000 entries opens in under 100 ms', async ({ page }) => {
+  // The press is dispatched synchronously, so this times the panel being built and laid out.
+  const select = await probeSelect(page, Array.from({ length: 5000 }, (_, i) => `Entry ${i}`));
+  const ms = await select.evaluate((s) => {
+    const t = performance.now();
+    s.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, view: window }));
+    document.querySelector('.fpp-select-filter')!.getBoundingClientRect();
+    return performance.now() - t;
+  });
+  expect(ms).toBeLessThan(100);
+});
+
+// Census. Every long dropdown on a page gets a panel that works: for each page, the long dropdowns showing as it
+// opens and then after each of its tabs is opened (and, where a page keeps its dropdowns behind a button or a
+// dialog, after that) are each opened, typed into with the first word of their second option and closed with Esc.
+// What it finds goes to the report as an attachment, so the pull request can say where the filter applies.
+type Found = { where: string; control: string; caption: string; options: number; named: string };
+type Long = { at: number; control: string; caption: string; options: number; first: string; second: string };
+
+// The dropdowns on show that the filter applies to; each gets a data-census mark to find it by.
+const longDropdowns = (page: Page): Promise<Long[]> => page.evaluate(() => {
+  const out: Long[] = [];
+  document.querySelectorAll('select').forEach((s, at) => {
+    if (s.multiple || s.size > 1 || s.disabled || s.dataset.fppFilter === 'off' || s.options.length < 15) return;
+    const box = s.getBoundingClientRect();
+    if (!box.width || !box.height || getComputedStyle(s).visibility === 'hidden') return;
+    s.setAttribute('data-census', String(at));
+    // What a person calls it: its label, or else the first cell of its table row (FPP lays most forms out that way).
+    const cell = s.closest('tr')?.cells[0];
+    const caption = (s.labels?.[0]?.textContent || (cell && !cell.contains(s) ? cell.textContent : '') || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    out.push({ at, control: s.id || s.name || s.className.trim().split(/\s+/)[0] || `select ${at}`, caption, options: s.options.length,
+      first: s.options[0]?.label ?? '', second: s.options[1]?.label ?? '' });
+  });
+  return out;
+});
+
+async function examine(page: Page, where: string, found: Found[], seen: Set<string>) {
+  // The lists are filled by requests after the page loads: wait until what shows has stopped changing.
+  let last = '', steady = 0, now: Long[] = [];
+  await expect.poll(async () => {
+    now = await longDropdowns(page); const key = JSON.stringify(now);
+    steady = key === last ? steady + 1 : 0; last = key;
+    return steady;
+  }, { intervals: [200], timeout: 15_000, message: `${where}: the dropdowns on show kept changing` }).toBeGreaterThanOrEqual(2);
+  for (const d of now) {
+    // FPP refills one dropdown for another purpose (Edit Entry's "arg" rows change with the entry type), so the
+    // same element with other options is another list.
+    const key = `${d.at}:${d.control}:${d.options}:${d.first}:${d.second}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const what = `${where}: ${d.control} (${d.options} options)`;
+    const select = page.locator(`select[data-census="${d.at}"]`);
+    await select.scrollIntoViewIfNeeded();
+    await select.click();
+    await expect(panel(page), `${what} opens the panel`).toBeVisible();
+    const box = panel(page).locator('.fpp-select-filter-input');
+    const named = (await box.getAttribute('aria-label')) ?? '';
+    const word = (d.second || d.first).trim().split(/\s+/)[0] ?? '';
+    if (word) {
+      await box.fill(word);
+      await expect(rows(page).first(), `${what}: typing "${word}" leaves a row`).toBeVisible();
+    }
+    await page.keyboard.press('Escape');
+    await expect(panel(page), `${what}: Esc closes it`).toBeHidden();
+    found.push({ where, control: d.control, caption: d.caption, options: d.options, named });
+  }
+}
+
+// The dropdowns these pages keep behind a button or in a dialog: reached the way a person reaches them.
+const CENSUS_REVEAL: Record<string, (page: Page, request: APIRequestContext, found: Found[], seen: Set<string>) => Promise<void>> = {
+  // A new row of the schedule table has the day dropdown, and the sequence or command one its type shows.
+  scheduler: async (page, _request, found, seen) => {
+    await page.locator('button[onclick*="AddScheduleEntry()"]').click();
+    for (const type of ['playlist', 'sequence', 'command']) {
+      await page.locator('select.schType:visible').last().selectOption(type);
+      await examine(page, `scheduler › a new schedule row › ${type}`, found, seen);
+    }
+  },
+  // Edit Entry shows other dropdowns for other entry types.
+  playlists: async (page, request, found, seen) => {
+    await openEditEntry(page, request, 'fpp-tests-select-filter-census');
+    const types = await page.locator('#pe_type option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+    for (const type of types) {
+      await page.locator('#pe_type').selectOption(type);
+      await examine(page, `playlists › Edit Entry › ${type}`, found, seen);
+    }
+  },
+};
+// Pages with no long dropdown today are here too, so one added later is checked at once.
+const CENSUS_PAGES = ['index', 'playlists', 'testing', 'settings', 'scheduler', 'channeloutputs', 'channelinputs', 'plugins',
+  'multisync', 'commandPresets', 'gpio', 'outputprocessors', 'recurringtasks', 'variables', 'packages', 'pixeloverlaymodels',
+  'backup', 'filemanager', 'proxies', 'troubleshooting', 'networkconfig'];
+
+test.describe('census: every long dropdown on a page gets a panel that works', () => {
+  test.beforeEach(async ({ request }) => { await request.put('/api/settings/uiLevel', { data: '3' }); });
+  test.afterEach(async ({ request }) => {
+    await request.put('/api/settings/uiLevel', { data: '0' });
+    await request.delete('/api/playlist/fpp-tests-select-filter-census');
+  });
+
+  for (const name of CENSUS_PAGES) {
+    test(`${name}.php`, async ({ page, request }, testInfo) => {
+      const found: Found[] = [], seen = new Set<string>();
+      await mockModels(page); await mockEditEntryLists(page);
+      await page.goto(`/${name}.php`);
+      await examine(page, name, found, seen);
+      const tabs = page.locator('[data-bs-toggle="tab"], [data-bs-toggle="pill"], .ui-tabs-anchor');
+      for (let i = 0, n = await tabs.count(); i < n; i++) {
+        const tab = tabs.nth(i);
+        if (!(await tab.isVisible())) continue;
+        const label = ((await tab.innerText()).trim() || (await tab.getAttribute('id')) || `tab ${i}`).replace(/\s+/g, ' ');
+        await tab.click();
+        await examine(page, `${name} › ${label}`, found, seen);
+      }
+      await CENSUS_REVEAL[name]?.(page, request, found, seen);
+      await testInfo.attach('census', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
+    });
+  }
 });
