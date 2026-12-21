@@ -312,3 +312,47 @@ test('command editor: FPP\'s own Type and text bar and the panel work together o
   await panel(page).locator('.fpp-select-filter-input').fill('model 115'); await rows(page).first().click();
   await expect(picker.locator('option:checked')).toHaveText('Synthetic Model 115');
 });
+
+// Press a dropdown as a mouse does, with synthetic events (so the script must not depend on isTrusted):
+// a pointerdown, then a cancelable mousedown. Reports whether the mousedown's default ended up cancelled
+// (the browser's own list suppressed) and whether a panel appeared.
+async function pressed(select: Locator, init: { button?: number; shiftKey?: boolean } = {}, pointerType = 'mouse') {
+  return select.evaluate((s, [init, pointerType]) => {
+    s.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType, button: 0 }));
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, ...init });
+    s.dispatchEvent(down);
+    return { prevented: down.defaultPrevented, panel: document.querySelector('.fpp-select-filter') !== null };
+  }, [init, pointerType] as const);
+}
+
+test.describe('which dropdowns get the panel', () => {
+  const left = { prevented: false, panel: false };
+
+  test('the threshold is exactly 15 options', async ({ page }) => {
+    expect(await pressed(await probeSelect(page, FILLER(14)))).toEqual(left);
+    expect(await pressed(await probeSelect(page, FILLER(15)))).toEqual({ prevented: true, panel: true });
+  });
+
+  test('left alone: opted out, multiple, a list box, disabled; a right-button press, a Shift press, a touch press', async ({ page }) => {
+    for (const attrs of [{ 'data-fpp-filter': 'off' }, { multiple: '' }, { size: '4' }, { disabled: '' }]) {
+      expect(await pressed(await probeSelect(page, FILLER(20), attrs)), JSON.stringify(attrs)).toEqual(left);
+    }
+    const select = await probeSelect(page, FILLER(20));
+    expect(await pressed(select, { button: 2 })).toEqual(left);
+    expect(await pressed(select, { shiftKey: true })).toEqual(left);
+    expect(await pressed(select, {}, 'touch')).toEqual(left);
+  });
+
+  test('an error while opening leaves the browser\'s own list: the press is not cancelled and no panel is left', async ({ page }) => {
+    const broken = await probeSelect(page, FILLER(20));
+    await broken.evaluate((s) => Object.defineProperty(s, 'options', { get() { throw new Error('synthetic failure'); } }));
+    expect(await pressed(broken)).toEqual(left);        // the fixtures fail the test on an uncaught page error
+  });
+
+  test('only the default action is cancelled: a page\'s own press handler on the dropdown still runs', async ({ page }) => {
+    const watched = await probeSelect(page, FILLER(20));
+    await watched.evaluate((s) => s.addEventListener('mousedown', () => ((window as any).pageSawPress = true)));
+    await watched.click(); await expect(panel(page)).toBeVisible();
+    expect(await page.evaluate(() => (window as any).pageSawPress)).toBe(true);
+  });
+});
