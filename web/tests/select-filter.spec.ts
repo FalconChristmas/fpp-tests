@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 // A filter box for FPP's long dropdowns (www/js/fpp-select-filter.js): a
 // single-choice <select> with 15 or more options opens a panel with a text box
@@ -121,4 +121,50 @@ test('the current choice is highlighted and scrolled into view', async ({ page }
   await select.selectOption('Filler 250'); await select.click();
   const current = panel(page).locator('.fpp-select-filter-option.active');
   await expect(current).toHaveText('Filler 250'); await expect(current).toBeInViewport();
+});
+
+test('Space, Alt+ArrowDown and F4 open the panel on a focused dropdown; Esc closes it and returns focus', async ({ page }) => {
+  for (const key of ['Space', 'Alt+ArrowDown', 'F4']) {
+    const select = await probeSelect(page, FILLER(20)); await select.focus();
+    await page.keyboard.press(key);
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press('Escape'); await expect(panel(page)).toBeHidden(); await expect(select).toBeFocused();
+  }
+});
+
+test.describe('Model Name from the keyboard', () => {
+  let select: Locator;
+  let active: Locator;
+  test.beforeEach(async ({ page }) => {
+    await mockModels(page); await page.goto('/testing.php');
+    select = page.locator('#modelName');
+    active = panel(page).locator('.fpp-select-filter-option.active');
+  });
+
+  test('arrows, Home, End and PageDown move the highlight; Enter picks it', async ({ page }) => {
+    await select.click();
+    await expect(active).toHaveText('-- All Local Channels --');
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+    await expect(active).toHaveText('Synthetic Model 001');
+    await page.keyboard.press('End');  await expect(active).toHaveText('Synthetic Model 455');
+    await page.keyboard.press('Home'); await expect(active).toHaveText('-- All Local Channels --');
+    await page.keyboard.press('PageDown');
+    const at = await rows(page).evaluateAll((els) => els.findIndex((e) => e.classList.contains('active')));
+    expect(at).toBeGreaterThan(1); expect(at).toBeLessThan(456);
+    await page.keyboard.press('Home'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await expect(panel(page)).toBeHidden(); await expect(select).toHaveValue('0');
+    await expect(page.locator('#testModeStartChannel')).toHaveValue('1');
+  });
+
+  test('typing highlights the first match; Enter picks it', async ({ page }) => {
+    await select.click(); await panel(page).locator('.fpp-select-filter-input').fill('synthetic model 300');
+    await expect(active).toHaveText('Synthetic Model 300');
+    await page.keyboard.press('Enter'); await expect(select).toHaveValue('299');
+  });
+
+  test('Tab closes the panel with no change and focus moves on', async ({ page }) => {
+    const was = await select.inputValue();
+    await select.click(); await page.keyboard.press('Tab');
+    await expect(panel(page)).toBeHidden(); await expect(select).toHaveValue(was); await expect(select).not.toBeFocused();
+  });
 });
