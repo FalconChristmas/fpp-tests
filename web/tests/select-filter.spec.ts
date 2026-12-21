@@ -231,6 +231,16 @@ test.describe('Edit Entry', () => {
     await expect(page.locator('.modal.show', { has: seq })).toHaveCount(1);        // Bootstrap takes `show` off at once when it hides a dialog
     await expect(seq).toBeVisible();
   });
+
+  test('a press on the panel\'s count line does not take the focus from the box: Esc then still closes only the panel, not the dialog', async ({ page }) => {
+    await seq.click(); await expect(panel(page).locator('.fpp-select-filter-input')).toBeFocused();
+    await panel(page).locator('.fpp-select-filter-count').click();
+    await expect(panel(page).locator('.fpp-select-filter-input')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+    await expect(page.locator('.modal.show', { has: seq })).toHaveCount(1);
+    await expect(seq).toBeVisible();
+  });
 });
 
 test('options refilled while the panel is open: the new ones are shown and the typed text is kept', async ({ page }) => {
@@ -354,5 +364,144 @@ test.describe('which dropdowns get the panel', () => {
     await watched.evaluate((s) => s.addEventListener('mousedown', () => ((window as any).pageSawPress = true)));
     await watched.click(); await expect(panel(page)).toBeVisible();
     expect(await page.evaluate(() => (window as any).pageSawPress)).toBe(true);
+  });
+});
+
+test.describe('names, groups, "No matches" and disabled options', () => {
+  const input = (page: Page) => panel(page).locator('.fpp-select-filter-input');
+  const active = (page: Page) => panel(page).locator('.fpp-select-filter-option.active');
+
+  test('roles: a named combobox over a listbox of options; the current choice is selected, the highlight is the active descendant', async ({ page }) => {
+    await mockModels(page); await page.goto('/testing.php'); await page.locator('#modelName').click();
+    await expect(panel(page).getByRole('combobox', { name: /Model Name/ })).toBeVisible();   // named from the dropdown's label
+    await expect(panel(page).getByRole('listbox')).toBeVisible();
+    await expect(panel(page).getByRole('option', { name: 'Synthetic Model 120' })).toHaveAttribute('aria-selected', 'false');
+    await expect(panel(page).getByRole('option').first()).toHaveAttribute('aria-selected', 'true');   // the current choice
+    const id = await panel(page).getByRole('combobox').getAttribute('aria-activedescendant');
+    await expect(active(page)).toHaveAttribute('id', id!);
+    // The box says what it controls and that the list is open; the count is announced as it changes.
+    await expect(input(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(input(page)).toHaveAttribute('aria-controls', (await panel(page).getByRole('listbox').getAttribute('id'))!);
+    await expect(panel(page).locator('.fpp-select-filter-count')).toHaveAttribute('role', 'status');
+    // The highlight moves the active descendant; the choice stays where it was until one is made.
+    await page.keyboard.press('ArrowDown');
+    await expect(input(page)).toHaveAttribute('aria-activedescendant', (await active(page).getAttribute('id'))!);
+    await expect(input(page)).not.toHaveAttribute('aria-activedescendant', id!);
+    await expect(panel(page).getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
+    // Rows are not stops in the tab order.
+    expect(await rows(page).evaluateAll((els) => els.every((e) => (e as HTMLElement).tabIndex === -1))).toBe(true);
+  });
+
+  test('the filter box is named like its dropdown: aria-labelledby, aria-label, its label (also one around it), its title, else "Filter"', async ({ page }) => {
+    const cases: { name: string; attrs?: Record<string, string>; setup?: string; want: string }[] = [
+      { name: 'nothing', want: 'Filter' },
+      { name: 'title', attrs: { title: 'Song list' }, want: 'Song list' },
+      { name: 'aria-label', attrs: { 'aria-label': 'Pick a song', title: 'ignored' }, want: 'Pick a song' },
+      { name: 'label for', setup: 'const l = document.createElement("label"); l.htmlFor = "probe"; l.textContent = "  Song:  "; document.body.prepend(l);', want: 'Song:' },
+      // A label around the dropdown would include every option's text if it were read whole.
+      { name: 'label around', setup: 'const l = document.createElement("label"); l.append("Wrapped "); s.replaceWith(l); l.append(s);', want: 'Wrapped' },
+      { name: 'aria-labelledby', attrs: { 'aria-labelledby': 'cap1 cap2' }, setup: 'for (const [id, t] of [["cap1", "First"], ["cap2", "second"]]) { const e = document.createElement("span"); e.id = id; e.textContent = t; document.body.prepend(e); }', want: 'First second' },
+      { name: 'aria-label beats a label', attrs: { 'aria-label': 'From aria' }, setup: 'const l = document.createElement("label"); l.htmlFor = "probe"; l.textContent = "From label"; document.body.prepend(l);', want: 'From aria' },
+    ];
+    for (const c of cases) {
+      const select = await probeSelect(page, FILLER(20), c.attrs);
+      if (c.setup) await page.evaluate(`(() => { const s = document.getElementById("probe"); ${c.setup} })()`);
+      await select.click();
+      await expect(input(page), c.name).toHaveAttribute('aria-label', c.want);
+      await expect(panel(page).getByRole('listbox', { name: c.want }), c.name).toBeVisible();    // the list carries the same name
+    }
+  });
+
+  test('group headings appear only above groups that have matches; "No matches" shows with nothing to pick, and Enter then does nothing', async ({ page }) => {
+    const select = await probeSelect(page, FILLER(20));
+    await select.evaluate((s: HTMLSelectElement) => {
+      s.innerHTML = '';
+      for (const g of ['Group A', 'Group B']) {
+        const og = document.createElement('optgroup'); og.label = g;
+        for (let i = 1; i <= 10; i++) og.append(new Option(`${g[6]} item ${i}`));
+        s.append(og);
+      }
+    });
+    await select.click();
+    await expect(panel(page).locator('.fpp-select-filter-group')).toHaveText(['Group A', 'Group B']);
+    await expect(panel(page).locator('[role=group]')).toHaveCount(2);
+    await expect(panel(page).locator('[role=group]').first()).toHaveAttribute('aria-labelledby', (await panel(page).locator('.fpp-select-filter-group').first().getAttribute('id'))!);
+    await expect(rows(page)).toHaveCount(20);
+    await input(page).fill('b item');
+    await expect(panel(page).locator('.fpp-select-filter-group')).toHaveText(['Group B']);
+    await expect(rows(page)).toHaveCount(10);
+    // "No matches" continues on the same open panel, whose dropdown has 20 options.
+    await expect(panel(page).locator('.fpp-select-filter-empty')).toBeHidden();
+    await input(page).fill('zzzz');
+    await expect(panel(page).locator('.fpp-select-filter-empty')).toHaveText('No matches');
+    await expect(panel(page).locator('.fpp-select-filter-count')).toHaveText('0 of 20');
+    await expect(panel(page).locator('.fpp-select-filter-group')).toHaveCount(0);
+    await expect(input(page)).not.toHaveAttribute('aria-activedescendant', /./);
+    await page.keyboard.press('Enter'); await expect(panel(page)).toBeVisible();
+    await expect(select).toHaveValue('A item 1');
+    // Clearing the box brings the rows, the headings and the highlight back.
+    await input(page).fill('');
+    await expect(panel(page).locator('.fpp-select-filter-empty')).toBeHidden();
+    await expect(panel(page).locator('.fpp-select-filter-group')).toHaveText(['Group A', 'Group B']);
+    await expect(active(page)).toHaveText('A item 1');
+  });
+
+  test('disabled options are shown, cannot be picked, and the arrow keys skip them', async ({ page }) => {
+    const select = await probeSelect(page, FILLER(20));
+    await select.evaluate((s: HTMLSelectElement) => { s.options[1].disabled = true; });
+    await select.click();
+    await expect(rows(page).nth(1)).toHaveText('Filler 002'); await expect(rows(page).nth(1)).toHaveAttribute('aria-disabled', 'true');
+    await expect(rows(page).first()).not.toHaveAttribute('aria-disabled', /./);
+    // Playwright will not click what is marked aria-disabled, but a person can: force it, as a real click.
+    await rows(page).nth(1).click({ force: true });
+    await expect(panel(page)).toBeVisible(); await expect(select).toHaveValue('Filler 001');      // a click on it does nothing
+    await page.keyboard.press('ArrowDown');
+    await expect(active(page)).toHaveText('Filler 003');                                         // skipped
+    await page.keyboard.press('ArrowUp');
+    await expect(active(page)).toHaveText('Filler 001');                                         // and skipped going back
+    // Typing for it highlights nothing to pick, and Enter does nothing; its neighbours still work.
+    await input(page).fill('Filler 002');
+    await expect(rows(page)).toHaveText(['Filler 002']); await expect(active(page)).toHaveCount(0);
+    await page.keyboard.press('Enter'); await expect(panel(page)).toBeVisible(); await expect(select).toHaveValue('Filler 001');
+    await input(page).fill('Filler 00');
+    await expect(active(page)).toHaveText('Filler 001');                                          // the first one that can be picked
+  });
+
+  test('a dropdown whose current choice is disabled opens with nothing highlighted; the first arrow lands on an option that can be picked', async ({ page }) => {
+    const select = await probeSelect(page, ['Choose…', ...FILLER(19)]);
+    await select.evaluate((s: HTMLSelectElement) => { s.options[0].disabled = true; });          // the usual disabled placeholder
+    await select.click();
+    await expect(rows(page).first()).toHaveAttribute('aria-selected', 'true');                    // it is still the current choice
+    await expect(active(page)).toHaveCount(0); await expect(input(page)).not.toHaveAttribute('aria-activedescendant', /./);
+    await page.keyboard.press('Enter'); await expect(panel(page)).toBeVisible(); await expect(select).toHaveValue('Choose…');
+    await page.keyboard.press('ArrowDown'); await expect(active(page)).toHaveText('Filler 001');
+  });
+
+  test('an option in a disabled group is disabled too', async ({ page }) => {
+    const select = await probeSelect(page, FILLER(20));
+    await select.evaluate((s: HTMLSelectElement) => {
+      s.innerHTML = '';
+      for (const [g, off] of [['Open', false], ['Closed', true]] as const) {
+        const og = document.createElement('optgroup'); og.label = g; og.disabled = off;
+        for (let i = 1; i <= 10; i++) og.append(new Option(`${g} ${i}`));
+        s.append(og);
+      }
+    });
+    await select.click();
+    await expect(rows(page).filter({ hasText: /^Closed/ })).toHaveCount(10);
+    expect(await rows(page).filter({ hasText: /^Closed/ }).evaluateAll((els) => els.every((e) => e.getAttribute('aria-disabled') === 'true'))).toBe(true);
+    expect(await rows(page).filter({ hasText: /^Open/ }).evaluateAll((els) => els.some((e) => e.hasAttribute('aria-disabled')))).toBe(false);
+    await page.keyboard.press('End'); await expect(active(page)).toHaveText('Open 10');         // End stops at the last one that can be picked
+  });
+
+  test('a press on the count line keeps the focus in the filter box, so keys still reach it (Esc closes only the panel)', async ({ page }) => {
+    const select = await probeSelect(page, FILLER(20));
+    await select.click(); await expect(input(page)).toBeFocused();
+    await panel(page).locator('.fpp-select-filter-count').click();
+    await expect(input(page)).toBeFocused();
+    await page.keyboard.press('ArrowDown'); await expect(active(page)).toHaveText('Filler 002');
+    await rows(page).nth(5).hover(); await page.mouse.down();                                   // a press on a row, held
+    await expect(input(page)).toBeFocused(); await page.mouse.up();
+    await expect(select).toHaveValue('Filler 006');
   });
 });
