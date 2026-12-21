@@ -295,6 +295,17 @@ test.describe('placement', () => {
     await expect(rows(page).first()).toBeInViewport();
   });
 
+  test('room for a few rows below the dropdown is enough: it opens below even when there is more room above', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 720 });
+    const select = await probeSelect(page, FILLER(300));
+    await select.evaluate((s: HTMLElement) => Object.assign(s.style, { top: '400px' }));   // about 275 px below it and 390 above
+    await select.click();
+    const box = (await select.boundingBox())!, shown = (await panel(page).boundingBox())!;
+    expect(shown.y).toBeGreaterThanOrEqual(box.y + box.height - 1);                          // under it, not over it
+    await inside(page, 1000, 720);
+    await expect(rows(page).first()).toBeInViewport();
+  });
+
   test('a panel above its dropdown stays against it as typing shortens the list', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 500 });
     const select = await probeSelect(page, FILLER(300));
