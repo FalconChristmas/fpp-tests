@@ -32,6 +32,21 @@ async function probeSelect(page: Page, labels: string[], attrs: Record<string, s
   return page.locator('#probe');
 }
 
+// The lists Edit Entry fills its dropdowns from, in the shapes a real player answers with
+// (a list of names for sequences and media, a name-to-name map for Video Out).
+async function mockEditEntryLists(page: Page) {
+  const songs = (ext: string, n: number) => Array.from({ length: n }, (_, i) => `Song ${pad(i + 1)}.${ext}`);
+  const videoOut: Record<string, string> = { '--Default--': '--Default--', 'HDMI-A-1': 'HDMI-A-1', 'HDMI-A-2': 'HDMI-A-2', Disabled: 'Disabled' };
+  for (let i = 1; i <= 455; i++) videoOut[`Synthetic Model ${pad(i)}`] = `Synthetic Model ${pad(i)}`;
+  await page.route(/\/api\/files\/sequences\?nameOnly=1/, (r) => r.fulfill({ json: songs('fseq', 158) }));
+  await page.route(/\/api\/media(\?|$)/, (r) => r.fulfill({ json: songs('mp3', 155) }));
+  await page.route(/\/api\/options\/PlaylistVideoOutput/, (r) => r.fulfill({ json: videoOut }));
+  // Edit Entry asks for the picked sequence's header; with no such file the real answer would be a 404.
+  await page.route(/\/api\/sequence\/[^/]+\/meta/, (r) => r.fulfill({ json: {
+    Name: decodeURIComponent(new URL(r.request().url()).pathname.split('/')[3]),
+    Version: '?.?', ID: '', StepTime: -1, NumFrames: -1, MaxChannel: -1, ChannelCount: -1 } }));
+}
+
 test('Model Name: open, narrow by every word in any case and order, pick; FPP\'s own handler runs and the real options are untouched', async ({ page }) => {
   await mockModels(page); await page.goto('/testing.php');
   const select = page.locator('#modelName');
@@ -167,4 +182,133 @@ test.describe('Model Name from the keyboard', () => {
     await select.click(); await page.keyboard.press('Tab');
     await expect(panel(page)).toBeHidden(); await expect(select).toHaveValue(was); await expect(select).not.toBeFocused();
   });
+});
+
+test.describe('Edit Entry', () => {
+  const NAME = 'fpp-tests-select-filter';
+  let seq: Locator;
+  let media: Locator;
+  test.beforeEach(async ({ page, request }) => {
+    const saved = await request.post(`/api/playlist/${NAME}`, { data: { name: NAME, version: 4, desc: '', repeat: 0, loopCount: 0,
+      leadIn: [], mainPlaylist: [{ type: 'both', enabled: 1, playOnce: 0, sequenceName: 'Song 001.fseq', mediaName: 'Song 001.mp3', videoOut: '--Default--' }],
+      leadOut: [], playlistInfo: {} } });
+    expect(saved.ok(), 'saving the playlist').toBe(true);
+    await mockEditEntryLists(page); await page.goto('/playlists.php');
+    await page.locator('.playlistCard h3', { hasText: new RegExp(`^${NAME}$`) }).click();
+    await expect(page.locator('#playlistEditor')).toHaveClass(/hasPlaylistDetailsLoaded/);
+    // The Lead In and Lead Out sections have placeholder rows too, so find the entry by its text.
+    // A double-click only loads the form; selecting the row shows its Edit button, which opens the dialog.
+    const entry = page.locator('.playlistEntriesBody tr', { hasText: 'Song 001.fseq' });
+    await entry.click(); await entry.locator('.playlistRowEditButton').click();
+    seq = page.locator('.arg_sequenceName'); media = page.locator('.arg_mediaName');
+    await expect(seq).toBeVisible();
+    await page.locator('#autoSelectMatches').setChecked(true);                   // FPP's auto-match, made explicit
+  });
+  test.afterEach(async ({ request }) => { await request.delete(`/api/playlist/${NAME}`); });
+
+  test('the panel opens inside the dialog; picking a sequence makes FPP choose its media, with "Hide sequences already in playlist" on and off', async ({ page }) => {
+    const nativeMedia = await media.locator('option').count();
+    for (const hide of [false, true]) {
+      await page.locator('#filterUsedSequences').setChecked(hide);
+      await seq.click();
+      // Inside the dialog: Bootstrap also puts `modal-open` on <body>, so match the class token exactly.
+      await expect(panel(page).locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " modal ")]')).toHaveCount(1);
+      await panel(page).locator('.fpp-select-filter-input').fill(hide ? 'Song 100' : 'Song 042');
+      await rows(page).first().click();
+      await expect(seq).toHaveValue(hide ? 'Song 100.fseq' : 'Song 042.fseq');
+      await expect(media).toHaveValue(hide ? 'Song 100.mp3' : 'Song 042.mp3');   // FPP's auto-match read the real options
+    }
+    expect(await media.locator('option').count()).toBe(nativeMedia);              // the real lists stay complete
+    await page.locator('.arg_videoOut').click();                                  // Video Out (459) gets the panel too
+    await expect(rows(page)).toHaveCount(459);
+  });
+
+  test('Esc closes only the panel, not the dialog; typing works in the dialog', async ({ page }) => {
+    await seq.click(); await panel(page).locator('.fpp-select-filter-input').fill('Song 007');
+    await expect(panel(page).locator('.fpp-select-filter-input')).toBeFocused();   // the dialog's focus trap leaves it alone
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+    await expect(page.locator('.modal.show', { has: seq })).toHaveCount(1);        // Bootstrap takes `show` off at once when it hides a dialog
+    await expect(seq).toBeVisible();
+  });
+});
+
+test('options refilled while the panel is open: the new ones are shown and the typed text is kept', async ({ page }) => {
+  const select = await probeSelect(page, ['alpha one', ...FILLER(19)]); await select.click();
+  await panel(page).locator('.fpp-select-filter-input').fill('alpha');
+  await select.evaluate((s: HTMLSelectElement) => { s.replaceChildren(...['beta', 'alpha two', 'alpha three', ...Array(17).fill('x')].map((t) => new Option(t, t))); });
+  await expect(rows(page)).toHaveText(['alpha two', 'alpha three']);
+  await expect(panel(page).locator('.fpp-select-filter-input')).toHaveValue('alpha');
+});
+
+test('a dropdown that leaves the page while its panel is open takes the panel with it, with no page error', async ({ page }) => {
+  const select = await probeSelect(page, FILLER(20)); await select.click(); await expect(panel(page)).toBeVisible();
+  await select.evaluate((s: HTMLElement) => s.remove());                          // the fixtures fail a test on an uncaught page error
+  await expect(panel(page)).toBeHidden();
+});
+
+test.describe('placement', () => {
+  const inside = async (page: Page, width: number, height: number) => {
+    const box = (await panel(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0); expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width); expect(box.y + box.height).toBeLessThanOrEqual(height);
+  };
+
+  test('a 300-character label and a dropdown at the bottom of a short window keep the panel inside the window', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 500 });
+    const select = await probeSelect(page, ['L'.repeat(300), ...FILLER(20)]);
+    await select.evaluate((s: HTMLElement) => Object.assign(s.style, { top: 'auto', bottom: '10px', left: '20px', width: '150px' }));
+    await select.click();
+    await inside(page, 1000, 500);
+  });
+
+  test('a dropdown at the right edge of the window: the panel slides left to stay inside it', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 700 });
+    const select = await probeSelect(page, ['A label that is wider than the dropdown it belongs to', ...FILLER(20)]);
+    await select.evaluate((s: HTMLElement) => Object.assign(s.style, { left: 'auto', right: '10px', width: '150px' }));
+    await select.click();
+    await inside(page, 1000, 700);
+  });
+
+  test('a window too short for the list on either side: the list shrinks and the panel stays inside the window', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 400 });
+    const select = await probeSelect(page, FILLER(300));
+    await select.evaluate((s: HTMLElement) => Object.assign(s.style, { top: '160px' }));   // in the middle of the window
+    await select.click();
+    await inside(page, 1000, 400);
+    await expect(rows(page).first()).toBeInViewport();
+  });
+
+  test('a panel above its dropdown stays against it as typing shortens the list', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 500 });
+    const select = await probeSelect(page, FILLER(300));
+    await select.evaluate((s: HTMLElement) => Object.assign(s.style, { top: 'auto', bottom: '10px' }));
+    await select.click();
+    const gap = async () => { const p = (await panel(page).boundingBox())!; return Math.abs((await select.boundingBox())!.y - (p.y + p.height)); };
+    expect(await gap()).toBeLessThanOrEqual(1);
+    await panel(page).locator('.fpp-select-filter-input').fill('Filler 001');
+    await expect(rows(page)).toHaveCount(1);
+    expect(await gap()).toBeLessThanOrEqual(1);
+  });
+});
+
+test('command editor: FPP\'s own Type and text bar and the panel work together on one model picker', async ({ page }) => {
+  // The model picker of the "Effect Start" command gets FPP's Type and text bar (commandEditor.php: ldEnhanceOverlayPickers).
+  await page.route(/\/api\/models\?simple=true/, (r) => r.fulfill({ json: Array.from({ length: 120 }, (_, i) => `Synthetic Model ${pad(i + 1)}`) }));
+  await page.goto('/commandPresets.php');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.locator('#tblCommandsBody tr .cmdTmplCommand').first().selectOption('Effect Start');
+  const picker = page.locator('.ldOverlayFilter + select');                       // FPP puts its bar directly before the picker
+  await expect(picker).toBeVisible();
+  await page.locator('.ldTypeFilter').selectOption('all');
+  const all = await picker.locator('option').allTextContents();
+  await picker.click(); await expect(rows(page)).toHaveText(all);                  // the panel lists what the real picker holds
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeHidden();
+  await page.locator('.ldSearchFilter').fill('model 1');                           // FPP's own box rewrites the picker's options (about 21 left)
+  const narrowed = await picker.locator('option').allTextContents();
+  expect(narrowed.length).toBeGreaterThanOrEqual(15); expect(narrowed.length).toBeLessThan(all.length);
+  await picker.click(); await expect(rows(page)).toHaveText(narrowed);             // and the panel follows
+  await panel(page).locator('.fpp-select-filter-input').fill('model 115'); await rows(page).first().click();
+  await expect(picker.locator('option:checked')).toHaveText('Synthetic Model 115');
 });
