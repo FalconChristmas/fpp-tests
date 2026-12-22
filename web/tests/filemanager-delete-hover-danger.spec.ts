@@ -17,7 +17,10 @@ test('a File Manager Delete button turns red only while hovered, and never while
   // the danger colour only on hover.
   inPlayer('sh', '-c', `echo x > ${MEDIA}/sequences/fpp-tests-hoverdel.fseq`);
   try {
-    await page.goto(`/filemanager.php?fpp-tests=${Date.now()}#tab-sequence`);
+    // No #tab-sequence: it is the tab shown anyway, and with a hash the browser
+    // and the page's scrollToTop() both smooth-scroll the page as it loads,
+    // which can take the button out from under the pointer.
+    await page.goto(`/filemanager.php?fpp-tests=${Date.now()}`);
     await page.waitForLoadState('load');
     await page.locator('#tab-sequence-tab').click();
     const pane = page.locator('#tab-sequence');
@@ -54,8 +57,11 @@ test('a File Manager Delete button turns red only while hovered, and never while
       return c;
     });
     expect(await bg(del)).not.toBe(danger);
-    await del.hover();
-    await expect.poll(() => bg(del), { message: 'an enabled Delete hovered' }).toBe(danger);
+    // Hovered again on each try: the page can still move under the pointer.
+    await expect(async () => {
+      await del.hover({ timeout: 2000 });
+      await expect.poll(() => bg(del), { message: 'an enabled Delete hovered', timeout: 1000 }).toBe(danger);
+    }).toPass({ timeout: 10_000 });
     await page.mouse.move(5, 5);
     await expect.poll(async () => (await bg(del)) === (await bg(other))).toBe(true);
   } finally {
