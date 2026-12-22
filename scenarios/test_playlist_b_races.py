@@ -138,6 +138,41 @@ def test_status_names_a_playlist_as_an_insert_hands_back(fppd):
     wait_idle(fppd)
 
 
+def test_variables_name_a_playlist_as_an_insert_hands_back(fppd):
+    """The same hand-backs as above, read through the fpp_* variables: every
+    read that says fpp_status_name "playing" names P or Q in
+    fpp_current_playlist, and none says "idle".
+
+    Regression: a1cbb9266. fpp_status was read apart from the playlist, so an
+    insert that ended in between gave "idle" beside P. That moment is short:
+    25 s of this caught it 1 to 4 times, in 5 runs of 5, hence the 50 s.
+    """
+    fppd.write("playlists/P.json", playlist("P", main=[pause(0.2)]))
+    fppd.write("playlists/Q.json", {"name": "Q", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                    "mainPlaylist": [pause(0.1)], "leadOut": []})
+    fppd.start()
+    start(fppd, "P", repeat=True)
+    fppd.wait_for(lambda: status_name(fppd) == "playing", what="P to play")
+    names, bad = set(), []
+
+    def insert():
+        fppd.command("Insert Playlist After Current", "Q", "-1", "-1", "false", timeout=10)
+        time.sleep(0.25)
+
+    def poll():
+        v = fppd.get("/variables?fpp=true", timeout=10)
+        read = tuple(v.get(n, {}).get("value") for n in ("fpp_status_name", "fpp_current_playlist"))
+        names.add(read[1])
+        if read[0] != "playing" or read[1] not in ("P", "Q"):
+            bad.append(read)
+    hammer(fppd, 50, insert, *[poll] * 8)
+    assert "Q" in names, f"no read named the inserted playlist: {names}"
+    assert not bad, f"{len(bad)} reads (fpp_status_name, fpp_current_playlist): {bad[:5]}"
+    time.sleep(1)  # the last insert ends: a Stop Now sent as it does can miss P
+    fppd.command("Stop Now")
+    wait_idle(fppd)
+
+
 def test_starts_and_stops_from_http_threads(fppd):
     """Start Playlist and Stop Now sent from two HTTP threads at once, in
     tight loops, while status is polled: fppd keeps answering, and once
