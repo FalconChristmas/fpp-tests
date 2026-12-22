@@ -381,6 +381,30 @@ def test_pausing_twice_keeps_the_time_left(fppd):
     assert trace(fppd) == "12", trace(fppd)
 
 
+@pytest.mark.parametrize("command", ["Insert Playlist After Current", "Insert Playlist Immediate"])
+def test_insert_from_an_inserted_playlists_first_entry_plays(fppd, command):
+    """A command entry that inserts C, first in an inserted playlist B, has
+    C played after that entry: then the rest of B, then the rest of A.
+
+    Regression: bec51822d. The first entry runs while B is being started,
+    with A still the current playlist, so A took the insert and then
+    cleared it as the one it had just started: C never played.
+    """
+    def inserted(name, *entries):
+        fppd.write(f"playlists/{name}.json", {"name": name, "repeat": 0, "loopCount": 0, "leadIn": [],
+                                               "mainPlaylist": list(entries), "leadOut": []})
+    fppd.write("playlists/A.json", playlist("A", main=[step(1), pause(2), step(2)]))
+    inserted("B", {"type": "command", "enabled": 1, "playOnce": 0, "command": command,
+                   "args": ["C", "-1", "-1", "false"]}, step(3))
+    inserted("C", step(4))
+    fppd.start()
+    start(fppd, "A")
+    wait_in_pause(fppd, "1")
+    fppd.command("Insert Playlist After Current", "B", "-1", "-1", "false")
+    wait_idle(fppd)
+    assert trace(fppd) == "1432", trace(fppd)
+
+
 def wait_in_pause(fppd, want):
     """Wait for the trace to read `want` and the playlist to have moved on
     into the pause after it. A command sent as soon as a step has run can
