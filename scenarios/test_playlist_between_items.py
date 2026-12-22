@@ -18,10 +18,11 @@ import pytest
 
 import shims
 from audio import write_tone_wav
-from show import playlist as show_playlist
+from fseq import solid_frames, write_fseq
+from show import playlist as show_playlist, sequence_entry
 from test_media_lifecycle import media_entry
 from test_playlist_commands import start, wait_idle, wait_trace
-from test_playlist_entries import pause, playlist, status, step
+from test_playlist_entries import pause, playlist, status, step, trace
 
 
 def slow_loop(fppd):
@@ -159,3 +160,44 @@ def test_status_while_an_insert_takes_over_and_hands_back(fppd, audio, request_s
         f"A.wav not read at its end between the hand-back and B.wav: {reads}"
     fppd.command("Stop Now")
     wait_idle(fppd)
+
+
+@pytest.mark.parametrize("first", ["Immediate", "After Current"])
+def test_immediate_and_after_current_inserts_both_play(fppd, first):
+    """Insert Playlist Immediate and Insert Playlist After Current sent back
+    to back while a sequence plays, in either order: the immediate one starts
+    at once, the sequence resumes and ends, the after current one plays, then
+    the rest of the playlist.
+
+    Regression: dbb7081e7 (fpp#3286). Both inserts waited in the same
+    place until the main loop's next pass, so the second replaced the first.
+    An After Current sent second started at once, over the paused sequence,
+    and the immediate one never played; an Immediate sent second dropped the
+    after current one.
+    """
+    write_fseq(os.path.join(fppd.media, "sequences", "P.fseq"), solid_frames(80, 30, 9))  # 4 s
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), sequence_entry("P.fseq"), step(2)]))
+    for name, digit in (("Now", 8), ("Next", 7)):
+        fppd.write(f"playlists/{name}.json", {"name": name, "repeat": 0, "loopCount": 0, "leadIn": [],
+                                               "mainPlaylist": [step(digit)], "leadOut": []})
+    slow = slow_loop(fppd)
+    start(fppd, "P")
+    fppd.wait_for(lambda: status(fppd).get("current_sequence") == "P.fseq", timeout=10,
+                  interval=0.05, what="P's sequence to play")
+    inserts = [("Immediate", "Now"), ("After Current", "Next")]
+    if first == "After Current":
+        inserts.reverse()
+    open(slow, "w").close()
+    try:
+        time.sleep(0.5)  # into the first slow pass
+        for command, name in inserts:
+            fppd.command(f"Insert Playlist {command}", name, "-1", "-1", "false")
+    finally:
+        os.unlink(slow)
+    fppd.wait_for(lambda: trace(fppd) != "1", timeout=3, interval=0.02, what="an insert to start")
+    assert trace(fppd) == "18", f"the immediate insert did not start at once: trace {trace(fppd)!r}"
+    time.sleep(1)
+    assert status(fppd).get("current_sequence") == "P.fseq", "the sequence did not resume after the immediate insert"
+    assert trace(fppd) == "18", f"the after current insert did not wait for the sequence: trace {trace(fppd)!r}"
+    wait_idle(fppd)
+    assert trace(fppd) == "1872", trace(fppd)
