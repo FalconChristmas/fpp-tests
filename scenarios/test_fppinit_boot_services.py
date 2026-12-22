@@ -346,13 +346,12 @@ def test_boot_brings_etc_timezone_in_step_with_the_zone_in_effect(fppinit):
     it."""
     fppinit.settings(TimeZone="America/Chicago")
     fppinit.root_file("/etc/timezone", "Europe/London\n")
-    # root_file puts the image's copy back at each run: read it in this one.
     r = fppinit._run(["sh", "-c", "ln -sfn /usr/share/zoneinfo/America/Chicago /etc/localtime && "
-                      "/opt/fpp/src/fppinit setupTimezone && echo '== /etc/timezone' && cat /etc/timezone"])
+                      "/opt/fpp/src/fppinit setupTimezone"])
     assert_clean(r)
-    out = r.stdout + r.stderr
     # The control: the zone was already in effect, so it was not set again.
     assert not timedatectl_calls(fppinit), fppinit.calls()
-    assert "== /etc/timezone" in out, out[-2000:]
-    got = out.split("== /etc/timezone\n", 1)[1]
-    assert got.startswith("America/Chicago\n"), f"/etc/timezone says {got!r}"
+    # The file itself, not a cat after fppinit: fppinit's output goes through a
+    # log writer that can still be printing once it has exited.
+    got = fppinit.written("/etc/timezone")
+    assert got == "America/Chicago\n", f"/etc/timezone says {got!r}"
