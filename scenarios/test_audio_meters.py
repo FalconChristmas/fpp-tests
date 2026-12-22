@@ -287,3 +287,47 @@ def test_a_meter_slow_to_connect_does_not_hold_up_the_others(fppd, audio):
         for ws in sockets:
             ws.close()
     assert max(counts) >= 15, f"level pushes per websocket in the 2.5 s the second meter took to connect: {counts}"
+
+
+def test_a_keepalive_during_a_slow_build_starts_no_second_meter(fppd, audio):
+    """A meter is subscribed whose PipeWire stream takes 3 s to connect
+    (meter_slowconnect.c), and the page's keepalives for the same node keep
+    arriving meanwhile, as they do on a board where building the meters
+    takes longer than the keepalive interval. One pipeline is built for the
+    node, and its levels are pushed once it is up.
+
+    Regression: dc8c3c2ca. Subscribe() chose the nodes to start from the
+    meters already running, not the ones still being built, so each keepalive built every
+    meter again and then tore the duplicates down. On a BeagleBone that
+    piled up to dozens of pipelines, and tearing them down crashed fppd in
+    PipeWire's audiomixer (a read of an io area just unmapped)."""
+    import threading
+    import shims
+    quiet_sink(audio)
+    tmp = os.path.join(fppd.media, "tmp")
+    arm, mark = os.path.join(tmp, "arm"), os.path.join(tmp, "mark")
+    fppd.settings(LogLevel_MediaOut="debug")
+    fppd.start(preload=[shims.build("meter_slowconnect.c")],
+               extra_env={"SLOWCONNECT_ARM": arm, "SLOWCONNECT_MARK": mark, "SLOWCONNECT_MS": "3000"})
+    open(arm, "w").close()
+    first = threading.Thread(target=subscribe, daemon=True, args=(fppd, [(QUIET, True)]),
+                             kwargs={"ttl": 20000, "timeout": 20})
+    first.start()
+    fppd.wait_for(lambda: os.path.exists(mark), timeout=15, interval=0.05,
+                  what="the meter's stream to start connecting")
+    keepalives = [threading.Thread(target=subscribe, daemon=True, args=(fppd, [(QUIET, True)]),
+                                   kwargs={"ttl": 20000, "timeout": 20}) for _ in range(3)]
+    for t in keepalives:
+        t.start()
+        time.sleep(0.3)
+    assert first.is_alive(), "precondition: the first build ended before the keepalives were sent"
+    for t in [first] + keepalives:
+        t.join(20)
+    ws = WebSocket("/fppdws")
+    try:
+        got = levels_pushed(ws, 2)
+    finally:
+        ws.close()
+    assert got and set(got[-1][1]) == {QUIET}, f"no levels pushed for the node: {got[-3:]}"
+    built = fppd.log().count(f"AudioLevelMonitor: metering {QUIET}")
+    assert built == 1, f"{built} meters were built for one node"
