@@ -14,6 +14,8 @@ import os
 import threading
 import time
 
+import pytest
+
 import shims
 from audio import write_tone_wav
 from show import playlist as show_playlist
@@ -102,7 +104,8 @@ def test_status_while_a_reload_empties_the_lead_out(fppd):
     assert status(fppd).get("status_name") == "idle", "the playlist did not stop"
 
 
-def test_status_while_an_insert_takes_over_and_hands_back(fppd, audio):
+@pytest.mark.parametrize("request_seconds", [2, 6], ids=["shorter_insert", "longer_insert"])
+def test_status_while_an_insert_takes_over_and_hands_back(fppd, audio, request_seconds):
     """Insert Playlist After Current while a song plays: the song plays
     out, the inserted playlist's song plays, and the player goes back to
     the first playlist, which sits on its finished song until the main
@@ -118,8 +121,11 @@ def test_status_while_an_insert_takes_over_and_hands_back(fppd, audio):
     length to go: once the insert handed the player back, and when a read
     that took the playlist before the insert took over got its lock after
     (too short a moment here to be sure of catching).
+
+    Regression, longer_insert: 0035a9ba9. The finished song took the length of
+    the longer one played after it, and read as that many seconds played.
     """
-    for name, seconds in (("A", 3), ("Request", 2), ("B", 2)):
+    for name, seconds in (("A", 3), ("Request", request_seconds), ("B", 2)):
         write_tone_wav(os.path.join(fppd.media, "music", f"{name}.wav"), seconds)
     fppd.write("playlists/Show.json",
                show_playlist("Show", [media_entry("A.wav"), media_entry("B.wav")]))
@@ -146,6 +152,8 @@ def test_status_while_an_insert_takes_over_and_hands_back(fppd, audio):
         os.unlink(slow)
     restarted = [r for r in reads if r[1] == "A.wav" and r[2] == 0]
     assert not restarted, f"A.wav read as restarted after it had played: {reads}"
+    too_long = [r for r in reads if r[1] == "A.wav" and r[2] + r[3] > 3]
+    assert not too_long, f"A.wav, 3 s long, read as longer: {too_long} in {reads}"
     handed_back = reads[[r[0] for r in reads].index("Request"):]
     assert any(r[1] == "A.wav" and r[3] == 0 for r in handed_back), \
         f"A.wav not read at its end between the hand-back and B.wav: {reads}"
