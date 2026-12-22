@@ -358,6 +358,29 @@ def test_pause_does_not_start_an_immediate_insert_that_paused_nothing(fppd, then
     assert trace(fppd) == ("82" if then_after_current else "72"), trace(fppd)
 
 
+def test_pausing_twice_keeps_the_time_left(fppd):
+    """Pause Playlist sent again to a playlist held for longer than its
+    pause entry had left changes nothing: once resumed, the entry still
+    waits out the rest of its time.
+
+    Regression: 78cd11816. The second Pause worked out the time left again,
+    from an end time that had passed while the playlist was held, so the
+    entry ended as soon as it was resumed.
+    """
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(4), step(2)]))
+    fppd.start()
+    start(fppd, "P")
+    wait_in_pause(fppd, "1")
+    fppd.command("Pause Playlist")
+    time.sleep(5)
+    fppd.command("Pause Playlist")
+    fppd.command("Resume Playlist")
+    time.sleep(1.5)
+    assert trace(fppd) == "1", "the pause entry lost the time it had left"
+    wait_idle(fppd)
+    assert trace(fppd) == "12", trace(fppd)
+
+
 def wait_in_pause(fppd, want):
     """Wait for the trace to read `want` and the playlist to have moved on
     into the pause after it. A command sent as soon as a step has run can
