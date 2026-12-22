@@ -5,8 +5,11 @@ A race: red only under TSan (run.sh --flavor tsan); elsewhere coverage.
 Entries append digits to a trace (see test_playlist_entries.py).
 """
 
+import os
+import threading
 import time
 
+import plugin_build
 from test_playlist_b_races import hammer
 from test_playlist_commands import start, status_name, wait_idle, wait_trace
 from test_playlist_entries import pause, playlist, status, step, trace
@@ -70,6 +73,44 @@ def test_starts_and_stops_while_playlists_are_inserted(fppd):
     wait_trace(fppd, "12")
     fppd.command("Stop Now")
     wait_idle(fppd)
+
+
+def test_toggle_now_stops_an_insert_that_is_just_starting(fppd):
+    """Toggle Playlist with stop type "Now", sent while the playlist's
+    finished entry is handing over to a playlist inserted after it, stops
+    both: the player goes idle. A plugin holds the hand-over open, so the
+    stop is sure to land in it.
+
+    Regression: d785542c2. The stop of every level read the current
+    playlist and its levels without a lock, before the insert was there,
+    and then waited for the hand-over to end: it stopped only the playlist
+    underneath, and the insert played on.
+    """
+    fppd.write("playlists/P.json", playlist("P", main=[pause(2), pause(60)]))
+    fppd.write("playlists/Q.json", {"name": "Q", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                    "mainPlaylist": [pause(60)], "leadOut": []})
+    hold = os.path.join(fppd.media, "qn-hold")
+    plugin_build.build_and_install(fppd, "querynextplugin.cpp", "fpp-querynext")
+    fppd.start(extra_env={"QN_HOLD": hold, "QN_PLAYLIST": "P"})
+    start(fppd, "P")
+    fppd.wait_for(lambda: status(fppd).get("current_playlist", {}).get("type") == "pause",
+                  timeout=10, interval=0.05, what="P's 2 s pause")
+    fppd.command("Insert Playlist After Current", "Q", "-1", "-1", "false")
+    open(hold, "w").close()
+    toggle = threading.Thread(target=lambda: fppd.command("Toggle Playlist", "P", "false", "Now", timeout=20))
+    try:
+        fppd.wait_for(lambda: os.path.exists(hold + ".in"), timeout=10, interval=0.02,
+                      what="the plugin to hold the hand-over from P to Q")
+        toggle.start()
+        time.sleep(0.5)  # the stop is waiting for the hand-over
+        assert toggle.is_alive(), "Toggle Playlist did not wait for the hand-over"
+    finally:
+        os.unlink(hold)
+    toggle.join(20)
+    time.sleep(0.5)
+    s = status(fppd)
+    assert s.get("status_name") == "idle", \
+        f"still {s.get('status_name')} {s.get('current_playlist', {}).get('playlist')!r} after the stop"
 
 
 def test_a_stop_drops_an_insert_still_waiting_to_start(fppd):

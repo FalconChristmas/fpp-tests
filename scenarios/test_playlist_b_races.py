@@ -168,7 +168,7 @@ def test_variables_name_a_playlist_as_an_insert_hands_back(fppd):
     hammer(fppd, 50, insert, *[poll] * 8)
     assert "Q" in names, f"no read named the inserted playlist: {names}"
     assert not bad, f"{len(bad)} reads (fpp_status_name, fpp_current_playlist): {bad[:5]}"
-    time.sleep(1)  # the last insert ends: a Stop Now sent as it does can miss P
+    time.sleep(1)  # let the last insert end: Stop Now would stop only Q
     fppd.command("Stop Now")
     wait_idle(fppd)
 
