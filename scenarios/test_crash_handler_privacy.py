@@ -271,3 +271,29 @@ def test_a_crash_before_the_crash_question_is_answered_sends_the_full_report(fpp
         uploads = [l for l in f if "crashUpload" in l]
     assert len(uploads) == 1 and os.path.basename(reports[0]) in uploads[0], \
         f"the report was not sent: {uploads}"
+
+
+def test_a_password_setting_stays_out_of_the_log_and_the_ring(fppd):
+    """fppd logs a setting that changes, with its old and new value, at debug,
+    and the crash log ring keeps debug lines whatever the log level is.  For a
+    setting that settings.json declares a password or personal data the values
+    are left out, so neither the log nor a report's ring has them; an ordinary
+    setting's are still there.
+
+    Regression: 201a589d5. Every crash report at level 3 carried the MQTT password and
+    the player's coordinates in its ring, from the settings being loaded.
+    """
+    fppd.settings(ShareCrashData="0", LogLevel_Settings="debug", MQTTPassword="LEAK-mqtt",
+                  Latitude="12.3LEAK", MultiSyncExtraRemotes="", HostName="kept-host")
+    fppd.start()
+    with open(os.path.join(fppd.media, "logs", "fppd.log")) as f:
+        log = f.read()
+    crash(fppd)
+    reports = reports_in(fppd)
+    assert len(reports) == 1, f"reports: {reports}\n{fppd.tail()}"
+    texts = zip_texts(reports[0])
+    ring = next((t for n, t in texts.items() if n.endswith("fppd_crash_log_ring.log")), "")
+    assert "Setting HostName" in ring and "kept-host" in ring, \
+        "no setting was logged into the ring: this proves nothing"
+    found = [l for t in [log, *texts.values()] for l in t.splitlines() if "LEAK" in l]
+    assert not found, "secrets logged:\n" + "\n".join(found[:10])
