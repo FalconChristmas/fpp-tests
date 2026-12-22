@@ -319,6 +319,45 @@ def test_pause_does_not_start_a_waiting_insert_after_current(fppd):
     assert trace(fppd) == "172", trace(fppd)
 
 
+@pytest.mark.parametrize("then_after_current", [False, True], ids=["immediate", "replaced_by_after_current"])
+def test_pause_does_not_start_an_immediate_insert_that_paused_nothing(fppd, then_after_current):
+    """Insert Playlist Immediate in the global pause between two items has
+    nothing to pause, so its playlist waits for the next item to end. Pause
+    Playlist during that item holds it, and the insert plays once it has been
+    resumed and has ended. The same when an Insert Playlist After Current
+    replaces the waiting insert.
+
+    Regression: 8fca86bb7. The insert was marked as one to start over a paused
+    entry although nothing was paused for it, so the Pause started it.
+    """
+    fppd.write("playlists/P.json", playlist("P", main=[pause(1), pause(3), step(2)],
+                                            globalPauseBetweenSequencesMS=2000))
+    for name, digit in (("Q", 7), ("R", 8)):
+        fppd.write(f"playlists/{name}.json", {"name": name, "repeat": 0, "loopCount": 0, "leadIn": [],
+                                               "mainPlaylist": [step(digit)], "leadOut": []})
+    fppd.start()
+    start(fppd, "P")
+
+    def in_gap():
+        s = status(fppd)
+        return s.get("global_pause", {}).get("active") and s["current_playlist"]["index"] == "3"
+    fppd.wait_for(in_gap, timeout=15, interval=0.05, what="the gap before P's second pause")
+    fppd.command("Insert Playlist Immediate", "Q", "-1", "-1", "false")
+    if then_after_current:
+        fppd.command("Insert Playlist After Current", "R", "-1", "-1", "false")
+    assert in_gap(), "the gap ended before the insert was in"
+    fppd.wait_for(lambda: not status(fppd).get("global_pause", {}).get("active"), timeout=10,
+                  interval=0.05, what="P's second pause to start")
+    time.sleep(0.3)
+    fppd.command("Pause Playlist")
+    time.sleep(1)
+    assert trace(fppd) == "", f"Pause started the waiting insert: trace {trace(fppd)!r}"
+    assert status_name(fppd) == "paused"
+    fppd.command("Resume Playlist")
+    wait_idle(fppd)
+    assert trace(fppd) == ("82" if then_after_current else "72"), trace(fppd)
+
+
 def wait_in_pause(fppd, want):
     """Wait for the trace to read `want` and the playlist to have moved on
     into the pause after it. A command sent as soon as a step has run can
