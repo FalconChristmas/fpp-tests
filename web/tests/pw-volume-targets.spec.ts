@@ -14,7 +14,7 @@ test('the targets name the slots, output groups and their cards, input members a
   write(OUTPUT, { groups: [{ id: 1, name: 'Front Yard', members: [{ cardId: 'USB-1' }, { cardId: '' }] }] });
   write(INPUT, { inputGroups: [{ id: 5, name: 'Mic', members: [{ name: 'Left' }, {}], outputs: [1, 9] }] });
   const targets = await (await request.get('/api/pipewire/audio/targets')).json();
-  for (let slot = 1; slot <= 5; slot++) expect(targets[`slot:${slot}`]).toBe(`Media Stream Slot ${slot}`);
+  for (let slot = 1; slot <= 5; slot++) expect(targets[`slot:${slot}`]).toBe(`Stream Slot ${slot}`);
   expect(targets).toMatchObject({
     'sink:fpp_group_front_yard': 'Output Group: Front Yard',
     'sink:fpp_fx_g1_usb_1': '  Front Yard / USB-1',
