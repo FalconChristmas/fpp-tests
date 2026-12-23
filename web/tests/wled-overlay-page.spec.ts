@@ -211,3 +211,17 @@ test('a preset saved on the overlay page is kept when the file holds an empty li
   await expect(page.locator('#status')).toHaveText('Saved: First look');
   expect(written!.commands?.map((c) => c.name)).toEqual(['First look']);
 });
+
+test('the first preset saved on the overlay page starts the file', async ({ page }) => {
+  let written: { commands: { name: string }[] } | undefined;
+  await page.route(PRESETS, (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ status: 404, json: {} });
+    written = route.request().postDataJSON();
+    return route.fulfill({ json: { Status: 'OK' } });
+  });
+  await openPresets(page);
+  await expect(page.locator('#presetList')).toContainText('No overlay presets yet');
+  await savePreset(page, 'First look');
+  await expect(page.locator('#status')).toHaveText('Saved: First look');
+  expect(written!.commands.map((c) => c.name)).toEqual(['First look']);
+});
