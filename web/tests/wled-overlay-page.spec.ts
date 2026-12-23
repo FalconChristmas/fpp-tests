@@ -225,3 +225,46 @@ test('the first preset saved on the overlay page starts the file', async ({ page
   await expect(page.locator('#status')).toHaveText('Saved: First look');
   expect(written!.commands.map((c) => c.name)).toEqual(['First look']);
 });
+
+test('through /proxy the overlay page talks to the player it came from', async ({ page, baseURL }) => {
+  // Regression: d932c521b.  Its URLs were /api/..., which from
+  // /proxy/<host>/wled/ is the player in between.  The other player is this one, behind a route: what is asked
+  // for outside the prefix is the fault.
+  const PREFIX = '/proxy/192.0.2.10';
+  const outside: string[] = [];
+  const inside = new Set<string>();
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (!url.pathname.startsWith(`${PREFIX}/`)) {
+      outside.push(`${request.method()} ${url.pathname}`);
+      return route.fulfill({ json: {} });
+    }
+    const path = url.pathname.slice(PREFIX.length);
+    inside.add(`${request.method()} ${path}`);
+    // Nothing is changed on the player, and it needs no presets file.
+    if (request.method() !== 'GET') return route.fulfill({ json: { Status: 'OK' } });
+    if (path.endsWith('/commandPresets.json')) return route.fulfill({ json: presetFile() });
+    if (path === '/api/overlays/models') return route.fulfill({
+      json: [{ Name: MODEL, Type: 'Channel', ChannelCount: 150, StartChannel: 1, isActive: 0 }] });
+    return route.fulfill({ response: await route.fetch({ url: new URL(path + url.search, baseURL).href }) });
+  });
+  await page.goto(`${PREFIX}/wled/`);
+  await expect(page.locator('#modelSummary')).toContainText(MODEL, { timeout: 15_000 });
+  await page.locator('#fillBtn').click();
+  await expect(page.locator('#status')).toHaveText('Filled');
+  await page.locator('.tablink[data-tab="tab-fx"]').click();
+  await page.locator('#effectList .item').first().click({ timeout: 15_000 });
+  await page.locator('#runBtn').click();
+  await page.locator('.tablink[data-tab="tab-presets"]').click();
+  await savePreset(page, 'Proxied look');
+  await expect(page.locator('#status')).toHaveText('Saved: Proxied look');
+  await page.locator('.tablink[data-tab="tab-info"]').click();
+  await expect.poll(() => [...inside]).toEqual(expect.arrayContaining([
+    'GET /json/info', 'GET /api/overlays/effects', 'GET /api/overlays/running', 'POST /api/command',
+    `PUT /api/overlays/model/${MODEL}/fill`, 'POST /api/configfile/commandPresets.json',
+  ]));
+  expect(outside).toEqual([]);
+  const links = await page.locator('#tab-info a').evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
+  expect(links).toEqual([`${PREFIX}/pixeloverlaymodels.php`, `${PREFIX}/effects.php`, `${PREFIX}/`]);
+});
