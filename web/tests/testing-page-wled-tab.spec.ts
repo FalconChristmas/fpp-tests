@@ -114,3 +114,18 @@ test('the overlay page does not poll while its tab is hidden', async ({ page }) 
   await page.clock.runFor(6_000);
   await expect.poll(() => asked, { message: 'shown again' }).toBeGreaterThan(0);
 });
+
+test('a WLED Effects frame that cannot be loaded is not a page error', async ({ page }) => {
+  // The browser's error page has no document the page may look at.  The page
+  // fixture fails the test on an uncaught error.
+  await page.route('**/wled/?framed=1', (route) => route.abort());
+  await page.goto('/testing.php');
+  const failed = page.waitForEvent('requestfailed', (r) => r.url().endsWith('/wled/?framed=1'));
+  const loaded = page.locator('#wledFrame').evaluate((f) => new Promise<void>((done) => {
+    f.addEventListener('load', () => setTimeout(done, 100));
+  }));
+  await page.locator(TAB).click();
+  await failed;
+  await loaded;
+  await expect(page.locator('#tab-wled a[href="wled/"]')).toBeVisible();
+});
