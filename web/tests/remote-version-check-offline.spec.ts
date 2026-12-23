@@ -17,6 +17,9 @@ import { setSettingInFile, snapshotSettings } from './settings-file';
 //
 // ping is replaced for the test by one that gets no reply, as on a network
 // that drops ICMP: it waits out -W, or ten seconds without one.
+//
+// The player's tree is an export with no repository, where FPP makes no check
+// at all; each test gives it an empty one, as a device has a clone.
 
 test.skip(!container, 'needs the player run-web.sh serves (FPP_TESTS_WEB_CONTAINER)');
 
@@ -32,10 +35,10 @@ w=10; prev=
 for a in "$@"; do [ "$prev" = "-W" ] && w=$a; prev=$a; done
 sleep "$w"; exit 1
 P
-chmod 755 ${PING}; rm -f /tmp/cache_git_* /tmp/fpp-tests-ping.log`);
+chmod 755 ${PING}; rm -f /tmp/cache_git_* /tmp/fpp-tests-ping.log; cd /opt/fpp && git init -q`);
 });
 test.afterEach(() => {
-  inPlayer('sh', '-c', `rm -f ${PING} /tmp/cache_git_* /tmp/fpp-tests-ping.log`);
+  inPlayer('sh', '-c', `rm -rf ${PING} /tmp/cache_git_* /tmp/fpp-tests-ping.log /opt/fpp/.git`);
   restoreSettings();
 });
 
