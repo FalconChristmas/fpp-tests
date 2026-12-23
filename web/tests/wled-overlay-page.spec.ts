@@ -172,3 +172,28 @@ test('the overlay page writes no presets when it could not read them', async ({ 
   await expect(page.locator('.preset-item')).toHaveCount(1);
   expect(written).toEqual([]);
 });
+
+test('a preset saved or deleted on the overlay page leaves the other Command Presets alone', async ({ page }) => {
+  // Regression: 130c44260.  A save wrote back the list as it was when the
+  // page was opened, without what had been added since.
+  let file = presetFile();
+  await page.route(PRESETS, (route) => {
+    if (route.request().method() === 'POST') {
+      file = route.request().postDataJSON();
+      return route.fulfill({ json: { Status: 'OK' } });
+    }
+    return route.fulfill({ json: file });
+  });
+  await openPresets(page);
+  await expect(page.locator('.preset-item .name')).toHaveText(['Old look']);
+  // Added on the Command Presets page while this one was open.
+  file.commands.push({ name: 'Added elsewhere' });
+  await savePreset(page, 'New look');
+  await expect(page.locator('#status')).toHaveText('Saved: New look');
+  expect(file.commands.map((c) => c.name)).toEqual(['Quiet', 'Old look', 'Added elsewhere', 'New look']);
+  expect(file.commands[0]).toEqual(presetFile().commands[0]);
+  page.on('dialog', (d) => d.accept());
+  await page.locator('.preset-item', { hasText: 'Old look' }).locator('.btn.danger').click();
+  await expect(page.locator('#status')).toHaveText('Deleted: Old look');
+  expect(file.commands.map((c) => c.name)).toEqual(['Quiet', 'Added elsewhere', 'New look']);
+});
