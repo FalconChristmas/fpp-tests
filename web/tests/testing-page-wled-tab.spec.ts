@@ -61,3 +61,21 @@ test('the WLED Effects tab is filled after a reload and from a link to it', asyn
   await expect(overlayPage(page).locator('#modelSelectC'), 'after a reload').toBeVisible({ timeout: 15_000 });
   await expectFitted(page, 'after a reload');
 });
+
+test('the WLED Effects frame is as tall as what it shows', async ({ page }) => {
+  await noPresets(page);
+  await openTab(page);
+  const frame = overlayPage(page);
+  for (const tab of ['tab-color', 'tab-fx', 'tab-presets', 'tab-info']) {
+    await frame.locator(`.tablink[data-tab="${tab}"]`).click();
+    await expect(frame.locator(`#${tab}`)).toBeVisible();
+    await expectFitted(page, tab);
+  }
+  // An effect's own controls make the page longer.
+  await frame.locator('.tablink[data-tab="tab-fx"]').click();
+  const before = (await heights(page)).content;
+  await frame.locator('#effectList .item', { hasText: 'Bars' }).first().click();
+  await expect(frame.locator('#effectForm')).toBeVisible();
+  await expectFitted(page, 'with an effect picked');
+  expect((await heights(page)).content).toBeGreaterThan(before);
+});
