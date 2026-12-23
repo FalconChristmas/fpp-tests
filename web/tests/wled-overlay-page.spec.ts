@@ -1,4 +1,6 @@
 import { test, expect } from './fixtures';
+import type { APIRequestContext, Page } from '@playwright/test';
+import { container } from './container';
 
 // The WLED-styled overlay page (www/wled/index.php).  The WLED phone app
 // loads http://<player>/ with a "wled-native/<n>" User-Agent; Apache sends
@@ -57,4 +59,58 @@ test('the overlay page offers each model in both pickers and names the first', a
     await expect(page.locator(`${select} option`)).toHaveText(models.map((m) => m.Name));
   }
   await expect(page.locator('#modelSummary')).toContainText('fpp-tests matrix');
+});
+
+// Stop, against fppd: run-web.sh's player has one overlay model.
+const MODEL = 'fpp-tests-matrix';
+
+async function command(request: APIRequestContext, name: string, ...args: string[]) {
+  const r = await request.post('/api/command', { data: { command: name, args } });
+  expect(r.ok(), await r.text()).toBe(true);
+}
+const modelNow = async (request: APIRequestContext) => {
+  const m = await (await request.get(`/api/overlays/model/${MODEL}`)).json();
+  return { active: Number(m.isActive), effect: !!m.effectRunning };
+};
+
+test.describe('Stop', () => {
+  test.skip(!container, 'needs the overlay model run-web.sh seeds the player with');
+
+  test.afterEach(async ({ request }) => {
+    await command(request, 'Overlay Model Effect', MODEL, 'Enabled', 'Stop Effects');
+    await request.put(`/api/overlays/model/${MODEL}/state`, { data: { State: 0 } });
+  });
+
+  // Each way the page has of stopping an effect.
+  const ways: Record<string, (page: Page) => Promise<void>> = {
+    'the Stop button': async (page) => {
+      await page.locator('.tablink[data-tab="tab-fx"]').click();
+      await page.locator('#stopBtn').click();
+    },
+    'the power button': async (page) => {
+      await expect(page.locator('#powerBtn')).toHaveClass(/\bon\b/);
+      await page.locator('#powerBtn').click();
+    },
+    'the running list': async (page) => {
+      await page.locator('.tablink[data-tab="tab-info"]').click();
+      await page.locator('#runningBlock button').click();
+    },
+    'the Clear button': async (page) => {
+      await page.locator('#clearBtn').click();
+    },
+  };
+  for (const [way, stop] of Object.entries(ways)) {
+    test(`${way} on the overlay page turns the model off`, async ({ page, request }) => {
+      // Regression: f5e95f2c6.  It stopped the effect and left the model
+      // enabled and blank, which covers a sequence with black.
+      const desc = await (await request.get('/api/overlays/effects/Bars')).json();
+      await command(request, 'Overlay Model Effect', MODEL, 'Enabled', 'Bars',
+        ...desc.args.map((a: { default?: unknown }) => String(a.default ?? '')));
+      await expect.poll(() => modelNow(request), { message: 'the control: running' }).toEqual({ active: 1, effect: true });
+      await page.goto('/wled/');
+      await expect(page.locator('#modelSummary')).toContainText(MODEL, { timeout: 15_000 });
+      await stop(page);
+      await expect.poll(() => modelNow(request), { timeout: 10_000 }).toEqual({ active: 0, effect: false });
+    });
+  }
 });
