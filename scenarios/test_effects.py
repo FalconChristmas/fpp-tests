@@ -7,6 +7,7 @@ and what is left when it stops.
 
 import os
 import time
+import urllib.error
 
 import pytest
 
@@ -31,6 +32,14 @@ def outputs_only(fppd):
 def effect_start(fppd, name, start_channel=0, loop=True, bg=False):
     return fppd.command("Effect Start", name, start_channel, "true" if loop else "false",
                         "true" if bg else "false")
+
+
+def refused(fppd, command, *args):
+    """Send a command fppd is to answer with an error; returns what it said."""
+    with pytest.raises(urllib.error.HTTPError) as e:
+        fppd.command(command, *args)
+    assert e.value.code == 500, (e.value.code, e.value.body)
+    return e.value.body
 
 
 def running(fppd):
@@ -406,8 +415,11 @@ def test_bad_effect_file_is_refused_or_survived(fppd, what):
     outputs_only(fppd)
     with DdpReceiver(CHANNELS) as rx:
         fppd.start()
-        effect_start(fppd, "bad", loop=False)
-        effect_start(fppd, "bad", loop=True)
+        for loop in (False, True):
+            try:
+                effect_start(fppd, "bad", loop=loop)
+            except urllib.error.HTTPError as e:
+                assert e.code == 500 and "Effect could not be started: bad" in e.body, (e.code, e.body)
         time.sleep(1)
         fppd.command("Effect Stop", "bad")
         time.sleep(0.3)
@@ -449,7 +461,8 @@ def test_fseq_effect_starts_refused_at_the_limit_dont_leak_the_file(fppd):
     assert before >= 100, f"only {before} descriptors on the sequence with 100 effects running"
 
     for _ in range(50):
-        fppd.command("FSEQ Effect Start", "Glow", "true", "false", "false", "false")
+        assert refused(fppd, "FSEQ Effect Start", "Glow", "true", "false", "false", "false") == \
+            "Effect could not be started: Glow"
     time.sleep(0.5)
     # The starts reached the limit check (not an earlier refusal).
     assert fppd.log().count("maximum number of effects already running") >= 50
@@ -580,15 +593,24 @@ def test_starting_an_effect_logs_no_range_warning(fppd):
     assert not warned, f"{len(warned)} range warnings from starting an effect: {warned[:3]}"
 
 
-def test_starting_a_missing_effect_logs_and_fails_cleanly(fppd):
-    """Starting an effect that does not exist fails without crashing and
-    leaves no running effects."""
+@pytest.mark.parametrize("command, args", [("Effect Start", ["0", "false", "false"]),
+                                           ("FSEQ Effect Start", ["false", "false"])],
+                         ids=["eseq", "fseq"])
+def test_starting_a_missing_effect_is_an_error(fppd, command, args):
+    """Effect Start and FSEQ Effect Start of a file that does not exist answer
+    with an error naming it, log it, raise a warning and leave no running
+    effects.
+
+    Regression: 755f734c1. Both ignored the failure and answered "Effect
+    Started", so the Effects page, a script or a recurring task was told an
+    effect was running that never was.
+    """
     outputs_only(fppd)
     fppd.start()
-    r = fppd.command("Effect Start", "does-not-exist", "0", "false", "false")
-    assert r == "Effect Started"
+    assert refused(fppd, command, "does-not-exist", *args) == "Effect could not be started: does-not-exist"
     assert running(fppd) == []
     assert "Unable to open effect: " in fppd.log()
+    assert any("cannot open" in w and "does-not-exist" in w for w in status(fppd).get("warnings", []))
 
 
 def test_starting_an_eseq_with_no_model_range_is_refused(fppd):
@@ -598,7 +620,8 @@ def test_starting_an_eseq_with_no_model_range_is_refused(fppd):
     write_fseq(os.path.join(fppd.media, "effects", "norange.eseq"), frames, step_ms=50)
     outputs_only(fppd)
     fppd.start()
-    fppd.command("Effect Start", "norange", "0", "false", "false")
+    assert refused(fppd, "Effect Start", "norange", "0", "false", "false") == \
+        "Effect could not be started: norange"
     time.sleep(0.5)
     assert "norange" not in running(fppd)
     assert any("no model range" in w for w in fppd.get("/fppd/status").get("warnings", []))

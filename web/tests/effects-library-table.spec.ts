@@ -66,3 +66,22 @@ test('the Start dialog asks for the start channel it was given', async ({ page, 
   await expect.poll(async () => ((await (await request.get('/api/fppd/effects')).json()).runningEffects ?? [])
     .map((e: any) => e.name), { timeout: 10_000 }).toContain('fpp-tests-fx-a');
 });
+
+test.describe('a start that fails', () => {
+  // fppd's answer to a start it could not make.
+  test.use({ allowFailedRequests: [/^POST \/api\/command 500/] });
+
+  test('an effect that cannot be started says so, and names the effect', async ({ page }) => {
+    // Regression: fpp 755f734c1.  fppd answered "Effect Started" whether or not it
+    // could open the file, so the page reported success.  The page's own error
+    // message left the effect's name out.
+    await page.goto('/effects.php');
+    const row = page.locator('#tblEffectLibrary tbody tr', { hasText: 'fpp-tests-fx-a' });
+    await expect(row).toHaveCount(1);
+    inPlayer('rm', '-f', `${MEDIA}/effects/fpp-tests-fx-a.eseq`);
+    await row.locator('button', { hasText: 'Start' }).click();
+    await page.locator('#StartEffectDialog button', { hasText: 'Start' }).click();
+    await expect(page.locator('#dialogOKPopup')).toContainText('Error starting effect fpp-tests-fx-a', { timeout: 10_000 });
+    await expect(page.locator('.jGrowl-notification', { hasText: 'Effect Started' })).toHaveCount(0);
+  });
+});
