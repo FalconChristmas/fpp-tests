@@ -114,3 +114,61 @@ test.describe('Stop', () => {
     });
   }
 });
+
+// The page's presets are Command Presets, in a file with everyone else's.
+const PRESETS = '**/api/configfile/commandPresets.json';
+interface Preset { name: string; command?: string; args?: string[]; presetSlot?: number | null }
+const presetFile = (): { commands: Preset[] } => ({
+  commands: [
+    { command: 'Volume Set', args: ['50'], name: 'Quiet', presetSlot: 1 },
+    { command: 'Overlay Model Effect', args: [MODEL, 'Enabled', 'Bars'], name: 'Old look', presetSlot: null },
+  ],
+});
+
+async function openPresets(page: Page) {
+  await page.route('**/api/overlays/models', (route) => route.fulfill({
+    json: [{ Name: MODEL, Type: 'Channel', ChannelCount: 150, StartChannel: 1, isActive: 0 }] }));
+  await page.goto('/wled/');
+  await page.locator('.tablink[data-tab="tab-fx"]').click();
+  await page.locator('#effectList .item').first().click({ timeout: 15_000 });
+  await page.locator('.tablink[data-tab="tab-presets"]').click();
+}
+async function savePreset(page: Page, name: string) {
+  await page.locator('#presetName').fill(name);
+  await page.locator('#savePresetBtn').click();
+}
+
+test('the overlay page writes no presets when it could not read them', async ({ page }) => {
+  // Regression: 130c44260.  The page took a failed read for an empty file,
+  // and the next save wrote that back: every other Command Preset was gone.
+  let answer: 'file' | 'error' | 'cut short' = 'error';
+  const written: unknown[] = [];
+  await page.route(PRESETS, (route) => {
+    if (route.request().method() === 'POST') {
+      written.push(route.request().postDataJSON());
+      return route.fulfill({ json: { Status: 'OK' } });
+    }
+    if (answer === 'error') return route.fulfill({ status: 500, body: 'no' });
+    if (answer === 'cut short') return route.fulfill({ body: '{"commands":[' });
+    return route.fulfill({ json: presetFile() });
+  });
+  await openPresets(page);
+  await expect(page.locator('#presetList')).toContainText('Could not read the presets');
+  for (answer of ['error', 'cut short'] as const) {
+    // The page leaves its last message there.
+    await page.locator('#status').evaluate((e) => { e.textContent = ''; });
+    await savePreset(page, `after ${answer}`);
+    await expect(page.locator('#status'), answer).toHaveText('Save failed');
+    await expect(page.locator('#presetName'), 'the name is kept to try again').toHaveValue(`after ${answer}`);
+  }
+  // Read once, then lost before a delete.
+  answer = 'file';
+  await page.locator('.tablink[data-tab="tab-presets"]').click();
+  await expect(page.locator('.preset-item')).toHaveCount(1);
+  answer = 'error';
+  page.on('dialog', (d) => d.accept());
+  await page.locator('.preset-item .btn.danger').click();
+  await expect(page.locator('#status')).toHaveText('Delete failed');
+  await expect(page.locator('.preset-item')).toHaveCount(1);
+  expect(written).toEqual([]);
+});
