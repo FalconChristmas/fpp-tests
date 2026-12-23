@@ -103,6 +103,12 @@ trap 'exit 130' INT TERM
 INNER='exec 8< "$FPP_TREE" && flock -s 8 || exit 1
     /tests/scripts/build-fpp.sh "$FPP_TREE" "$FPP_FLAVOR" || exit $?
     python3 /tests/scripts/net_guard.py install || exit 1
+    # fppd also writes in www/ (the warnings files), and other runs of this
+    # commit have the same tree: what this one writes there stays in a layer
+    # of its own. The build is done, and the lock above keeps others out.
+    mkdir -p /tmp/www-layer/upper /tmp/www-layer/work &&
+        mount -t overlay overlay -o "lowerdir=$FPP_TREE/www,upperdir=/tmp/www-layer/upper,workdir=/tmp/www-layer/work" "$FPP_TREE/www" ||
+        echo "warning: www/ is shared with other runs of this commit; their warnings files can mix" >&2
     cd /tests || exit 1
     junit="$1"; report="$2"; shift 2
     if [ $# -eq 0 ]; then set -- scenarios; fi
