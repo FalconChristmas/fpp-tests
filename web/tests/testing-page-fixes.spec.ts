@@ -36,6 +36,7 @@ test('the Sequence tab is shown to a player and not to a remote', async ({ page 
   await page.goto('/testing.php?remote');
   await expect(page.locator('#tab-channels-tab')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('#tab-dmx-tab'), 'the other tabs stay').toBeVisible();
+  await expect(page.locator('#tab-wled-tab'), 'a remote has overlay models of its own').toBeVisible();
   await expect(page.locator('#tab-sequence-tab')).toHaveCount(0);
 });
 

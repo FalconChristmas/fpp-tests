@@ -1,0 +1,52 @@
+import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
+
+// Feature: 570496ccf.
+// The WLED Effects tab of the Display Testing page (testing.php): the overlay
+// page (www/wled/index.php) in a frame, asked for as /wled/?framed=1.  The
+// frame is kept as tall as its content, so that the tab has the page's scroll
+// bar and no second one.  The overlay page itself is wled-overlay-page.spec.ts.
+
+const TAB = '#tab-wled-tab';
+const overlayPage = (page: Page) => page.frameLocator('#wledFrame');
+
+// A fresh player has no presets file, which is a 404.
+async function noPresets(page: Page) {
+  await page.route('**/api/configfile/commandPresets.json', (route) => route.fulfill({ json: { commands: [] } }));
+}
+
+async function openTab(page: Page) {
+  await page.goto('/testing.php');
+  await page.locator(TAB).click();
+  await expect(overlayPage(page).locator('#modelSummary')).not.toHaveText('Loading...', { timeout: 15_000 });
+}
+
+// The frame's inside height, and its document's.
+const heights = (page: Page) => page.locator('#wledFrame').evaluate((f: HTMLIFrameElement) => {
+  const body = f.contentDocument!.body;
+  return { frame: f.clientHeight, content: body.offsetHeight };
+});
+
+async function expectFitted(page: Page, what: string) {
+  await expect.poll(async () => {
+    const h = await heights(page);
+    return h.content > 100 && h.frame - h.content;
+  }, { message: `${what}: the frame's height less its content's` }).toBe(0);
+}
+
+test('the WLED Effects tab loads the overlay page when it is opened, not before', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => { if (new URL(r.url()).pathname === '/wled/') asked.push(r.url()); });
+  await page.goto('/testing.php');
+  await expect(page.locator(TAB)).toBeVisible({ timeout: 15_000 });
+  await page.waitForLoadState('networkidle');
+  expect(asked, 'before the tab is opened').toEqual([]);
+  await page.locator(TAB).click();
+  await expect(overlayPage(page).locator('#modelSelectC')).toBeVisible({ timeout: 15_000 });
+  // Going to another tab and back keeps the page that is there.
+  await page.locator('#tab-dmx-tab').click();
+  await expect(page.locator('#wledFrame')).toBeHidden();
+  await page.locator(TAB).click();
+  await expect(overlayPage(page).locator('#modelSelectC')).toBeVisible();
+  expect(asked).toHaveLength(1);
+});
