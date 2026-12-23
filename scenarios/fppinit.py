@@ -411,7 +411,9 @@ exit $rc
         env = dict(os.environ)
         env.pop("LD_PRELOAD", None)
         env.setdefault("ASAN_OPTIONS", "detect_leaks=0")
-        env["FPP_MEDIA_DIR"] = MEDIA
+        # Scripts take their home directory from it too (scripts/common, since
+        # FPP 11), so with the media in its real place it says so.
+        env["FPP_MEDIA_DIR"] = "/home/fpp/media" if media_home else MEDIA
         # --kill-child: a timeout kills unshare, and only unshare.  Without
         # it the sandbox's PID 1 and a wedged fppinit/fppcapedetect under it
         # kept spinning after the test had failed (one ran 8 hours).

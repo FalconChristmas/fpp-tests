@@ -51,6 +51,10 @@ def run_php(tmp_path, code, root, disks, settings, extra_tools=None):
     for name, text in tools.items():
         (bindir / name).write_text(text)
         (bindir / name).chmod(0o755)
+    # What the block calls in www/common.php, in a tree that has it (FPP 11).
+    for name in ("PlatformIsDesktopOS", "DeviceNames"):
+        if f"{name}(" in code:
+            code = block("common.php", f"function {name}(", "\n}\n") + "\n}\n" + code
     # Only file_exists() looks at the disk node itself; lsblk is the stand-in.
     code = code.replace('file_exists("/dev/" . $target)', f'file_exists("{dev}/" . $target)')
     code = code.replace('scandir("/dev/")', f'scandir("{dev}")')
