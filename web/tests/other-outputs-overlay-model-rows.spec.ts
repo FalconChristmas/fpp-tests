@@ -138,13 +138,9 @@ test('a Control Channel\'s Add puts a new preset row after the others, saved wit
 });
 
 test('a Control Channel preset value edited before Add is kept', async ({ page, request }) => {
-  // AddPresetValue() appends the new row with container.innerHTML +=, which
-  // rebuilds every row from its HTML: a value typed into a row is its
-  // property, not its attribute, so it goes back to what was loaded.  The
-  // edit is lost from the page and from what Save then writes, with nothing
-  // on the screen to say so until the row is looked at again.  (The test
-  // above is the control: rows added first and then filled in are saved.)
-  test.fail(true, 'AddPresetValue rebuilds the rows with innerHTML += (FUTURE.md)');
+  // Appending the new row with container.innerHTML += rebuilt every row from
+  // its HTML: a value typed into a row is its property, not its attribute, so
+  // it went back to what was loaded, on the page and in what Save then wrote.
   await put(request, [CONTROL]);
   await open(page, 'ControlSignal');
   await presetRows(page).first().locator('#channelValue').fill('15');
