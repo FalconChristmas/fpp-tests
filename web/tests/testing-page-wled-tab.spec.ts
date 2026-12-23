@@ -92,3 +92,25 @@ test('the mouse wheel over the WLED Effects frame scrolls the page', async ({ pa
   await page.mouse.wheel(0, 300);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
 });
+
+test('the overlay page does not poll while its tab is hidden', async ({ page }) => {
+  // The page asks every 5 s; the test moves its clock.
+  await page.clock.install();
+  await openTab(page);
+  let asked = 0;
+  page.on('request', (r) => {
+    if (r.frame() !== page.mainFrame() && r.url().endsWith('/api/overlays/running')) asked++;
+  });
+  await page.clock.runFor(11_000);
+  await expect.poll(() => asked, { message: 'the control: asked while shown' }).toBeGreaterThan(0);
+  await page.locator('#tab-dmx-tab').click();
+  await expect(page.locator('#wledFrame')).toBeHidden();
+  asked = 0;
+  await page.clock.runFor(11_000);
+  // A request made by now is seen before the answer to this one.
+  await overlayPage(page).locator('body').evaluate(() => fetch('../json/info').then((r) => r.text()));
+  expect(asked, 'while hidden').toBe(0);
+  await page.locator(TAB).click();
+  await page.clock.runFor(6_000);
+  await expect.poll(() => asked, { message: 'shown again' }).toBeGreaterThan(0);
+});
