@@ -50,3 +50,14 @@ test('the WLED Effects tab loads the overlay page when it is opened, not before'
   await expect(overlayPage(page).locator('#modelSelectC')).toBeVisible();
   expect(asked).toHaveLength(1);
 });
+
+test('the WLED Effects tab is filled after a reload and from a link to it', async ({ page }) => {
+  // fpp.js puts the tab in the URL and shows it on the next load before the
+  // page's own ready handler runs: the frame then waited for an event that
+  // had been and gone, and stayed empty.
+  await page.goto('/testing.php#tab-wled');
+  await expect(overlayPage(page).locator('#modelSelectC'), 'from a link').toBeVisible({ timeout: 15_000 });
+  await page.reload();
+  await expect(overlayPage(page).locator('#modelSelectC'), 'after a reload').toBeVisible({ timeout: 15_000 });
+  await expectFitted(page, 'after a reload');
+});
