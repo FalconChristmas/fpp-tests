@@ -20,7 +20,7 @@ const SYSTEMS = { systems: [
   system('192.168.0.24', 'ESP32', 0xc3, { fppMode: 8 }),
 ] };
 
-async function load(page: Page) {
+async function load(page: Page, rows = 5) {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.route('**/api/system/status?**', (route) => route.fulfill({ json: {} }));
   await page.route('**/api/git/branches', (route) => route.fulfill({ json: ['master'] }));
@@ -28,7 +28,7 @@ async function load(page: Page) {
   await page.route('**/api/proxies', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/fppd/multiSyncSystems', (route) => route.fulfill({ json: SYSTEMS }));
   await page.goto('/multisync.php');
-  await expect(page.locator('#fppSystems tr.systemRow')).toHaveCount(5, { timeout: 15_000 });
+  await expect(page.locator('#fppSystems tr.systemRow')).toHaveCount(rows, { timeout: 15_000 });
   return page.locator('select.bootstrap-table-filter-control-platform');
 }
 
@@ -41,6 +41,21 @@ test('"FPP (Raspberry Pi)" leaves out an FPP whose platform is unknown', async (
   const select = await load(page);
   await select.selectOption({ label: 'FPP (Raspberry Pi)' });
   await expect.poll(() => names(page)).toEqual(['FPPPI', 'FPPTESTLOCAL']);
+});
+
+test('a Windows FPP is an FPP, and has a filter of its own', async ({ page }) => {
+  // Type 0x71.  It used to report 1, an FPP on unknown hardware.
+  const windows = system('192.168.0.25', 'FPPWIN', 0x71);
+  SYSTEMS.systems.push(windows);
+  try {
+    const select = await load(page, 6);
+    await select.selectOption({ label: 'FPP (Windows)' });
+    await expect.poll(() => names(page)).toEqual(['FPPWIN']);
+    await select.selectOption({ label: 'FPP (All)' });
+    await expect.poll(() => names(page)).toEqual(['FPPPI', 'FPPTESTLOCAL', 'FPPUNKNOWN', 'FPPWIN']);
+  } finally {
+    SYSTEMS.systems.splice(SYSTEMS.systems.indexOf(windows), 1);
+  }
 });
 
 test('the ESPixelStick filter takes both the ESP8266 and the ESP32 type ids', async ({ page }) => {

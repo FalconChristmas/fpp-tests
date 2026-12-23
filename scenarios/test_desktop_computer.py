@@ -20,7 +20,7 @@ def needs(path, text):
 
 @pytest.mark.parametrize("call, option", [("RebootDevice", "-r"), ("SystemShutdownOS", "-h")])
 def test_the_api_reboots_a_player_but_not_the_users_computer(tmp_path, call, option):
-    """/api/system/reboot and /shutdown answer 403 and run nothing on a
+    """/api/system/reboot and /shutdown answer 400 and run nothing on a
     desktop. The UI hides the buttons there, but other players, MQTT and
     scripts reach the API as well.
 
@@ -50,7 +50,7 @@ def test_the_api_reboots_a_player_but_not_the_users_computer(tmp_path, call, opt
         return json.loads(r.stdout)
 
     answer, code, ran = run("desktop")
-    assert ran == [] and code == 403, (answer, code, ran)
+    assert ran == [] and code == 400, (answer, code, ran)
     # the control: a player does it
     answer, code, ran = run("player")
     assert answer == {"status": "OK"} and len(ran) == 1 and f"shutdown {option} now" in ran[0], (answer, ran)
