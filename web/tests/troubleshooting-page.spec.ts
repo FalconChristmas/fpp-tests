@@ -21,7 +21,10 @@ async function platform(request: APIRequestContext): Promise<string> {
   return (await (await request.get('/api/system/info')).json()).Platform;
 }
 
-const applies = (platforms: string[], p: string) => platforms.includes('all') || platforms.includes(p);
+// "Linux" is every Linux FPP: not macOS or Windows (common.php
+// TroubleshootingTargetPlatforms).
+const applies = (platforms: string[], p: string) => platforms.includes('all') || platforms.includes(p) ||
+  (platforms.includes('Linux') && p !== 'MacOS' && p !== 'Windows');
 
 async function openTab(page: Page, grp: string) {
   await page.locator(`#pills-${grp}-tab`).click();

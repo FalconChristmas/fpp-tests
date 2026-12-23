@@ -15,6 +15,8 @@ import { putFile } from './settings-file';
 test.skip(!container, 'changes the platform and runs the commands inside the run-web.sh container');
 
 const PLATFORM = '/etc/fpp/platform';
+const CONTAINER_MARKER = '/etc/fpp/container';
+const CONTAINER_ASIDE = '/etc/fpp/container.fpp-tests';
 const BIN = '/usr/local/sbin';
 const MEDIA = '/home/fpp/media';
 
@@ -36,6 +38,7 @@ test.beforeEach(() => {
 });
 test.afterEach(() => {
   inPlayer('sh', '-c', savedPlatform ? `printf '%s' '${savedPlatform.trim()}' > ${PLATFORM}` : `rm -f ${PLATFORM}`);
+  inPlayer('sh', '-c', `if [ -e ${CONTAINER_ASIDE} ]; then mv ${CONTAINER_ASIDE} ${CONTAINER_MARKER}; fi`);
   if (standIns.length) inPlayer('rm', '-f', ...standIns.splice(0));
 });
 
@@ -111,6 +114,31 @@ printf '%s\\n' "wlan0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500" "  
   const out = await output(page, 'Networking', 'Wired', `Settings for ${ENX}:`);
   expect(out).toContain('Settings for eth0:');
   expect(out).not.toContain('Settings for wlan0:');
+});
+
+test('a Mac leaves out the groups and commands that need Linux tools', async ({ page }) => {
+  // Fix: "fix(macos): close platform gaps in outputs, audio, fonts and the UI" in fpp.  Groups and commands
+  // for "all" platforms ran lspci, lsblk, ip route, /proc and the like on a
+  // Mac too, where they only fail, on the page and in every Diagnostic Report.
+  // They are now for "Linux": any Linux FPP, not macOS or Windows.
+  // The control is a Pi, which still gets them.
+  setPlatform('Raspberry Pi');
+  await openTab(page, 'Networking');
+  await expect(hotlink(page, 'Networking', 'Interfaces')).toHaveText('Interfaces');
+  await expect(hotlink(page, 'Networking', 'DefaultGateway'), 'the control').toHaveCount(1);
+  await expect(page.locator('#pills-PCI-tab'), 'the control').toHaveCount(1);
+  await expect(hotlink(page, 'Disk', 'BlockDevices'), 'the control').toHaveCount(1);
+
+  // config.php calls any platform its list doesn't know "Docker" while the
+  // container marker is there; afterEach puts it back.
+  setPlatform('MacOS');
+  inPlayer('sh', '-c', `mv ${CONTAINER_MARKER} ${CONTAINER_ASIDE}`);
+  await openTab(page, 'Networking');
+  await expect(hotlink(page, 'Networking', 'Interfaces')).toHaveText('Interfaces');
+  await expect(hotlink(page, 'Networking', 'DefaultGateway')).toHaveCount(0);
+  await expect(page.locator('#pills-PCI-tab')).toHaveCount(0);
+  await expect(hotlink(page, 'Disk', 'Filesystems')).toHaveCount(1);
+  await expect(hotlink(page, 'Disk', 'BlockDevices')).toHaveCount(0);
 });
 
 test('a Beagle gets the GPIO tab with pinctrl, and a Pi does not get that pinctrl', async ({ page }) => {

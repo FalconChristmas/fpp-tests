@@ -81,6 +81,36 @@ def test_a_stalled_main_loop_is_restarted_and_the_show_resumes(fppd):
             os.remove(STALL_RESUME)
 
 
+def test_a_stale_stall_snapshot_does_not_resume_a_show(fppd):
+    """A stall snapshot left by an fppd that was not restarted right away is
+    not this show any more: the next fppd removes it and does not start the
+    playlist it names.  On Linux it sits in tmpfs, but an fppd that systemd
+    gave up restarting (five fast restarts) and that someone starts by hand
+    hours later found it all the same; on macOS it is in /var/tmp, which a
+    reboot does not clear.  test_a_stalled_main_loop_is_restarted_and_the_show_resumes
+    is the control: a fresh one is still used.
+
+    Fix: "fix(macos): close platform gaps in outputs, audio, fonts and the
+    UI" in fpp (ApplyStallResumeState in fppd.cpp, STALL_RESUME_MAX_AGE_S)."""
+    os.makedirs(os.path.dirname(STALL_RESUME), exist_ok=True)
+    fppd.write("playlists/Show.json", playlist("Show", main=[pause(300)]))
+    with open(STALL_RESUME, "w") as f:
+        f.write("Show\n0\n0\n0\n")
+    old = time.time() - 3600
+    os.utime(STALL_RESUME, (old, old))
+    try:
+        fppd.start()
+        fppd.wait_for(lambda: not os.path.exists(STALL_RESUME), timeout=20,
+                      what="fppd to consume the snapshot")
+        time.sleep(3)
+        st = status(fppd)
+        assert st.get("status_name") != "playing", f"a stale snapshot resumed the show: {st}"
+        assert "killed by the main-loop watchdog" not in fppd.log(), fppd.tail()
+    finally:
+        if os.path.exists(STALL_RESUME):
+            os.remove(STALL_RESUME)
+
+
 # The crash handler is not async-signal-safe, by design: test_crash_reports.py.
 @pytest.mark.skipif(sanitizer() == "tsan", reason="the crash handler is signal-unsafe by design")
 def test_a_crash_handler_wedged_on_the_log_still_exits(fppd):

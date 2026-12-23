@@ -10,6 +10,9 @@ known from where the pixel sits in the ink, scaled by its coverage.
 Feature: a49b990df (TextColorizer, the colour modes).
 """
 
+import glob
+import os
+import shutil
 import time
 import urllib.request
 
@@ -386,3 +389,37 @@ def test_still_text_that_enabled_the_model_stays_for_its_duration(fppd):
     fppd.wait_for(lambda: not active(), timeout=10, what="the model to be disabled after its Duration")
     took = time.monotonic() - began
     assert 2.5 <= took <= 6, f"disabled {took:.1f} s after a 3 s message"
+
+
+def test_opentype_collection_and_uppercase_font_files_are_offered_and_draw(fppd):
+    """A font in an OpenType (.otf) or TrueType collection (.ttc) file, or
+    one whose extension is upper case (.TTF), is offered and draws: FreeType
+    reads them all.  Only lower-case .ttf and .pfb files were listed, which
+    left out most of macOS's own fonts (.ttc collections, and the .otf files
+    in /Library/Fonts) along with OpenType fonts on Linux.
+
+    Fix: "fix(macos): close platform gaps in outputs, audio, fonts and the
+    UI" in fpp (isFontFile in PixelOverlay.cpp).  FreeType sniffs the content, so a TrueType file under
+    each name stands in for the real formats."""
+    src = next(iter(sorted(glob.glob("/usr/share/fonts/truetype/**/DejaVuSans.ttf", recursive=True))), None)
+    if not src:
+        src = next(iter(sorted(glob.glob("/usr/share/fonts/truetype/**/*.ttf", recursive=True))), None)
+    if not src:
+        pytest.skip("no TrueType font installed to copy")
+    folder = "/usr/local/share/fonts/fpp-tests"
+    names = {"FPPTestOpenType": ".otf", "FPPTestCollection": ".ttc", "FPPTestUpper": ".TTF"}
+    os.makedirs(folder, exist_ok=True)
+    try:
+        for name, ext in names.items():
+            shutil.copyfile(src, os.path.join(folder, name + ext))
+        start(fppd)
+        fonts = fppd.get("/overlays/fonts")
+        assert os.path.splitext(os.path.basename(src))[0] in fonts, "the control: the .ttf it was copied from"
+        missing = [n for n in names if n not in fonts]
+        assert not missing, f"not offered: {missing}"
+        for name in names:
+            text(fppd, name, colors=(WHITE,))
+            f = settled(fppd, f"text in {name}")
+            assert any(any(p) for row in f for p in row), f"{name} drew nothing"
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
