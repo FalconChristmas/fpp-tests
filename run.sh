@@ -98,11 +98,18 @@ trap 'exit 130' INT TERM
 
 # Runs in the container: $1 is where the results go, $2 "report" to write
 # the coverage report afterwards, and the rest are pytest's arguments.
+# fppd also writes www/warnings.json and www/warnings_full.json in the tree,
+# and deletes them when it exits: files of the container's own are mounted over
+# them, so one run's fppd can't replace or delete another's.
 # The container runs as root; what it leaves in artifacts/ is handed back to
 # the caller (HOST_OWNER) when it finishes.
 INNER='exec 8< "$FPP_TREE" && flock -s 8 || exit 1
     /tests/scripts/build-fpp.sh "$FPP_TREE" "$FPP_FLAVOR" || exit $?
     python3 /tests/scripts/net_guard.py install || exit 1
+    for f in warnings.json warnings_full.json; do
+        touch "/tmp/$f" "$FPP_TREE/www/$f" &&
+            mount --bind "/tmp/$f" "$FPP_TREE/www/$f" || exit 1
+    done
     cd /tests || exit 1
     junit="$1"; report="$2"; shift 2
     if [ $# -eq 0 ]; then set -- scenarios; fi
