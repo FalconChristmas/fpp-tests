@@ -489,3 +489,96 @@ def test_the_text_report_lines_its_items_up_at_40_columns(tmp_path):
     out = run_checks(tmp_path, "healthCheck", HC_MAIN,
                      'PrintItemHead "An item"; STATUS=1; STATUSSTR="fine"; PrintItemFoot')
     assert "An item" + "." * 33 + ": Pass - fine" in out, out[-2000:]
+
+
+# --- the desktop apps (FPP 11) ---
+
+def desktop_only():
+    with open(os.path.join(TREE, "scripts", "common")) as f:
+        if "defaultGateways()" not in f.read():
+            pytest.skip("this tree's health check is not for the desktop apps")
+
+
+@pytest.mark.parametrize("script", ["healthCheck", "healthCheckSSE"])
+def test_the_health_check_has_nothing_only_bash_can_parse(script):
+    """Windows runs FPP's scripts in busybox's sh, which stops at the first
+    array or <<< before running anything: the System Health card stayed
+    empty. dash, as strict about those, stands in for it.
+
+    Regression: 69baf55cc."""
+    desktop_only()
+    r = subprocess.run(["dash", "-n", os.path.join(TREE, "scripts", script)],
+                       capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+
+
+WINDOWS_ROUTES = """\
+IPv4 Route Table
+Network Destination        Netmask          Gateway       Interface  Metric
+          0.0.0.0          0.0.0.0      192.168.1.1    192.168.1.50     35
+        127.0.0.0        255.0.0.0         On-link         127.0.0.1    331
+        224.0.0.0        240.0.0.0         On-link      192.168.1.50    291
+"""
+MAC_ROUTES = """\
+Routing tables
+
+Internet:
+Destination        Gateway            Flags               Netif Expire
+default            192.168.1.1        UGScg                 en0
+default            link#22            UCSIg           bridge100      !
+127                127.0.0.1          UCS                   lo0
+"""
+
+DESKTOP_STUBS = {
+    # busybox's grep has no such option
+    "grep": 'for a; do [ "$a" = --binary-files=text ] && [ "$UNAME" = Windows_NT ] && exit 2; done\nexec /usr/bin/grep "$@"\n',
+    "uname": 'echo "$UNAME"\n',
+    "nslookup.exe": 'echo "Server:  router"\n[ -n "$NODNS" ] || echo "Name:    $1"\n',
+    "dscacheutil": '[ -n "$NODNS" ] || echo "name: github.com"\n',
+    "w32tm.exe": '[ "$LEAP" = stopped ] && exit 1\necho "Leap Indicator: $LEAP(text)"\n',
+}
+
+
+@pytest.mark.parametrize("uname, routes", [("Windows_NT", WINDOWS_ROUTES), ("Darwin", MAC_ROUTES)],
+                         ids=["windows", "macos"])
+def test_the_health_check_reads_a_desktops_network(tmp_path, uname, routes):
+    """Both desktops' routing tables, name lookups and settings files were
+    read with Linux's tools: no gateway, so no other network check either.
+
+    Regression: 69baf55cc."""
+    desktop_only()
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for name, body in {**STUBS, **DESKTOP_STUBS}.items():
+        (bindir / name).write_text("#!/bin/sh\n" + body)
+        (bindir / name).chmod(0o755)
+    media = tmp_path / "media"
+    media.mkdir()
+    (media / "settings").write_text('HTTPPort = "8088"\n')
+    env = {"UNAME": uname, "FPP_MEDIA_DIR": str(media), "FPP_DESKTOP": "1", "LEAP": "0",
+           "FPP_DESKTOP_PATH": f"{bindir}:/usr/bin:/bin", "routes": routes, "FPPD_PID": "4242",
+           "REACHABLE": "192.168.1.1 1.1.1.1"}
+    calls = ("HC_CheckGateways; HC_PingGateway; HC_Internet; HC_DNS\n"
+             "echo \"url $(localWebURL /api/x)\"\n")
+    out = run_checks(tmp_path, "healthCheckSSE", "# Run all health checks", calls, **env)
+    assert [e["status"] for e in sse_events(out).values()] == ["pass"] * 4, out
+    assert "url http://127.0.0.1:8088/api/x" in out, out
+    out = run_checks(tmp_path, "healthCheckSSE", "# Run all health checks", "HC_DNS", NODNS="1", **env)
+    assert sse_events(out)["dns"]["status"] == "fail", out
+
+
+@pytest.mark.parametrize("leap, want", [("0", "pass"), ("3", "warn"), ("stopped", "warn")])
+def test_the_health_check_reads_windows_time_service(tmp_path, leap, want):
+    """w32tm says whether the clock was ever set: leap indicator 3 is never.
+
+    Regression: 69baf55cc."""
+    desktop_only()
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for name, body in DESKTOP_STUBS.items():
+        (bindir / name).write_text("#!/bin/sh\n" + body)
+        (bindir / name).chmod(0o755)
+    out = run_checks(tmp_path, "healthCheckSSE", "# Run all health checks", "HC_NTPOffset",
+                     UNAME="Windows_NT", LEAP=leap, FPP_DESKTOP="1", FPP_MEDIA_DIR=str(tmp_path),
+                     FPP_DESKTOP_PATH=f"{bindir}:/usr/bin:/bin")
+    assert sse_events(out)["ntp"]["status"] == want, out
