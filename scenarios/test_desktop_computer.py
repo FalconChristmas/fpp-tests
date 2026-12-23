@@ -136,3 +136,75 @@ def test_the_tree_guard_names_each_file_a_plugin_changed(tmp_path, shell):
     assert "untouched" not in out, out
     patches = [p for p in tmp_path.rglob("*some-plugin-install.patch")]
     assert len(patches) == 1 and patches[0].read_text().count("+two") == 3, out
+
+
+@pytest.mark.parametrize("system, script, runs", [
+    ("Windows_NT", "a.ps1", "powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {} one two words"),
+    ("Windows_NT", "a.php", "php {} one two words"),
+    ("Windows_NT", "a.py", "python {} one two words"),
+    ("Darwin", "a.php", "php {} one two words"),
+    ("Windows_NT", "a.pl", None),
+])
+def test_eventscript_finds_what_runs_a_script_on_a_desktop(tmp_path, system, script, runs):
+    """scripts/eventScript, behind the File Manager's Run button, runs each
+    kind of script with the desktop's own interpreter, and says so on stdout
+    (all the page shows) when there is none.
+
+    Regression: 772776cda. It ran /usr/bin/php and /usr/bin/python3, which are
+    not there, so nothing happened, and refused .ps1."""
+    needs("scripts/common", '"Windows"')
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for tool in ("basename", "bash", "cat", "cut", "dirname", "grep", "head", "id", "ls", "sed", "sh", "tr", "whoami", "awk"):
+        os.symlink(shutil.which(tool), bindir / tool)
+    for name in ("powershell.exe", "php", "python"):
+        (bindir / name).write_text(f'#!/bin/sh\necho "{name} $*"\n')
+        (bindir / name).chmod(0o755)
+    (bindir / "uname").write_text(f"#!/bin/sh\necho {system}\n")
+    (bindir / "uname").chmod(0o755)
+    # scripts/common looks in the tree's scripts folder before /usr/bin, where
+    # this container, unlike a Mac, has a php.
+    tree = tmp_path / "fpp"
+    shutil.copytree(os.path.join(TREE, "scripts"), tree / "scripts", symlinks=True)
+    if system == "Darwin":
+        shutil.copy(bindir / "php", tree / "scripts/php")
+        shutil.copy(bindir / "uname", tree / "scripts/desktop-bin/uname")
+    target = tmp_path / script
+    target.write_text("")
+    env = {"FPPDIR": str(tree), "FPP_DESKTOP": "1", "MEDIADIR": str(tmp_path), "HOME": str(tmp_path), "PATH": str(bindir)}
+    if system == "Windows_NT":
+        env["FPP_DESKTOP_PATH"] = f"/nothing:{bindir}"
+    r = subprocess.run(["bash", str(tree / "scripts/eventScript"), str(target), "one", "two words"],
+                       env=env, capture_output=True, text=True, timeout=30)
+    if runs:
+        assert r.stdout.strip() == runs.format(target), r.stdout + r.stderr
+    else:
+        assert r.returncode == 127 and "perl is not installed" in r.stdout, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("system, name, kind", [
+    ("Windows", "a.ps1", True), ("Windows", "a.CMD", True), ("Windows", "a.bat", True), ("Windows", "a.sh", True),
+    ("Linux", "a.sh", True), ("Linux", "a.PY", True), ("Linux", "a.ps1", False), ("Windows", "ps1", False),
+    ("Windows", "a.fseq", False)])
+def test_an_uploaded_windows_script_goes_in_the_scripts_folder(tmp_path, system, name, kind):
+    """What a file is taken for when it is uploaded.
+
+    Regression: 772776cda. PowerShell and cmd scripts were unknown files, left in
+    the upload folder."""
+    php = shutil.which("php")
+    if not php:
+        pytest.skip("no php-cli here")
+    needs("scripts/common", '"Windows"')
+    with open(os.path.join(TREE, "www/common.php")) as f:
+        src = f.read()
+    with open(os.path.join(TREE, "www/api/controllers/files.php")) as f:
+        files = f.read()
+    a = src.find("function ScriptFileKinds()")
+    funcs = "" if a < 0 else src[a:src.index("/**", a)].replace("PHP_OS_FAMILY", f"'{system}'")
+    b = files.index("function MapExtention(")
+    funcs += files[b:files.index("\n}\n", b) + 3]
+    script = tmp_path / "t.php"
+    script.write_text("<?php\nfunction GetDirSetting($d) { return $d; }\n" + funcs + "\necho MapExtention($argv[1]);\n")
+    r = subprocess.run([php, str(script), name], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (r.stdout == "scripts") == kind, r.stdout
