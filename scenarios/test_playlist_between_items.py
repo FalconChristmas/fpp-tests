@@ -11,6 +11,7 @@ Entries append digits to a trace (see test_playlist_entries.py).
 """
 
 import os
+import re
 import threading
 import time
 
@@ -25,11 +26,11 @@ from test_playlist_commands import start, wait_idle, wait_trace
 from test_playlist_entries import pause, playlist, status, step, trace
 
 
-def slow_loop(fppd):
+def slow_loop(fppd, ms=400):
     """fppd started with pl_slowloop.so; returns the file that turns it on."""
     slow = os.path.join(fppd.media, "tmp", "slowloop")
     fppd.start(preload=[shims.build("pl_slowloop.c")],
-               extra_env={"PL_SLOWLOOP_FILE": slow, "PL_SLOWLOOP_MS": "400"})
+               extra_env={"PL_SLOWLOOP_FILE": slow, "PL_SLOWLOOP_MS": str(ms)})
     return slow
 
 
@@ -180,24 +181,108 @@ def test_immediate_and_after_current_inserts_both_play(fppd, first):
     for name, digit in (("Now", 8), ("Next", 7)):
         fppd.write(f"playlists/{name}.json", {"name": name, "repeat": 0, "loopCount": 0, "leadIn": [],
                                                "mainPlaylist": [step(digit)], "leadOut": []})
-    slow = slow_loop(fppd)
+    slow = slow_loop(fppd, 1500)
     start(fppd, "P")
     fppd.wait_for(lambda: status(fppd).get("current_sequence") == "P.fseq", timeout=10,
                   interval=0.05, what="P's sequence to play")
     inserts = [("Immediate", "Now"), ("After Current", "Next")]
     if first == "After Current":
         inserts.reverse()
-    open(slow, "w").close()
-    try:
-        time.sleep(0.5)  # into the first slow pass
-        for command, name in inserts:
-            fppd.command(f"Insert Playlist {command}", name, "-1", "-1", "false")
-    finally:
-        os.unlink(slow)
-    fppd.wait_for(lambda: trace(fppd) != "1", timeout=3, interval=0.02, what="an insert to start")
+    in_one_pass(fppd, slow, "1", *[(f"Insert Playlist {command}", name, "-1", "-1", "false")
+                                   for command, name in inserts])
+    fppd.wait_for(lambda: trace(fppd) != "1", timeout=5, interval=0.02, what="an insert to start")
     assert trace(fppd) == "18", f"the immediate insert did not start at once: trace {trace(fppd)!r}"
-    time.sleep(1)
-    assert status(fppd).get("current_sequence") == "P.fseq", "the sequence did not resume after the immediate insert"
+
+    def resumed():
+        s = status(fppd)
+        return s.get("status_name") == "playing" and s.get("current_sequence") == "P.fseq"
+    fppd.wait_for(resumed, timeout=1, interval=0.05, what="the sequence to resume after the immediate insert")
     assert trace(fppd) == "18", f"the after current insert did not wait for the sequence: trace {trace(fppd)!r}"
     wait_idle(fppd)
     assert trace(fppd) == "1872", trace(fppd)
+
+
+def in_one_pass(fppd, slow, want, *commands):
+    """Send the commands within one slowed pass of the main loop, so none of
+    them has been acted on when the last arrives: the trace is still `want`."""
+    open(slow, "w").close()
+    try:
+        time.sleep(0.3)  # into the first slow pass
+        for command in commands:
+            fppd.command(*command)
+        assert trace(fppd) == want, "precondition: the commands did not all land in one pass"
+    finally:
+        os.unlink(slow)
+
+
+def test_after_current_insert_plays_when_the_immediate_one_is_refused(fppd):
+    """Ten playlists deep, the most that inserts may nest, and in the last
+    entry of the tenth: Insert Playlist Immediate, Resume Playlist (so that
+    insert waits for the entry to end) and Insert Playlist After Current. The
+    immediate insert would be an eleventh level and is refused with a
+    warning; the after current one then takes the ending playlist's place and
+    plays, before the nine others play out.
+
+    Regression: f0dd21da6 (fpp#3291). The refusal put the after current insert
+    back without starting it, although the entry it waited for had ended, and
+    the playlist ending there dropped it.
+    """
+    def insert(name):
+        return {"type": "command", "enabled": 1, "playOnce": 0, "command": "Insert Playlist After Current",
+                "args": [name, "-1", "-1", "false"]}
+
+    def inserted(name, *entries):
+        fppd.write(f"playlists/{name}.json", {"name": name, "repeat": 0, "loopCount": 0, "leadIn": [],
+                                               "mainPlaylist": list(entries), "leadOut": []})
+    fppd.write("playlists/L1.json", playlist("L1", main=[insert("L2"), step(2)]))
+    for level in range(2, 10):
+        # Something left to play, so that the next level nests under it.
+        inserted(f"L{level}", insert(f"L{level + 1}"), pause(0.1))
+    inserted("L10", step(1), pause(4))
+    inserted("Now", step(8))
+    inserted("Next", step(7))
+    slow = slow_loop(fppd, 1500)
+    start(fppd, "L1")
+    wait_trace(fppd, "1")
+    fppd.wait_for(lambda: status(fppd).get("current_playlist", {}).get("type") == "pause",
+                  timeout=5, interval=0.05, what="the tenth level's pause")
+    in_one_pass(fppd, slow, "1",
+                ("Insert Playlist Immediate", "Now", "-1", "-1", "false"),
+                ("Resume Playlist",),
+                ("Insert Playlist After Current", "Next", "-1", "-1", "false"))
+    fppd.wait_for(lambda: any("too many nested inserts" in w for w in status(fppd).get("warnings", [])),
+                  timeout=10, interval=0.1, what="the immediate insert to be refused")
+    wait_idle(fppd, timeout=30)
+    assert trace(fppd) == "172", trace(fppd)
+
+
+def test_after_current_insert_is_prepared_while_the_immediate_one_ends(fppd, audio):
+    """Insert Playlist Immediate, Resume Playlist and Insert Playlist After
+    Current, sent before the main loop starts the first: at the end of the
+    entry the immediate insert plays, then the after current one, whose song
+    is prepared in the immediate one's last moments, as any next song is.
+
+    Regression: f0dd21da6 (fpp#3291). The playlist an immediate insert hands
+    back to prepared nothing when it had an insert of its own waiting, so the
+    song's pipeline was only built once it was due to play.
+    """
+    write_tone_wav(os.path.join(fppd.media, "music", "Next.wav"), 2)
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(4), step(2)]))
+    fppd.write("playlists/Now.json", show_playlist("Now", [step(8), pause(3)]))
+    fppd.write("playlists/Next.json", show_playlist("Next", [media_entry("Next.wav")]))
+    fppd.settings(LogLevel_MediaOut="debug")
+    slow = slow_loop(fppd, 1500)
+    start(fppd, "P")
+    fppd.wait_for(lambda: trace(fppd) == "1" and
+                  status(fppd).get("current_playlist", {}).get("type") == "pause",
+                  timeout=10, interval=0.05, what="P's pause")
+    in_one_pass(fppd, slow, "1",
+                ("Insert Playlist Immediate", "Now", "-1", "-1", "false"),
+                ("Resume Playlist",),
+                ("Insert Playlist After Current", "Next", "-1", "-1", "false"))
+    wait_trace(fppd, "18")
+    fppd.wait_for(lambda: status(fppd).get("current_song") == "Next.wav", timeout=10, interval=0.05,
+                  what="the after current insert's song to play")
+    assert re.search(r"Using \S*Next\.wav prepared for slot 1", fppd.log()), "Next.wav was not prepared ahead"
+    wait_idle(fppd)
+    assert trace(fppd) == "182", trace(fppd)
