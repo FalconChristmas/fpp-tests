@@ -83,3 +83,56 @@ def test_a_script_saving_a_setting_on_windows_leaves_the_others_alone(tmp_path):
                        env=env, capture_output=True, text=True, timeout=30)
     assert sorted((media / "settings").read_text().split("\n")) == \
         ["", 'MQTTPassword = "ab0x0Fx01"', 'fppMode = "remote"'], r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("script", ["install_plugin", "uninstall_plugin", "upgrade_plugin", "fpp_tree_guard",
+                                    "eventScript", "installScript"])
+def test_the_scripts_a_desktop_runs_have_nothing_only_bash_can_parse(script):
+    """busybox's sh, which runs these on Windows, stops at the first array or
+    <<<. dash stands in for it.
+
+    Regression: 11e14bd04. fpp_tree_guard had both, and install_plugin and
+    uninstall_plugin read it, so no plugin could be installed or removed."""
+    needs("scripts/common", '"Windows"')
+    r = subprocess.run(["dash", "-n", os.path.join(TREE, "scripts", script)],
+                       capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.parametrize("shell", ["bash", "dash"])
+def test_the_tree_guard_names_each_file_a_plugin_changed(tmp_path, shell):
+    """A plugin's install script that edits FPP's own files is reported file
+    by file, names with spaces and globs included, and the edits are kept as a
+    patch; an update then sets them aside.
+
+    For 11e14bd04, which rewrote how the list is taken apart: bash does the same
+    before and after it."""
+    needs("scripts/common", '"Windows"')
+    tree, logs = tmp_path / "fpp", tmp_path / "logs"
+    tree.mkdir()
+    logs.mkdir()
+    names = ["a b.txt", "plain", "star *"]
+    for n in names + ["untouched"]:
+        (tree / n).write_text("one\n")
+    git = ["git", "-C", str(tree), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run(git + ["init", "-q"], check=True)
+    subprocess.run(git + ["add", "-A"], check=True)
+    subprocess.run(git + ["commit", "-q", "-m", "t"], check=True)
+    with open(os.path.join(TREE, "scripts/fpp_tree_guard")) as f:
+        guard = f.read().replace(":0:10}", "}")  # dash has no substrings; busybox does
+    (tmp_path / "guard").write_text(guard)
+    edit = "; ".join(f"echo two >> '{tree}/{n}'" for n in names)
+    (tmp_path / "t.sh").write_text(f"FPPDIR='{tree}'; LOGDIR='{logs}'; MEDIADIR='{tmp_path}'; SUDO=\n"
+                                   "FPPPLATFORM=MacOS\n"  # git as this user, no sudo -u fpp
+                                   f". '{tmp_path}/guard'\nfppTreeGuardBegin\n{edit}\n"
+                                   "fppTreeGuardEnd install some-plugin\necho ==UPDATE\nfppTreeStashLocalChanges\n")
+    r = subprocess.run([shell, str(tmp_path / "t.sh")], capture_output=True, text=True, timeout=60, cwd=str(tmp_path))
+    out = r.stdout + r.stderr
+    warned, stashed = out.split("==UPDATE")
+    for n in names:
+        assert f"\n    {n}\n" in warned, out
+        assert f"    {n}   (last changed by plugin some-plugin)" in stashed, out
+        assert (tree / n).read_text() == "one\n", out
+    assert "untouched" not in out, out
+    patches = [p for p in tmp_path.rglob("*some-plugin-install.patch")]
+    assert len(patches) == 1 and patches[0].read_text().count("+two") == 3, out
