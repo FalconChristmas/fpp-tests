@@ -56,6 +56,9 @@ def remap(src, dst, count, loops, reverse):
         elif reverse == 2:
             px = [block[i:i + 3] for i in range(0, count, 3)]
             block = b"".join(px[::-1])
+        elif reverse == 3:
+            px = [block[i:i + 4] for i in range(0, count, 4)]
+            block = b"".join(px[::-1])
         for l in range(loops):
             at = dst - 1 + l * count
             d[at:at + count] = block
@@ -91,6 +94,27 @@ def three_to_four(start, pixels, algorithm, order):
             w = 0
             if algorithm == 1 and r == g == b:
                 w, r, g, b = r, 0, 0, 0
+            elif algorithm == 2:
+                maxc = max(r, g, b)
+                if maxc == 0:
+                    w = 0
+                else:
+                    import struct
+                    f32 = lambda x: struct.unpack('f', struct.pack('f', float(x)))[0]
+                    minc = min(r, g, b)
+                    multiplier = f32(255.0 / maxc)
+                    h0, h1, h2 = f32(r * multiplier), f32(g * multiplier), f32(b * multiplier)
+                    maxW = max(h0, h1, h2)
+                    minW = min(h0, h1, h2)
+                    whiteness = int(f32(f32(f32((maxW + minW) / 2.0) - 127.5) * f32(255.0 / 127.5) / multiplier))
+                    if whiteness < 0:
+                        whiteness = 0
+                    elif whiteness > minc:
+                        whiteness = minc
+                    w = whiteness
+                    r -= whiteness
+                    g -= whiteness
+                    b -= whiteness
             out = bytes([w, r, g, b]) if order == 4123 else bytes([r, g, b, w])
             at = start - 1 + p * 4
             d[at:at + 4] = out
@@ -118,6 +142,12 @@ CASES = {
                                   remap(4, 61, 9, 1, 1)),
     "Remap reversed by pixel": ([proc("Remap", source=4, destination=61, count=9, loops=1, reverse=2)],
                                 remap(4, 61, 9, 1, 2)),
+    "Remap reversed by RGBW pixel": ([proc("Remap", source=4, destination=61, count=12, loops=1, reverse=3)],
+                                     remap(4, 61, 12, 1, 3)),
+    "Remap reversed by RGBW pixel, multiple loops": ([proc("Remap", source=4, destination=61, count=12, loops=2, reverse=3)],
+                                                     remap(4, 61, 12, 2, 3)),
+    "Remap reversed single channel": ([proc("Remap", source=4, destination=61, count=1, loops=3, reverse=1)],
+                                      remap(4, 61, 1, 3, 1)),
     "Remap reversed over its own source": ([proc("Remap", source=4, destination=7, count=9, loops=1, reverse=1)],
                                             remap(4, 7, 9, 1, 1)),
     "Brightness 50%": ([proc("Brightness", start=1, count=60, brightness=50, gamma=1.0)],
@@ -138,6 +168,8 @@ CASES = {
                                 three_to_four(1, 5, 0, 1234)),
     "Three to Four, WRGB": ([proc("Three to Four", start=1, count=5, colorOrder=4123, algorithm=0)],
                             three_to_four(1, 5, 0, 4123)),
+    "Three to Four, advanced white": ([proc("Three to Four", start=1, count=5, colorOrder=1234, algorithm=2)],
+                                      three_to_four(1, 5, 2, 1234)),
     "Fold by channel": ([proc("Fold", source=1, count=12, node=0)], fold(1, 12, 1)),
     "Fold by RGB pixel": ([proc("Fold", source=31, count=18, node=1)], fold(31, 18, 3)),
     "a chain, in file order": ([proc("Set Value", start=1, count=6, value=40),

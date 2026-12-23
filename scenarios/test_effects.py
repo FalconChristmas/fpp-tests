@@ -578,3 +578,27 @@ def test_starting_an_effect_logs_no_range_warning(fppd):
     warned = [l for l in fppd.log().splitlines()
               if "outside read ranges" in l or "does not contain all output channels" in l]
     assert not warned, f"{len(warned)} range warnings from starting an effect: {warned[:3]}"
+
+
+def test_starting_a_missing_effect_logs_and_fails_cleanly(fppd):
+    """Starting an effect that does not exist fails without crashing and
+    leaves no running effects."""
+    outputs_only(fppd)
+    fppd.start()
+    r = fppd.command("Effect Start", "does-not-exist", "0", "false", "false")
+    assert r == "Effect Started"
+    assert running(fppd) == []
+    assert "Unable to open effect: " in fppd.log()
+
+
+def test_starting_an_eseq_with_no_model_range_is_refused(fppd):
+    """An .eseq file with no model range is refused with a warning."""
+    # A regular V2 fseq (no sparse ranges) named as .eseq.
+    frames = solid_frames(20, CHANNELS, 0x11)
+    write_fseq(os.path.join(fppd.media, "effects", "norange.eseq"), frames, step_ms=50)
+    outputs_only(fppd)
+    fppd.start()
+    fppd.command("Effect Start", "norange", "0", "false", "false")
+    time.sleep(0.5)
+    assert "norange" not in running(fppd)
+    assert any("no model range" in w for w in fppd.get("/fppd/status").get("warnings", []))
