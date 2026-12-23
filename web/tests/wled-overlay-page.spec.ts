@@ -197,3 +197,17 @@ test('a preset saved or deleted on the overlay page leaves the other Command Pre
   await expect(page.locator('#status')).toHaveText('Deleted: Old look');
   expect(file.commands.map((c) => c.name)).toEqual(['Quiet', 'Added elsewhere', 'New look']);
 });
+
+test('a preset saved on the overlay page is kept when the file holds an empty list', async ({ page }) => {
+  // PHP writes an empty object as [].
+  let written: { commands: Preset[] } | undefined;
+  await page.route(PRESETS, (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ json: [] });
+    written = route.request().postDataJSON();
+    return route.fulfill({ json: { Status: 'OK' } });
+  });
+  await openPresets(page);
+  await savePreset(page, 'First look');
+  await expect(page.locator('#status')).toHaveText('Saved: First look');
+  expect(written!.commands?.map((c) => c.name)).toEqual(['First look']);
+});
