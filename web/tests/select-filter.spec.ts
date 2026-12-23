@@ -733,6 +733,8 @@ test.describe('census: every long dropdown on a page gets a panel that works', (
 
   for (const name of CENSUS_PAGES) {
     test(`${name}.php`, async ({ page, request }, testInfo) => {
+      // Edit Entry alone has 12 entry types to go through: 9 s on an idle machine, past 30 s on a busy one.
+      test.setTimeout(90_000);
       const found: Found[] = [], seen = new Set<string>();
       await mockModels(page); await mockEditEntryLists(page);
       await page.goto(`/${name}.php`);
