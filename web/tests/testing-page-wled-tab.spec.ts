@@ -129,3 +129,11 @@ test('a WLED Effects frame that cannot be loaded is not a page error', async ({ 
   await loaded;
   await expect(page.locator('#tab-wled a[href="wled/"]')).toBeVisible();
 });
+
+test('F1 opens the help with the focus in the WLED Effects frame', async ({ page }) => {
+  // A key pressed in a frame is not seen by the page around it.
+  await openTab(page);
+  await overlayPage(page).locator('#hexc').click();
+  await page.keyboard.press('F1');
+  await expect(page.locator('.modal.show')).toContainText('WLED Effects', { timeout: 15_000 });
+});
