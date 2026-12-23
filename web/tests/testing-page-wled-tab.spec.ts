@@ -79,3 +79,16 @@ test('the WLED Effects frame is as tall as what it shows', async ({ page }) => {
   await expectFitted(page, 'with an effect picked');
   expect((await heights(page)).content).toBeGreaterThan(before);
 });
+
+test('the mouse wheel over the WLED Effects frame scrolls the page', async ({ page }) => {
+  // The overlay page has overscroll-behavior: none for the phone app, which
+  // kept the wheel in a frame that has nothing to scroll.
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await openTab(page);
+  await expectFitted(page, 'the Color tab');
+  const picker = (await overlayPage(page).locator('#modelSelectC').boundingBox())!;
+  await page.mouse.move(picker.x + picker.width / 2, picker.y - 12);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+});
