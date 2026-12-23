@@ -137,3 +137,19 @@ test('F1 opens the help with the focus in the WLED Effects frame', async ({ page
   await page.keyboard.press('F1');
   await expect(page.locator('.modal.show')).toContainText('WLED Effects', { timeout: 15_000 });
 });
+
+test('links out of the WLED Effects frame open in the whole window', async ({ page, context }) => {
+  await openTab(page);
+  const opened = context.waitForEvent('page');
+  await page.locator('#tab-wled a[href="wled/"]').click();
+  const full = await opened;
+  await expect(full).toHaveURL(/\/wled\/$/);
+  // On its own the page keeps the bars the phone app has.
+  await expect(full.locator('.tab.bot')).toHaveCSS('position', 'fixed');
+  await full.close();
+  await expect(overlayPage(page).locator('.tab.bot')).toHaveCSS('position', 'static');
+
+  await overlayPage(page).locator('.tablink[data-tab="tab-info"]').click();
+  await overlayPage(page).getByRole('link', { name: 'Configure overlay models' }).click();
+  await expect(page).toHaveURL(/\/pixeloverlaymodels\.php$/);
+});
