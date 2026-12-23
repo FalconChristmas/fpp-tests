@@ -208,3 +208,14 @@ def test_an_uploaded_windows_script_goes_in_the_scripts_folder(tmp_path, system,
     r = subprocess.run([php, str(script), name], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stdout + r.stderr
     assert (r.stdout == "scripts") == kind, r.stdout
+
+
+def test_the_windows_app_has_the_program_that_reads_sequences():
+    """The web pages run src/fsequtils for a sequence's details and frame rate.
+
+    Regression: 48b6ee8c2. The Windows build left it out, so both were blank."""
+    needs("scripts/common", '"Windows"')
+    for path, text in (("src/win32/CMakeLists.txt", "fpp_program(fsequtils"),
+                       ("SD/Windows-App/build-app.ps1", "'fsequtils.exe'")):
+        with open(os.path.join(TREE, path)) as f:
+            assert text in f.read(), path
