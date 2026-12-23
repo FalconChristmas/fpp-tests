@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
+import { fpp11, FPP11_ONLY } from './container';
 
 // The MultiSync page's Platform filter, over a systems list the test supplies
 // (as multisync-page-filters.spec.ts does).
@@ -44,6 +45,7 @@ test('"FPP (Raspberry Pi)" leaves out an FPP whose platform is unknown', async (
 });
 
 test('a Windows FPP is an FPP, and has a filter of its own', async ({ page }) => {
+  test.skip(!fpp11, FPP11_ONLY);
   // Type 0x71.  It used to report 1, an FPP on unknown hardware.
   const windows = system('192.168.0.25', 'FPPWIN', 0x71);
   SYSTEMS.systems.push(windows);

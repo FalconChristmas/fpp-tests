@@ -9,6 +9,14 @@ export const container = process.env.FPP_TESTS_WEB_CONTAINER || '';
 // run-web.sh --frontdoor) instead of Apache.  Specs about Apache itself --
 // its config, its upgrade steps -- skip.
 export const frontdoor = !!process.env.FPP_TESTS_FRONTDOOR;
+// The tree under test is FPP 11: it has the front door, whether or not that
+// serves this run.  Not its version: until FPP 11 is on master, both say
+// 10.x-master.  A spec about something only FPP 11 has skips without it, and on
+// a player that is not run-web.sh's, where it can't be told.
+export const fpp11 = !!container && execFileSync('docker', ['exec', container, 'sh', '-c',
+  'test -d "$FPP_TREE/src" || exit 1; if [ -d "$FPP_TREE/src/frontdoor" ]; then echo yes; else echo no; fi'],
+  { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() === 'yes';
+export const FPP11_ONLY = 'FPP 11 only';
 
 export function docker(...args: string[]): string {
   return execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

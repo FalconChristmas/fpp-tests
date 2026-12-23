@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
-import { container, inPlayer } from './container';
+import { container, fpp11, FPP11_ONLY, inPlayer } from './container';
 import { setSettingInFile, snapshotSettings } from './settings-file';
 
 // FPP as a desktop app (the Mac's here; the Windows app shares the rule) has no
@@ -12,6 +12,7 @@ import { setSettingInFile, snapshotSettings } from './settings-file';
 // Fix: "feat(windows): the Windows half of the desktop platform gaps" in fpp.
 
 test.skip(!container, 'sets the platform in /etc/fpp/platform inside the run-web.sh container');
+test.skip(!fpp11, FPP11_ONLY);
 
 const PLATFORM = '/etc/fpp/platform';
 // config.php calls any platform its list doesn't know "Docker" while this is there.

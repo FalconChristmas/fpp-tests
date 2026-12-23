@@ -493,12 +493,7 @@ def test_the_text_report_lines_its_items_up_at_40_columns(tmp_path):
 
 # --- the desktop apps (FPP 11) ---
 
-def desktop_only():
-    with open(os.path.join(TREE, "scripts", "common")) as f:
-        if "defaultGateways()" not in f.read():
-            pytest.skip("this tree's health check is not for the desktop apps")
-
-
+@pytest.mark.fpp11
 @pytest.mark.parametrize("script", ["healthCheck", "healthCheckSSE"])
 def test_the_health_check_has_nothing_only_bash_can_parse(script):
     """Windows runs FPP's scripts in busybox's sh, which stops at the first
@@ -506,7 +501,6 @@ def test_the_health_check_has_nothing_only_bash_can_parse(script):
     empty. dash, as strict about those, stands in for it.
 
     Regression: 69baf55cc."""
-    desktop_only()
     r = subprocess.run(["dash", "-n", os.path.join(TREE, "scripts", script)],
                        capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
@@ -539,6 +533,7 @@ DESKTOP_STUBS = {
 }
 
 
+@pytest.mark.fpp11
 @pytest.mark.parametrize("uname, routes", [("Windows_NT", WINDOWS_ROUTES), ("Darwin", MAC_ROUTES)],
                          ids=["windows", "macos"])
 def test_the_health_check_reads_a_desktops_network(tmp_path, uname, routes):
@@ -546,7 +541,6 @@ def test_the_health_check_reads_a_desktops_network(tmp_path, uname, routes):
     read with Linux's tools: no gateway, so no other network check either.
 
     Regression: 69baf55cc."""
-    desktop_only()
     bindir = tmp_path / "bin"
     bindir.mkdir()
     for name, body in {**STUBS, **DESKTOP_STUBS}.items():
@@ -567,12 +561,12 @@ def test_the_health_check_reads_a_desktops_network(tmp_path, uname, routes):
     assert sse_events(out)["dns"]["status"] == "fail", out
 
 
+@pytest.mark.fpp11
 @pytest.mark.parametrize("leap, want", [("0", "pass"), ("3", "warn"), ("stopped", "warn")])
 def test_the_health_check_reads_windows_time_service(tmp_path, leap, want):
     """w32tm says whether the clock was ever set: leap indicator 3 is never.
 
     Regression: 69baf55cc."""
-    desktop_only()
     bindir = tmp_path / "bin"
     bindir.mkdir()
     for name, body in DESKTOP_STUBS.items():

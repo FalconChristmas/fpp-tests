@@ -111,6 +111,16 @@ def pytest_configure(config):
         "markers", "host_cape: needs the cape's real signed EEPROM and its real pinmux as well "
         "(the real_cape fixture), so it runs only under run-local.sh --host-pru --host-i2c "
         "--host-pinctrl")
+    config.addinivalue_line(
+        "markers", "fpp11: about something only FPP 11 has; skipped on a tree that is not FPP 11")
+
+
+def is_fpp11():
+    """Whether the tree under test is FPP 11: it has the front door. Not its
+    version: until FPP 11 is on master, both say 10.x-master."""
+    tree = os.environ.get("FPP_TREE", "")
+    assert os.path.isdir(os.path.join(tree, "src")), f"no fpp tree at FPP_TREE ({tree!r})"
+    return os.path.isdir(os.path.join(tree, "src/frontdoor"))
 
 
 def pytest_collection_modifyitems(config, items):
@@ -124,6 +134,10 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.host_pru)
         if "real_cape" in names:
             item.add_marker(pytest.mark.host_cape)
+    fpp11 = [item for item in items if item.get_closest_marker("fpp11")]
+    if fpp11 and not is_fpp11():
+        for item in fpp11:
+            item.add_marker(pytest.mark.skip(reason="FPP 11 only"))
 
 
 @pytest.hookimpl(wrapper=True, tryfirst=True)

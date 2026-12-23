@@ -12,10 +12,8 @@ import pytest
 TREE = os.environ.get("FPP_TREE", "")
 
 
-def needs(path, text):
-    with open(os.path.join(TREE, path)) as f:
-        if text not in f.read():
-            pytest.skip("this tree has no desktop app")
+# The apps are FPP 11's.
+pytestmark = pytest.mark.fpp11
 
 
 @pytest.mark.parametrize("call, option", [("RebootDevice", "-r"), ("SystemShutdownOS", "-h")])
@@ -29,7 +27,6 @@ def test_the_api_reboots_a_player_but_not_the_users_computer(tmp_path, call, opt
     php = shutil.which("php")
     if not php:
         pytest.skip("no php-cli here")
-    needs("www/common.php", "function PlatformIsDesktopOS(")
     with open(os.path.join(TREE, "www/api/controllers/system.php")) as f:
         src = f.read()
     funcs = src[src.index("function RebootDevice()"):src.index(" * Start fppd\n")]
@@ -62,7 +59,6 @@ def test_a_script_saving_a_setting_on_windows_leaves_the_others_alone(tmp_path):
     Regression: cc65d9031. It then stripped NULs from the file with sed's \\x0,
     which to busybox's sed (Windows) is the text "x0", so that went from
     every value: a password, a "0x0F"."""
-    needs("scripts/common", '"Windows"')
     bindir = tmp_path / "bin"
     bindir.mkdir()
     for name, body in {
@@ -93,7 +89,6 @@ def test_the_scripts_a_desktop_runs_have_nothing_only_bash_can_parse(script):
 
     Regression: 11e14bd04. fpp_tree_guard had both, and install_plugin and
     uninstall_plugin read it, so no plugin could be installed or removed."""
-    needs("scripts/common", '"Windows"')
     r = subprocess.run(["dash", "-n", os.path.join(TREE, "scripts", script)],
                        capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
@@ -107,7 +102,6 @@ def test_the_tree_guard_names_each_file_a_plugin_changed(tmp_path, shell):
 
     For 11e14bd04, which rewrote how the list is taken apart: bash does the same
     before and after it."""
-    needs("scripts/common", '"Windows"')
     tree, logs = tmp_path / "fpp", tmp_path / "logs"
     tree.mkdir()
     logs.mkdir()
@@ -152,7 +146,6 @@ def test_eventscript_finds_what_runs_a_script_on_a_desktop(tmp_path, system, scr
 
     Regression: 772776cda. It ran /usr/bin/php and /usr/bin/python3, which are
     not there, so nothing happened, and refused .ps1."""
-    needs("scripts/common", '"Windows"')
     bindir = tmp_path / "bin"
     bindir.mkdir()
     for tool in ("basename", "bash", "cat", "cut", "dirname", "grep", "head", "id", "ls", "sed", "sh", "tr", "whoami", "awk"):
@@ -194,7 +187,6 @@ def test_an_uploaded_windows_script_goes_in_the_scripts_folder(tmp_path, system,
     php = shutil.which("php")
     if not php:
         pytest.skip("no php-cli here")
-    needs("scripts/common", '"Windows"')
     with open(os.path.join(TREE, "www/common.php")) as f:
         src = f.read()
     with open(os.path.join(TREE, "www/api/controllers/files.php")) as f:
@@ -214,7 +206,6 @@ def test_the_windows_app_has_the_program_that_reads_sequences():
     """The web pages run src/fsequtils for a sequence's details and frame rate.
 
     Regression: 48b6ee8c2. The Windows build left it out, so both were blank."""
-    needs("scripts/common", '"Windows"')
     for path, text in (("src/win32/CMakeLists.txt", "fpp_program(fsequtils"),
                        ("SD/Windows-App/build-app.ps1", "'fsequtils.exe'")):
         with open(os.path.join(TREE, path)) as f:

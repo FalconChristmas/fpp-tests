@@ -257,6 +257,19 @@ Coverage says a line ran, not that anything checked it. `scripts/mutate.py` trie
 hand-written mutants of a source file against the scenarios you name and records which
 ones nothing notices; see its docstring.
 
+### Tests only FPP 11 can pass
+
+This repo has one branch for every FPP version. A test about something only FPP 11 has says so,
+and skips on any other tree:
+
+- a scenario: `@pytest.mark.fpp11`, or `pytestmark = pytest.mark.fpp11` for a whole file;
+- a web test: `test.skip(!fpp11, FPP11_ONLY);`, both from `web/tests/container.ts`.
+
+A tree is FPP 11 when it has `src/frontdoor`; until FPP 11 is on fpp master, both call themselves
+`10.x-master`. Once it is there, these tests run on master with nothing to change. Don't look for
+the feature itself in the tree and skip without it: a change that breaks the feature would then
+skip its test.
+
 ## Old commits that don't build
 
 `fixups/*.patch` are build-only backports, each named after the fpp commit it comes
