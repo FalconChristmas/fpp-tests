@@ -36,6 +36,8 @@ export function fppStatus(extra: Record<string, unknown> = {}, view: Record<stri
 
 export interface MultiSyncStub {
   systems: ReturnType<typeof fppSystem>[];
+  // How many rows they make, when some are more addresses of one system.
+  rows?: number;
   // Answers a poll of one type (FPP, WLED, ...) for the addresses it asks.
   status?: (ips: string[], type: string) => Record<string, unknown>;
   // This player's uploads, for Copy OS Upgrade Files.
@@ -66,7 +68,7 @@ export async function openMultiSyncPage(page: Page, stub: MultiSyncStub) {
     return r.fulfill({ contentType: 'application/x-ndjson', body: [...lines, '{"end":true}', ''].join('\n') });
   });
   await page.goto('/multisync.php');
-  await expect(page.locator('#fppSystems tr.systemRow')).toHaveCount(stub.systems.length, { timeout: 15_000 });
+  await expect(page.locator('#fppSystems tr.systemRow')).toHaveCount(stub.rows ?? stub.systems.length, { timeout: 15_000 });
   return runs;
 }
 
