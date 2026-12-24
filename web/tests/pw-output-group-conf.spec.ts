@@ -317,6 +317,24 @@ test('a card fppinit already declares wide enough is not declared a second time'
   expect(value(adapter(conf, 'fpp_alsa_pair'), 'audio.channels')).toBe('6');
 });
 
+test("every band of a member's EQ is heard on its card", async ({ request }) => {
+  fakeSoundCards([{ id: 'A' }, { id: 'B' }]);
+  standInPwDump([wpSink(40, 'alsa_output.fpp_card0', 0), wpSink(41, 'alsa_output.fpp_card1', 1)]);
+  // Each takes 6 dB off at the 440 Hz peakThrough() plays.
+  const cut = { type: 'bq_peaking', freq: 440, gain: -6, q: 1 };
+  await applyGroups(request, [{ id: 1, name: 'Both', enabled: true, channels: 2, members: [
+    { cardId: 'A', channels: 2, delayMs: 20, eq: { enabled: true, bands: [cut, cut, cut] } },
+    { cardId: 'B', channels: 2, eq: { enabled: false, bands: [cut, cut, cut] } }] }]);
+  loadGeneratedConf([standInNode('alsa_output.fpp_card0'), standInNode('alsa_output.fpp_card1')], ['fpp_group_both', 'fpp_fx_g1_a']);
+  await expectReaches([['fpp_group_both', 'alsa_output.fpp_card0'], ['fpp_group_both', 'alsa_output.fpp_card1']]);
+  const plain = peakThrough('fpp_group_both', 'alsa_output.fpp_card1');
+  const cutBy18 = peakThrough('fpp_group_both', 'alsa_output.fpp_card0');
+  expect(plain).toBeGreaterThan(0.4);
+  // 0.126 of it; two bands would leave 0.25.
+  expect(cutBy18 / plain).toBeGreaterThan(0.1);
+  expect(cutBy18 / plain).toBeLessThan(0.16);
+});
+
 test('a card with every channel mapped to None is left silent, and the rest of its group plays', async ({ request }) => {
   // Regression: issue 2620.
   fakeSoundCards([{ id: 'A' }, { id: 'B' }]);

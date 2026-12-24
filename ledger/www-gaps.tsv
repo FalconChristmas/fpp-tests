@@ -266,7 +266,7 @@ www/api/controllers/pipewire.php	GeneratePipeWireInputGroupsConfig	4917	35	414	t
 www/api/controllers/pipewire.php	GroupsAreDummyOnly	5572	3	16	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SyncBootAdapterUsbHeadroom	5621	19	40	test	web/tests/pw-output-group-conf.spec.ts	2026-12-25
 www/api/controllers/pipewire.php	SyncBootGraphClock	5712	2	38	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GeneratePipeWireGroupsConfig	5767	45	576	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GeneratePipeWireGroupsConfig	5767	45	576	test	web/tests/pw-output-group-conf.spec.ts	2026-12-25: boot-declared, shared, playing and unplugged cards, all-None maps, member EQ of several bands; the rest in the other pw-output-group specs
 www/api/controllers/pipewire.php	RestorePipeWireGroupVolumes	6877	1	32	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SaveAES67Instances	6964	0	54	test	web/tests/aes67-save-refusals.spec.ts	defaults filled in, PTP domain/role refusals, bad bodies; test.fail x5 unchecked streams (FUTURE.md)
 www/api/controllers/pipewire.php	RebuildAudioGraphForSenderChange	7075	2	20	todo		auto: not examined yet
