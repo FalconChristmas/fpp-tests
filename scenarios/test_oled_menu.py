@@ -175,3 +175,25 @@ def test_enable_multisync_in_the_testing_menu_goes_with_the_next_test(panel, web
     panel.press("Enter", lambda f: f.selected() == "Enable Multisync", what="it unmarked")
     panel.choose("Off", lambda f: not f.title, what="the status page")
     assert web_stand_in.commands()[1]["multisyncCommand"] is False
+
+
+def test_bridge_stats_counts_the_packets_of_each_universe(panel, fppd_stand_in):
+    """Main Menu > Bridge Stats, which a bridge has in place of Start
+    Playlist: the packets and errors of each universe, kept up to date. Enter
+    goes back to the menu."""
+    def received(n, errors):
+        fppd_stand_in.answers["/fppd/e131stats"] = {"universes": [
+            {"id": 1, "packetsReceived": str(n), "errors": "0"},
+            {"id": 64001, "packetsReceived": str(n * 2), "errors": str(errors)}]}
+
+    fppd_stand_in.say(mode="bridge")
+    received(400, 0)
+    panel.boot()
+    panel.wait_for(lambda f: f.text_at(17) == "Bridge", what="fppd's status")
+    assert panel.main_menu().menu()[:2] == ["Bridge Stats", "FPP Mode"]
+    panel.press("Enter", lambda f: f.title == "Bridge Stats" and f.menu()[:4] == [
+        "Univ    Pckts  Err", "1:      400    0", "64001:  800    0", ""], what="the counts")
+    received(1234, 7)
+    panel.wait_until(lambda: panel.last().menu()[1:3] == ["1:      1234   0", "64001:  2468   7"],
+                     what="the new counts")
+    panel.press("Enter", lambda f: f.title == "Main Menu", what="the main menu")
