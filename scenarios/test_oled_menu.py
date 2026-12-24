@@ -115,3 +115,22 @@ def test_the_tethering_menu_marks_the_setting_and_offers_the_reboot(panel, web_s
     panel.press("Down", lambda f: f.selected([42]) == "Cancel", what="Cancel selected")
     panel.press("Enter", lambda f: f.title == "Main Menu", what="the main menu")
     assert power_stubs() == []
+
+
+def test_reset_all_ticks_every_area_and_one_can_be_left_out(panel, web_stand_in):
+    """Main Menu > Reset > All ticks every area; choosing Sequences again
+    unticks it. Perform Reset and Yes then ask the web server to reset every
+    area but sequences."""
+    panel.boot()
+    panel.main_menu()
+    panel.choose("Reset", lambda f: f.title == "Reset FPP", what="the Reset page")
+    panel.choose("All", lambda f: "* Networking" in f.menu(), what="Networking ticked")
+    panel.move_to("* Sequences")
+    panel.press("Enter", lambda f: f.selected() == "Sequences", what="Sequences unticked")
+    panel.move_to("Perform Reset", button="Up")
+    panel.press("Enter", lambda f: f.title == "Reset FPP?", what="the question")
+    assert web_stand_in == []
+    panel.press("Down", lambda f: f.selected([42]) == "Yes", what="Yes selected")
+    panel.press("Enter", lambda f: f.title == "Main Menu", what="the main menu")
+    assert web_stand_in == [("POST", "/resetConfig.php?areas=networking,config,channeloutputs,settings,"
+                                     "media,playlists,schedule", "")]
