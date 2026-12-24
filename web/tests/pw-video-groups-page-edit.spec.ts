@@ -151,3 +151,24 @@ test('removing a video output or group takes the one picked, and the last group 
   await save(page);
   expect(groups()).toEqual([]);
 });
+
+test('a video group save or apply that fails says so, and a failed save applies nothing', async ({ page }) => {
+  write(FILE, { videoOutputGroups: [{ id: 1, name: 'Wall', enabled: true, members: [] }] });
+  await openPage(page, 1, 500);
+  await toolbar(page, 'ApplyGroups').click();
+  await expect(notice(page, 'Failed to apply: fpp-tests apply refusal')).toBeVisible();
+  await expect(page.locator('#applyOverlay')).toBeHidden();
+
+  const applies = await openPage(page, 1);
+  await page.route('**/api/pipewire/video/groups', (r) => r.request().method() === 'POST'
+    ? r.fulfill({ status: 500, json: { status: 'ERROR', saved: false, message: 'fpp-tests save refusal' } })
+    : r.continue());
+  await page.locator('#pipewireStatus button[onclick="AddGroup()"]').click();
+  await toolbar(page, 'SaveGroups').click();
+  await expect(notice(page, 'Failed to save: fpp-tests save refusal')).toBeVisible();
+  await toolbar(page, 'ApplyGroups').click();
+  await expect(notice(page, 'Failed to save before apply: fpp-tests save refusal')).toBeVisible();
+  await expect(page.locator('#applyOverlay')).toBeHidden();
+  await expect(page.locator('#unsavedChangesBanner')).toBeVisible();
+  expect(applies).toEqual([]);
+});
