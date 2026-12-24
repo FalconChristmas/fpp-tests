@@ -278,3 +278,34 @@ test('a sequence fppd is playing is replaced by a whole upload, never a part of 
     rmAll();
   }
 });
+
+test('a chunk the player cannot store is a failure, not a finished upload, and a retry completes it', async ({ request }) => {
+  // A full or read-only card: FilePond shows the upload as failed only on an
+  // error status, and the file already there must stay as it was.
+  const name = 'fpp-tests-chunk-unstored.bin';
+  const old = Buffer.from('the old file');
+  const data = payload(2);
+  const aside = `${UPLOAD}.fpp-tests`;
+  const id = await start(request);
+  try {
+    inPlayer('sh', '-c', `printf 'the old file' > "${UPLOAD}/${name}" && chmod 666 "${UPLOAD}/${name}"`);
+    expect((await chunk(request, id, name, 0, data.length, data.subarray(0, CHUNK))).ok()).toBe(true);
+    // Nothing can be created in the directory, whoever PHP runs as.
+    inPlayer('sh', '-c', `mv ${UPLOAD} ${aside} && ln -s /proc/self ${UPLOAD}`);
+    let r;
+    try {
+      r = await chunk(request, id, name, CHUNK, data.length, data.subarray(CHUNK));
+    } finally {
+      inPlayer('sh', '-c', `rm ${UPLOAD} && mv ${aside} ${UPLOAD}`);
+    }
+    expect(r.status()).toBe(500);
+    expect(await r.json()).toMatchObject({ status: 'failed', error: 'Could not store upload chunk' });
+    expect(shaInPlayer(name)).toBe(sha(old));
+
+    expect((await chunk(request, id, name, CHUNK, data.length, data.subarray(CHUNK))).ok()).toBe(true);
+    expect(shaInPlayer(name)).toBe(sha(data));
+    expect(leftovers(name)).toEqual([]);
+  } finally {
+    inPlayer('sh', '-c', `rm -f "${UPLOAD}/${name}"*`);
+  }
+});

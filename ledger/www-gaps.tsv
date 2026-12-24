@@ -147,8 +147,8 @@ www/api/controllers/files.php	ZipLogs	1203	1	28	todo		auto: not examined yet
 www/api/controllers/files.php	ZipConfigs	1300	1	14	todo		auto: not examined yet
 www/api/controllers/files.php	DeleteFile	1416	3	38	test	web/tests/backup-blob-delete-guard.spec.ts	the blob refusal; an unlink that fails cannot be staged as root
 www/api/controllers/files.php	emulated_fseek_for_big_files	1495	11	14	test	web/tests/file-upload-blocks.spec.ts	the under-PHP_INT_MAX seek; the loop past it runs only on a 32-bit PHP (offsets over 2 GB), which no test player is
-www/api/controllers/files.php	PatchFile	1543	9	39	todo		auto: not examined yet
-www/api/controllers/files.php	PatchFileReceiveChunk	1615	8	24	todo		auto: not examined yet
+www/api/controllers/files.php	PatchFile	1543	9	39	test	web/tests/chunked-upload.spec.ts	2026-12-24: a chunk that cannot be stored is a 500, the old file is kept and a retry completes; left: the lock file failing, a Latin-1 name
+www/api/controllers/files.php	PatchFileReceiveChunk	1615	8	24	test	web/tests/chunked-upload.spec.ts	2026-12-24: a chunk file that cannot be created; left: a read or write failing part way
 www/api/controllers/files.php	PatchFileAddChunk	1663	2	29	todo		auto: not examined yet
 www/api/controllers/files.php	PatchFileAssemble	1726	12	50	test	web/tests/chunked-upload-locked-file.spec.ts	locked non-sequence target refused and untouched, retry after the lock assembles (chunked-upload-locked-file.spec.ts); the .replace path is fseq-upload-while-playing.spec.ts. Left: read/write/disk-full errors (cannot be staged as root)
 www/api/controllers/files.php	PostFile	1821	0	36	test	web/tests/file-upload-blocks.spec.ts	blocks by sb/bs in any order, whole-file replace; 5 test.fail (unchecked sb/bs, locked file emptied before the lock)
