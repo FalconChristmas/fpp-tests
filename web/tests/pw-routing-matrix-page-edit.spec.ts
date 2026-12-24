@@ -178,3 +178,47 @@ test.describe('EQ', () => {
     await expect(route(page, 1, 3)).toBeChecked({ timeout: 2_000 });
   });
 });
+
+test('a routing preset is saved, loaded and deleted by name, asking before it overwrites or deletes', async ({ page }) => {
+  write(INPUT, { inputGroups: [bus(1, 'Music', { outputs: [3] })] });
+  write(OUTPUT, { groups: [out(3, 'Yard'), out(4, 'House')] });
+  await openPage(page);
+  const savePreset = async (name: string) => {
+    await page.locator('#presetName').fill(name);
+    await page.locator('button[onclick="SavePreset()"]').click();
+    await expect(preset(name)).toBeVisible();
+  };
+  const preset = (name: string) => page.locator('.preset-item').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) });
+  await savePreset('fpp-tests day');
+  await route(page, 1, 4).check();
+  await route(page, 1, 3).uncheck();
+  // The page reads the matrix again a second after an apply; wait for that, so
+  // it is the preset's own reload that is seen below.
+  const reread = page.waitForResponse((r) => r.url().endsWith('/api/pipewire/audio/routing') && r.request().method() === 'GET');
+  await saveAndApply(page).click();
+  await expect(notice(page, 'fpp-tests applied')).toBeVisible();
+  await reread;
+  expect(inputGroup(1).outputs).toEqual([4]);
+  await savePreset('fpp-tests night');
+
+  // Refused at the question, nothing changes.
+  const load = preset('fpp-tests day').locator('button', { hasText: 'Load' });
+  page.once('dialog', (d) => d.dismiss());
+  await load.click();
+  expect(inputGroup(1).outputs).toEqual([4]);
+  page.once('dialog', (d) => d.accept());
+  await load.click();
+  await expect(route(page, 1, 3)).toBeChecked();
+  await expect(route(page, 1, 4)).not.toBeChecked();
+  expect(inputGroup(1).outputs).toEqual([3]);
+
+  const del = preset('fpp-tests day').locator('button', { hasText: /^\s*$/ });
+  page.once('dialog', (d) => d.dismiss());
+  await del.click();
+  await expect(preset('fpp-tests day')).toBeVisible();
+  page.once('dialog', (d) => d.accept());
+  await del.click();
+  await expect(preset('fpp-tests day')).toHaveCount(0);
+  await expect(preset('fpp-tests night')).toBeVisible();
+  expect(inPlayer('ls', PRESETS).trim()).toBe('fpp-tests night.json');
+});
