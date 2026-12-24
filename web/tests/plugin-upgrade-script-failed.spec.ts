@@ -130,3 +130,24 @@ test('a streamed update that would land an unseen disclosure, or cannot fetch, s
     restoreState([NAME]);
   }
 });
+
+test('an update that newly depends on another plugin names it, and does not install it', async ({ request }) => {
+  const HAVE = 'fpp-tests-uphave';
+  saveState();
+  const repo = new PluginRepo(NAME);
+  try {
+    repo.commit({ 'pluginInfo.json': pluginInfo(NAME) }, 'v1');
+    expect((await (await request.post('/api/plugin', { data: repo.body(), timeout: 120_000 })).json()).Status).toBe('OK');
+    sh(`mkdir -p ${PLUGINS}/${HAVE}`);
+    const v2 = repo.commit({ 'pluginInfo.json': pluginInfo(NAME, {
+      dependencies: { plugins: ['fpp-tests-upneeded', HAVE, { repoName: 'fpp-tests-upneeded2' }] } }) }, 'v2');
+    const out = await streamedUpgrade(request);
+    expect(out).toContain(`'${NAME}' now depends on plugin(s) not installed here: fpp-tests-upneeded, fpp-tests-upneeded2. Install them from the Plugins page.`);
+    expect(exists(`${PLUGINS}/fpp-tests-upneeded`)).toBe(false);
+    expect(head(), out).toBe(v2);
+  } finally {
+    sh(`rm -rf ${PLUGINS}/${HAVE}`);
+    repo.remove();
+    restoreState([NAME]);
+  }
+});
