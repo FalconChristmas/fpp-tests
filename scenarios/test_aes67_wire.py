@@ -536,3 +536,34 @@ def test_out_of_range_stream_settings_are_put_right(fppd, audio):
     assert {len(p.payload) for p in pk} == {48 * 2 * 3} and len(pk) > 1800, \
         f"{len(pk)} packets of {sorted({len(p.payload) for p in pk})} bytes in 2 s"
     assert not discontinuities(pk, 48)
+
+
+def test_a_sender_is_whole_again_after_pipewire_stalls(fppd, audio):
+    """PipeWire stands still for 1.5 s under a running sender (a sound card
+    that hangs). Soon after, the same stream -- not a rebuilt one -- is whole
+    again, one packet a millisecond, each a little ahead of its own time:
+    the gap is stepped over, not chased by playing fast or slow for
+    minutes."""
+    import os
+    import signal
+    with RtpCapture(5004) as cap:
+        start_sender(fppd, audio)
+        first = window(cap, 1)
+        assert len(first) > 800, f"precondition: the stream runs ({len(first)} packets in 1 s)"
+        time.sleep(7)  # the drift loop measures from 5 s in; only then is a gap a gap
+        pipewire = audio.procs[0]
+        os.kill(pipewire.pid, signal.SIGSTOP)
+        try:
+            held = window(cap, 1.5)
+        finally:
+            os.kill(pipewire.pid, signal.SIGCONT)
+        assert len(held) < 1000, f"precondition: the sender ran dry ({len(held)} packets in 1.5 s)"
+
+        def whole():
+            pk = window(cap, 2)
+            return (len(pk) > 1900 and not discontinuities(pk, 48) and 0 < pct(leads(pk), 0.5) < 50) and pk
+        pk = fppd.wait_for(whole, timeout=40, interval=0, what="2 s of whole, timely packets")
+    assert pk[-1].ssrc == first[0].ssrc, "the sender was built again"
+    # 48000 samples a second by the receiver's clock.
+    rate = (len(pk) - 1) * 48 / ((pk[-1].arrival_ns - pk[0].arrival_ns) / 1e9)
+    assert abs(rate - 48000) < 480, f"{rate:.0f} samples a second"
