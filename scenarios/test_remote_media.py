@@ -679,3 +679,57 @@ def test_a_remote_finds_its_way_back_to_a_master_that_moved(fppd, audio, move):
     if abs(by) < 10:
         # Played, not jumped: the first seconds after the move it is still on the way.
         assert any(abs(o) > abs(by) * 0.5 for t, o in offsets if t < 3), f"it jumped: {offsets[:20]}"
+
+
+def test_a_remote_starts_its_songs_nearer_the_master_as_it_learns(fppd, audio):
+    """A remote whose songs always start the same way off its master's: the
+    master's syncs say it is 320 ms further back than its start packet did,
+    most of which, but never all, this box's own late start makes up for.
+    Songs start from their prepared pipelines, each moved by half of what
+    the last was off, so later ones begin nearer the master: of ten songs
+    the median first error of the last four is under 60% of the worst of
+    the first two.
+
+    Fixed by 7e4f920b4, for a video's clips: see
+    test_a_remote_learns_how_far_its_clips_start_off_the_master, which needs
+    a real card to hold them to 30 ms."""
+    lead = -0.32
+    song_s = 3.0
+    names = [f"C{i}" for i in range(10)]
+    for n in names:
+        burst_tone(os.path.join(fppd.media, "music", f"{n}.wav"), int(song_s) + 2)
+    fppd.settings(fppMode="remote", LogLevel_MediaOut="debug")
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    send = lambda *a: sock.sendto(sync_packet(*a), ("127.0.0.1", PORT))
+    try:
+        fppd.start()
+        for i, n in enumerate(names):
+            send("open", "media", 0, 0.0, f"{n}.wav")
+            send("start", "media", 0, 0.0, f"{n}.wav")
+            t0 = time.monotonic()
+            prepared = i + 1 >= len(names)
+            nxt = 0.5
+            while (t := time.monotonic() - t0) < song_s:
+                if t >= nxt:
+                    send("sync", "media", 0, t + lead, f"{n}.wav")
+                    nxt += 0.25
+                    if t >= 1.5 and not prepared:
+                        send("prepare", "media", 0, 0.0, f"{names[i + 1]}.wav")
+                        prepared = True
+                time.sleep(0.005)
+            fppd.check_alive()
+            send("stop", "media", 0, song_s + lead, f"{n}.wav")
+    finally:
+        sock.close()
+    first = {}
+    song = None
+    for m in re.finditer(r"started playing: \S*?(C\d)\.wav|feed sync: master .*\(this packet ([-+][\d.]+) ms\)", fppd.log()):
+        if m.group(1):
+            song = m.group(1)
+        elif song:
+            first.setdefault(song, float(m.group(2)))
+    print(f"\neach song's first error against the master, ms: {first}")
+    assert len(first) == len(names), f"a song was never synced: {first}"
+    early = max(abs(first[n]) for n in names[:2])
+    late = statistics.median(abs(first[n]) for n in names[-4:])
+    assert late < 0.6 * early, f"from {early:.0f} ms off to {late:.0f}: {first}"
