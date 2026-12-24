@@ -161,13 +161,15 @@ test.describe('a Diagnostic Report when fppd cannot build one', () => {
   });
 
   test('with neither fppd nor the full build working, a minimal report is still made', async () => {
-    // The last resort: generate_crash_report has no zip to make the report
-    // with, and PHP writes a small one itself.
+    // The last resort: generate_crash_report cannot write its zip, and PHP
+    // writes a small one itself.  A zip that fails, not a missing one: FPP 11
+    // makes the full report without a zip program.
     test.setTimeout(600_000);
     const zip = '/usr/bin/zip';
     inPlayer('mv', zip, `${zip}.fpp-tests`);
     let r: any;
     try {
+      inPlayer('sh', '-c', `printf '#!/bin/sh\\nexit 1\\n' > ${zip} && chmod 755 ${zip}`);
       r = api!.call('POST', 'crashes/report');
     } finally {
       inPlayer('mv', `${zip}.fpp-tests`, zip);

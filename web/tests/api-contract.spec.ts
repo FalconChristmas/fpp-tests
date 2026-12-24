@@ -35,6 +35,7 @@ const SKIP: Record<string, string> = {
   '/api/remoteAction': 'acts: sends a command to another player',
   '/api/videoinput/preview': 'acts: starts a capture',
   '/api/configfile/**': 'a pattern, not a path',
+  '/api/fppd/audio/outputs': 'macOS and Windows only (FPP 11)',
   '/api/fppd/condition/preview': 'needs query parameters',
   '/api/fppd/schedule/range': 'needs query parameters',
   '/api/geoip': 'asks a server on the internet',
