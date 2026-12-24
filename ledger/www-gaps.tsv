@@ -380,8 +380,8 @@ www/api/controllers/plugin.php	PluginTryQuickListFetch	949	7	19	todo		auto: not 
 www/api/controllers/plugin.php	PluginWarmListDetached	990	1	9	todo		auto: not examined yet
 www/api/controllers/plugin.php	ResolveUnverifiedPlugins	1014	4	25	todo		auto: not examined yet
 www/api/controllers/plugin.php	CleanupPartialPluginInstall	1128	3	6	todo		auto: not examined yet
-www/api/controllers/plugin.php	InstallPlugin	1320	15	49	todo		auto: not examined yet
-www/api/controllers/plugin.php	InstallPluginFromInfo	1413	23	168	todo		auto: not examined yet
+www/api/controllers/plugin.php	InstallPlugin	1320	15	49	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: a second install of the same plugin is refused, streamed or not; left: a body with no repoName, re-accepting a disclosure, a refused dependency plugin
+www/api/controllers/plugin.php	InstallPluginFromInfo	1413	23	168	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: a failed install script is said and recorded; left: a dependency loop or chain too deep, packages or pip on a platform without them, credentials that are not set
 www/api/controllers/plugin.php	ResolveLocalDependencies	1768	3	60	todo		auto: not examined yet
 www/api/controllers/plugin.php	ResolveDependencyPlugins	1905	1	41	todo		auto: not examined yet
 www/api/controllers/plugin.php	SelectPluginVersion	2004	0	5	test	web/tests/plugin-helper-branches.spec.ts	branch and sha selected, and no versions entry

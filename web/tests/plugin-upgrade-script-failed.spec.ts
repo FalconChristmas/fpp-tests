@@ -188,3 +188,31 @@ test('an update fppd cannot load asks for an FPPD restart', async ({ request }) 
     restoreState([NAME]);
   }
 });
+
+test('an install whose own script fails is installed, says so, and is recorded as such; a second install is refused', async ({ request }) => {
+  saveState();
+  const repo = new PluginRepo(NAME);
+  try {
+    const v1 = repo.commit({
+      'pluginInfo.json': pluginInfo(NAME),
+      'scripts/fpp_install.sh': { content: '#!/bin/sh\necho fpp-tests install script ran\nexit 3\n', mode: '755' },
+    }, 'v1');
+    const out = await (await request.post('/api/plugin?stream=true', { data: repo.body(), timeout: 120_000 })).text();
+    expect(out).toContain('fpp-tests install script ran');
+    expect(out).toMatch(new RegExp(`Installed plugin '${NAME}', but its install script failed \\(rc=\\d+\\); see logs/fpp_plugin_manager\\.log`));
+    expect(head()).toBe(v1);
+    expect(history(NAME)).toEqual([expect.objectContaining({ action: 'install', scriptFailed: true })]);
+
+    // Installing over it (a second tab, a script) leaves the copy that is there.
+    repo.commit({ 'version.txt': '2\n' }, 'v2');
+    const again = await (await request.post('/api/plugin', { data: repo.body(), timeout: 120_000 })).json();
+    expect(again).toEqual({ Status: 'Error', Message: `The (${NAME}) plugin is already installed` });
+    const streamed = await (await request.post('/api/plugin?stream=true', { data: repo.body(), timeout: 120_000 })).text();
+    expect(streamed).toMatch(new RegExp(`^The \\(${NAME}\\) plugin is already installed\\s+Done\\s*$`));
+    expect(head()).toBe(v1);
+    expect(history(NAME)).toHaveLength(1);
+  } finally {
+    repo.remove();
+    restoreState([NAME]);
+  }
+});
