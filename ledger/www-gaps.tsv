@@ -454,7 +454,7 @@ www/api/controllers/plugin.php	_PluginExtractPageFromRaw	5851	14	36	todo		auto: 
 www/api/controllers/plugin.php	PluginApiDeclaredFunctions	5951	14	50	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginApiFunctionConflicts	6045	1	7	todo		auto: not examined yet
 www/api/controllers/plugin.php	collectPluginEndpoints	6074	2	43	todo		auto: not examined yet
-www/api/controllers/plugin.php	addPluginEndpoints	6161	8	14	todo		auto: not examined yet
+www/api/controllers/plugin.php	addPluginEndpoints	6161	8	14	test	web/tests/plugin-php-api.spec.ts	2026-12-24: POST, PUT and DELETE endpoints are each served for their own method only, and one with no function is left out
 www/api/controllers/pluginHeaders.php	(top level)	0	1	3	todo		auto: not examined yet
 www/api/controllers/pluginHeaders.php	GetPluginHeaderIndicators	26	3	44	todo		auto: not examined yet
 www/api/controllers/pluginHeaders.php	ReadPluginHeaderIndicatorCache	116	1	7	todo		auto: not examined yet

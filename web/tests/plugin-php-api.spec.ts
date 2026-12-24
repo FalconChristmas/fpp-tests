@@ -147,3 +147,40 @@ test("the API docs list a plugin's PHP endpoint at the path it is served from", 
     removePlugins(GOOD);
   }
 });
+
+test("a plugin's POST, PUT and DELETE endpoints are each served for their own method, and one with no function is left out", async ({ request }) => {
+  const METHODS = 'fpp-tests-api-methods';
+  try {
+    plugin(METHODS, `<?php
+function getEndpointsfpptestsapimethods() {
+    $out = array(array('method' => 'GET', 'endpoint' => 'gone', 'callback' => 'fppTestsApiNoSuchFunction'));
+    foreach (array('POST', 'PUT', 'DELETE') as $m) {
+        $out[] = array('method' => $m, 'endpoint' => 'item/:id', 'callback' => 'fppTestsApiMethods' . $m);
+    }
+    return $out;
+}
+function fppTestsApiMethodsPOST() { return json(array('did' => 'post', 'id' => params('id'), 'body' => file_get_contents('php://input'))); }
+function fppTestsApiMethodsPUT() { return json(array('did' => 'put', 'id' => params('id'), 'body' => file_get_contents('php://input'))); }
+function fppTestsApiMethodsDELETE() { return json(array('did' => 'delete', 'id' => params('id'))); }
+`);
+    goodPlugin();
+    const url = `/api/plugin/${METHODS}/item/7`;
+    const post = await request.post(url, { data: 'one' });
+    expect(post.status(), await post.text()).toBe(200);
+    expect(await post.json()).toEqual({ did: 'post', id: '7', body: 'one' });
+    const put = await request.put(url, { data: 'two' });
+    expect(put.status(), await put.text()).toBe(200);
+    expect(await put.json()).toEqual({ did: 'put', id: '7', body: 'two' });
+    const del = await request.delete(url);
+    expect(del.status(), await del.text()).toBe(200);
+    expect(await del.json()).toEqual({ did: 'delete', id: '7' });
+    // None of them is there to be fetched by a link.
+    expect((await request.get(url)).status()).toBe(404);
+    // The endpoint whose function does not exist costs only itself.
+    expect((await request.get(`/api/plugin/${METHODS}/gone`)).status()).toBe(404);
+    await goodPluginAnswers(request);
+    await fppApiAnswers(request);
+  } finally {
+    removePlugins(METHODS, GOOD);
+  }
+});
