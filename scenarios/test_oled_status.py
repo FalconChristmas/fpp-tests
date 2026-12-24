@@ -231,3 +231,30 @@ def test_the_status_page_fits_each_display(panel, network, fppd_stand_in, displa
     except AssertionError as e:
         f = panel.shown(pages)
         raise AssertionError(f"{seen}\n{tops}\nlast:\n" + (f.turned() if turned else f).text()) from e
+
+
+def test_the_test_button_steps_through_the_patterns(panel, web_stand_in):
+    """A cape's Test button starts a pattern, and each press after it the
+    next, until Off; Up and Down halve and double its speed, to no less than
+    100 ms a step. Test Multisync does the same on every player.
+
+    8087a460b, which added the chases and the speed."""
+    panel.boot(buttons=("Test", "Up", "Down", "Test Multisync"))
+    panel.wait_for(lambda f: f.line(0), what="the status page")
+
+    def press(button):
+        n = len(web_stand_in.commands())
+        panel.keys.hold(button, lambda: len(web_stand_in.commands()) > n)
+        got = web_stand_in.commands()[n:]
+        assert len(got) == 1, f"{button}: {got}\n{panel.log()}"
+        c = got[0]
+        return (c["command"], *c["args"], c["multisyncCommand"])
+
+    cycle = ("Test Start", "500", "RGB Cycle", "", "R-G-B", False)
+    assert press("Test") == cycle
+    assert press("Up") == (cycle[0], "1000", *cycle[2:])
+    assert [press("Down")[1] for _ in range(5)] == ["500", "250", "125", "100", "100"]
+    assert press("Test") == ("Test Start", "500", "RGB Cycle", "", "R-G-B-All-None", False)
+    assert press("Test") == ("Test Start", "500", "RGB Chase", "", "R-G-B", False)
+    assert press("Test Multisync") == ("Test Start", "500", "RGB Chase", "", "R-G-B-All-None", True)
+    assert press("Test") == ("Test Stop", False)
