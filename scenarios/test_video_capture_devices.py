@@ -150,3 +150,72 @@ def test_a_cameras_settings_are_set_before_it_streams_and_again_once_it_does(fpp
     assert sum(line.startswith("control") for line in log[:start]) == 4, log
     assert ("Source 'Test' device controls: power_line_frequency=2, exposure_dynamic_framerate=0, "
             "auto_exposure=1 (manual), exposure_time_absolute=100") in fppd.log(), camera_log(fppd)
+
+
+def refused(control, name):
+    """The webcam's `control`, answering EIO when it is set."""
+    lines = {"power_line": (cam.POWER_LINE, cam.MENU, 0, 2, 1, (0, 1, 2), "-"),
+             "exposure": (cam.EXPOSURE_AUTO, cam.MENU, 0, 3, 3, (1, 3), "-"),
+             "exposure_time": (cam.EXPOSURE_ABSOLUTE, cam.INTEGER, 3, 2047, 250, (), "-"),
+             "priority": (cam.AUTO_PRIORITY, cam.BOOLEAN, 0, 1, 1, (), "-")}[control]
+    cid, kind, low, high, default, items, needs = lines
+    return {control: cam.control(cid, name, kind, low, high, default, items, errno=errno.EIO, needs=needs)}
+
+
+EIO, EACCES = errno.EIO, errno.EACCES
+
+
+@pytest.mark.parametrize("has,asked,written,said", [
+    # Settings left at the camera's own, or that make no sense: hands off.
+    ({}, {}, [], None),
+    ({}, {"powerLineFrequency": 7, "exposureMode": "sunny", "exposureTime100us": 0, "dynamicFramerate": 5}, [], None),
+    # "Automatic" and "manual" are whichever of their kinds the camera has.
+    ({}, {"exposureMode": "auto", "dynamicFramerate": 1, "exposureTime100us": 100},
+     [("exposure_dynamic_framerate", 1), ("auto_exposure", 3)], "auto_exposure=3 (auto)"),
+    ({"exposure": cam.control(cam.EXPOSURE_AUTO, "auto_exposure", cam.MENU, 0, 1, 0, items=(0, 1))},
+     {"exposureMode": "auto"}, [("auto_exposure", 0)], "auto_exposure=0 (auto)"),
+    ({"exposure": cam.control(cam.EXPOSURE_AUTO, "auto_exposure", cam.MENU, 0, 2, 0, items=(0, 2))},
+     ALL_FOUR, [POWER, HOLD_RATE, ("auto_exposure", 2), SHUTTER], "auto_exposure=2 (manual)"),
+    ({"exposure": cam.control(cam.EXPOSURE_AUTO, "auto_exposure", cam.MENU, 0, 3, 3, items=(0, 3))},
+     ALL_FOUR, [POWER, HOLD_RATE, SHUTTER + (EACCES,)], "offers no 'manual' exposure mode"),
+    # A shutter the camera can't do: the nearest it can.
+    ({}, {"exposureMode": "manual", "exposureTime100us": 5000}, [MANUAL, ("exposure_time_absolute", 2047)],
+     "clamped exposure_time_absolute 5000 -> 2047 (range 3-2047)"),
+    ({}, {"exposureMode": "manual", "exposureTime100us": 1}, [MANUAL, ("exposure_time_absolute", 3)],
+     "clamped exposure_time_absolute 1 -> 3 (range 3-2047)"),
+    # A 50 Hz only camera; and cameras without some control, or any.
+    ({"power_line": cam.control(cam.POWER_LINE, "power_line_frequency", cam.MENU, 0, 1, 1, items=(0, 1))},
+     ALL_FOUR, [HOLD_RATE, MANUAL, SHUTTER], "does not support power_line_frequency=2 (range 0-1)"),
+    ({"power_line": []}, ALL_FOUR, [HOLD_RATE, MANUAL, SHUTTER], "has no power_line_frequency control"),
+    ({"priority": []}, ALL_FOUR, [POWER, MANUAL, SHUTTER], "has no exposure_dynamic_framerate control"),
+    ({"exposure": [], "exposure_time": []}, ALL_FOUR, [POWER, HOLD_RATE], "has no auto_exposure control"),
+    ({"exposure_time": cam.control(cam.EXPOSURE_ABSOLUTE, "exposure_time_absolute", cam.INTEGER, 3, 2047, 250,
+                                   flags=cam.DISABLED)},
+     ALL_FOUR, [POWER, HOLD_RATE, MANUAL], "exposure_time_absolute unavailable"),
+    # Each refused by the camera: the others are set all the same.
+    (refused("power_line", POWER[0]), ALL_FOUR, [POWER + (EIO,), HOLD_RATE, MANUAL, SHUTTER],
+     "failed to set power_line_frequency=2: Input/output error"),
+    (refused("priority", HOLD_RATE[0]), ALL_FOUR, [POWER, HOLD_RATE + (EIO,), MANUAL, SHUTTER],
+     "failed to set exposure_dynamic_framerate: Input/output error"),
+    (refused("exposure", MANUAL[0]), ALL_FOUR, [POWER, HOLD_RATE, MANUAL + (EIO,), SHUTTER + (EACCES,)],
+     "failed to set auto_exposure=1: Input/output error"),
+    (refused("exposure_time", SHUTTER[0]), ALL_FOUR, [POWER, HOLD_RATE, MANUAL, SHUTTER + (EIO,)],
+     "failed to set exposure_time_absolute=100: Input/output error"),
+], ids=["untouched", "nonsense", "auto", "auto-only-full", "shutter-priority", "no-manual", "shutter-too-long",
+        "shutter-too-short", "50hz-only", "no-power-line", "no-priority", "no-exposure", "shutter-disabled",
+        "power-line-refused", "priority-refused", "exposure-refused", "shutter-refused"])
+def test_a_camera_without_a_setting_or_refusing_it_gets_the_others_and_shows(
+        fppd, audio, has, asked, written, said):
+    """Cameras that lack a control, offer other choices for it or refuse it:
+    the settings the camera does take are written, the log says what became
+    of the one it doesn't, no setting is touched that wasn't asked for, and
+    the picture comes in regardless."""
+    camera = cam.Camera(fppd, [cam.fmt("YUYV", cam.size(320, 240, 10))], cam.webcam_controls(**has))
+    capture(fppd, **asked)
+    fppd.start(**camera.start_args())
+    wait_for_bars(fppd, timeout=25)
+    fppd.wait_for(lambda: len(camera.controls_set()) >= 2 * len(written),
+                  what="the settings to be written before and after the camera starts")
+    assert camera.controls_set() == written * 2, camera_log(fppd)
+    assert said is None or said in fppd.log(), camera_log(fppd)
+    assert not input_warnings(fppd)
