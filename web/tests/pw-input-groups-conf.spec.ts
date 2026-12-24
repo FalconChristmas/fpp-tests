@@ -189,3 +189,48 @@ function sidesFrom(source: string, sink: string): number[] {
     pw(`pkill -x pw-cat; rm -f ${tone} ${heard}; true`);
   }
 }
+
+test("a member's channel map is the one picked, not the one its widths suggest", async ({ request }) => {
+  seedOutputGroups([{ id: 1, name: 'Out', channels: 2 }]);
+  const map = (sourceChannels: unknown, groupChannels: unknown) => ({ sourceChannels, groupChannels });
+  const conf = await applyInputGroups(request, [{ id: 1, name: 'Bus', enabled: true, channels: 2, outputs: [1], members: [
+    { type: 'pw_source', name: 'Swapped', nodeName: 'fpp_tests_a', channels: 2, channelMapping: map(['FL', 'FR'], ['FR', 'FL']) },
+    { type: 'pw_source', name: 'OneSide', nodeName: 'fpp_tests_b', channels: 1, channelMapping: map(['MONO'], ['FR']) },
+    { type: 'pw_source', name: 'Broken', nodeName: 'fpp_tests_c', channels: 1, channelMapping: map('MONO', []) }] }]);
+  const ends = (label: string) => {
+    const loop = loopbackOf(conf, label);
+    const at = loop.indexOf('playback.props');
+    return [loop.slice(0, at), loop.slice(at)].map((b) => value(b, 'audio.position'));
+  };
+  expect(ends('Swapped')).toEqual(['[ FL FR ]', '[ FR FL ]']);
+  expect(ends('OneSide')).toEqual(['[ MONO ]', '[ FR ]']);
+  // Edited by hand into something that is no map: as with none.
+  expect(ends('Broken')).toEqual(['[ MONO ]', '[ FL FR ]']);
+
+  // Heard: a tone in the mono source comes out on the right alone.
+  loadGeneratedConf([standInNode('fpp_group_out'), standInNode('fpp_tests_a', { mediaClass: 'Audio/Source/Virtual' }),
+    standInNode('fpp_tests_b', { mediaClass: 'Audio/Source/Virtual', positions: ['MONO'] })], ['fpp_input_bus', 'fpp_tests_b']);
+  await expect.poll(() => reaches(graph(), 'fpp_tests_b', 'fpp_group_out'), { message: describe(graph()) }).toBe(true);
+  const [left, right] = sidesFrom('fpp_tests_b', 'fpp_group_out');
+  expect(right).toBeGreaterThan(0.2);
+  expect(left).toBe(0);
+});
+
+test("every band of a mix bus's EQ is heard on its output group", async ({ request }) => {
+  seedOutputGroups([{ id: 1, name: 'Out', channels: 2 }]);
+  // Each takes 6 dB off at the 440 Hz peakThrough() plays.
+  const cut = { type: 'bq_peaking', freq: 440, gain: -6, q: 1 };
+  const bus = (id: number, name: string, bands: unknown[]) => ({ id, name, enabled: true, channels: 2, outputs: [1],
+    effects: { eq: { enabled: true, bands } }, members: [{ type: 'fppd_stream', sourceId: `fppd_stream_${id}` }] });
+  const conf = await applyInputGroups(request, [bus(1, 'Cut', [cut, cut, cut]), bus(2, 'Plain', [{ ...cut, gain: 0 }])]);
+  expect(conf).toContain('node.name = "fpp_fx_ig_1"');
+  loadGeneratedConf([standInNode('fpp_group_out')], ['fpp_input_cut', 'fpp_input_plain']);
+  for (const from of ['fpp_input_cut', 'fpp_input_plain']) {
+    await expect.poll(() => reaches(graph(), from, 'fpp_group_out'), { message: describe(graph()) }).toBe(true);
+  }
+  const plain = peakThrough('fpp_input_plain', 'fpp_group_out');
+  const cutBy18 = peakThrough('fpp_input_cut', 'fpp_group_out');
+  expect(plain).toBeGreaterThan(0.4);
+  expect(cutBy18 / plain).toBeGreaterThan(0.1);
+  expect(cutBy18 / plain).toBeLessThan(0.16);
+});
