@@ -563,8 +563,8 @@ www/backup.php	ParseIniConfigForBackup	467	1	4	todo		auto: not examined yet
 www/backup.php	BackupProvenance	555	1	14	todo		auto: not examined yet
 www/backup.php	GetSettingsNotCarriedByRestore	624	1	13	todo		auto: not examined yet
 www/backup.php	processRestoreData	703	22	277	test	web/tests/backup-restore-*.spec.ts	the email area with a relay password (enable, port, ApplyEmailConfig) added 2026-11-12; a foreign backup's address reaching the mail aliases is a test.fail() (FUTURE.md); left: the save_result=false lines of unwritable files, own-device pluginPrivacyAccepted; fppMode kept or taken by the keepMasterSlave box (backup-restore-keep-boxes.spec.ts, 2026-11-30)
-www/backup.php	processRestoreDataArray	1390	6	74	todo		auto: not examined yet
-www/backup.php	IsSafeRestoreFilename	1604	3	9	todo		auto: not examined yet
+www/backup.php	processRestoreDataArray	1390	6	74	test	web/tests/backup-restore-file-names.spec.ts	2026-12-24: a skipped name leaves the rest of the area restored; left: the panel layout from a full backup's settings, a file that cannot be written, a restore type that is none of the three
+www/backup.php	IsSafeRestoreFilename	1604	3	9	test	web/tests/backup-restore-file-names.spec.ts	2026-12-24: playlist and script names that lead out of their folder are not written, a name of digits is; left: a name that is no string, which a JSON key never is
 www/backup.php	BackupConfigFolderConfigs	1641	1	23	todo		auto: not examined yet
 www/backup.php	RestoreConfigFolderConfigs	1773	1	17	test	web/tests/backup-restore-misc-configs.spec.ts	json written back, path names skipped; 2 test.fail (non-json and other areas' files are written)
 www/backup.php	ConfigAreasForFolder	1909	5	32	todo		auto: not examined yet
