@@ -310,7 +310,27 @@ def test_a_damaged_input_config_stops_only_the_inputs(fppd, audio, config, said)
     wait_for_bars(fppd)
 
 
-def test_an_mpeg_ts_stream_over_multicast_reaches_an_overlay_model(fppd, audio):
+@pytest.fixture
+def multicast_route():
+    """Somewhere for multicast to go: Docker's network has a default route,
+    run-local.sh's loopback-only one none, where a dummy interface does."""
+    def ip(*args):
+        return subprocess.run(["ip", "-4", *args], capture_output=True, text=True)
+    if ip("route", "get", "239.255.42.99").returncode == 0:
+        yield
+        return
+    if ip("link", "add", "fppmc0", "type", "dummy").returncode:
+        pytest.skip("no route for multicast, and no dummy interface to be had")
+    try:
+        ip("addr", "add", "198.51.100.9/24", "dev", "fppmc0")
+        ip("link", "set", "fppmc0", "up", "multicast", "on")
+        ip("route", "add", "224.0.0.0/4", "dev", "fppmc0")
+        yield
+    finally:
+        ip("link", "del", "fppmc0")
+
+
+def test_an_mpeg_ts_stream_over_multicast_reaches_an_overlay_model(fppd, audio, multicast_route):
     """An encoder sending H.264 in MPEG-TS over RTP to a multicast group, as
     HDMI-to-network ones do: the input joins the group and the model shows
     the picture."""
