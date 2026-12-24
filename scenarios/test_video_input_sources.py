@@ -282,3 +282,29 @@ def test_fppd_stops_at_once_during_a_lookup(fppd, audio, when):
     finally:
         for pid in sleepers():
             os.kill(pid, signal.SIGKILL)
+
+
+@pytest.mark.parametrize("config,said", [
+    ('[{"id": 1, "name": "Te', "JSON parse error"),
+    ('{"id": 1}', "Config is not an array"),
+    ('[{"id": 2, "name": "Nameless", "type": "videotestsrc"}, {"id": 3, "pipeWireNodeName": "x"}]',
+     "Skipping source with missing type or node name"),
+], ids=["cut-short", "not-a-list", "incomplete"])
+def test_a_damaged_input_config_stops_only_the_inputs(fppd, audio, config, said):
+    """The inputs are reloaded from a file that is cut short, isn't a list,
+    or whose entries lack what an input needs: fppd says what is wrong and
+    runs on, and the inputs are back once the file is good again."""
+    good = [source("videotestsrc", pattern="smpte")]
+    setup(fppd, [overlay_consumer(SOURCE)], good)
+    fppd.start()
+    wait_for_bars(fppd)
+    path = os.path.join(fppd.media, "config", "pipewire-video-input-sources-gen.json")
+    with open(path, "w") as f:
+        f.write(config)
+    send("reloadVideoInputs")
+    fppd.wait_for(lambda: said in fppd.log(), what=f"the log to say: {said}")
+    assert input_preview(fppd) is None
+    fppd.command("Overlay Model Clear", MODEL)
+    fppd.write("config/pipewire-video-input-sources-gen.json", good)
+    send("reloadVideoInputs")
+    wait_for_bars(fppd)
