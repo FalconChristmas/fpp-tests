@@ -20,6 +20,13 @@ def settings_of_daemon_with(conf):
     os.makedirs(os.path.join(work, "pw", "pipewire.conf.d"))
     for f in ("pipewire.conf", "client.conf"):
         shutil.copy(os.path.join("/usr/share/pipewire", f), os.path.join(work, "pw"))
+    # The stock file raises the min quantum to 1024 on a virtual machine, over
+    # any conf.d file: not what a player runs with, so not on a test host either.
+    stock = os.path.join(work, "pw", "pipewire.conf")
+    with open(stock) as f:
+        text = f.read()
+    with open(stock, "w") as f:
+        f.write(re.sub(r"(?m)^\s*default\.clock\.min-quantum\s*=.*$", "", text))
     shutil.copy(os.path.join(tree, conf), os.path.join(work, "pw", "pipewire.conf.d", "90-fpp.conf"))
     env = dict(os.environ, PIPEWIRE_RUNTIME_DIR=run, XDG_RUNTIME_DIR=run, PIPEWIRE_CONFIG_DIR=os.path.join(work, "pw"))
     log = open(os.path.join(work, "pipewire.log"), "w")
