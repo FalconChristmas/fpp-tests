@@ -74,6 +74,32 @@ test('the setup wizard restores a File Copy backup from the local backups folder
   expect(out, 'the copy script did not copy the Configuration area').toContain('Copying Configuration');
 });
 
+// Regression: fpp 4daaba50c.  The name went into the request as it is, so the copy was of a folder "x"
+// when "x&y" was picked. The copy script takes no such name, and says so.
+test('the setup wizard asks for a folder with "&" in its name whole, and shows why it is refused', async ({ page }) => {
+  test.setTimeout(120_000);
+  const odd = `${FOLDER}&more`;
+  inPlayer('mkdir', '-p', `${MEDIA}/backups/${odd}/config`);
+  try {
+    await openFileCopyRestore(page);
+    await page.selectOption('#fileCopyDirection', 'FROMLOCAL');
+    await page.selectOption('#fcPathSelect', { label: odd }, { timeout: 15_000 });
+    for (const box of await page.locator('.fcFlag').all()) {
+      if (await box.getAttribute('value') !== 'Configuration') await box.uncheck();
+    }
+    page.once('dialog', (d) => d.accept());
+    const sent = page.waitForRequest((r) => r.url().includes('copystorage.php'));
+    await page.click('#fileCopyRestoreBtn');
+    expect(new URL((await sent).url()).searchParams.get('path')).toBe(odd);
+    await expect(page.locator('#fileCopyPopup_ModalCloseButton')).toBeEnabled({ timeout: 90_000 });
+    const out = await page.locator('#fileCopyPopup_Modal textarea').inputValue();
+    expect(out).toContain(`Invalid path: ${odd}`);
+    expect(out, 'what a name can have').toContain('can only have the letters A-Z');
+  } finally {
+    inPlayer('rm', '-rf', `${MEDIA}/backups/${odd}`);
+  }
+});
+
 test("choosing another player lists that player's drives", async ({ page, request }) => {
   const host = playerAddress().ip;
   await openFileCopyRestore(page);
