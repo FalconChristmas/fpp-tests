@@ -735,3 +735,33 @@ def test_a_new_grandmaster_is_announced_to_the_receivers(fppd, audio, ptp):
         second = fppd.wait_for(lambda: announced(cap, "AA-BB-CC-FF-FE-00-00-02"), timeout=20,
                                what="the new grandmaster to be announced")
     assert second[0] - t < 20 and second[1] > first[1], f"versions {first[1]}, then {second[1]}"
+
+
+def test_the_streams_run_with_the_ptp_and_sap_ports_taken(fppd, audio, ptp):
+    """Another program on this box holds the PTP and SAP ports for itself
+    (another AES67 daemon, say): the sender still streams, its status
+    answers with the grandmaster but no address for it, and fppd stops
+    cleanly."""
+    from rtp_capture import RtpCapture
+    from test_aes67_sdp_identity import SAP_SENDER
+    from test_aes67_wire import start_sender, window
+    ptp.answer(port_state="SLAVE", gm_present="true", gm_identity="aabbcc.fffe.ddeeff", master_offset=100)
+    held = []
+    try:
+        for port in (320, 9875):
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.bind(("0.0.0.0", port))
+            held.append(s)
+        with RtpCapture(5004) as cap:
+            start_sender(fppd, audio, env=ptp.env(), instances=SAP_SENDER)
+            pk = window(cap, 2)
+        fppd.wait_for(lambda: "bind to port 320 failed" in fppd.log() and "SAP recv: bind failed" in fppd.log(),
+                      timeout=10, what="both ports to be refused (precondition)")
+        announce("127.0.0.5", "AA-BB-CC-FF-FE-DD-EE-FF", 0)
+        st = fppd.get("/aes67/status")
+    finally:
+        for s in held:
+            s.close()
+    assert len(pk) > 1700, f"{len(pk)} packets in 2 s"
+    assert st["ptp"]["grandmasterId"] == "AA-BB-CC-FF-FE-DD-EE-FF" and not st["ptp"]["grandmasterAddress"], st["ptp"]
+    assert not st.get("discoveredStreams"), st
