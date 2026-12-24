@@ -22,14 +22,16 @@ test("a setting's tooltip is its whole tip, quotes and all", async ({ page, requ
 
 test("a setting's tooltip renders the markup in its tip", async ({ page, request }) => {
   // Regression: f2e1fa5a4.  The tooltip showed its tip as text, so the
-  // <b>destination</b> in the rsync tip appeared with its tags.
+  // <b>destination</b> in the rsync tip appeared with its tags.  (Which word
+  // is bold has changed since.)
   const tip: string = (await (await request.get('/settings.json')).json()).settings.Service_rsync.tip;
-  expect(tip).toContain('<b>destination</b>');
+  const bold = /<b>([^<]+)<\/b>/.exec(tip)?.[1] ?? '';
+  expect(bold, 'the tip has markup in it').not.toBe('');
   await page.goto('/settings.php?tab=Services');
   const icon = page.locator('#Service_rsync_tip');
   await expect(icon).toBeVisible({ timeout: 15_000 });
   await icon.hover();
   const inner = page.locator('.tooltip .tooltip-inner');
-  await expect(inner.locator('b')).toHaveText('destination');
+  await expect(inner.locator('b')).toHaveText(bold);
   await expect(inner).not.toContainText('<b>');
 });
