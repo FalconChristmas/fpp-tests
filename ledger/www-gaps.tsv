@@ -283,7 +283,7 @@ www/api/controllers/pipewire.php	SaveRTSPOutputs	7426	0	15	test	web/tests/pw-vid
 www/api/controllers/pipewire.php	ApplyRTSPOutputs	7456	0	2	covered		auto: every line reached
 www/api/controllers/pipewire.php	GetRTSPOutputsStatus	7467	6	11	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SaveOpusRTPInstances	7510	2	41	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
-www/api/controllers/pipewire.php	ApplyOpusRTPInstances	7566	12	12	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ApplyOpusRTPInstances	7566	12	12	test	web/tests/pw-opus-rtp.spec.ts	2026-12-25: on, off and deleted; left: the rebuild when a group feeds a sender
 www/api/controllers/pipewire.php	GetOpusRTPStatus	7601	2	7	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SaveVBANInstances	7678	2	83	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
 www/api/controllers/pipewire.php	GenerateVBANConfig	7825	5	119	todo		auto: not examined yet

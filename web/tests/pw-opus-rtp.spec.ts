@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext } from '@playwright/test';
-import { container } from './container';
+import { container, inPlayer } from './container';
 import { settleAfterApply } from './pipewire-conf';
 import { CONFIG, cleanupPipeWire, readFile, writeFile } from './pw-helpers';
 import { stopPipeWire } from './pw-live';
@@ -71,4 +71,23 @@ test('the Opus RTP page warns about multicast over WiFi, and only then', async (
   await dest.fill('192.168.10.20');
   await dest.dispatchEvent('change');
   await expect(warn(1)).toBeHidden();
+});
+
+test('applying the Opus RTP streams has fppd run them, and with none on, or none at all, it stops', async ({ request }) => {
+  const stream = (enabled: boolean) => ({ id: 1, name: 'fpp-tests rx', mode: 'receive', enabled, destIP: '127.0.0.1', port: 5106, channels: 2 });
+  const apply = async () => (await request.post('/api/pipewire/opusrtp/apply', { data: {}, timeout: 60_000 })).json();
+  const active = async () => (await (await request.get('/api/pipewire/opusrtp/status')).json()).active;
+  writeFile(OPUS, { instances: [stream(true)] });
+  expect(await apply()).toEqual({ status: 'OK', message: 'Opus RTP configuration applied via GStreamer' });
+  await expect.poll(active).toBe(true);
+  writeFile(OPUS, { instances: [stream(false)] });
+  expect((await apply()).status).toBe('OK');
+  await expect.poll(active, { message: 'a stream switched off still runs' }).toBe(false);
+
+  writeFile(OPUS, { instances: [stream(true)] });
+  await apply();
+  await expect.poll(active).toBe(true);
+  inPlayer('rm', '-f', OPUS);
+  expect(await apply()).toEqual({ status: 'OK', message: 'No Opus RTP instances configured' });
+  await expect.poll(active, { message: 'the deleted stream still runs' }).toBe(false);
 });
