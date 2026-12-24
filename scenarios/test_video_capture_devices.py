@@ -1,0 +1,83 @@
+"""USB cameras and capture cards as video input sources (V4L2Device,
+VideoInputManager): the mode fppd picks of those the camera offers, the
+controls it sets, and what a show does when the camera fails.
+
+The camera is fakev4l2.c, a stand-in for the kernel's driver; GStreamer's own
+v4l2src captures from it. test_video's overlay model shows what arrives.
+"""
+
+import errno
+import os
+import subprocess
+import time
+
+import pytest
+
+import ddp
+import fakev4l2 as cam
+import frames as framelib
+import fseq
+from show import playlist, sequence_entry, status
+from test_command_socket import send
+from test_video import (H, MODEL, SOURCE, W, input_preview, input_warnings, overlay_consumer, pixels,
+                        setup, source, wait_for_bars)
+
+FAILED = "Video input 'Test' failed to start"
+
+
+def capture(fppd, shown=True, **extra):
+    """The source set up on the camera, shown by the overlay model unless
+    `shown` is False."""
+    setup(fppd, [overlay_consumer(SOURCE)] if shown else [], [source("v4l2src", device=cam.DEVICE, **extra)])
+
+
+def camera_log(fppd):
+    return "\n".join(line for line in fppd.log().splitlines() if "VideoInputManager" in line or "V4L2Device" in line)
+
+
+WEBCAM = [("YUYV", [cam.size(640, 480, 30, 15), cam.size(1280, 720, 10)]),
+          ("UYVY", [cam.size(1280, 720, 60, 30, 15), cam.size(1920, 1080, 30)])]
+
+
+@pytest.mark.parametrize("offered,asked,captured,said", [
+    # Offered as asked, though a smaller or earlier mode would do.
+    (WEBCAM, (1280, 720, 30), "UYVY 1280x720 1/30", "capturing UYVY 1280x720@30"),
+    # Not offered: the smallest that covers it, at the slowest rate that does.
+    (WEBCAM, (800, 600, 12), "UYVY 1280x720 1/15",
+     "has no 800x600@12 mode; capturing UYVY 1280x720@15 and converting"),
+    # The size matters more than the rate: 10 fps 1280x720 comes first in the list.
+    (WEBCAM[:1], (1280, 720, 30), "YUYV 1280x720 1/10",
+     "has no 1280x720@30 mode; capturing YUYV 1280x720@10 and converting"),
+    # Larger than any: the largest.
+    (WEBCAM, (3840, 2160, 30), "UYVY 1920x1080 1/30",
+     "has no 3840x2160@30 mode; capturing UYVY 1920x1080@30 and converting"),
+    # Faster than any: the fastest.
+    (WEBCAM[:1], (640, 480, 60), "YUYV 640x480 1/30",
+     "has no 640x480@60 mode; capturing YUYV 640x480@30 and converting"),
+    # A capture card's NTSC rate is asked for exactly.
+    ([("YUYV", [cam.size(640, 480, (30000, 1001), 15)])], (640, 480, 25), "YUYV 640x480 1001/30000",
+     "capturing YUYV 640x480@30"),
+    # Ranges: the largest size at the highest rate.
+    ([("YUYV", [cam.sizes("stepwise", (160, 120), (640, 480), (16, 8), 5, 30)])], (320, 240, 10),
+     "YUYV 640x480 1/30", "has no 320x240@10 mode; capturing YUYV 640x480@30 and converting"),
+    ([("YUYV", [cam.sizes("continuous", (160, 120), (800, 600), (1, 1), 5, 25)])], (320, 240, 10),
+     "YUYV 800x600 1/25", "has no 320x240@10 mode; capturing YUYV 800x600@25 and converting"),
+    # No rates given: the size is still held to, the rate left to the camera.
+    ([("YUYV", [cam.size(320, 240), cam.size(640, 480)])], (640, 480, 30), "YUYV 640x480 1/30",
+     "has no 640x480@30 mode; capturing YUYV 640x480@0 and converting"),
+], ids=["exact", "covering", "size-before-rate", "too-large", "too-fast", "ntsc",
+        "stepwise", "continuous", "no-rates"])
+def test_a_camera_captures_in_the_offered_mode_nearest_to_the_one_configured(
+        fppd, audio, offered, asked, captured, said):
+    """A camera whose modes are, and aren't, the size and rate the source is
+    configured for: it is started in the mode that needs the least
+    converting -- the smallest that covers the size, then the slowest that
+    covers the rate, else the nearest below -- the log says what is captured
+    instead of what was asked for, and the model shows the picture."""
+    camera = cam.Camera(fppd, [cam.fmt(f, *s) for f, s in offered])
+    w, h, fps = asked
+    capture(fppd, width=w, height=h, framerate=fps)
+    fppd.start(**camera.start_args())
+    wait_for_bars(fppd, timeout=25)
+    assert camera.streams() == [captured], camera_log(fppd)
+    assert any(line.endswith(f"{cam.DEVICE} {said}") for line in fppd.log().splitlines()), camera_log(fppd)
