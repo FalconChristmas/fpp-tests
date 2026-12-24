@@ -504,3 +504,13 @@ def test_a_stream_with_an_unusable_address_is_left_out_and_the_rest_run(fppd, au
                   timeout=60, what="only the good stream, running")
     assert f"{title}: stream 'Bad one' has an invalid address or interface and was not started" in warnings(fppd)
     assert not os.path.exists(written), "the address wrote a file"
+
+
+def test_unknown_addresses_under_the_stream_apis_are_not_found(fppd):
+    """A path neither /aes67/ nor /opusrtp/ has answers 404 with an error in
+    JSON, not a 200 or an empty reply."""
+    fppd.start()
+    for path in ("/aes67/nothing", "/opusrtp/nothing"):
+        with pytest.raises(urllib.error.HTTPError) as e:
+            fppd.get(path)
+        assert e.value.code == 404 and "unknown endpoint" in e.value.body, (path, e.value.code, e.value.body)
