@@ -72,3 +72,19 @@ test.describe('a drive that cannot be listed', () => {
     expect(copies, 'a copy was started').toBe(0);
   });
 });
+
+test('a backup folder with "&" in its name is copied to whole', async ({ page }) => {
+  test.fail(true, 'fpp bug: backup.php PerformCopy() puts the path in the URL unencoded, so it is cut at "&" (FUTURE.md)');
+  await open(page, { sdy1: ['/'], sdz1: ['/'] });
+  let asked = '';
+  await page.route((u) => u.pathname.includes('copystorage.php'), (route) => {
+    asked = route.request().url();
+    return route.fulfill({ contentType: 'text/plain', body: 'stub\n' });
+  });
+  await page.selectOption('#backup\\.Direction', 'TOUSB');
+  await page.fill('#backup\\.Path', 'Lights & Music');
+  await expect(copy(page)).toBeEnabled();
+  await copy(page).click();
+  await expect.poll(() => asked).not.toBe('');
+  expect(new URL(asked).searchParams.get('path')).toBe('Lights & Music');
+});
