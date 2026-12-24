@@ -66,8 +66,9 @@ test('a smaller Outputs Count takes the last rows off, and saves the first ones 
   for (const i of [0, 1]) expect(now[i]).toMatchObject(first[i]);
 });
 
+// Regression: fpp 4e170e6d9.  A copied row had the type and pacing rate the last
+// row was drawn with, not the ones just picked in its selects.
 test('rows added by a bigger Outputs Count are of the type chosen on the last row, before it was saved', async ({ page, request }) => {
-  test.fail(true, 'a copied row does not take the type chosen in its select, only the one it was drawn with (FUTURE.md)');
   await openOutputs(page, request, [universe(1)]);
   await rows(page).nth(0).locator('select.universeType').selectOption('3'); // ArtNet unicast
   await setCount(page, 3);
