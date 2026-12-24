@@ -101,3 +101,48 @@ def test_a_prepare_on_another_slot_leaves_the_first_one_s_expiry_alone(fppd, aud
     assert "GStreamer started playing: Next.mkv" not in fppd.log(), "precondition: the song still plays"
     fppd.wait_for(lambda: any(e == "stop" for e, *_ in display_events(fppd)), timeout=3, interval=0.2,
                   what="the display to close once nothing held it")
+
+
+def test_a_broken_next_song_leaves_the_playing_one_alone(fppd, audio):
+    """A remote playing a song is told to prepare the next one, which is not
+    a media file at all: the song plays on, heard, and the slot still says
+    playing. When the broken one's turn comes its banner goes up, and the
+    song after it plays."""
+    import random
+    from multisync import PORT, sync_packet
+    from test_audio_backends import tone_level
+    write_tone_wav(os.path.join(fppd.media, "music", "One.wav"), 30, freq=1000)
+    write_tone_wav(os.path.join(fppd.media, "music", "Three.wav"), 30, freq=1500)
+    with open(os.path.join(fppd.media, "music", "Two.mp3"), "wb") as f:
+        f.write(random.Random(1).randbytes(64 * 1024))
+    fppd.settings(fppMode="remote", DisableFakeNetworkBridges="1")
+    fppd.start()
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    send = lambda *a: sock.sendto(sync_packet(*a), ("127.0.0.1", PORT))
+
+    def heard(freq):
+        rec = audio.record()
+        time.sleep(1)
+        return tone_level(rec.stop()[-24000:], freq) > 0.3
+
+    def cant_play():
+        return [w for w in status(fppd).get("warnings", []) if "Can't play" in w and "Two.mp3" in w]
+    try:
+        send("open", "media", 0, 0.0, "One.wav")
+        send("start", "media", 0, 0.0, "One.wav")
+        fppd.wait_for(lambda: heard(1000), timeout=20, interval=0, what="the first song")
+        send("prepare", "media", 0, 0.0, "Two.mp3")
+        fppd.wait_for(lambda: "Two.mp3 failed (" in fppd.log() or cant_play(), timeout=10,
+                      what="the prepare to fail (precondition)")
+        assert heard(1000), "the playing song stopped"
+        assert not cant_play(), f"told of it before its turn: {cant_play()}"
+        assert status(fppd).get("current_song", "One.wav") in ("One.wav", ""), status(fppd).get("current_song")
+        send("stop", "media", 0, 5.0, "One.wav")
+        send("open", "media", 0, 0.0, "Two.mp3")
+        send("start", "media", 0, 0.0, "Two.mp3")
+        fppd.wait_for(cant_play, timeout=20, what="the broken file's banner")
+        send("open", "media", 0, 0.0, "Three.wav")
+        send("start", "media", 0, 0.0, "Three.wav")
+        fppd.wait_for(lambda: heard(1500), timeout=20, interval=0, what="the song after it")
+    finally:
+        sock.close()
