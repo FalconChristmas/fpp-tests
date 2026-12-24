@@ -72,9 +72,10 @@ def test_a_file_that_is_not_media_says_so(fppd, audio):
 def write_old_codec_wav(path, seconds=8):
     """A WAV said to be DSP Group TrueSpeech, which GStreamer knows but has
     no decoder for here."""
+    import random
     import struct
     fmt = struct.pack("<HHIIHH", 0x22, 1, 8000, 1067, 32, 1) + b"\0\0"
-    data = os.urandom(1067 * seconds)
+    data = random.Random(1).randbytes(1067 * seconds)
     with open(path, "wb") as f:
         f.write(b"RIFF" + struct.pack("<I", 20 + len(fmt) + len(data)) + b"WAVEfmt " + struct.pack("<I", len(fmt)) +
                 fmt + b"data" + struct.pack("<I", len(data)) + data)
@@ -86,6 +87,7 @@ def test_a_playlist_goes_on_past_media_that_fails(fppd, audio, fault):
     through, the drive stops reading it half way through (med_readerror.c),
     or it is in a format nothing here decodes. The banner says which, and
     the next song is heard."""
+    import random
     import shims
     from audio import write_tone_wav
     from show import playlist, status
@@ -102,7 +104,7 @@ def test_a_playlist_goes_on_past_media_that_fails(fppd, audio, fault):
         with open(bad, "r+b") as f:
             size = os.path.getsize(bad)
             f.seek(size // 2)
-            f.write(os.urandom(size * 4 // 10))
+            f.write(random.Random(1).randbytes(size * 4 // 10))
         why = "looks damaged or is not a media file"
     elif fault == "unreadable":
         write_tone_wav(bad, 8, freq=500)
