@@ -113,3 +113,24 @@ test('deleting the last VBAN stream can be saved', async ({ page }) => {
   await expect(dialog(page)).toContainText('fpp-tests applied');
   expect(streams()).toEqual([]);
 });
+
+test.describe('refusals', () => {
+  // The player's own refusal of two senders to one address.
+  test.use({ allowFailedRequests: [/^POST \/api\/pipewire\/vban\/instances 400$/] });
+
+  test('a VBAN save the player refuses says why, applies nothing and stays unsaved', async ({ page }) => {
+    const out = stream(1, 'Out', { mode: 'send', destIP: '192.0.2.10' });
+    write(FILE, { instances: [out] });
+    const applies = await openPage(page, 1);
+    await page.locator('button[onclick="AddInstance()"]').first().click();
+    await field(page, 1, 'mode').selectOption('send');
+    await type(page, 1, 'destIP', '192.0.2.10');
+    await saveAndApply(page).click();
+    await expect(dialog(page)).toContainText('Save Failed');
+    await expect(dialog(page)).toContainText("Instances 'Out' and 'VBAN Stream 2' both send to 192.0.2.10:6980");
+    await expect(page.locator('#instancesContainer')).toContainText('not saved yet');
+    expect(applies).toEqual([]);
+    expect(streams()).toEqual([out]);
+  });
+
+});
