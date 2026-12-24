@@ -708,6 +708,69 @@ def panel(tmp_path, network):
                 p.stop()
 
 
+class CharLcd:
+    """A character LCD on an I2C GPIO expander, for LEDDisplayType `display`
+    (fakelcd.c): .preload and .env start fppoled with it, and rows() is what
+    it shows."""
+
+    PCF8574 = ("0,1,2,4,5,6,7", "3=1")
+    MCP23017 = ("15,14,13,12,11,10,9", "7,6,8=0")
+    # display type: I2C address, chip, its wiring, columns, rows
+    TYPES = {11: ("0x20", "mcp23017", MCP23017, 16, 2),
+             12: ("0x3F", "pcf8574", PCF8574, 16, 2),
+             13: ("0x3F", "pcf8574", PCF8574, 20, 4),
+             14: ("0x27", "pcf8574", PCF8574, 16, 2),
+             15: ("0x27", "pcf8574", PCF8574, 20, 4)}
+
+    def __init__(self, tmp_path, display, node, found=True):
+        self.address, chip, (wires, light), self.columns, self.count = self.TYPES[display]
+        self.out = tmp_path / "lcd.bin"
+        self.new_device = tmp_path / "i2c-devices" / "i2c-0" / "new_device"
+        self.new_device.parent.mkdir(parents=True)
+        self.new_device.write_text("")
+        bindir = tmp_path / "bin"
+        bindir.mkdir()
+        probe = bindir / "i2cdetect"
+        answer = f'[ "$4" = {self.address} ] && echo "20: {self.address[2:]}" || echo "20: --"' if found else 'echo "20: --"'
+        probe.write_text(f"#!/bin/sh\n{answer}\n")
+        probe.chmod(0o755)
+        self.preload = [shims.build("fakelcd.c"), shims.build("fakesys.c")]
+        self.env = {"PATH": f"{bindir}:{os.environ['PATH']}",
+                    "FAKESYS": f"/sys/bus/i2c/devices={tmp_path}/i2c-devices",
+                    "FAKELCD_CHIP": node, "FAKELCD_LABEL": chip, "FAKELCD_WIRES": wires,
+                    "FAKELCD_LIGHT": light, "FAKELCD_OUT": str(self.out)}
+
+    def _read(self):
+        data = self.out.read_bytes() if self.out.exists() else b""
+        return data if len(data) == 82 else b" " * 80 + b"00"
+
+    def rows(self):
+        """The text of each row, blanks at its end left out. A four-row LCD's
+        third and fourth rows are the rest of its first and second lines."""
+        text = self._read()[:80].decode("latin-1")
+        starts = (0, 40, self.columns, 40 + self.columns)[:self.count]
+        return [text[s:s + self.columns].rstrip() for s in starts]
+
+    def on(self):
+        """(the display on, the backlight on)"""
+        return tuple(c == ord("1") for c in self._read()[80:])
+
+
+@pytest.fixture
+def char_lcd(tmp_path):
+    """Returns a CharLcd for a display type. Only in the container: the
+    expander's device node is made in /dev, which on a device is the box's."""
+    if not in_container():
+        pytest.skip("makes a gpiochip node in /dev: only in run.sh's container")
+    node = "/dev/gpiochip70"
+    # /dev/null's numbers, which a container may open
+    os.mknod(node, stat.S_IFCHR | 0o600, os.makedev(1, 3))
+    try:
+        yield lambda display, found=True: CharLcd(tmp_path, display, node, found)
+    finally:
+        os.remove(node)
+
+
 @pytest.fixture
 def power_stubs(tmp_path):
     """/sbin/reboot and /sbin/shutdown as a stub that logs its command line,

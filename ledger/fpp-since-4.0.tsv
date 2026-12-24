@@ -7310,7 +7310,7 @@ fc3a589fa	superseded		none	the shlib load error was reworded again: master logs 
 e6e47441e	superseded		none	script check: only 2 of the 112 lines this commit added are still in master; the rest were rewritten	implement theme on alerts and jgrowl	5.0	css	Other channel outputs	web
 82812434f	untestable		none	Channel Outputs heading becomes an h1 title; cosmetic	fix heading class	5.0	www	Other channel outputs	web
 cfce78f49	untestable		none	CSS framework update	Updates to CSS framework	5.0	common	Web UI (shared JS/CSS/pages)	web
-45ddd0801	untestable		none	Adafruit text-only LCD init returns true; needs that display	fix adafruit LCD displays	5.0	oled	OLED, GPIO & sensors	device
+45ddd0801	new-test	scenarios/test_oled_lcd.py::test_an_lcd_shows_the_status	red-green-revert	Docker (debug), each LCD type on fakelcd.c: with the return true taken out of InitializeDisplay on master the LCD stays blank; green on master (0ddf9720)	fix adafruit LCD displays	5.0	oled	OLED, GPIO & sensors	device
 a4d7b7338	untestable		none	populateCCACHE's etag file location (undone by 553e0c353 the next day); build cache only	POPULATECCache() - work when not root	5.0	scripts	fppd core & utilities	docker
 bb0447ad3	untestable		none	removes the unused omxplayer output and its settings; nothing left to assert	Remove old unused omxplayer code and references.	5.0	channeloutput	Media: audio & video	docker,web
 af8f32fd1	untestable		none	removes the unused falcon.php config page	Remove unused config page for alpha version of old controller.	5.0	www	Web UI (shared JS/CSS/pages)	web
