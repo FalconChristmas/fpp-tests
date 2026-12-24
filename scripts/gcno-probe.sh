@@ -35,7 +35,7 @@ for d in plain prefix ccache; do
 done
 
 echo "coverage build without a single .gcno:"
-o=$(find . -path ./external -prune -o -path './gcno-probe.*' -prune -o -name '*.o' -print | head -1)
+o=$(find . -path ./external -prune -o -path './gcno-probe.*' -prune -o -name '*.o' -print -quit)
 if [ -n "$o" ]; then
     echo "  the build's $o: counts to $(gcda "$o")"
 else
