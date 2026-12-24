@@ -119,3 +119,19 @@ def test_media_gain_json_is_read_once_for_many_plays(fppd, audio):
         level(fppd, audio, "Song.wav", seconds=1)
     reads = open(trace).read().splitlines() if os.path.exists(trace) else []
     assert len(reads) == 1, f"media_gain.json was read {len(reads)} times for 3 plays"
+
+
+def test_a_media_gain_json_that_is_no_use_does_not_stop_the_music(fppd, audio):
+    """A media_gain.json holding a list of songs instead of an object (a
+    hand edit, or some other program's idea of it): the song named in it
+    plays, at its own level, and so does one once the file has been put
+    right, at the gain it then has."""
+    size = tones(fppd, "Song.wav")
+    fppd.write(GAINS, [{"Song.wav": {"gainDb": -20.0, "size": size}}])
+    fppd.start()
+    plain = level(fppd, audio, "Song.wav")
+    if audio.unity:
+        assert 0.32 <= plain <= 0.39, f"level {plain:.3f}, expected 0.354"
+    fppd.write(GAINS, {"Song.wav": {"gainDb": -6.0, "size": size}})
+    quiet = level(fppd, audio, "Song.wav")
+    assert -6.6 <= db(quiet / plain) <= -5.4, f"put right, it played {db(quiet / plain):+.1f} dB, expected -6"
