@@ -159,4 +159,28 @@ test.describe('a Diagnostic Report when fppd cannot build one', () => {
     expect(built, lines.join('\n')).toBeGreaterThan(building);
     expect(lines[built]).toContain('without fppd (unavailable)');
   });
+
+  test('with neither fppd nor the full build working, a minimal report is still made', async () => {
+    // The last resort: generate_crash_report has no zip to make the report
+    // with, and PHP writes a small one itself.
+    test.setTimeout(600_000);
+    const zip = '/usr/bin/zip';
+    inPlayer('mv', zip, `${zip}.fpp-tests`);
+    let r: any;
+    try {
+      r = api!.call('POST', 'crashes/report');
+    } finally {
+      inPlayer('mv', `${zip}.fpp-tests`, zip);
+    }
+    expect(r, JSON.stringify(r)).toMatchObject({ Status: 'OK', Fppd: 'unavailable', Minimal: true });
+    const path = `${CRASHES}/${r.File}`;
+    expect(zipNames(path).sort()).toEqual(['README.txt', 'system.json']);
+    const system = JSON.parse(inPlayer('python3', '-c',
+      'import sys,zipfile; print(zipfile.ZipFile(sys.argv[1]).read("system.json").decode())', path));
+    expect(system).toMatchObject({ platform: 'Docker', fppd: 'answering' });
+    expect(system.version).toBeTruthy();
+    expect(system.mediaFreeBytes).toBeGreaterThan(0);
+    // Nothing of the attempts is left behind.
+    expect(inPlayer('sh', '-c', `ls -d ${MEDIA}/tmp/manual-crash-minimal-* 2>/dev/null || true`).trim()).toBe('');
+  });
 });

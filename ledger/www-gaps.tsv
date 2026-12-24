@@ -112,7 +112,7 @@ www/api/controllers/crashes.php	FppdListening	344	0	0	gone		auto: no longer in t
 www/api/controllers/crashes.php	BuildManualCrashReportWithoutFppd	408	11	44	todo		auto: not examined yet
 www/api/controllers/crashes.php	ManualCrashReportBaseName	468	1	8	todo		auto: not examined yet
 www/api/controllers/crashes.php	InstallManualCrashReport	487	5	12	todo		auto: not examined yet
-www/api/controllers/crashes.php	BuildMinimalCrashReportWithoutFppd	514	41	41	todo		auto: not examined yet
+www/api/controllers/crashes.php	BuildMinimalCrashReportWithoutFppd	514	41	41	test	web/tests/diagnostic-report-fppd-failure.spec.ts	2026-12-24: made with no zip command and fppd refusing; left: its own failures
 www/api/controllers/docs.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/docs.php	ServeApiDocs	8	1	5	todo		auto: not examined yet
 www/api/controllers/docs.php	ServeApiHtml	15	4	4	todo		auto: not examined yet
