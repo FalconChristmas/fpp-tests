@@ -279,3 +279,23 @@ test('the commands of a list are moved up and down, and saved in that order', as
     setVariable('fppTestsB', '1'), setVariable('fppTestsC', '2'), setVariable('fppTestsA', '0')]);
   expect(errors).toEqual([]);
 });
+
+test('a command removed from a list is the one taken out, and is not saved', async ({ page, request }) => {
+  // One left behind, or the wrong one gone, runs in the show.
+  await openEditor(page);
+  const entry = await newIfEntry(page);
+  const add = entry.locator('#playlistEntryCommandOptions input[value="+ Add Command"]').nth(0);
+  const list = entry.locator('#playlistEntryCommandOptions_arg_2_container');
+  for (const [i, name] of ['fppTestsA', 'fppTestsB', 'fppTestsC'].entries()) {
+    await add.click();
+    await pickSetVariable(page, name, String(i));
+    await expect(picker(page)).toBeHidden();
+    await expect(list.locator('.cmdListLabel')).toHaveCount(i + 1);
+  }
+  await list.getByTitle('Remove').nth(1).click();
+  await expect(list.locator('.cmdListLabel')).toHaveText([summary('fppTestsA', '0'), summary('fppTestsC', '2')]);
+  await addEntry(page, entry);
+  await savePlaylist(page);
+  expect(commandsOf((await storedPlaylist(request)).mainPlaylist[0].args[1])).toEqual([
+    setVariable('fppTestsA', '0'), setVariable('fppTestsC', '2')]);
+});

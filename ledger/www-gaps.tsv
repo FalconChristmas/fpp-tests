@@ -1170,7 +1170,7 @@ www/js/fpp.js	ReopenOuterCommandEditorAfterCommandListPick	11458	0	8	covered		au
 www/js/fpp.js	EditCommandListRow	11487	0	3	covered		auto: every line reached
 www/js/fpp.js	CommandListRowSavedThenReopen	11496	2	26	todo		auto: not examined yet
 www/js/fpp.js	CommandListRowCancelledThenReopen	11531	0	3	covered		auto: every line reached
-www/js/fpp.js	RemoveCommandListRow	11535	4	4	todo		auto: not examined yet
+www/js/fpp.js	RemoveCommandListRow	11535	4	4	test	web/tests/playlist-entry-if-command-list.spec.ts	2026-12-24: the command removed is the one taken out and not saved
 www/js/fpp.js	MoveCommandListRow	11540	11	11	test	web/tests/playlist-entry-if-command-list.spec.ts	2026-12-24: moved up and down, and saved in that order
 www/js/fpp.js	FetchConditionNameOptions	11675	4	41	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 4 of 41
 www/js/fpp.js	done	11680	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
