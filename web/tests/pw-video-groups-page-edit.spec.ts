@@ -96,3 +96,31 @@ test('a video group with a display, an overlay, an RTP and an RTSP output is sav
   await expect(field(page, 1, 3, 'address')).toHaveValue('192.0.2.10');
   await expect(field(page, 1, 4, 'mountPoint')).toHaveValue('/wall');
 });
+
+test("a video group's source and stream slots are saved as picked", async ({ page }) => {
+  write(FILE, { videoOutputGroups: [
+    { id: 1, name: 'Slots', enabled: true, members: [] },
+    { id: 2, name: 'Cam', enabled: true, streamSlots: [2], members: [] },
+    { id: 3, name: 'Back', enabled: true, videoSource: 'fpp_video_src_7_cam', members: [] },
+  ] });
+  await openPage(page, 3);
+  const source = (n: number) => cards(page).nth(n).locator('select[onchange^="UpdateGroupSource"]');
+  await page.locator('#slot_all_1').uncheck();
+  for (const s of [1, 3, 5]) await page.locator(`#slot_1_${s}`).uncheck();
+  await source(1).selectOption('fpp_video_src_7_cam');
+  await source(2).selectOption('');
+  await save(page);
+  const [slots, cam, back] = groups();
+  expect(slots.streamSlots).toEqual([2, 4]);
+  // A camera is not a stream slot's, so the slots go with the choice.
+  expect(cam).toEqual({ id: 2, name: 'Cam', enabled: true, videoSource: 'fpp_video_src_7_cam', members: [] });
+  expect(back).toEqual({ id: 3, name: 'Back', enabled: true, members: [] });
+
+  // All again is no list at all.
+  await openPage(page, 3);
+  await expect(page.locator('#slot_1_4')).toBeChecked();
+  await expect(page.locator('#slot_1_1')).not.toBeChecked();
+  await page.locator('#slot_all_1').check();
+  await save(page);
+  expect(groups()[0]).not.toHaveProperty('streamSlots');
+});
