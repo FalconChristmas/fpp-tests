@@ -5,6 +5,7 @@ logs/troubleshootingCommands.log). It is run here straight from the tree,
 the way generate_crash_report runs it, with no web server on the box --
 which is when a report is most needed."""
 
+import json
 import os
 import re
 import shutil
@@ -95,3 +96,45 @@ def test_commands_run_in_process_and_get_their_variables(fppd):
     assert "Command: hwclock -v -r -f /dev/rtc0\n" in rtc, f"the RTC device was not filled in:\n{rtc}"
     left = [l for l in out.splitlines() if l.startswith("Command: ") and "[[" in l]
     assert not left, f"command lines still carry placeholders: {left}"
+
+
+def test_the_command_list_is_the_trees_own_wherever_it_is(tmp_path):
+    """LoadTroubleShootingCommands() reads the troubleshoot-commands.json
+    beside the common.php it is in, here a copy of www/ outside /opt/fpp with
+    a list of its own.
+
+    Regression: 22d8488d5. The path was /opt/fpp/www's, so on an install
+    anywhere else (a Mac's) the Troubleshooting page had no commands and its
+    script failed.
+    """
+    if not shutil.which("php"):
+        pytest.skip("no php-cli")
+    tree = os.environ["FPP_TREE"]
+    www = tmp_path / "fpp" / "www"
+    www.mkdir(parents=True)
+    for entry in os.listdir(tree):
+        if entry != "www":
+            os.symlink(os.path.join(tree, entry), www.parent / entry)
+    # Copies, not links: PHP's __DIR__ is where the real file is.
+    for entry in os.listdir(os.path.join(tree, "www")):
+        path = os.path.join(tree, "www", entry)
+        if os.path.isfile(path) and entry.endswith((".php", ".inc", ".json")):
+            shutil.copy(path, www / entry)
+        elif os.path.isdir(path):
+            os.symlink(path, www / entry)
+    media = tmp_path / "media"
+    (media / "config").mkdir(parents=True)
+    (www / "media_root.txt").write_text(str(media))
+    commands = json.loads((www / "troubleshoot-commands.json").read_text())
+    groups = commands["CommandGroups"]
+    name = next(iter(groups))
+    groups[name + "FppTests"] = groups[name]
+    (www / "troubleshoot-commands.json").write_text(json.dumps(commands))
+
+    r = subprocess.run(["php", "-d", "short_open_tag=1", "-r",
+                        'chdir($argv[1]); $skipJSsettings = 1; require "config.php"; require_once "common.php"; '
+                        'LoadTroubleShootingCommands(); echo "\n@@", json_encode(array_keys((array)$troubleshootingCommandGroups));',
+                        "--", str(www)], capture_output=True, text=True, timeout=60)
+    assert "@@" in r.stdout, r.stdout[-2000:] + r.stderr[-2000:]
+    loaded = json.loads(r.stdout.rsplit("@@", 1)[1])
+    assert name + "FppTests" in loaded, (loaded, r.stdout[-500:])
