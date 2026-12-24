@@ -219,3 +219,80 @@ def test_a_camera_without_a_setting_or_refusing_it_gets_the_others_and_shows(
     assert camera.controls_set() == written * 2, camera_log(fppd)
     assert said is None or said in fppd.log(), camera_log(fppd)
     assert not input_warnings(fppd)
+
+
+def running(fppd):
+    """The input has a pipeline: its preview answers with a picture."""
+    return input_preview(fppd) is not None
+
+
+class Show:
+    """A sequence playing over DDP beside the camera: finish() fails if any
+    of its frames was lost, late or out of order."""
+
+    def __init__(self, fppd):
+        self.fppd = fppd
+        self.frames = fseq.unique_frames(1200, 512)
+        fseq.write_fseq(os.path.join(fppd.media, "sequences", "Show.fseq"), self.frames, step_ms=50)
+        fppd.write("playlists/Show.json", playlist("Show", [sequence_entry("Show.fseq")]))
+        from show import ddp_output
+        fppd.write("config/co-universes.json", ddp_output(512))
+        self.rx = ddp.DdpReceiver(512)
+
+    def start(self):
+        self.fppd.command("Start Playlist", "Show", "false", "false")
+        assert self.rx.wait_frames(5), "the sequence did not start"
+
+    def wait(self, seconds):
+        """Until that much more of the sequence has played."""
+        n = self.rx.count() + int(seconds * 20)
+        assert self.rx.wait_frames(n, timeout=seconds + 5), "the sequence stopped"
+
+    def finish(self):
+        assert status(self.fppd)["status_name"] == "playing"
+        got = self.rx.snapshot()
+        r = framelib.analyze(self.frames, got)
+        assert r.matched > 30, r.summary()
+        assert (r.dropped, r.backwards, r.unknown, r.interior_black) == (0, 0, 0, 0), r.summary()
+        gap = max(b[0] - a[0] for a, b in zip(got, got[1:]))
+        assert gap < 0.5, f"the sequence stood still for {gap:.2f} s"
+
+    def close(self):
+        self.rx.close()
+
+
+@pytest.fixture
+def show(fppd):
+    s = []
+
+    def make():
+        s.append(Show(fppd))
+        return s[0]
+    yield make
+    for x in s:
+        x.close()
+
+
+def test_a_camera_unplugged_in_a_show_comes_back_when_plugged_in(fppd, audio, show):
+    """A camera is pulled out while a sequence plays, and plugged in again
+    after fppd has tried it in vain: a warning says the input failed while
+    it is out, the sequence loses no frame, and when the camera is back so
+    is its picture, in the mode it had and with its settings -- which it
+    forgot with the power -- and the warning is gone."""
+    camera = cam.Camera(fppd, [cam.fmt("YUYV", cam.size(640, 480, 30), cam.size(320, 240, 10))],
+                        cam.webcam_controls())
+    capture(fppd, shown=False, **ALL_FOUR)
+    playing = show()
+    fppd.start(**camera.start_args())
+    fppd.wait_for(lambda: running(fppd), timeout=20, what="the camera's picture")
+    playing.start()
+    camera.unplug()
+    fppd.wait_for(lambda: FAILED in input_warnings(fppd), timeout=15, what="the warning that the input failed")
+    assert not running(fppd)
+    before = len(camera.controls_set())
+    camera.plug()
+    fppd.wait_for(lambda: running(fppd) and not input_warnings(fppd), timeout=20,
+                  what="the camera to be back and its warning gone")
+    playing.finish()
+    assert camera.streams() == ["YUYV 320x240 1/10"] * 2
+    assert camera.controls_set()[before:][:4] == [POWER, HOLD_RATE, MANUAL, SHUTTER]
