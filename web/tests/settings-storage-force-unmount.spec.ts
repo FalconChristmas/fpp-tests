@@ -78,3 +78,16 @@ test('a drive left mounted is listed with what holds it open, as text, and Force
   await page.reload();
   await expect(page.locator('body')).toContainText('No Mounted USB Detected.', { timeout: 15_000 });
 });
+
+test('a drive that could not be unmounted stays listed', async ({ page }) => {
+  test.fail(true, 'fpp bug: settings-storage.php unmountUSBDevice() takes any answer as unmounted (FUTURE.md)');
+  putFile(RC, '32');
+  await page.goto('/settings.php?tab=Storage');
+  const row = page.locator('#unmount_sdz5');
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  const answered = page.waitForResponse((r) => r.url().includes('/devices/unmount/'));
+  await row.locator('input[value="Force Unmount"]').click();
+  expect((await (await answered).json()).Status).toBe('Error');
+  await page.waitForFunction(() => (window as any).jQuery.active === 0); // the page has handled that answer
+  await expect(row, 'a drive still mounted is shown as gone').toHaveCount(1, { timeout: 1_000 });
+});
