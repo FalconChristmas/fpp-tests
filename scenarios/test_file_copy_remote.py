@@ -550,7 +550,7 @@ def test_a_usb_copy_that_is_killed_lets_go_of_the_drive(usb, sig):
 
 
 def test_a_usb_copy_that_is_killed_as_it_mounts_lets_go_of_the_drive(usb):
-    # Regression: fpp 845c6b6fb.
+    # Regression: fpp 82a8495a4.
     """Killed before the mount had ended, it left the drive mounted."""
     out = usb("TOUSB", "good", kill="TERM", at="mount")
     assert "WAS-MOUNTED" not in out and "SCRIPT-RC=143" in out, out[-3000:]
