@@ -470,3 +470,37 @@ def test_concurrent_applies_with_sap_on(fppd):
         assert not errors, errors
     applied(fppd, n + 40)
     assert fppd.get("/aes67/status") is not None
+
+
+@pytest.mark.parametrize("field,value", [
+    pytest.param("address", "127.0.0.1 ! fakesink filesrc location=/etc/hostname ! filesink location={file}", id="address"),
+    pytest.param("address", "1" * 254, id="long-address"),
+    pytest.param("address", "", id="no-address"),
+    pytest.param("interface", "lo ! filesink", id="interface"),
+    pytest.param("interface", "averylonginterface", id="long-interface"),
+])
+@pytest.mark.parametrize("kind", ["aes67", "opus"])
+def test_a_stream_with_an_unusable_address_is_left_out_and_the_rest_run(fppd, audio, kind, field, value):
+    """An AES67 or Opus RTP stream whose address or interface could not be
+    one -- empty, too long, or with characters that would add elements to
+    the pipeline, a file write among them -- is not started and a banner
+    names it; the receiver configured beside it runs."""
+    written = os.path.join(fppd.media, "tmp", "written")
+    value = value.format(file=written)
+    bad = {"id": 1, "name": "Bad one", "mode": "send", "enabled": True, "sapEnabled": False, "port": 5004,
+           "destIP": "127.0.0.1", "multicastIP": "127.0.0.1"}
+    bad.update({"interface": value} if field == "interface" else {"destIP": value, "multicastIP": value})
+    good = {"id": 2, "name": "Good one", "mode": "receive", "enabled": True, "sapEnabled": False, "port": 5006,
+            "destIP": "127.0.0.1", "multicastIP": "127.0.0.1", "channels": 2}
+    if kind == "aes67":
+        write_config(fppd, instances=[bad, good])
+    else:
+        fppd.write("config/pipewire-opus-rtp-instances.json", {"requireGroupSource": False, "instances": [bad, good]})
+    fppd.settings(MediaBackend="pipewire")
+    fppd.start(timeout=90)
+    path = "/aes67/status" if kind == "aes67" else "/opusrtp/status"
+    title = "AES67" if kind == "aes67" else "Opus RTP"
+    fppd.wait_for(lambda: [(p["name"], p["running"]) for p in fppd.get(path)["pipelines"]] == [("Good one", True)],
+                  timeout=60, what="only the good stream, running")
+    assert f"{title}: stream 'Bad one' has an invalid address or interface and was not started" in warnings(fppd)
+    assert not os.path.exists(written), "the address wrote a file"
