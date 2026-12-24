@@ -52,3 +52,13 @@ test('plugin.php serves and runs only what is inside the plugin asked for', asyn
     expect(await r.text(), `${how}[]`).not.toContain('fpp-tests-ok');
   }
 });
+
+test('a plugin page loads the scripts and stylesheets in the plugin\'s js/ and css/', async ({ page }) => {
+  writeFile(`${DIR}/js/one.js`, 'window.fppTestsOne = 1;');
+  writeFile(`${DIR}/js/two.min.js`, 'window.fppTestsTwo = 1;');
+  writeFile(`${DIR}/css/one.css`, '#fppTestsStyled { width: 123px; }');
+  writeFile(`${DIR}/page.php`, '<div id="fppTestsStyled">fpp-tests</div>');
+  await page.goto(`/plugin.php?plugin=${NAME}&page=page.php`);
+  await expect(page.locator('#fppTestsStyled')).toHaveCSS('width', '123px');
+  expect(await page.evaluate(() => [(window as any).fppTestsOne, (window as any).fppTestsTwo])).toEqual([1, 1]);
+});
