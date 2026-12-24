@@ -1107,7 +1107,7 @@ www/js/fpp.js	StopGracefully	7838	1	5	todo		auto: not examined yet
 www/js/fpp.js	StopGracefullyAfterLoop	7844	1	5	todo		auto: not examined yet
 www/js/fpp.js	ToggleSequencePause	7856	1	9	todo		auto: not examined yet
 www/js/fpp.js	SingleStepSequence	7866	10	10	test	web/tests/sequence-step-method.spec.ts	2026-11-13: FAULT step is GET-only, missed by 77efc7561 (FUTURE.md); togglePause control
-www/js/fpp.js	SetSetting	7933	10	67	todo		auto: not examined yet
+www/js/fpp.js	SetSetting	7933	10	67	test	web/tests/setting-save-failed.spec.ts	2026-12-24: a failed save is said, changes nothing on the page and lets the next one through; left: the restart and reboot flags' own save failing
 www/js/fpp.js	SetPluginSetting	8030	16	47	todo		auto: not examined yet
 www/js/fpp.js	ReloadSettingOptions	8092	34	34	skip		dead: only a setting with reloadOther calls it, and no setting in settings.json declares one
 www/js/fpp.js	SetRebootFlag	8168	1	9	todo		auto: not examined yet
