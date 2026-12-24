@@ -75,3 +75,29 @@ test('an Opus RTP stream added on its page is saved as edited, beside the ones a
   await expect(field(page, 1, 'fec')).not.toBeChecked();
   await expect(field(page, 1, 'packetLoss')).toHaveValue('12');
 });
+
+test('deleting an Opus RTP stream takes the one picked, and the last one can go too', async ({ page }) => {
+  write(FILE, { instances: [instance(1, 'One'), instance(2, 'Two'), instance(3, 'Three')] });
+  await openPage(page, 3);
+  const del = (n: number) => cards(page).nth(n).locator('button[onclick^="DeleteInstance"]');
+  page.once('dialog', (d) => d.dismiss());
+  await del(1).click();
+  await expect(cards(page)).toHaveCount(3);
+  page.once('dialog', (d) => d.accept());
+  await del(1).click();
+  await expect(cards(page)).toHaveCount(2);
+  await saveAndApply(page).click();
+  await expect(dialog(page)).toContainText('applied successfully');
+  expect(instances().map((i) => [i.id, i.name])).toEqual([[1, 'One'], [3, 'Three']]);
+
+  await openPage(page, 2);
+  for (const left of [1, 0]) {
+    page.once('dialog', (d) => d.accept());
+    await del(0).click();
+    await expect(cards(page)).toHaveCount(left);
+  }
+  await expect(page.locator('#unsavedChangesBanner')).toBeVisible();
+  await saveAndApply(page).click();
+  await expect(dialog(page)).toContainText('applied successfully');
+  expect(instances()).toEqual([]);
+});
