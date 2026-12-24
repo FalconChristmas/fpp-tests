@@ -60,3 +60,27 @@ test('a schedule that could not be written is a 500, and the saved schedule stay
   expect(JSON.parse(readFile(SCHEDULE))[0].playlist).toBe('fpp-tests-new');
   expect(leftovers()).toBe('');
 });
+
+test('an interface that could not be written says so, and keeps its settings and its leases', () => {
+  const NEW = { INTERFACE: 'eth7', PROTO: 'static', ADDRESS: '192.168.77.1', NETMASK: '255.255.255.0', GATEWAY: '',
+    DHCPSERVER: 1, DHCPOFFSET: 100, DHCPPOOLSIZE: 50, Leases: { '192.168.77.20': '02:00:00:00:00:20' } };
+  putFile(LEASES, 'fpp-tests old leases\n');
+  inPlayer('chmod', '555', CONFIG);
+  const r = post('/network/interface/eth7', NEW);
+  expect(JSON.parse(r.text)).toEqual({ status: 'Unable to create file for interface' });
+  expect(readFile(IFACE)).toBe(OLD_IFACE);
+  expect(readFile(LEASES)).toBe('fpp-tests old leases\n');
+
+  // Only the leases cannot be put in place: the answer says which half is saved.
+  inPlayer('chmod', '777', CONFIG);
+  inPlayer('sh', '-c', `rm -f ${LEASES} && mkdir -p ${LEASES}/in-the-way`);
+  const half = post('/network/interface/eth7', NEW);
+  expect(JSON.parse(half.text)).toEqual({ status: 'ERROR: the interface settings were saved, but its static leases could not be' });
+  expect(readFile(IFACE)).toContain('192.168.77.1');
+
+  // The control: with nothing in the way, both are.
+  inPlayer('rm', '-rf', LEASES);
+  expect(JSON.parse(post('/network/interface/eth7', NEW).text)).toEqual({ status: 'OK' });
+  expect(readFile(LEASES)).toContain('MACAddress=02:00:00:00:00:20\nAddress=192.168.77.20');
+  expect(leftovers()).toBe('');
+});

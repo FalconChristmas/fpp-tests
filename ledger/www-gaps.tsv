@@ -189,7 +189,7 @@ www/api/controllers/network.php	network_get_interface	1129	1	73	todo		auto: not 
 www/api/controllers/network.php	network_add_interface	1271	1	11	todo		auto: not examined yet
 www/api/controllers/network.php	network_delete_interface	1320	4	28	todo		auto: not examined yet
 www/api/controllers/network.php	network_write_file_atomically	1384	0	9	test	web/tests/network-helper-branches.spec.ts	missing directory, rename onto a directory, no temp left, mode 0644
-www/api/controllers/network.php	network_set_interface	1417	3	88	todo		auto: not examined yet
+www/api/controllers/network.php	network_set_interface	1417	3	88	test	web/tests/config-save-unwritable.spec.ts	2026-12-24: an interface file, or only its leases, that cannot be written is said and the old one stays; left: a saved file that does not parse
 www/api/controllers/options.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/options.php	GetAudioCurrentCard	8	12	18	untestable	web/tests/options-api.spec.ts	the rest is the MacOS system_profiler branch
 www/api/controllers/options.php	GetOptions_AudioFormat	55	3	17	todo		auto: not examined yet
