@@ -308,3 +308,27 @@ def test_a_damaged_input_config_stops_only_the_inputs(fppd, audio, config, said)
     fppd.write("config/pipewire-video-input-sources-gen.json", good)
     send("reloadVideoInputs")
     wait_for_bars(fppd)
+
+
+def test_an_mpeg_ts_stream_over_multicast_reaches_an_overlay_model(fppd, audio):
+    """An encoder sending H.264 in MPEG-TS over RTP to a multicast group, as
+    HDMI-to-network ones do: the input joins the group and the model shows
+    the picture."""
+    if subprocess.run(["gst-inspect-1.0", "openh264enc"], capture_output=True).returncode:
+        pytest.skip("no openh264enc to send with")
+    group, port = "239.255.42.99", free_udp_port()
+    setup(fppd, [overlay_consumer(SOURCE)],
+          [source("rtpsrc", port=port, encoding="MP2T", multicastGroup=group)])
+    fppd.start()
+    sender = subprocess.Popen(
+        ["gst-launch-1.0", "-q", "videotestsrc", "is-live=true", "pattern=smpte", "!",
+         "video/x-raw,format=I420,width=320,height=240,framerate=10/1", "!", "openh264enc", "gop-size=5", "!",
+         "h264parse", "config-interval=1", "!", "mpegtsmux", "alignment=7", "!", "rtpmp2tpay", "!",
+         "udpsink", f"host={group}", f"port={port}",
+         "auto-multicast=false"],  # or the sender joins the group for the input
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    try:
+        wait_for_bars(fppd, timeout=25)
+    finally:
+        sender.kill()
+        sender.wait()
