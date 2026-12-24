@@ -1408,7 +1408,7 @@ www/universeentry.php	__construct	13	10	10	todo		auto: not examined yet
 www/upgradeCapeFirmware.php	(top level)	0	8	77	todo		auto: not examined yet
 www/upgradeCapeFirmware.php	capeFirmwareUrlIsPublic	17	8	73	test	cape-firmware-url-guard.spec.ts	every refusal rule, public accepted; test.fail NAT64/6to4
 www/upgradeCapeFirmware.php	capeFirmwareResolveUrl	141	3	18	todo		auto: not examined yet
-www/upgradeOS.php	(top level)	0	10	160	todo		auto: not examined yet
+www/upgradeOS.php	(top level)	0	10	160	test	web/tests/upgrade-os-keep-fpp.spec.ts	2026-12-24: keepOptFPP on and off, a stale upgradeOS-part1.sh, the unwrapped failure text; left: a success (it reboots), an invalid mirror URL
 www/upgradeOS.php	logStage	81	0	3	covered		auto: every line reached
 www/upgradeOS.php	downloadImage	88	25	25	skip		dead: only caller commented out (wget replaced PHP curl)
 www/upgradeOS.php	progress	416	15	15	skip		dead: curl progress callback of downloadImage
