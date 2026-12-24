@@ -64,3 +64,31 @@ test('an entry typed as 12:30 AM to 12:30 PM is saved as 00:30:00 to 12:30:00', 
     await request.delete(`/api/playlist/${PLAYLIST}`);
   }
 });
+
+test('with seconds, 12-hour times are shown and saved to the second', async ({ page, request }) => {
+  // Seconds are on once an entry has them (ScheduleSeconds, set by the page).
+  // Dropped on the way back, a show starts early; misread, hours out.
+  const before = await (await request.get('/api/schedule')).json();
+  const seconds = (await (await request.get('/api/settings/ScheduleSeconds')).json())?.value ?? '';
+  const entry = (startTime: string, endTime: string) => ({ enabled: 1, day: 7, type: 'command', playlist: '', command: 'Stop Now',
+    args: [], startTime, endTime, startDate: '2026-01-01', endDate: '2027-12-31', repeat: 1500, stopType: 0 });
+  try {
+    await request.put('/api/settings/ScheduleSeconds', { data: '1' });
+    expect((await request.post('/api/schedule', { data: [entry('00:15:30', '12:00:05'), entry('19:00:45', '23:59:59')] })).ok()).toBe(true);
+    await page.goto('/scheduler.php');
+    const rows = page.locator('#tblScheduleBody > tr');
+    await expect(rows).toHaveCount(2, { timeout: 15_000 });
+    await expect(rows.nth(1).locator('.schStartTime')).toHaveValue('07:00:45 PM');
+    await rows.nth(1).locator('.schStartTime').fill('07:30:15 PM');
+    await rows.nth(1).locator('.schStartTime').press('Tab');
+    const posted = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/schedule');
+    await page.evaluate(() => (window as any).SaveSchedule());
+    expect((await posted).ok()).toBe(true);
+    const saved = await (await request.get('/api/schedule')).json();
+    expect(saved.map((e: any) => [e.startTime, e.endTime])).toEqual([['00:15:30', '12:00:05'], ['19:30:15', '23:59:59']]);
+  } finally {
+    await request.post('/api/schedule', { data: before });
+    await request.post('/api/schedule/reload');
+    await request.put('/api/settings/ScheduleSeconds', { data: String(seconds) });
+  }
+});
