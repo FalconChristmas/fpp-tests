@@ -302,3 +302,59 @@ test("a USB card's boot adapter gets the headroom its group now calls for", asyn
   expect(headrooms()).toEqual({ fpp_alsa_s3: '1024', fpp_alsa_headphones: '256', fpp_alsa_dongle: '1024' });
   expect(shared()).toBe('# usb shared-group cards:');
 });
+
+test('a card fppinit already declares wide enough is not declared a second time', async ({ request }) => {
+  // Two adapters on one card: the second cannot open it.
+  fakeSoundCards([{ id: 'Wide' }, { id: 'Pair' }]);
+  standInPwDump([wpSink(40, 'fpp_alsa_wide', 0), wpSink(41, 'fpp_alsa_pair', 1)]);
+  standInAplay({ 'hw:Wide': hwParams({ channels: '6' }), 'hw:Pair': hwParams({ channels: '6' }) });
+  bootConf([{ id: 'Wide', headroom: 256, channels: 6 }, { id: 'Pair', headroom: 256, channels: 2 }], '');
+  const conf = await applyGroups(request, [{ id: 1, name: 'Six', enabled: true, channels: 6,
+    members: [{ cardId: 'Wide', channels: 6 }, { cardId: 'Pair', channels: 6 }] }]);
+  expect(conf).toContain('node.target = "fpp_alsa_wide"');
+  expect(conf).not.toContain('node.name = "fpp_alsa_wide"');
+  // The other was declared at boot for two channels only.
+  expect(value(adapter(conf, 'fpp_alsa_pair'), 'audio.channels')).toBe('6');
+});
+
+test('a card in two groups is one adapter, with the rate and period either asks for', async ({ request }) => {
+  fakeSoundCards([{ id: 'A' }]);
+  standInPwDump([wpSink(40, 'alsa_output.card_a.analog-stereo', 0)]);
+  standInAplay({ 'hw:A': hwParams({ channels: '6', rate: '{ 44100 48000 96000 }' }) });
+  const conf = await applyGroups(request, [
+    { id: 1, name: 'Six', enabled: true, channels: 6, members: [{ cardId: 'A', channels: 6 }] },
+    { id: 2, name: 'Pair', enabled: true, channels: 2, members: [{ cardId: 'A', channels: 2, sampleRate: 96000, periodSize: 2048 }] }]);
+  expect(conf.match(/node\.name = "fpp_alsa_a"/g)).toHaveLength(1);
+  const a = adapter(conf, 'fpp_alsa_a');
+  expect(['audio.channels', 'audio.rate', 'api.alsa.period-size'].map((k) => value(a, k))).toEqual(['6', '96000', '2048']);
+  loadGeneratedConf([standInNode('alsa_output.card_a.analog-stereo')], ['fpp_group_six', 'fpp_group_pair', 'fpp_alsa_a'], { nullAdapters: true });
+  await expectReaches([['fpp_group_six', 'fpp_alsa_a'], ['fpp_group_pair', 'fpp_alsa_a']]);
+});
+
+test('an Apply while the card plays keeps the way it was opened', async ({ request }) => {
+  // A card in use cannot be opened, and /proc then has only the format it
+  // runs at, not that hw: is no use on it: taken from there, the adapter
+  // changed with every Apply made during a show, and restarted the audio.
+  fakeSoundCards([{ id: 'vc4hdmi0' }, { id: 'Dac' }]);
+  standInPwDump([wpSink(41, 'alsa_output.dac.stereo', 1)]);
+  const groups = [{ id: 1, name: 'Hdmi', enabled: true, channels: 6,
+    members: [{ cardId: 'vc4hdmi0', channels: 2, sampleRate: 48000, nodeTarget: 'fpp_alsa_vc4hdmi0' }] }];
+  standInAplay({
+    'hw:vc4hdmi0': hwParams({ format: 'IEC958_SUBFRAME_LE' }), 'sysdefault:vc4hdmi0': hwParams({ format: 'S16_LE' }),
+  });
+  const how = (conf: string, node: string) => ['api.alsa.path', 'audio.format'].map((k) => value(adapter(conf, node), k));
+  const idle = how(await applyGroups(request, groups), 'fpp_alsa_vc4hdmi0');
+  expect(idle).toEqual(['"sysdefault:vc4hdmi0"', '"S16LE"']);
+
+  // Now both cards play.  The second was not in the conf before: the format
+  // it runs at is all there is to go by.
+  standInAplay({});
+  const busy = (format: string) => `access: MMAP_INTERLEAVED\nformat: ${format}\nsubformat: STD\nchannels: 2\nrate: 48000 (48000/1)\n`;
+  inPlayer('rm', '-rf', '/tmp/fpp-tests-aplay');
+  writeFile('/tmp/fpp-tests-fakeasound/card0/pcm0p/sub0/hw_params', busy('IEC958_SUBFRAME_LE'));
+  writeFile('/tmp/fpp-tests-fakeasound/card1/pcm0p/sub0/hw_params', busy('S24_3LE'));
+  groups[0].members.push({ cardId: 'Dac', channels: 2, sampleRate: 48000, nodeTarget: 'alsa_output.dac.stereo' });
+  const conf = await applyGroups(request, groups);
+  expect(how(conf, 'fpp_alsa_vc4hdmi0')).toEqual(idle);
+  expect(how(conf, 'fpp_alsa_dac')).toEqual(['"hw:Dac"', '"S24LE"']);
+});
