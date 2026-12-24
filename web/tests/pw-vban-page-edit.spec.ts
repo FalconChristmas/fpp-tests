@@ -79,3 +79,22 @@ test('a stream added on the VBAN page is saved as edited, beside the ones alread
   await expect(field(page, 1, 'format')).toHaveValue('S24LE');
   await expect(field(page, 0, 'name')).toHaveValue('Desk');
 });
+
+test('deleting a VBAN stream asks first, and takes the one picked', async ({ page }) => {
+  write(FILE, { instances: [stream(1, 'One'), stream(2, 'Two'), stream(3, 'Three')] });
+  await openPage(page, 3);
+  const del = cards(page).nth(1).locator('button[onclick^="DeleteInstance"]');
+  let asked = '';
+  page.once('dialog', (d) => { asked = d.message(); return d.dismiss(); });
+  await del.click();
+  expect(asked).toContain('"Two"');
+  await expect(cards(page)).toHaveCount(3);
+  page.once('dialog', (d) => d.accept());
+  await del.click();
+  await expect(cards(page)).toHaveCount(2);
+  await expect(page.locator('#instancesContainer')).toContainText('not saved yet');
+  expect(streams()).toHaveLength(3);
+  await saveAndApply(page).click();
+  await expect(dialog(page)).toContainText('fpp-tests applied');
+  expect(streams().map((s) => [s.id, s.name])).toEqual([[1, 'One'], [3, 'Three']]);
+});
