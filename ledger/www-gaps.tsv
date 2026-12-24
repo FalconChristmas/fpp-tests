@@ -74,7 +74,7 @@ www/api/controllers/backups.php	GetAvailableBackupsFromDir	69	1	16	todo		auto: n
 www/api/controllers/backups.php	GetAvailableBackupsOnDevice	163	1	9	todo		auto: not examined yet
 www/api/controllers/backups.php	DriveMountHelper	202	10	75	todo		auto: not examined yet
 www/api/controllers/backups.php	MountDevice	369	6	29	todo		auto: not examined yet
-www/api/controllers/backups.php	UnmountDevice	443	7	34	todo		auto: not examined yet
+www/api/controllers/backups.php	UnmountDevice	443	7	34	test	web/tests/backup-mount-refusals.spec.ts	2026-12-24: names that are no drive or mount point refused; left: umount itself failing, and the proxied call
 www/api/controllers/backups.php	process_jsonbackup_file_data_helper	582	0	81	covered		auto: every line reached
 www/api/controllers/backups.php	MakeJSONBackup	766	3	23	todo		auto: not examined yet
 www/api/controllers/backups.php	GetAvailableJSONBackupsOnDevice	855	9	9	todo		auto: not examined yet

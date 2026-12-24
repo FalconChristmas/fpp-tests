@@ -144,3 +144,14 @@ test("closing a finished File Copy doesn't ask the remote to unmount again", asy
   await page.waitForFunction(() => (window as any).jQuery.active === 0);
   expect(unmounts, 'the dialog asked the remote to unmount again').toEqual([]);
 });
+
+test('an unmount of a name that is no drive, or no mount point, is refused and unmounts nothing', async ({ request }) => {
+  standInMounts(['/dev/sdz7 /mnt/fpp-tests-um']);
+  const unmount = async (device: string, where: string) =>
+    (await request.post(`/api/backups/devices/unmount/${device}/${where}`)).json();
+  expect(await unmount('loop0', 'fpp-tests-um')).toEqual({ Status: 'Error', Message: 'Invalid device name' });
+  expect(await unmount('sdz7;reboot', 'fpp-tests-um')).toEqual({ Status: 'Error', Message: 'Invalid device name' });
+  expect(await unmount('sdz7', 'fpp-tests um')).toEqual({ Status: 'Error', Message: 'Invalid mount location' });
+  expect(umountCalls()).toEqual([]);
+  expect(mounts()).toContain('/dev/sdz7 /mnt/fpp-tests-um');
+});
