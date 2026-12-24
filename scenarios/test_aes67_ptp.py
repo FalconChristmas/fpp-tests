@@ -671,3 +671,34 @@ def test_a_ptp4l_that_dies_during_the_lock_wait_does_not_hold_the_streams(fppd, 
     assert took < 20, f"the streams waited {took:.0f} s for a ptp4l that was gone"
     assert ptp_status(fppd)["lockedAtStart"] is False
     assert NO_LOCK in warnings(fppd)
+
+
+def test_the_self_test_says_whose_clock_the_streams_run_on(fppd, ptp):
+    """/aes67/test names the grandmaster: the one this box follows, with the
+    address it announces from; one behind a boundary clock; this box itself
+    when it holds the role; and with PTP off, that it is off."""
+    gm = "AA-BB-CC-FF-FE-DD-EE-FF"
+
+    def clock():
+        t = {t["test"]: t for t in fppd.get("/aes67/test", timeout=30)["tests"]}["ptp_grandmaster"]
+        return t["passed"], t["message"]
+
+    def says(*parts):
+        return fppd.wait_for(lambda: (c := clock()) and all(p in c[1] for p in parts) and c, timeout=20,
+                             interval=0.5, what=f"the self-test to say {parts}")
+    ptp.answer(port_state="SLAVE", gm_present="true", gm_identity="aabbcc.fffe.ddeeff", master_offset=100)
+    write_config(fppd, ptpDomain=5)
+    start(fppd, ptp)
+    fppd.wait_for(lambda: "PTP announce listener thread started" in fppd.log(), timeout=10,
+                  what="the Announce listener")
+    # Again until heard: the listener's socket is opened just after that line.
+    fppd.wait_for(lambda: announce("127.0.0.6", gm, 1, domain=5) or "via boundary clock 127.0.0.6" in clock()[1],
+                  timeout=20, interval=0.5, what="the boundary clock's address")
+    announce("127.0.0.5", gm, 0, domain=5)
+    ok, message = says(gm, " at 127.0.0.5", "SLAVE", "domain 5")
+    assert ok and "holds the role" not in message, message
+    ptp.answer(port_state="MASTER", gm_present="false")
+    assert says("this node holds the role", "MASTER")[0]
+    write_config(fppd, ptpEnabled=False)
+    apply(fppd)
+    assert says("PTP is disabled")[0]
