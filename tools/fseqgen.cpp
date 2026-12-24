@@ -10,6 +10,7 @@
 // writer keeps only those ranges, as fsequtils does.
 // COMPRESSION is none, zstd or zlib; LEVEL -99 means the writer's default.
 
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -26,6 +27,7 @@
 // them.
 volatile int runMainFPPDLoop = 1;
 volatile int fppdStopSignalled = 0;
+std::atomic_int fppdStopSignalsReady{ 0 };
 
 static void usage() {
     fprintf(stderr, "usage: fseqgen OUT VERSION none|zstd|zlib LEVEL STEP_MS CHANNEL_SPACE "
