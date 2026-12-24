@@ -98,3 +98,18 @@ test('deleting a VBAN stream asks first, and takes the one picked', async ({ pag
   await expect(dialog(page)).toContainText('fpp-tests applied');
   expect(streams().map((s) => [s.id, s.name])).toEqual([[1, 'One'], [3, 'Three']]);
 });
+
+test('deleting the last VBAN stream can be saved', async ({ page }) => {
+  write(FILE, { instances: [stream(1, 'Only')] });
+  await openPage(page, 1);
+  await expect(saveAndApply(page)).toBeVisible();
+  page.once('dialog', (d) => d.accept());
+  await cards(page).locator('button[onclick^="DeleteInstance"]').click();
+  await expect(cards(page)).toHaveCount(0);
+  await expect(page.locator('#instancesContainer')).toContainText('not saved yet');
+  test.fail(true, 'the Save & Apply bar is hidden with the last stream, so it comes back on reload (FUTURE.md)');
+  await expect(saveAndApply(page)).toBeVisible({ timeout: 3_000 });
+  await saveAndApply(page).click();
+  await expect(dialog(page)).toContainText('fpp-tests applied');
+  expect(streams()).toEqual([]);
+});
