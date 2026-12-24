@@ -1,13 +1,23 @@
 """Video input sources: the shape of the picture a source publishes, and
 YouTube sources resolved through yt-dlp."""
 
+import contextlib
 import functools
 import http.server
 import os
+import shutil
+import signal
+import subprocess
 import threading
+import time
 
-from test_video import (H, MODEL, SOURCE, W, make_video, overlay_consumer, pixels, setup, source,
-                        wait_for_bars, ytdlp_stand_in)
+import pytest
+
+import shims
+from test_command_socket import send
+from test_video import (H, MODEL, SOURCE, W, free_udp_port, input_preview, input_warnings, make_video,
+                        overlay_consumer, pixels, setup, sleepers, source, wait_for_bars, yt_dlp_calls,
+                        ytdlp_stand_in)
 
 
 def lit(px):
@@ -110,7 +120,6 @@ def test_a_youtube_source_with_audio_asks_for_the_better_audio_first(fppd, audio
 
     Regression: 3b455f2a8. The order was 233/234/139/140, so yt-dlp picked
     the low-quality stream whenever both were offered."""
-    from test_video import yt_dlp_calls
     videos = os.path.join(fppd.media, "videos")
     make_video(os.path.join(videos, "Bars.mkv"), seconds=30)
     httpd, port = serve(videos)
@@ -126,3 +135,42 @@ def test_a_youtube_source_with_audio_asks_for_the_better_audio_first(fppd, audio
     audio_formats = [f for f in formats if "bestaudio" in f]
     assert audio_formats, f"no yt-dlp call asked for audio: {formats}"
     assert all(f.startswith("234/233/140/139/") for f in audio_formats), audio_formats
+
+
+YOUTUBE = "https://www.youtube.com/watch?v=x"
+
+
+@contextlib.contextmanager
+def served_bars(fppd, seconds=30):
+    """A video of the bars on a local HTTP server: its URL."""
+    videos = os.path.join(fppd.media, "videos")
+    make_video(os.path.join(videos, "Bars.mkv"), seconds=seconds)
+    httpd, port = serve(videos)
+    try:
+        yield f"http://127.0.0.1:{port}/Bars.mkv"
+    finally:
+        httpd.shutdown()
+
+
+def test_a_youtube_lookup_that_hangs_is_given_up_and_tried_again(fppd, audio):
+    """yt-dlp never answers the first time (a stalled network): after its 45 s
+    (vid_ytdlplate.c brings them forward) fppd kills it, what it started
+    included, says so, and tries again; the next lookup's stream is shown."""
+    count = os.path.join(fppd.media, "tmp", "yt-dlp.count")
+    late = os.path.join(fppd.media, "tmp", "late")
+    with served_bars(fppd) as url:
+        env = ytdlp_stand_in(fppd, f'echo x >> "{count}"\n'
+                                   f'if [ "$(wc -l < "{count}")" -le 1 ]; then sleep 100; fi\n'
+                                   f'echo "{url}"\necho 10')
+        setup(fppd, [overlay_consumer(SOURCE)], [source("urisrc", uri=YOUTUBE)])
+        fppd.start(preload=[shims.build("vid_ytdlplate.c")], extra_env={**env, "YTDLPLATE": late})
+        try:
+            fppd.wait_for(sleepers, timeout=10, what="the lookup to hang")
+            open(late, "w").close()
+            fppd.wait_for(lambda: input_warnings(fppd), timeout=10, what="the input's warning")
+            assert not sleepers(), "the hung yt-dlp's child was left running"
+            assert "for 'Test': yt-dlp did not answer within 45s" in fppd.log()
+            wait_for_bars(fppd, timeout=20)
+        finally:
+            for pid in sleepers():
+                os.kill(pid, signal.SIGKILL)
