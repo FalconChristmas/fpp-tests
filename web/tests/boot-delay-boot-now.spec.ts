@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { container, inPlayer } from './container';
 import type { Page } from '@playwright/test';
 
 // While fppinit holds fppd back at boot (the Boot Delay setting), the
@@ -31,10 +32,15 @@ test('a boot delay is shown with the time left, not as fppd being down', async (
   await expect(warning).not.toContainText('FPPD Daemon is not running');
 });
 
-test('a boot delay that waits for the time says so, with the time left of its 5 minutes', async ({ page }) => {
+// Auto waits for the network and the time only, and nothing there looks for a
+// skip: Boot Now said "FPPD will start shortly" and changed nothing.
+// Regression: fpp 748823768.
+test('a boot delay on Auto says what it waits for, with no Boot Now and no countdown', async ({ page }) => {
   await open(page, { bootDelayStart: now(), bootDelayDuration: 'auto' }, { status: 200, json: { status: 'OK' } });
-  await expect(page.locator('#warningsDiv')).toContainText(
-    /Waiting for valid system time \(max 5 minutes\) - (5m 0s|4m \d+s) remaining/, { timeout: 15_000 });
+  const warning = page.locator('#warningsDiv');
+  await expect(warning).toContainText('Waiting for the network and the system time', { timeout: 15_000 });
+  await expect(warning).not.toContainText('remaining');
+  await expect(warning.getByRole('button', { name: 'Boot Now' })).toHaveCount(0);
 });
 
 test('Boot Now ends the wait', async ({ page }) => {
@@ -50,4 +56,47 @@ test('a Boot Now that failed is reported', async ({ page }) => {
   await page.locator('#warningsDiv').getByRole('button', { name: 'Boot Now' }).click({ timeout: 15_000 });
   await expect(page.locator('.modal.show')).toContainText('Failed to skip boot delay');
   await expect(page.locator(TOAST, { hasText: 'Boot delay skip requested' })).toHaveCount(0);
+});
+
+// Regression: fpp 748823768.
+test('a Boot Now that came too late says there was nothing to skip', async ({ page }) => {
+  await open(page, { bootDelayStart: now(), bootDelayDuration: '600' },
+    { status: 200, json: { status: 'error', message: 'No boot delay in progress' } });
+  await page.locator('#warningsDiv').getByRole('button', { name: 'Boot Now' }).click({ timeout: 15_000 });
+  await expect(page.locator(TOAST, { hasText: 'No boot delay in progress' })).toBeVisible();
+  await expect(page.locator(TOAST, { hasText: 'Boot delay skip requested' })).toHaveCount(0);
+});
+
+// Regression: fpp 748823768.
+test('the API refuses to skip a Boot Delay of Auto, which nothing would skip', async ({ request }) => {
+  test.skip(!container, 'writes the boot delay file in the player');
+  const tmp = '/home/fpp/media/tmp';
+  const skip = async () => (await (await request.post('/api/system/fppd/skipBootDelay')).json()).status;
+  try {
+    inPlayer('sh', '-c', `mkdir -p ${tmp}; rm -f ${tmp}/boot_delay_skip; echo 1767225600,auto > ${tmp}/boot_delay`);
+    expect(await skip()).toBe('error');
+    expect(inPlayer('sh', '-c', `test -e ${tmp}/boot_delay_skip && echo yes || echo no`).trim()).toBe('no');
+    // The control: a timed one is skipped.
+    inPlayer('sh', '-c', `echo 1767225600,60 > ${tmp}/boot_delay`);
+    expect(await skip()).toBe('OK');
+  } finally {
+    inPlayer('sh', '-c', `rm -f ${tmp}/boot_delay ${tmp}/boot_delay_skip`);
+  }
+});
+
+// Regression: fpp 748823768.
+test('Boot Now is a small button, like the Fix buttons of other warnings', async ({ page }) => {
+  await open(page, { bootDelayStart: now(), bootDelayDuration: '600' }, { status: 200, json: { status: 'OK' } });
+  const button = page.locator('#warningsDiv').getByRole('button', { name: 'Boot Now' });
+  await expect(button).toBeVisible({ timeout: 15_000 });
+  const [is, small] = await button.evaluate((b) => {
+    const fix = document.createElement('a');
+    fix.className = 'btn btn-sm btn-outline-primary';
+    fix.textContent = 'Fix';
+    b.after(fix);
+    const h = [b, fix].map((e) => e.getBoundingClientRect().height);
+    fix.remove();
+    return h;
+  });
+  expect(Math.abs(is - small)).toBeLessThan(1);
 });
