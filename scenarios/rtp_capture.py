@@ -17,12 +17,12 @@ RATE = 48000
 
 
 class Packet:
-    __slots__ = ("arrival_ns", "seq", "ts", "pt", "payload")
+    __slots__ = ("arrival_ns", "seq", "ts", "ssrc", "pt", "payload")
 
     def __init__(self, arrival_ns, data):
         self.arrival_ns = arrival_ns
         self.pt = data[1] & 0x7F
-        self.seq, self.ts = struct.unpack(">HI", data[2:8])
+        self.seq, self.ts, self.ssrc = struct.unpack(">HII", data[2:12])
         self.payload = data[12:]
 
     @property

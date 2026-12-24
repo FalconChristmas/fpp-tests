@@ -150,3 +150,72 @@ def test_cleanup_cancels_a_pending_rebuild(fppd, audio):
     # feed, the sender it builds then fails to start).
     assert "Loaded config" not in after, "the rebuild ran after Cleanup:\n" + "\n".join(
         l for l in after.splitlines() if "AES67" in l and "bus warning" not in l)
+
+
+class KeepLinked:
+    """Feeds a sender's node from the test sink each time it appears, as an
+    Audio Output Group does, through any rebuild of the sender."""
+
+    def __init__(self, audio, node):
+        from test_aes67_wire import link
+
+        self.done = threading.Event()
+
+        def spin():
+            while not self.done.is_set():
+                link(audio, node)
+                self.done.wait(0.1)
+        self.thread = threading.Thread(target=spin, daemon=True)
+        self.thread.start()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.done.set()
+        self.thread.join(10)
+
+
+@pytest.mark.parametrize("step", ["37", "-3600"], ids=["ahead", "back"])
+def test_a_step_of_the_ptp_clock_re_times_the_stream(fppd, audio, step):
+    """The PTP hardware clock a sender is timed from steps while it runs (a
+    new grandmaster on another time base): 37 s ahead, or an hour back. The
+    watchdog builds the sender again on the new time: its packets carry the
+    stepped clock's time, a few ms ahead of it as before, and are whole.
+    (fakephc.c is the clock; aud_fastwatch.c brings the 30 s pass to 3 s.)
+
+    Left alone the RTP time stays on the old clock, and every receiver
+    drops the stream as far too early or late, silently."""
+    import os
+    import shims
+    from ptp_standin import ptp_standins
+    from rtp_capture import RtpCapture, discontinuities
+    from test_aes67_wire import start_sender, window
+
+    ctl = os.path.join(fppd.media, "tmp", "phc")
+    ptp = ptp_standins(fppd)
+    try:
+        ptp.keep_name()
+        ptp.answer(port_state="LISTENING", gm_present="false")
+        with RtpCapture(PORT) as cap:
+            start_sender(fppd, audio, preload=[shims.build("fakephc.c"), shims.build("aud_fastwatch.c")],
+                         env={"FAKEPHC_OFFSET_S": "0", "FAKEPHC_CTL": ctl, **ptp.env()})
+
+            def lead():
+                """The median lead over the last second, ms (packets by the
+                system clock, which the PHC read as at first)."""
+                pk = sorted(p.lead_ms() for p in cap.since(time.time_ns() - 1_000_000_000))
+                return pk[len(pk) // 2] if len(pk) > 900 else None
+            fppd.wait_for(lambda: (ms := lead()) is not None and 0 < ms < 50, timeout=30,
+                          what="packets ahead of their time (precondition)")
+            assert "using PHC /dev/ptp0" in fppd.log(), "precondition: the PHC is the media clock"
+            with KeepLinked(audio, "aes67_tx_send"):
+                with open(ctl, "w") as f:
+                    f.write(step)
+                want = int(step) * 1000
+                fppd.wait_for(lambda: (ms := lead()) is not None and want < ms < want + 50, timeout=60,
+                              what=f"packets ahead of the stepped clock by a few ms (from {want} ms)")
+            pk = window(cap, 2)
+    finally:
+        ptp.cleanup()
+    assert len({p.ssrc for p in pk}) == 1 and not discontinuities(pk, 48), "the stream is not whole after the step"
