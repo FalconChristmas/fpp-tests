@@ -143,3 +143,27 @@ test.describe('failures', () => {
     });
   }
 });
+
+test.describe('EQ', () => {
+  const band = (freq: number, gain: number) => ({ type: 'bq_peaking', freq, gain, q: 1.4 });
+  const bands = (id: number) => inputGroup(id).effects?.eq?.bands.map((b: any) => b.freq);
+
+  test('removing an EQ band takes the one picked, and adding one keeps the rest', async ({ page }) => {
+    write(INPUT, { inputGroups: [
+      bus(1, 'Music', { effects: { eq: { enabled: true, bands: [band(60, 3)] } } }),
+      bus(2, 'Mic', { effects: { eq: { enabled: true, bands: [band(100, -2), band(500, 4), band(9000, 1)] } } }),
+    ] });
+    write(OUTPUT, { groups: [out(3, 'Yard')] });
+    await openPage(page);
+    const shown = page.locator('#eqBands_2 .eq-band');
+    await expect(shown).toHaveCount(3);
+    await shown.nth(1).locator('button[onclick^="RemoveEQBand"]').click();
+    await expect(shown).toHaveCount(2);
+    expect(bands(2)).toEqual([100, 9000]);
+    await page.locator('button[onclick="AddEQBand(2)"]').click();
+    await expect(shown).toHaveCount(3);
+    expect(inputGroup(2).effects.eq).toEqual({ enabled: true, bands: [band(100, -2), band(9000, 1), band(1000, 0)] });
+    expect(bands(1), "the other group's EQ").toEqual([60]);
+  });
+
+});
