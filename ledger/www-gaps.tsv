@@ -213,7 +213,7 @@ www/api/controllers/pipewire.php	RestartPipeWireServices	375	2	13	todo		auto: no
 www/api/controllers/pipewire.php	GetPipeWireAudioGroups	405	1	7	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SavePipeWireAudioGroups	424	1	27	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
 www/api/controllers/pipewire.php	pw_store_node_targets	480	2	17	todo		auto: not examined yet
-www/api/controllers/pipewire.php	ApplyPipeWireAudioGroups	509	15	190	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ApplyPipeWireAudioGroups	509	15	190	test	web/tests/pw-input-groups-apply.spec.ts	2026-12-24: a groups file that cannot be read is a 500 and the working config stays; left: input groups removed in Simple mode, the USB headroom and graph clock changes, slots 2-5 aimed at input groups, playback started again
 www/api/controllers/pipewire.php	GetPipeWireSinks	872	0	14	covered		auto: every line reached
 www/api/controllers/pipewire.php	AudioFormatSettingRate	992	3	8	todo		auto: not examined yet
 www/api/controllers/pipewire.php	QueryAlsaCardBestRate	1012	0	6	test	web/tests/pipewire-helper-branches.spec.ts	discrete list, continuous range, single rate, graph-clock preference and fallback
@@ -232,7 +232,7 @@ www/api/controllers/pipewire.php	StartSyncCalibration	2036	6	18	todo		auto: not 
 www/api/controllers/pipewire.php	StartSyncCalibrationPlayback	2119	4	27	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GetPipeWireInputGroups	2287	1	7	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SavePipeWireInputGroups	2306	1	27	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
-www/api/controllers/pipewire.php	ApplyPipeWireInputGroups	2360	18	102	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ApplyPipeWireInputGroups	2360	18	102	test	web/tests/pw-input-groups-apply.spec.ts	2026-12-24: a playing playlist comes back, a disabled group is left out, cleared groups leave the config, an unreadable file leaves it alone; clearing stops the show and leaves fppd aimed at the deleted group (test.fail, FUTURE.md)
 www/api/controllers/pipewire.php	SetInputGroupVolume	2634	6	48	todo		auto: not examined yet
 www/api/controllers/pipewire.php	RestorePipeWireInputGroupVolumes	2719	2	18	todo		auto: not examined yet
 www/api/controllers/pipewire.php	RestoreInputGroupSendAndPathLevels	2754	3	34	todo		auto: not examined yet
