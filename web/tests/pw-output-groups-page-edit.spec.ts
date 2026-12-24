@@ -224,6 +224,39 @@ test('Save & Apply asks first, then saves and applies; a refused apply says so',
   expect(live.restart).toBe(0);
 });
 
+test('Save & Apply warns when its cards share one USB bandwidth budget, and names them', async ({ page }) => {
+  // Feature: e0977461d.  Cards behind one single-TT hub cannot all play, so
+  // the page says so before the show finds out; a group that is off, or only
+  // one of the cards in use, is no reason to.
+  const conflict = { ttKey: '1-1', hubProduct: 'fpp-tests hub', cards: [
+    { cardNum: 1, cardId: 'S3', product: 'Sound Eight', usbPath: '1-1.2' },
+    { cardNum: 2, cardId: 'USB', product: 'USB <b>Audio</b>', usbPath: '1-1.3' }] };
+  await page.route('**/api/pipewire/audio/usb-check', (r) => r.fulfill({ json: {
+    status: 'warning', model: 'Raspberry Pi 4 Model B Rev 1.4', devices: [], kernelErrors: [], conflicts: [conflict] } }));
+  writeFile(FILE, { groups: [
+    { id: 1, name: 'Yard', enabled: true, channels: 2, members: [{ cardId: 'S3', channels: 2 }] },
+    { id: 2, name: 'Porch', enabled: false, channels: 2, members: [{ cardId: 'USB', channels: 2 }] }] });
+  const live = await openPage(page);
+  await expect(page.locator('#usbBandwidthWarning')).toContainText('all four onboard USB ports are internally wired');
+  await expect(memberSel(page, 'UpdateMemberCard').locator('option', { hasText: 'shared USB bandwidth' })).toHaveCount(2);
+
+  const confirm = page.locator('#applyConfirmDialog');
+  await page.locator('button[onclick="ApplyGroups()"]').first().click();
+  await expect(confirm.locator('.modal-footer button', { hasText: 'Save & Apply' })).toBeVisible();
+  await expect(confirm).not.toContainText('NOT play correctly');
+  await confirm.locator('.modal-footer button', { hasText: 'Cancel' }).click();
+  await expect(confirm).toBeHidden();
+
+  await groupSel(page, 'ToggleGroupEnabled', 1).check();
+  await page.locator('button[onclick="ApplyGroups()"]').first().click();
+  await expect(confirm).toContainText('This configuration will NOT play correctly');
+  await expect(confirm.locator('.alert-danger li')).toHaveText(['Sound Eight [S3]', 'USB <b>Audio</b> [USB]']);
+  expect(live.apply).toBe(0);
+  await confirm.locator('.modal-footer button', { hasText: 'Apply Anyway' }).click();
+  await expect.poll(() => live.apply).toBe(1);
+  await expect.poll(() => savedGroups().map((g) => g.enabled)).toEqual([true, true]);
+});
+
 test.describe('Sync Calibration', () => {
   type Sync = { calls: [string, any][]; answer?: { status?: number; body?: string; json?: object } };
   async function calibrating(page: Page): Promise<Sync> {
