@@ -503,7 +503,10 @@ def fast_clock(rate):
     libs = glob.glob("/usr/lib/*/faketime/libfaketimeMT.so.1")
     if not libs:
         pytest.skip("libfaketime is not installed (apt-get install faketime)")
-    return [libs[0]], {"FAKETIME": f"+0 x{rate}", "NO_FAKE_STAT": "1"}
+    # Said outright, since the default differs: Debian's arm64 build leaves the
+    # monotonic clock, which fppoled times by, at its own speed.
+    return [libs[0]], {"FAKETIME": f"+0 x{rate}", "NO_FAKE_STAT": "1",
+                       "FAKETIME_DONT_FAKE_MONOTONIC": "0"}
 
 
 @contextlib.contextmanager
