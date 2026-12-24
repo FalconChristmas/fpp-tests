@@ -567,3 +567,57 @@ def test_a_sender_is_whole_again_after_pipewire_stalls(fppd, audio):
     # 48000 samples a second by the receiver's clock.
     rate = (len(pk) - 1) * 48 / ((pk[-1].arrival_ns - pk[0].arrival_ns) / 1e9)
     assert abs(rate - 48000) < 480, f"{rate:.0f} samples a second"
+
+
+@pytest.fixture
+def card_conf():
+    """The PipeWire conf FPP writes for a 44.1 kHz card, which fppd reads the
+    graph's rate from. Only inside the test container, where there is none."""
+    import os
+    path = "/etc/pipewire/pipewire.conf.d/95-fpp-alsa-sink.conf"
+    if not os.path.exists("/etc/fpp/container") or os.path.exists(path):
+        pytest.skip("writes /etc/pipewire: only inside the test container")
+    made = [d for d in ("/etc/pipewire", os.path.dirname(path)) if not os.path.isdir(d)]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write("context.properties = {\n  default.clock.rate = 44100\n}\n")
+    try:
+        yield path
+    finally:
+        os.unlink(path)
+        for d in reversed(made):
+            os.rmdir(d)
+
+
+@pytest.mark.parametrize("channels", [2, 4])
+def test_a_44k1_card_still_sends_48k(fppd, card_conf, channels):
+    """On a graph that runs at 44.1 kHz, as its card does, with the sender
+    taking the sound at the graph's own rate (nativeSourceRate): what goes
+    out is 48 kHz, 48 samples a millisecond, and a 1 kHz tone is still
+    1 kHz in it."""
+    import os
+    import shutil
+    from audio import AudioServer, write_tone_wav
+    from test_audio_backends import tone_level
+    if not shutil.which("pipewire") or not shutil.which("wireplumber"):
+        pytest.skip("PipeWire and WirePlumber are not installed")
+    write_tone_wav(os.path.join(fppd.media, "music", "Tone.wav"), 60, freq=1000, amplitude=0.5)
+    audio = AudioServer(rate=44100)
+    try:
+        with RtpCapture(5004) as cap:
+            fppd.settings(volume="100")
+            start_sender(fppd, audio, channels=channels, nativeSourceRate=True)
+            fppd.settings(PipeWireSinkName="fpp_test_sink")
+            fppd.command("Play Media", "Tone.wav", "1", "0", "1")
+
+            def left(pk):
+                data = b"".join(p.payload for p in pk)
+                return [int.from_bytes(data[i:i + 3], "big", signed=True) / (1 << 23)
+                        for i in range(0, len(data) - 2, 3 * channels)]
+            fppd.wait_for(lambda: tone_level(left(window(cap, 0.5)), 1000) > 0.3, timeout=30, interval=0,
+                          what="a 1 kHz tone in the packets")
+            pk = window(cap, 2)
+    finally:
+        audio.close()
+    assert {len(p.payload) for p in pk} == {48 * 3 * channels} and 1900 <= len(pk) <= 2100, \
+        f"{len(pk)} packets in 2 s of {sorted({len(p.payload) for p in pk})} bytes"
