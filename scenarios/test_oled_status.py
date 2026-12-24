@@ -193,3 +193,41 @@ def test_a_tethering_box_shows_the_hotspots_qr_code(panel, network, fppd_stand_i
     seen = len(panel.frames())
     panel.wait_until(lambda: any(g.text_at(17) == "Player: idle" for g in panel.frames()[seen:]),
                      what="the status again")
+
+
+@pytest.mark.parametrize("display, pages, turned, top, rows", [
+    (3, 4, False, 0, (9, 17)),
+    (34, 16, False, 0, range(23, 80, 10)),
+    (7, 8, False, 0, range(16, 64, 8)),
+    (8, 8, True, 48, range(0, 48, 8)),
+], ids=["128x32", "128x128", "two-colour", "two-colour-flipped"])
+def test_the_status_page_fits_each_display(panel, network, fppd_stand_in, display, pages, turned, top, rows):
+    """The same status on the other displays. 128x32 has room for one address
+    and two lines of status, which go round; 128x128 spaces the lines out; a
+    two-colour one keeps the addresses in its yellow band, which is at the
+    bottom when it is mounted the other way up."""
+    network.add("eth7", "198.51.100.7/24")
+    fppd_stand_in.say(**SHOW)
+    panel.boot(display=display)
+    small = pages == 4
+    want = {tuple(SHOW_LINES)}
+    if small:
+        want = {(SHOW_LINES[i], SHOW_LINES[(i + 1) % 6]) for i in range(6)}
+    tops, seen = set(), set()
+
+    def all_seen():
+        f = panel.shown(pages)
+        f = f.turned() if turned else f
+        got = tuple(f.text_at(y) for y in rows)
+        if got in want:
+            seen.add(got)
+            if small:
+                tops.add(f.text_at(0))
+            else:
+                tops.update((f.text_at(top), f.text_at(top + (10 if pages == 16 else 8))))
+        return seen == want and {HOST[:21], "eth7:198.51.100.7"} <= tops
+    try:
+        panel.wait_until(all_seen, timeout=25)
+    except AssertionError as e:
+        f = panel.shown(pages)
+        raise AssertionError(f"{seen}\n{tops}\nlast:\n" + (f.turned() if turned else f).text()) from e
