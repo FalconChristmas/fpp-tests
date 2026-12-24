@@ -1394,7 +1394,7 @@ www/settings-ui.php	(top level)	0	1	26	todo		auto: not examined yet
 www/settings.php	(inline script)	0	40	670	todo		auto: not examined yet
 www/settings.php	(top level)	0	9	96	todo		auto: not examined yet
 www/shutdownRemoteFPP.php	(top level)	0	6	26	test	web/tests/multisync-remote-reboot-helper.spec.ts	asked once by POST, by GET when the remote has no POST route; a refused shutdown reported as done is a test.fail() (FUTURE.md)
-www/streamRemoteJobs.php	(top level)	0	14	50	todo		auto: not examined yet
+www/streamRemoteJobs.php	(top level)	0	14	50	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: each refusal (method, no jobs, bad or repeated id, unknown type), with no remote contacted
 www/system-stats.php	(inline script)	0	40	576	todo		auto: not examined yet
 www/system-stats.php	(top level)	0	17	131	todo		auto: not examined yet
 www/system-stats.php	formatMemBytes	784	1	6	todo		auto: not examined yet
