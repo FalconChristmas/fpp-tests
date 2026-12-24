@@ -436,24 +436,37 @@ mount -t tmpfs tmpfs /tmp
 export DRIVE PATH="$BIN:$PATH"
 cd /
 set +e
-bash "$TREE/scripts/copy_settings_to_storage.sh" sdz9 "$FOLDER" "$DIRECTION" none no no Configuration &
-PID=$!
-if [ -n "$KILL" ]; then
-    # Once its rsync (a stand-in that never ends) runs, end the script.
-    n=0; until [ -e /tmp/rsync-runs ]; do n=$((n+1)); [ $n -lt 100 ] || break; sleep 0.1; done
+copy() { bash "$TREE/scripts/copy_settings_to_storage.sh" sdz9 "$FOLDER" "$DIRECTION" none no no Configuration; }
+await() { n=0; until [ -e "$1" ]; do n=$((n+1)); [ $n -lt 100 ] || break; sleep 0.1; done; sleep 0.3; }
+if [ -n "$STALE" ]; then mkdir /tmp/smnt; /bin/mount --bind /etc /tmp/smnt; fi
+if [ -z "$KILL" ]; then
+    copy
+    echo "SCRIPT-RC=$?"
+else
+    # Once its $AT (a stand-in: a mount that is slow, or an rsync that never
+    # ends) runs, end the script and the rsync, as systemd does.
+    bash "$TREE/scripts/copy_settings_to_storage.sh" sdz9 "$FOLDER" "$DIRECTION" none no no Configuration &
+    PID=$!
+    await "/tmp/$AT-runs"
+    if [ -n "$SECOND" ]; then
+        copy
+        echo "SECOND-RC=$?"
+    fi
     mountpoint -q /tmp/smnt && echo WAS-MOUNTED
     kill -$KILL $PID
+    pkill -f '[f]pp-tests-endless'
+    wait $PID
+    echo "SCRIPT-RC=$?"
+    # A mount that outlived the script has ended by then.
+    [ "$AT" != mount ] || sleep 1.5
 fi
-wait $PID
-echo "SCRIPT-RC=$?"
 mountpoint -q /tmp/smnt && echo STILL-MOUNTED || echo NOT-MOUNTED
-pkill -f fpp-tests-endless || true
 """
 
 
 @pytest.fixture
 def usb(players, tmp_path):
-    """run(direction, folder, kill=""): a File Copy with a "USB drive", a
+    """run(direction, folder, kill="", at="rsync", **env): a File Copy with a "USB drive", a
     folder bound to /tmp/smnt by a mount in the script's PATH, holding
     good/ and off, a link that leads off it."""
     # Not under /tmp, which the run covers.
@@ -467,14 +480,14 @@ def usb(players, tmp_path):
     def tool(name, text):
         (base / "bin" / name).write_text("#!/bin/bash\n" + text)
         (base / "bin" / name).chmod(0o755)
-    tool("mount", 'exec /bin/mount --bind "$DRIVE" /tmp/smnt\n')
+    tool("mount", '[ "$AT" != mount ] || { touch /tmp/mount-runs; sleep 1; }\nexec /bin/mount --bind "$DRIVE" /tmp/smnt\n')
 
-    def run(direction, folder, kill=""):
+    def run(direction, folder, kill="", at="rsync", **env):
         if kill:
             tool("rsync", "touch /tmp/rsync-runs; exec -a fpp-tests-endless sleep 60\n")
         r = subprocess.run(["unshare", "--mount", "--propagation", "private", "bash", "-c", RUN_USB, "bash",
                             str(base / "tree"), str(players[0]), str(base / "drive"), str(base / "bin"), direction, folder],
-                           capture_output=True, text=True, timeout=120, env=dict(os.environ, KILL=kill))
+                           capture_output=True, text=True, timeout=120, env=dict(os.environ, KILL=kill, AT=at, **env))
         return r.stdout + r.stderr
     try:
         yield run
@@ -533,3 +546,25 @@ def test_a_usb_copy_that_is_killed_lets_go_of_the_drive(usb, sig):
     out = usb("TOUSB", "good", kill=sig)
     assert "WAS-MOUNTED" in out and "SCRIPT-RC=0" not in out, out[-3000:]
     assert "NOT-MOUNTED" in out, out[-3000:]
+
+
+def test_a_usb_copy_that_is_killed_as_it_mounts_lets_go_of_the_drive(usb):
+    # Regression: fpp 845c6b6fb.
+    """Killed before the mount had ended, it left the drive mounted."""
+    out = usb("TOUSB", "good", kill="TERM", at="mount")
+    assert "WAS-MOUNTED" not in out and "SCRIPT-RC=143" in out, out[-3000:]
+    assert "NOT-MOUNTED" in out, out[-3000:]
+
+
+def test_a_second_usb_copy_is_refused_and_leaves_the_firsts_drive_alone(usb):
+    # Regression: fpp 845c6b6fb.
+    """Both mount at /tmp/smnt: the second mounted its drive over the first's."""
+    out = usb("TOUSB", "good", kill="TERM", SECOND="1")
+    assert "SECOND-RC=91" in out and "Another USB File Copy is still running" in out, out[-3000:]
+    assert "WAS-MOUNTED" in out and "NOT-MOUNTED" in out, out[-3000:]
+
+
+def test_a_drive_left_by_a_killed_copy_is_let_go_by_the_next(usb):
+    # Regression: fpp 845c6b6fb.
+    out = usb("TOUSB", "good", STALE="1")
+    assert "SCRIPT-RC=0" in out and "NOT-MOUNTED" in out, out[-3000:]
