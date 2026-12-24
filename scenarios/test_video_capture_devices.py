@@ -327,3 +327,18 @@ def test_a_camera_that_is_not_there_yet_at_boot_is_picked_up(fppd, audio):
     wait_for_bars(fppd, timeout=20)
     fppd.wait_for(lambda: not input_warnings(fppd), what="the warning to go")
     assert camera.streams() == ["YUYV 320x240 1/10"], camera_log(fppd)
+
+
+def test_a_camera_in_use_by_another_program_is_taken_once_it_is_free(fppd, audio):
+    """The camera is streaming to another program when fppd starts: the
+    input keeps trying, and shows the camera once the other lets go."""
+    camera = cam.Camera(fppd, [cam.fmt("YUYV", cam.size(320, 240, 10))])
+    camera.set("busy")
+    capture(fppd)
+    fppd.start(**camera.start_args())
+    fppd.wait_for(lambda: "Restarting source 1 in 4000 ms" in fppd.log(), timeout=20,
+                  what="a second try at the camera")
+    assert not running(fppd) and not camera.streams()
+    assert "is busy" in fppd.log(), camera_log(fppd)
+    camera.set("busy", False)
+    wait_for_bars(fppd, timeout=20)
