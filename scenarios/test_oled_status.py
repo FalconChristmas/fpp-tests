@@ -111,3 +111,30 @@ def test_a_wifi_address_has_its_signal_beside_it(panel, network, fppd_stand_in, 
     lit = [y for y in range(8, 16) if f.pixel(127, y)]
     assert lit == list(range(16 - bars, 16)), f"signal rows {lit}"
     assert not any(f.pixel(127, y) for y in range(8)), "a signal beside the host name"
+
+
+def test_a_box_whose_fppd_never_starts_says_so(panel):
+    """With no fppd and no address: "FPP Booting..." and "Booting." with a dot
+    more each second, over the cape's logo. After a minute the first says "No
+    Network", and after 75 s the second says fppd is not running."""
+    panel.media.put("tmp/cape-image.xbm", "#define c_width 16\n#define c_height 8\nstatic char c_bits[] = {\n"
+                    + "0x00, 0xff, " * 8 + "};\n")
+    preload, env = oled.fast_clock(20)
+    panel.boot(preload=preload, extra_env=env)
+
+    def below(f, left=9):
+        # the logo's top row is this line's last: read right of the logo's lit half
+        return f.text_at(17, left=left)
+
+    f = panel.wait_for(lambda f: (f.line(0), below(f)) == ("FPP Booting...", "Booting..."),
+                       what="the boot notice")
+    logo = [[f.pixel(x, y) for x in range(17)] for y in range(24, 32)]
+    assert logo == [[1] * 8 + [0] * 9] * 8, f"the cape's logo: {logo}"
+    panel.wait_for(lambda f: (f.line(0), below(f, 12)) == ("No Network", "PD is not running.."),
+                   what='"FPPD is not running.."')
+    seen = [(f.line(0), below(f)) for f in panel.frames() if f.line(0) in ("FPP Booting...", "No Network")]
+    assert {b for a, b in seen if a == "FPP Booting..."} == {"Booting" + "." * n for n in range(1, 9)}
+    # the page's count is a second a redraw: a minute, then 15 more seconds
+    booting = [b for a, b in seen if a == "FPP Booting..."]
+    between = [b for a, b in seen if a == "No Network" and b.startswith("Booting")]
+    assert 55 <= len(booting) <= 62 and 13 <= len(between) <= 17, (len(booting), len(between))
