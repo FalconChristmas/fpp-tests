@@ -173,3 +173,36 @@ test('a Clone not renamed adds a command to the same preset, and Save keeps ever
   expect((await stored(request)).map((c) => [c.name, c.args[0]])).toEqual([
     ['fpp-tests twice', '10'], ['fpp-tests other', '30'], ['fpp-tests twice', '10']]);
 });
+
+test('Shift-click selects the rows between, up or down, and Delete takes those and no others', async ({ page, request }) => {
+  // The same row selection as the scheduler's and the overlay models' tables:
+  // one row too many here is a preset deleted that nobody picked.
+  const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((n) => `fpp-tests ${n}`);
+  await put(request, names.map((n, i) => preset(n, i)));
+  const rows = await openPage(page, names.length);
+  const click = (i: number, how: object = {}) => rows.nth(i).locator('td').first().dispatchEvent('mousedown', how);
+  const selected = () => rows.evaluateAll((trs) => trs.flatMap((tr, i) => tr.classList.contains('selectedEntry') ? [i] : []));
+
+  await click(1);
+  await click(3, { shiftKey: true });
+  expect(await selected(), 'down').toEqual([1, 2, 3]);
+  await click(6);
+  expect(await selected(), 'a plain click starts over').toEqual([6]);
+  await click(4, { shiftKey: true });
+  expect(await selected(), 'up').toEqual([4, 5, 6]);
+  // Between two selections: only as far as the nearer one.
+  await click(0);
+  await click(7, { ctrlKey: true });
+  await click(2, { shiftKey: true });
+  expect(await selected(), 'the nearer above').toEqual([0, 1, 2, 7]);
+  await click(4);
+  await click(0);
+  await click(7, { ctrlKey: true });
+  await click(5, { shiftKey: true });
+  expect(await selected(), 'the nearer below').toEqual([0, 5, 6, 7]);
+
+  await page.locator('button.deleteCmdButton:visible').first().click();
+  await expect(rows).toHaveCount(4);
+  await save(page);
+  expect((await stored(request)).map((c) => c.name)).toEqual([1, 2, 3, 4].map((i) => names[i]));
+});
