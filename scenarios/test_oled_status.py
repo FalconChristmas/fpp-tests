@@ -93,3 +93,21 @@ def test_every_address_takes_its_turn(panel, network, fppd_stand_in):
 
     panel.wait_until(lambda: want <= pairs(), timeout=20, what=f"{want}")
     assert pairs() == want
+
+
+@pytest.mark.parametrize("dbm, bars", [(-30, 7), (-75, 3), (-88, 2), (-97, 1), (-100, 0), (None, 0)],
+                         ids=["strong", "middling", "weak", "faint", "none", "wired"])
+def test_a_wifi_address_has_its_signal_beside_it(panel, network, fppd_stand_in, dbm, bars):
+    """An interface with a Wi-Fi signal has a wedge of up to seven rows at the
+    right of its line, one more for each 15% of signal from 5% up; a wired
+    one, or no signal at all, has none.
+
+    7bb639e16: read over nl80211, not the wireless extensions Wi-Fi 7 drivers
+    don't have."""
+    network.add("wlan7", "198.51.100.7/24")
+    env = {"FAKEWIFI": f"wlan7={dbm}"} if dbm else {}
+    panel.boot(preload=[shims.build("fakewifi.c", libs=("-ldl", "-I/usr/include/libnl3"))], extra_env=env)
+    f = panel.wait_for(lambda f: "wlan7:198.51.100.7" in f.line(1), what="the address")
+    lit = [y for y in range(8, 16) if f.pixel(127, y)]
+    assert lit == list(range(16 - bars, 16)), f"signal rows {lit}"
+    assert not any(f.pixel(127, y) for y in range(8)), "a signal beside the host name"
