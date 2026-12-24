@@ -197,3 +197,48 @@ def test_bridge_stats_counts_the_packets_of_each_universe(panel, fppd_stand_in):
     panel.wait_until(lambda: panel.last().menu()[1:3] == ["1:      1234   0", "64001:  2468   7"],
                      what="the new counts")
     panel.press("Enter", lambda f: f.title == "Main Menu", what="the main menu")
+
+
+ITEMS = ["Start Playlist", "FPP Mode", "Network", "Tethering", "Testing", "Reboot", "Shutdown", "Reset", "About", "Back"]
+
+
+@pytest.mark.parametrize("display, pages, turned, rows", [
+    (3, 4, False, range(8, 32, 8)),
+    (34, 16, False, range(12, 112, 10)),
+    (7, 8, False, range(16, 57, 10)),
+    (8, 8, True, range(11, 47, 9)),
+], ids=["128x32", "128x128", "two-colour", "two-colour-flipped"])
+def test_the_menu_fits_each_display(panel, network, fppd_stand_in, display, pages, turned, rows):
+    """The main menu on the other displays: as many items as there is room
+    for, Down from the last one showing scrolls, Up from the first goes to
+    Back, and Down from Back to the first."""
+    if not network.had_eth0:
+        network.add("eth0", "198.51.100.7/24")
+    panel.boot(display=display)
+    count = min(len(rows), len(ITEMS))
+
+    def shown():
+        f = panel.shown(pages)
+        return f.turned() if turned else f
+
+    def reads(items, selected):
+        f = shown()
+        return f.menu(rows)[:count] == items and f.selected(rows) == selected
+
+    def press(button, items, selected):
+        got = panel.keys.hold(button, lambda: reads(items, selected))
+        f = shown()
+        assert got, f"{button}: {f.menu(rows)}, on {f.selected(rows)!r}, not {items} on {selected!r}\n{panel.log()}"
+
+    panel.wait_until(lambda: any("Player: idle" == shown().text_at(y) for y in range(30)), what="the status page")
+    press("Enter", ITEMS[:count], ITEMS[0])
+    if display != 7:  # whose title is in a larger font, in the yellow band
+        assert shown().title == "Main Menu"
+    for i in range(1, min(count + 1, len(ITEMS))):
+        first = max(0, i - count + 1)
+        press("Down", ITEMS[first:first + count], ITEMS[i])
+    for i in reversed(range(min(count, len(ITEMS) - 1))):
+        first = min(1 if count < len(ITEMS) else 0, i)
+        press("Up", ITEMS[first:first + count], ITEMS[i])
+    press("Up", ITEMS[-count:], "Back")
+    press("Down", ITEMS[:count], ITEMS[0])
