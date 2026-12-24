@@ -14,14 +14,20 @@ const UPLOAD = '/home/fpp/media/upload';
 const IMAGE = 'fpp-tests-mirror.fppos';
 const BODY = Buffer.from('FPPOS-MIRROR-' + 'y'.repeat(3000));
 const GITHUB = `https://github.com/FalconChristmas/fpp/releases/download/fpp-tests/${IMAGE}`;
-// A mirror whose name does not resolve: it fails at once, every time.
+// Neither name is left to DNS: a resolver slow to say a name does not exist
+// held each wget up, and the download, with the update lock, ran on past the
+// test into the ones after it.  /etc/hosts gives the mirror an address that
+// can't be connected to, so it fails at once, and the other name loopback.
 const MIRROR = 'fpp-tests-mirror.invalid';
+const NOWHERE = 'fpp-tests-nowhere.invalid';
 
 let fake: FakeHttps;
 let restore: () => void = () => {};
 test.beforeAll(() => {
-  fake = new FakeHttps(['github.com'], { [`/FalconChristmas/fpp/releases/download/fpp-tests/${IMAGE}`]: { b64: BODY.toString('base64') } });
+  fake = new FakeHttps(['github.com', NOWHERE], { [`/FalconChristmas/fpp/releases/download/fpp-tests/${IMAGE}`]: { b64: BODY.toString('base64') } });
   fake.start();
+  // Marked as FakeHttps's own, so its stop() takes the line out.
+  inPlayer('sh', '-c', `echo '255.255.255.255 ${MIRROR} # fpp-tests-fake-https' >> /etc/hosts`);
 });
 test.afterAll(() => fake.stop());
 test.beforeEach(() => {
@@ -48,7 +54,7 @@ test('a GitHub image is asked of the mirror first, and fetched from GitHub when 
 });
 
 test('an image from anywhere but GitHub is not asked of the mirror', async ({ request }) => {
-  const r = await request.get(`/upgradeOS.php?os=${encodeURIComponent(`https://fpp-tests-nowhere.invalid/${IMAGE}`)}&downloadOnly=1&wrapped=1`, { timeout: 170_000 });
+  const r = await request.get(`/upgradeOS.php?os=${encodeURIComponent(`https://${NOWHERE}/${IMAGE}`)}&downloadOnly=1&wrapped=1`, { timeout: 170_000 });
   const out = await r.text();
   expect(out).not.toContain(MIRROR);
 });
