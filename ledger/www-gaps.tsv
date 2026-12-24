@@ -919,7 +919,7 @@ www/installKiosk.php	(top level)	0	1	14	test	web/tests/settings-progress-pages.s
 www/jqupload.php	(top level)	0	8	23	todo		auto: not examined yet
 www/jqupload.php	isUploadBlockedExtension	34	2	12	todo		auto: not examined yet
 www/jqupload.php	sanitizeUploadFilename	60	1	3	todo		auto: not examined yet
-www/js/fpp-backup-filecopy.js	(top level)	0	28	308	test	web/tests/file-copy-usb-folders.spec.ts	2026-12-24: a restore from USB: drives with and without a vendor, the picked drive's folders, a list that fails; left: a backup's own folder list, folders on a remote's drive, failed drive list and rsync lookup, closing mid-copy, the no-data warning of the fallback log
+www/js/fpp-backup-filecopy.js	(top level)	0	28	308	test	web/tests/file-copy-usb-folders.spec.ts	2026-12-24: a restore from USB: drives with and without a vendor, the picked drive's folders, a list that fails, names with "&" and an apostrophe; left: folders on a remote's drive, failed drive list and rsync lookup, closing mid-copy, the no-data warning of the fallback log
 www/js/fpp-bootstrap-table.js	(top level)	0	0	114	covered		auto: every line reached
 www/js/fpp-bootstrap-table.js	makeFileTableOptions	75	1	31	todo		auto: not examined yet
 www/js/fpp-bootstrap-table.js	metricSorter	171	11	13	todo		auto: not examined yet

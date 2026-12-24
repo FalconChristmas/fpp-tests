@@ -89,3 +89,28 @@ test('a backup folder with "&" in its name is asked for whole', async ({ page })
   await expect.poll(() => asked).not.toBe('');
   expect(new URL(asked).searchParams.get('path')).toBe('Lights&Music');
 });
+
+// Regression: fpp 4daaba50c.  The folder list was built from the names as they are, so "Dad's" ended at the
+// quote: picking it restored the folder "Dad".
+test('a folder with an apostrophe in its name is listed, and restored from, whole', async ({ page }) => {
+  await open(page, { sdy1: ['/', 'Dad', "Dad's"], sdz1: ['/'] });
+  await page.selectOption('#backup\\.USBDevice', 'sdy1');
+  await page.selectOption('#backup\\.Direction', 'TOUSB');
+  const typed = page.locator('#usbDirectories option');
+  await expect(typed).toHaveCount(3);
+  expect(await typed.evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value)), 'suggested for a backup').toEqual(['/', 'Dad', "Dad's"]);
+
+  await page.selectOption('#backup\\.Direction', 'FROMUSB');
+  await expect(folders(page)).toHaveText(['/', 'Dad', "Dad's"]);
+  let asked = '';
+  await page.route((u) => u.pathname.includes('copystorage.php'), (route) => {
+    asked = route.request().url();
+    return route.fulfill({ contentType: 'text/plain', body: 'stub\n' });
+  });
+  await page.selectOption('#backup\\.PathSelect', { label: "Dad's" });
+  page.once('dialog', (d) => d.accept());
+  await expect(copy(page)).toBeEnabled();
+  await copy(page).click();
+  await expect.poll(() => asked).not.toBe('');
+  expect(new URL(asked).searchParams.get('path')).toBe("Dad's");
+});
