@@ -37,3 +37,13 @@ test('the footer button stops a running fppd and starts a stopped one', async ({
   await expect.poll(() => asked, { message: 'what Start FPPD asked for' }).toEqual(['stop', 'start']);
   await expect(button).toHaveText('Stop FPPD', { timeout: 30_000 });
 });
+
+test('a stop the player refuses is reported', async ({ page }) => {
+  test.fail(true, "ControlFPPD()'s failure message names a variable that is not there, so it throws and says nothing (FUTURE.md)");
+  await page.route(/\/api\/system\/fppd\/stop(\?|$)/, (route) => route.fulfill({ status: 500, body: 'no' }));
+  await page.goto('/index.php');
+  const button = page.locator('#btnDaemonControl');
+  await expect(button).toHaveText('Stop FPPD', { timeout: 30_000 });
+  await button.click();
+  await expect(page.locator('.modal.show')).toBeVisible({ timeout: 5_000 });
+});

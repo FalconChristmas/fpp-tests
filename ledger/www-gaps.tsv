@@ -1114,7 +1114,7 @@ www/js/fpp.js	SetRebootFlag	8168	1	9	todo		auto: not examined yet
 www/js/fpp.js	SkipBootDelay	8275	11	11	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: Boot Now, and one that fails: both test.fail, the button is shown as text (FUTURE.md)
 www/js/fpp.js	RestartFPPD	8287	0	52	test	web/tests/restart-fppd-quick-request.spec.ts web/tests/restart-fppd-lost-answer.spec.ts	quick and full requests; no answer to the restart: the rebooting notice once, waiting while fppd is down, success and the flag cleared once it runs, the error after the last try
 www/js/fpp.js	zeroPad	8358	4	4	todo		auto: not examined yet
-www/js/fpp.js	ControlFPPD	8363	1	20	todo		auto: not examined yet
+www/js/fpp.js	ControlFPPD	8363	1	20	test	web/tests/footer-fppd-stop-start.spec.ts	2026-12-24: a stop that failed: test.fail, its message throws (FUTURE.md)
 www/js/fpp.js	PlayPlaylist	8516	4	17	test	web/tests/player-control-failures.spec.ts	2026-12-24: a start that failed is reported; left: the toast for no playlist, which the File Manager never asks for
 www/js/fpp.js	StartPlaylistNow	8537	4	22	test	web/tests/status-start-at-entry.spec.ts	row picked after a lead-in and entry 110 of 120: fppd starts at that entry
 www/js/fpp.js	StopEffect	8565	2	14	todo		auto: not examined yet
