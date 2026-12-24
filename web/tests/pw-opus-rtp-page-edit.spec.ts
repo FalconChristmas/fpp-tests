@@ -121,3 +121,16 @@ test('an Opus RTP save or apply that fails says so', async ({ page }) => {
   await expect(page.locator('#unsavedChangesBanner')).toBeVisible();
   expect(again).toEqual([]);
 });
+
+test('an Opus RTP sender that no enabled output group feeds is marked idle', async ({ page }) => {
+  // Silent for a reason only this page can name: nothing is routed to it.
+  write(FILE, { instances: [instance(1, 'Fed'), instance(2, 'Unfed'), instance(3, 'Off Group'), instance(4, 'Rx', { mode: 'receive' })] });
+  write(GROUPS, { groups: [
+    { id: 1, name: 'Net', enabled: true, channels: 2, members: [{ cardId: 'opusrtp_1' }] },
+    { id: 2, name: 'Off', enabled: false, channels: 2, members: [{ cardId: 'opusrtp_3' }] },
+  ] });
+  await openPage(page, 4);
+  await expect(cards(page).nth(1)).toContainText('nothing is routed to this stream yet');
+  const idle = await cards(page).evaluateAll((els) => els.map((e) => e.textContent!.includes('nothing is routed to this stream yet')));
+  expect(idle).toEqual([false, true, true, false]);
+});
