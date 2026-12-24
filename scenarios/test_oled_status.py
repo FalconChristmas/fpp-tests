@@ -57,3 +57,20 @@ def test_the_status_page_shows_what_is_playing(panel, fppd):
     assert later[1] < first[1], (first, later)
     fppd.command("Stop Now")
     panel.wait_until(lambda: status_lines(panel.last()) == ["Player: idle", *[""] * 5], what="an idle player again")
+
+
+@pytest.mark.parametrize("says, lines", [
+    (dict(SHOW, mode="remote", playlist=""), ["Remote: playing", *SHOW_LINES[1:5], ""]),
+    (dict(SHOW, sequence="A Very Long Sequence Name.fseq", playlist="An Extremely Long Playlist"),
+     ["Player: playing", "A Very Long Sequence", *SHOW_LINES[2:5], "PL: An Extremely Long"]),
+    (dict(SHOW, status="testing"), ["Player: testing", *[""] * 5]),
+    (dict(mode="bridge", sequence="Live.fseq"), ["Bridge", "Live.fseq", *[""] * 4]),
+], ids=["remote", "long-names", "testing", "bridge"])
+def test_the_status_page_for_each_kind_of_status(panel, fppd_stand_in, says, lines):
+    """A remote shows what it was sent and no playlist; a name is cut at the
+    display's 21 characters; a test shows no sequence; a bridge has no status
+    beside its mode."""
+    fppd_stand_in.say(**says)
+    panel.boot()
+    f = panel.wait_for(lambda f: f.text_at(17) == lines[0], what=lines[0])
+    assert status_lines(f) == lines
