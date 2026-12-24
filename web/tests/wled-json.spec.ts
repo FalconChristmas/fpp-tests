@@ -53,7 +53,9 @@ test("/json/info describes the player as a WLED node: its name, version, address
   const status = await (await request.get('/api/system/status')).json();
   const effects = await (await request.get('/api/overlays/effects')).json();
   const info = await json(request, '/json/info');
-  expect(info).toMatchObject({ brand: 'FPP', product: 'FalconPlayer', ver: status.version, arch: status.platform,
+  // WLED clients decide by ver whether they support a node and what it sends,
+  // so it is the WLED version the shim behaves like; FPP's own is in release.
+  expect(info).toMatchObject({ brand: 'FPP', product: 'FalconPlayer', ver: '0.15.4', release: status.version, arch: status.platform,
     fxcount: effects.length, palcount: 1, ws: -1 });
   // The pixels are the overlay models': one 10x5 model, one segment.
   expect(info.leds).toMatchObject({ count: 50, maxseg: 1, seglc: [1] });

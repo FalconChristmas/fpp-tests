@@ -48,6 +48,13 @@ test('the overlay page lists the effects and says when there are no models', asy
   await expect(page.locator('#effectList .item')).toHaveCount(effects.length, { timeout: 15_000 });
 });
 
+test("the overlay page's Info tab gives FPP's version, not the WLED one the API claims", async ({ page }) => {
+  const status = await (await page.request.get('/api/system/status')).json();
+  await page.goto('/wled/');
+  await page.locator('.tablink[data-tab="tab-info"]').click();
+  await expect(page.locator('#tab-info .row', { hasText: 'Version' })).toHaveText(`Version${status.version}`);
+});
+
 test('the overlay page offers each model in both pickers and names the first', async ({ page }) => {
   const models = [
     { Name: 'fpp-tests matrix', Type: 'Channel', ChannelCount: 300, StartChannel: 1, isActive: 0 },

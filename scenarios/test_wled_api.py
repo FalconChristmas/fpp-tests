@@ -6,6 +6,7 @@ JSON."""
 import base64
 import json
 import os
+import re
 import socket
 import struct
 import time
@@ -123,6 +124,20 @@ def test_a_wled_app_lights_the_model(fppd):
         assert code == 200
         fppd.wait_for(lambda: rx.last() is not None and any(rx.last()), timeout=10,
                       interval=0.1, what="the effect on the wire")
+
+
+def test_the_version_is_a_wled_version_and_fpps_is_in_release(fppd):
+    """WLED clients read info.ver as a WLED version: python-wled, which Home
+    Assistant uses, refuses one below 0.14.0 or one it cannot compare, such as
+    FPP's "10.5", and from 16.0 on expects the light capabilities in each
+    segment.  FPP's own version is info.release.
+
+    Fix: FalconChristmas/fpp#3292."""
+    start(fppd)
+    info = json.loads(http("GET", "/json/info")[1])
+    assert re.fullmatch(r"\d+\.\d+\.\d+", info["ver"]), info["ver"]
+    assert (0, 14, 0) <= tuple(map(int, info["ver"].split("."))) < (16, 0, 0), info["ver"]
+    assert info["release"] and info["release"] != info["ver"], info
 
 
 BAD_STATES = [
