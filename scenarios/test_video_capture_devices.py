@@ -81,3 +81,48 @@ def test_a_camera_captures_in_the_offered_mode_nearest_to_the_one_configured(
     wait_for_bars(fppd, timeout=25)
     assert camera.streams() == [captured], camera_log(fppd)
     assert any(line.endswith(f"{cam.DEVICE} {said}") for line in fppd.log().splitlines()), camera_log(fppd)
+
+
+def one_frame(path, encoder):
+    """A single 320x240 frame of the bars, compressed."""
+    r = subprocess.run(["gst-launch-1.0", "-q", "videotestsrc", "num-buffers=1", "pattern=smpte", "!",
+                        "video/x-raw,format=I420,width=320,height=240,framerate=10/1", "!", *encoder, "!",
+                        "filesink", f"location={path}"], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        pytest.skip(f"cannot make a {encoder[0]} frame: {r.stderr.strip()[-300:]}")
+    return path
+
+
+def shows_grey_bars(fppd):
+    """The bars as greys, each darker than the last."""
+    row = pixels(fppd)[H // 3]
+    greys = [row[int((i + 0.5) * W / 7)] for i in range(7)]
+    return (all(max(p) - min(p) < 12 for p in greys)
+            and all(a[1] > b[1] + 5 for a, b in zip(greys, greys[1:])))
+
+
+@pytest.mark.parametrize("fourcc", ["YUYV", "UYVY", "NV12", "YU12", "YV12", "RGB3", "BGR3", "GREY", "MJPG",
+                                    "JPEG", "H264", "VP80", "nosizes"])
+def test_a_cameras_picture_comes_in_right_in_each_pixel_format(fppd, audio, fourcc):
+    """A camera with a single pixel format, for each fppd can ask for by
+    name, and two it can't pin (VP8, which it has no name for, and a capture
+    card that doesn't list its sizes): the model shows the bars in
+    their own colours. A format taken for another shows the wrong ones, or
+    nothing: the camera has no other to fall back to."""
+    file = ""
+    if fourcc in ("MJPG", "JPEG", "H264", "VP80", "nosizes"):
+        encoder = {"H264": ["openh264enc"], "VP80": ["vp8enc", "deadline=1"]}.get(fourcc, ["jpegenc"])
+        file = one_frame(os.path.join(fppd.media, "tmp", "frame"), encoder)
+    formats = [cam.fmt("MJPG" if fourcc == "nosizes" else fourcc, cam.size(320, 240, 10), file=file)]
+    if fourcc == "nosizes":
+        formats[0].insert(1, "nosizes")
+    camera = cam.Camera(fppd, formats)
+    capture(fppd)
+    fppd.start(**camera.start_args())
+    if fourcc == "GREY":
+        fppd.wait_for(lambda: shows_grey_bars(fppd), timeout=25, interval=0.2, what="the bars, in grey")
+    else:
+        wait_for_bars(fppd, timeout=25)
+    said = {"VP80": "best mode is VP80 (no caps mapping), letting the device pick its own",
+            "nosizes": "enumerated no capture modes, letting the device pick its own"}
+    assert f"{cam.DEVICE} {said.get(fourcc, f'capturing {fourcc} 320x240@10')}" in fppd.log(), camera_log(fppd)
