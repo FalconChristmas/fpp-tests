@@ -339,3 +339,29 @@ def test_fppoled_waits_for_the_displays_i2c_bus_to_appear(panel):
     finally:
         os.symlink("/dev/null", "/dev/i2c-0")
     panel.wait_for(lambda f: f.line(0) == "FPP Booting...", what="the status page")
+
+
+def test_a_button_from_the_gpio_page_works_beside_one_whose_pin_is_missing(panel):
+    """A button that gpio.json gives an OLED Navigation command, in the form
+    FPP 9 saved it and with no mode, opens the menu, though another entry's
+    pin never appears (an expander that isn't there): fppoled waits 15 s for
+    it, says which, and leaves it out."""
+    if not oled.in_container():
+        pytest.skip("pins that are files (TF-1): only in run.sh's container")
+
+    def nav(action):
+        return {"command": "OLED Navigation", "args": [action]}
+    panel.media.put("config/gpio.json", json.dumps([
+        {"pin": "TF-1", "enabled": True, "rising": nav("Enter")},
+        {"pin": "pca9675-3", "enabled": True, "mode": "gpio", "rising": [nav("Down")], "falling": []},
+        {"pin": "TF-2", "enabled": False, "mode": "gpio", "rising": [], "falling": [nav("Up")]}]))
+    preload, env = oled.fast_clock(4)
+    panel.boot(buttons=(), preload=preload, extra_env=env)
+    panel.wait_for(lambda f: f.line(0) == "FPP Booting...", what="the status page")
+    assert "waiting for 1 input pin(s) to appear: pca9675-3" in panel.log()
+    with open("/tmp/GPIO-TF-1", "w"):
+        pass
+    try:
+        panel.wait_for(lambda f: f.title == "Main Menu", what="the main menu")
+    finally:
+        os.remove("/tmp/GPIO-TF-1")
