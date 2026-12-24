@@ -157,3 +157,21 @@ def test_each_pattern_in_the_testing_menu_starts_that_test(panel, web_stand_in, 
     panel.keys.hold("Enter", web_stand_in.commands)
     assert web_stand_in.commands()[:1] == [{"command": "Test Start", "args": ["500", *args],
                                             "multisyncCommand": False, "multisyncHosts": ""}]
+
+
+def test_enable_multisync_in_the_testing_menu_goes_with_the_next_test(panel, web_stand_in):
+    """Main Menu > Testing > Enable Multisync marks itself, and the tests
+    started and stopped after it are MultiSync commands. It is still marked
+    when the menu is opened again, and choosing it again takes it off."""
+    panel.boot()
+    panel.main_menu()
+    panel.choose("Testing", lambda f: f.title == "Test", what="the Testing menu")
+    panel.choose("Enable Multisync", lambda f: f.selected() == "*Enable Multisync", what="it marked")
+    panel.choose("Off", lambda f: not f.title, what="the status page")
+    assert web_stand_in.commands() == [{"command": "Test Stop", "args": [],
+                                        "multisyncCommand": True, "multisyncHosts": ""}]
+    panel.main_menu()
+    panel.choose("Testing", lambda f: f.selected() == "*Enable Multisync", what="the Testing menu, still marked")
+    panel.press("Enter", lambda f: f.selected() == "Enable Multisync", what="it unmarked")
+    panel.choose("Off", lambda f: not f.title, what="the status page")
+    assert web_stand_in.commands()[1]["multisyncCommand"] is False
