@@ -362,3 +362,57 @@ def test_the_banner_is_printed_on_its_own_for_copystorage(rc, expect):
     assert r.returncode == 0 and expect in r.stdout and "You may now close this window." in r.stdout, r.stdout + r.stderr
     r = subprocess.run(["bash", script, "--banner", "x; true"], capture_output=True, text=True, timeout=30)
     assert r.returncode != 0 and "BACKUP" not in r.stdout
+
+
+RUN_USB = r"""
+set -e
+TREE=$1; LOCAL=$2; DRIVE=$3; BIN=$4; DIRECTION=$5; FOLDER=$6
+mkdir -p /home/fpp/media
+mount --bind "$LOCAL" /home/fpp/media
+mount -t tmpfs tmpfs /tmp
+export DRIVE PATH="$BIN:$PATH"
+cd /
+set +e
+bash "$TREE/scripts/copy_settings_to_storage.sh" sdz9 "$FOLDER" "$DIRECTION" none no no Configuration
+echo "SCRIPT-RC=$?"
+mountpoint -q /tmp/smnt && echo STILL-MOUNTED || echo NOT-MOUNTED
+"""
+
+
+@pytest.mark.parametrize("direction", ["TOUSB", "FROMUSB"])
+def test_a_usb_folder_that_leads_off_the_drive_is_refused_and_the_drive_let_go(players, tmp_path, direction):
+    # Regression: fpp feaa4d318.
+    """A folder that is a link to somewhere off the USB drive is refused, and
+    the drive the script mounted for it is unmounted again.
+
+    The drive is a folder, bound to /tmp/smnt by a mount in the script's PATH."""
+    drive, bindir = tmp_path / "drive", tmp_path / "bin"
+    bindir.mkdir()
+    (drive / "good").mkdir(parents=True)
+    (drive / "off").symlink_to("/etc")
+    mount = bindir / "mount"
+    mount.write_text('#!/bin/bash\nexec /bin/mount --bind "$DRIVE" /tmp/smnt\n')
+    mount.chmod(0o755)
+
+    def run(folder):
+        r = subprocess.run(["unshare", "--mount", "--propagation", "private", "bash", "-c", RUN_USB, "bash",
+                            str(tree), str(players[0]), str(drive2), str(bin2), direction, folder],
+                           capture_output=True, text=True, timeout=120)
+        return r.stdout + r.stderr
+
+    # Not under /tmp, which the run covers.
+    base = Path(tempfile.mkdtemp(prefix="fpp-tests-usb-", dir="/var/tmp"))
+    try:
+        tree = base / "tree"
+        (tree / "scripts").mkdir(parents=True)
+        shutil.copy(os.path.join(os.environ["FPP_TREE"], "scripts", "copy_settings_to_storage.sh"), tree / "scripts")
+        drive2 = Path(shutil.copytree(drive, base / "drive", symlinks=True))
+        bin2 = Path(shutil.copytree(bindir, base / "bin"))
+        out = run("off")
+        assert "path: off" in out and "SCRIPT-RC=0" not in out, out[-3000:]
+        assert "NOT-MOUNTED" in out, out[-3000:]
+        # The control: a folder on the drive is copied to or from.
+        out = run("good")
+        assert "SCRIPT-RC=0" in out and "NOT-MOUNTED" in out, out[-3000:]
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
