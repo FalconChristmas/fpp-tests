@@ -18,7 +18,7 @@ const TREE = '/opt/fpp';
 // ...) calls, literal or through a named constant.
 function raisedIds(): Map<number, string> {
   const calls = inPlayer('sh', '-c',
-    `grep -rhoE 'AddWarning(Timeout)?\\([^,()]+(, *[^,()]+)?' ${TREE}/src --include='*.cpp' --include='*.h' || true`);
+    `grep -rhoE 'AddWarning(Timeout)?\\([^,()]+(, *[^,()]+)?[,)]?' ${TREE}/src --include='*.cpp' --include='*.h' || true`);
   const consts = inPlayer('sh', '-c',
     `grep -rhoE '(#define +[A-Z0-9_]+ +[0-9]+|[A-Z0-9_]+ *= *[0-9]+;)' ${TREE}/src --include='*.cpp' --include='*.h' || true`);
   const named = new Map<string, number>();
@@ -28,8 +28,10 @@ function raisedIds(): Map<number, string> {
   }
   const ids = new Map<number, string>();
   for (const line of calls.split('\n')) {
-    const m = /^AddWarning(Timeout)?\(([^,()]+)(?:, *([^,()]+))?/.exec(line.trim());
+    const m = /^AddWarning(Timeout)?\(([^,()]+)(?:, *([^,()]+))?([,)])?/.exec(line.trim());
     if (!m) continue;
+    // AddWarningTimeout(text, seconds) has no id; with one, more follows it.
+    if (m[1] && m[4] !== ',') continue;
     // AES67::WARNING_ID_PTP and the like: the constant's own name.
     const arg = (m[1] ? m[3] : m[2])?.trim().split('::').pop();
     if (!arg) continue;
