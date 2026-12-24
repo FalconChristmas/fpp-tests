@@ -91,3 +91,14 @@ test('a drive that could not be unmounted stays listed', async ({ page }) => {
   await expect(row, 'a drive still mounted is shown as gone').toHaveCount(1, { timeout: 1_000 });
   await expect(page.locator('.modal.show')).toContainText('Unmount Failed');
 });
+
+// Regression: fpp 821de2504.
+test('a drive that FPP itself is using is listed with no Force Unmount', async ({ page }) => {
+  putFile(MOUNTED, '/home/fpp/media\n');
+  await page.goto('/settings.php?tab=Storage');
+  const row = page.locator('#unmount_sdz5');
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await expect(row.locator('#mounted-usb-location_sdz5')).toContainText('/home/fpp/media');
+  await expect(row.locator('#mounted-usb-action_sdz5')).toHaveText(/Can't be unmounted here/);
+  await expect(row.locator('input[value="Force Unmount"]')).toHaveCount(0);
+});
