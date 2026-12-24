@@ -301,7 +301,7 @@ www/api/controllers/pipewire.php	SavePipeWireVideoInputSources	9557	0	22	test	we
 www/api/controllers/pipewire.php	GetV4L2Devices	9743	1	39	test	web/tests/pw-v4l2-device-list.spec.ts	stand-in v4l2-ctl and /dev/video9x: capture nodes only, name, bus, flicker, exposure
 www/api/controllers/pipewire.php	GetV4L2DeviceModes	9827	1	27	test	web/tests/pw-v4l2-device-list.spec.ts	sizes and rates parsed; test.fail last size of a format lost at the next format (FUTURE.md)
 www/api/controllers/pipewire.php	FetchFppdVideoPreview	9873	1	6	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetVideoInputPreview	9883	42	103	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetVideoInputPreview	9883	42	103	test	web/tests/pw-video-preview.spec.ts	2026-12-25: running source, idle camera, a camera that gives nothing, a stream never opened
 www/api/controllers/pipewire.php	SaveVideoRoutingMatrix	10154	2	30	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
 www/api/controllers/pipewire.php	ResolveAlsaCardNumberToId	10230	7	7	todo		auto: not examined yet
 www/api/controllers/pipewire.php	BuildSimpleVideoGroupsData	10281	13	15	todo		auto: not examined yet
