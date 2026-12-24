@@ -69,6 +69,69 @@ def test_a_file_that_is_not_media_says_so(fppd, audio):
     assert "looks damaged or is not a media file" in w, w
 
 
+def write_old_codec_wav(path, seconds=8):
+    """A WAV said to be DSP Group TrueSpeech, which GStreamer knows but has
+    no decoder for here."""
+    import struct
+    fmt = struct.pack("<HHIIHH", 0x22, 1, 8000, 1067, 32, 1) + b"\0\0"
+    data = os.urandom(1067 * seconds)
+    with open(path, "wb") as f:
+        f.write(b"RIFF" + struct.pack("<I", 20 + len(fmt) + len(data)) + b"WAVEfmt " + struct.pack("<I", len(fmt)) +
+                fmt + b"data" + struct.pack("<I", len(data)) + data)
+
+
+@pytest.mark.parametrize("fault", ["damaged", "unreadable", "no-decoder"])
+def test_a_playlist_goes_on_past_media_that_fails(fppd, audio, fault):
+    """A playlist's first song breaks: its data turns to rubbish half way
+    through, the drive stops reading it half way through (med_readerror.c),
+    or it is in a format nothing here decodes. The banner says which, and
+    the next song is heard."""
+    import shims
+    from audio import write_tone_wav
+    from show import playlist, status
+    from test_audio_backends import tone_level
+    name = {"damaged": "Bad.m4a", "unreadable": "Bad.wav", "no-decoder": "Bad.avi"}[fault]
+    bad = os.path.join(fppd.media, "videos" if fault == "no-decoder" else "music", name)
+    start, entry = {}, {"type": "media", "enabled": 1, "playOnce": 0, "mediaName": name}
+    if fault == "damaged":
+        r = subprocess.run(["gst-launch-1.0", "-q", "audiotestsrc", "num-buffers=400", "freq=500", "!",
+                            "audio/x-raw,rate=48000,channels=1", "!", "voaacenc", "!", "mp4mux", "!",
+                            "filesink", f"location={bad}"], capture_output=True, text=True, timeout=60)
+        if r.returncode:
+            pytest.skip(f"cannot make an M4A (voaacenc, mp4mux): {r.stderr.strip()[-300:]}")
+        with open(bad, "r+b") as f:
+            size = os.path.getsize(bad)
+            f.seek(size // 2)
+            f.write(os.urandom(size * 4 // 10))
+        why = "looks damaged or is not a media file"
+    elif fault == "unreadable":
+        write_tone_wav(bad, 8, freq=500)
+        start = {"preload": [shims.build("med_readerror.c")],
+                 "extra_env": {"READERROR_NAME": name, "READERROR_AT": str(os.path.getsize(bad) // 2)}}
+        why = "the file could not be read"
+    else:
+        from test_video import MODEL, setup
+        write_old_codec_wav(bad)
+        setup(fppd, [])
+        entry["videoOut"] = MODEL
+        why = "it uses a format this device can't decode"
+    write_tone_wav(os.path.join(fppd.media, "music", "Good.wav"), 20, freq=1500)
+    fppd.write("playlists/Two.json", playlist("Two", [
+        entry, {"type": "media", "enabled": 1, "playOnce": 0, "mediaName": "Good.wav"}]))
+    fppd.start(**start)
+    rec = audio.record()
+    fppd.command("Start Playlist", "Two", "false", "false")
+    w = fppd.wait_for(lambda: banner(fppd, f"Can't play {name}"), timeout=30, interval=0.2, what="the banner")
+    fppd.wait_for(lambda: status(fppd).get("current_song") == "Good.wav" and
+                  int(status(fppd).get("seconds_played", 0)) >= 2, timeout=30, what="the next song to play")
+    samples = rec.stop()
+    assert why in w, w
+    assert tone_level(samples[-24000:], 1500) > 0.3, "the next song isn't heard"
+    if fault == "unreadable":
+        assert max(tone_level(samples[i:i + 4800], 500) for i in range(0, len(samples) - 4800, 4800)) > 0.3, \
+            "the good half of the first song wasn't heard"
+
+
 @pytest.mark.parametrize("when", ["mid-song", "last-second"])
 def test_a_playlist_goes_on_past_a_song_whose_sound_output_stops(fppd, audio, when):
     """The sound output stops taking a song (PipeWire is frozen; the song has
