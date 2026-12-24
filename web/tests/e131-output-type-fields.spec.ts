@@ -110,6 +110,29 @@ test('a row shows the fields its output type uses and hides the rest', async ({ 
   await expect(field('txtIP')).toBeHidden();
 });
 
+// Regression: fpp 894e53a6c.
+test('an output saved as one type can be filled in as another', async ({ page, request }) => {
+  // The fields the saved type had no use for were drawn disabled, and only
+  // shown again when the type changed: an output saved as multicast had an
+  // address box that could not be typed in, so it could not be saved either.
+  await put(request, config([
+    universe(1, { type: 0, address: '' }),                 // E1.31 multicast -> unicast
+    universe(2, { type: 4, address: '192.0.2.2' }),        // DDP -> E1.31 unicast
+  ]));
+  await openUniverses(page, 2);
+  const field = (i: number, cls: string) => row(page, i).locator(`input.${cls}`);
+  await expect(field(0, 'txtIP')).toBeHidden();
+  for (const i of [0, 1]) await row(page, i).locator('select.universeType').selectOption('1');
+  for (const cls of ['txtIP', 'txtUniverse', 'numUniverseCount', 'txtPriority', 'txtMonitor', 'pingButton']) {
+    for (const i of [0, 1]) await expect(field(i, cls), `${cls} of row ${i}`).toBeEnabled();
+  }
+  await field(0, 'txtIP').fill('192.0.2.1');
+  await field(1, 'txtUniverse').fill('7');
+  await save(page);
+  await expect.poll(async () => ((await stored(request))?.universes ?? []).map((u: any) => [u.type, u.address, u.id]), { timeout: 15_000 })
+    .toEqual([[1, '192.0.2.1', 1], [1, '192.0.2.2', 7]]);
+});
+
 test('a new universe row starts as E1.31 unicast', async ({ page, request }) => {
   // Regression: 1d6eb1474.  With no universes yet, setting a count made
   // rows of E1.31 multicast, which most controllers are not set up for.
