@@ -1079,7 +1079,7 @@ www/js/fpp.js	CloneUniverse	5985	0	12	test	web/tests/e131-universe-clone.spec.ts
 www/js/fpp.js	UpdateSendingModeOptions	5998	8	20	todo		auto: not examined yet
 www/js/fpp.js	CalculatePacingMaxFPS	6021	0	79	covered		auto: every line reached
 www/js/fpp.js	PacingRateChanged	6114	4	4	todo		auto: not examined yet
-www/js/fpp.js	postUniverseJSON	6119	3	94	todo		auto: not examined yet
+www/js/fpp.js	postUniverseJSON	6119	3	94	test	web/tests/universe-output-save.spec.ts	2026-12-24: one output's own pacing rate, 0 included, and a save that fails is reported
 www/js/fpp.js	disableTestModeIfActive	6234	2	29	todo		auto: not examined yet
 www/js/fpp.js	validateEmail	6266	5	5	todo		auto: not examined yet
 www/js/fpp.js	validateUniverseData	6272	17	64	test	web/tests/universe-output-limits.spec.ts; web/tests/kinet-port-range.spec.ts	2026-12-24: universe, size, priority, sync universe and KiNet port past their limits; left: a start channel out of range
