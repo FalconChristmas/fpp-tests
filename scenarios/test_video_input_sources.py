@@ -230,3 +230,23 @@ def test_a_youtube_input_whose_sound_fails_shows_its_picture(fppd, audio, why):
     assert "'Test' failed to start with audio, retrying as video-only" in log
     if why == "no-sound-stream":
         assert "ERROR: no sound here" in log
+
+
+def test_a_youtube_input_with_sound_comes_back_after_an_error_and_its_end(fppd, audio):
+    """A YouTube input with sound whose server refuses the stream at first,
+    and whose stream then ends after 3 s (a live one cut off): it is looked
+    up and started again each time, and shows the picture."""
+    with served_bars(fppd, seconds=3) as url:
+        path = os.path.join(fppd.media, "videos", "Bars.mkv")
+        os.rename(path, path + ".not-yet")
+        env = ytdlp_stand_in(fppd, f'echo "{url}"\necho 10')
+        setup(fppd, [overlay_consumer(SOURCE)], [source("urisrc", uri=YOUTUBE, audioEnabled=True)])
+        fppd.start(extra_env=env)
+        fppd.wait_for(lambda: "Restarting source 1" in fppd.log(), timeout=20, what="the stream to be refused")
+        os.rename(path + ".not-yet", path)
+        wait_for_bars(fppd, timeout=20)
+        fppd.wait_for(lambda: "Source 'Test' received EOS" in fppd.log(), timeout=15, what="the stream to end")
+        fppd.command("Overlay Model Clear", MODEL)
+        wait_for_bars(fppd, timeout=20)
+    asked = [c[c.index("-f") + 1] for c in yt_dlp_calls(fppd)]
+    assert sum("bestaudio" in f for f in asked) >= 3 and sum("bestvideo" in f for f in asked) >= 3, asked
