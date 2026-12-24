@@ -51,3 +51,26 @@ def test_about_shows_the_version_and_the_branch(panel):
             f"Branch: {built('getFPPBranch')}"]
     assert f.menu()[:2] == [w[:18].strip() for w in want]
     panel.press("Back", lambda f: f.title == "Main Menu", what="the main menu")
+
+
+PLAYLISTS = "/api/playlists/playable"
+
+
+@pytest.mark.parametrize("item, asks", [
+    ("Xmas & Eve", "/api/playlist/Xmas%20%26%20Eve/start"),
+    ("-Stop Now-", "/api/playlists/stop"),
+    ("-Stop Gracefully-", "/api/playlists/stopgracefully"),
+    ("Back", None),
+], ids=["start", "stop-now", "stop-gracefully", "back"])
+def test_the_playlist_menu_starts_and_stops_playlists(panel, web_stand_in, item, asks):
+    """Main Menu > Start Playlist lists the two ways to stop, then the
+    playlists the web server calls playable. Choosing one posts exactly that
+    playlist's start (its name escaped) or that stop, once, and goes back to
+    the status page; Back posts nothing."""
+    web_stand_in.answers[PLAYLISTS] = ["Halloween", "Xmas & Eve"]
+    panel.boot()
+    panel.main_menu()
+    f = panel.choose("Start Playlist", lambda f: f.title == "Playlist", what="the playlists")
+    assert f.menu() == ["-Stop Now-", "-Stop Gracefully-", "Halloween", "Xmas & Eve", "Back"]
+    panel.choose(item, lambda f: not f.title and f.line(0), what="the status page")
+    assert [r for r in web_stand_in if r[1] != PLAYLISTS] == ([("POST", asks, "")] if asks else [])
