@@ -205,8 +205,8 @@ www/api/controllers/options.php	GetOptions_AES67Interface	666	0	5	test	web/tests
 www/api/controllers/options.php	GetOptions	688	3	38	todo	web/tests/options-api.spec.ts	dispatcher: AudioMixerDevice, AudioInput*, GPIOS/GPIOLIST, AES67Interface, unknown name reached. Left: FrameBuffer (fpp -FB), BBBLeds
 www/api/controllers/pipewire.php	(top level)	0	1	5	todo		auto: not examined yet
 www/api/controllers/pipewire.php	pw_update_json_file	78	7	21	todo		auto: not examined yet
-www/api/controllers/pipewire.php	pw_not_saved_response	114	2	2	todo		auto: not examined yet
-www/api/controllers/pipewire.php	pw_not_saved_warning	125	5	5	todo		auto: not examined yet
+www/api/controllers/pipewire.php	pw_not_saved_response	114	2	2	test	web/tests/pw-not-saved-answers.spec.ts	run in a php of its own, which coverage does not count
+www/api/controllers/pipewire.php	pw_not_saved_warning	125	5	5	test	web/tests/pw-not-saved-answers.spec.ts	run in a php of its own, which coverage does not count
 www/api/controllers/pipewire.php	pw_find_combine_streams	145	0	19	test	web/tests/pipewire-helper-branches.spec.ts	legacy and output.<combine>_<target> stream names matched by node.target/target.object, with non-node entries skipped
 www/api/controllers/pipewire.php	pw_node_channel_count	177	0	5	test	web/tests/pipewire-helper-branches.spec.ts	channelVolumes length and the stereo fallback
 www/api/controllers/pipewire.php	PipeWireNotSupportedHere	376	2	2	todo		auto: not examined yet
@@ -303,7 +303,7 @@ www/api/controllers/pipewire.php	GetV4L2DeviceModes	9827	1	27	test	web/tests/pw-
 www/api/controllers/pipewire.php	FetchFppdVideoPreview	9873	1	6	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GetVideoInputPreview	9883	42	103	test	web/tests/pw-video-preview.spec.ts	2026-12-25: running source, idle camera, a camera that gives nothing, a stream never opened
 www/api/controllers/pipewire.php	SaveVideoRoutingMatrix	10154	2	30	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
-www/api/controllers/pipewire.php	ResolveAlsaCardNumberToId	10230	7	7	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ResolveAlsaCardNumberToId	10230	7	7	skip		no caller in www or scripts at 0ddf9720
 www/api/controllers/pipewire.php	BuildSimpleVideoGroupsData	10281	13	15	test	web/tests/pw-media-backend.spec.ts	2026-12-25
 www/api/controllers/pipewire.php	ApplyPipeWireSimpleConfig	10327	1	22	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	(top level)	0	1	3	todo		auto: not examined yet
