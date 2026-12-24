@@ -106,3 +106,29 @@ test('saving the matrix keeps the routes to an output group that is switched off
   expect(inputGroup(1).outputs).toContain(4);
   expect(inputGroup(1).routing['4']).toEqual({ volume: 40, mute: false });
 });
+
+test.describe('failures', () => {
+  test.beforeEach(() => {
+    write(INPUT, { inputGroups: [bus(1, 'Music')] });
+    write(OUTPUT, { groups: [out(3, 'Yard')] });
+    seedVideo();
+  });
+  const refused = { status: 500, json: { status: 'ERROR', saved: false, message: 'fpp-tests refusal' } };
+
+  test('an audio routing save or apply that fails says so and stays unsaved', async ({ page }) => {
+    let applies = await openPage(page, { '/api/pipewire/audio/routing': refused });
+    await route(page, 1, 3).check();
+    await saveAndApply(page).click();
+    await expect(notice(page, 'Failed to save routing.')).toBeVisible();
+    await expect(unsaved(page)).toBeVisible();
+    expect(applies).toEqual([]);
+
+    await page.unrouteAll();
+    applies = await openPage(page, { [AUDIO_APPLY]: refused });
+    await route(page, 1, 3).check();
+    await saveAndApply(page).click();
+    await expect(notice(page, 'Failed to apply routing.')).toBeVisible();
+    await expect(unsaved(page)).toBeVisible();
+  });
+
+});
