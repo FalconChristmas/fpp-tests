@@ -179,6 +179,29 @@ def test_a_stop_signal_is_handled_without_allocating(fppd, sig):
     assert not reports, "sanitizer report:\n" + "\n".join(r[:8000] for r in reports)
 
 
+def test_sigint_after_a_system_call_begun_during_startup(fppd):
+    """SIGINT stops fppd cleanly even when a system() on another thread began
+    before the HTTP server was up and ended after.
+
+    Regression: a97096a94. system() saves SIGINT's action and puts it back when
+    the command ends. The handler was installed with the HTTP server, so a
+    system() already running by then (the startup volume's pactl) put back the
+    default action, and the next SIGINT killed fppd with no shutdown.
+    """
+    import signal as signals
+    from fppd import describe_rc
+    done = os.path.join(fppd.media, "tmp", "system-done")
+    # Longer than the start takes, so it ends with the server already up.
+    fppd.start(preload=[shims.build("life_startupsystem.c", libs=("-ldl", "-lpthread"))],
+               extra_env={"LIFE_SYSTEM_DONE": done, "LIFE_SYSTEM_SECONDS": "8"})
+    assert not os.path.exists(done), "the system() ended before fppd was up, so this shows nothing"
+    fppd.wait_for(lambda: os.path.exists(done), timeout=30, what="the system() to end")
+    fppd.proc.send_signal(signals.SIGINT)
+    rc = fppd.proc.wait(timeout=60)
+    fppd.exit_expected = True
+    assert rc == 0, f"fppd exited with {describe_rc(rc)} on SIGINT\n{fppd.tail()}"
+
+
 # Runs argv[2:] with a pseudo-terminal as its stdout and stderr, copies what
 # it writes there to argv[1], passes SIGTERM/SIGINT on, and exits as it did.
 ON_A_TERMINAL = r"""
