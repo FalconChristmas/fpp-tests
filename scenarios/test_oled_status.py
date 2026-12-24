@@ -161,3 +161,35 @@ def test_enter_shows_the_sensors_before_the_menu(panel, fppd_stand_in):
     panel.press("Down", shows(*lines[1:], lines[0]), what="the second sensor on top")
     panel.press("Up", shows(*lines), what="the first on top again")
     panel.press("Enter", lambda f: f.title == "Main Menu", what="the main menu")
+
+
+@pytest.mark.parametrize("ssid, key, size, scale", [
+    ("FPP", "Christmas", 50, 2),
+    ("A Christmas Light Show On A Hill", "jingle bells jingle all the way 2026", 55, 1),
+], ids=["doubled", "single"])
+def test_a_tethering_box_shows_the_hotspots_qr_code(panel, network, fppd_stand_in, ssid, key, size, scale):
+    """While the box is a Wi-Fi hot spot (fppinit writes its QR code to
+    media/tmp) the page gives way to the code every other 15 seconds: each
+    module two pixels wide if it fits, and otherwise the version with more
+    error correction, a pixel each. The code is the file's, module for
+    module."""
+    network.add("eth7", "198.51.100.7/24")
+    files = {}
+    # as FPPINIT_Network.cpp makes them
+    for level, margin in (("L", "0"), ("H", "3")):
+        files[level] = subprocess.run(
+            ["qrencode", "-t", "ASCII", "-m", margin, "-s", "6", "-l", level, "-o", "-",
+             f"WIFI:T:WPA;S:{ssid};P:{key};;"], check=True, capture_output=True, text=True).stdout
+        panel.media.put(f"tmp/wifi-{level}.ascii", files[level])
+    rows = [l[::2] for l in files["L" if scale == 2 else "H"].splitlines()]
+    assert len(rows) * scale == size
+    preload, env = oled.fast_clock(8)
+    panel.boot(preload=preload, extra_env=env)
+    f = panel.wait_for(lambda f: "WiFi" in f.text_at((64 - size) // 2 + 12, left=12 + size), what="the QR code")
+    top = (64 - size) // 2
+    got = ["".join("#" if f.pixel(2 + x, top + y) else " " for x in range(0, size, scale))
+           for y in range(0, size, scale)]
+    assert got == [r.ljust(len(rows)) for r in rows]
+    seen = len(panel.frames())
+    panel.wait_until(lambda: any(g.text_at(17) == "Player: idle" for g in panel.frames()[seen:]),
+                     what="the status again")
