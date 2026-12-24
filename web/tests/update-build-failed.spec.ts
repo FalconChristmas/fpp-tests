@@ -72,3 +72,11 @@ test('a rebuild with the update source out of reach is a rebuild, and says nothi
   expect(restarted).toBe(true);
   expect([activity.inProgress, activity.failed], JSON.stringify(activity)).toEqual([false, false]);
 });
+
+test('an update that could not pull leaves the running FPP alone', async ({ request }) => {
+  const { out, log, restarted, activity } = await update(request, 1);
+  expect(out).toMatch(/^Upgrade FAILED\. See above for details\.$/m);
+  expect(log).toContain('ERROR: git_pull exited rc=1; not restarting FPP.');
+  expect(restarted, 'FPP was restarted for nothing').toBe(false);
+  expect([activity.inProgress, activity.failed], JSON.stringify(activity)).toEqual([false, true]);
+});
