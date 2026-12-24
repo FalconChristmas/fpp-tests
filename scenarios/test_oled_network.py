@@ -87,3 +87,54 @@ def test_a_network_without_a_gateway_shows_none(panel, network):
     network.add("eth0", "198.51.100.7/24")
     panel.boot()
     assert network_page(panel).menu()[:4] == ["Type: DHCP", "IP:198.51.100.7", "NM:255.255.255.0", "GW:"]
+
+
+def digits(f):
+    """The address on the edit page, as drawn: "192.000.002.040"."""
+    return f.plain(22)
+
+
+def cursor(f):
+    """Which character of it the marks above and below point at."""
+    # the mark above is a triangle on rows 15-19, widest at the bottom
+    lit = [x for x in range(1, 127) if f.pixel(x, 19)]
+    assert lit, "no cursor"
+    return (lit[0] - 9) // 6
+
+
+def enter_address(panel, address):
+    """Types `address` ("010.001.002.003") on the edit page: Up or Down,
+    whichever is nearer, until each digit is right, and Enter to the next; the
+    last Enter is left to the caller."""
+    places = [i for i in range(15) if i % 4 != 3]
+    for i in places:
+        while digits(panel.last())[i] != address[i]:
+            was = digits(panel.last())
+            up = (int(address[i]) - int(was[i])) % 10 <= 5
+            panel.press("Up" if up else "Down", lambda f: digits(f) != was, what="another digit")
+        if i != places[-1]:
+            panel.press("Enter", lambda f: cursor(f) == places[places.index(i) + 1], what="the next digit")
+
+
+@pytest.mark.parametrize("line, title, was, file, key", [
+    ("IP:192.0.2.40", "IP Address", "192.000.002.040", "interface.eth0", "ADDRESS=192.0.2.40"),
+    ("NM:255.255.255.0", "Netmask", "255.255.255.000", "interface.eth0", "NETMASK=255.255.255.0"),
+    ("GW:192.0.2.1", "Gateway", "192.000.002.001", "interface.eth0", "GATEWAY=192.0.2.1"),
+    ("D1:192.0.2.53", "DNS 1", "192.000.002.053", "dns", 'DNS1="192.0.2.53"'),
+    ("D2:203.0.113.53", "DNS 2", "203.000.113.053", "dns", 'DNS2="203.0.113.53"'),
+], ids=["address", "netmask", "gateway", "dns1", "dns2"])
+def test_an_address_typed_in_on_the_box_is_saved(static, line, title, was, file, key):
+    """Choosing a line opens it for editing with three digits a part. Typed
+    over with 203.0.112.120, it shows on the page and is saved without the
+    leading zeros; every other setting stays as it was."""
+    f = static.choose(line, lambda f: f.title == title, what=f"{title} to edit")
+    assert digits(f) == was
+    enter_address(static, "203.000.112.120")
+    static.press("Enter", lambda f: f.title == "eth0", what="the Network page")
+    new = line[:3] + "203.0.112.120"
+    static.move_to(new)
+    before = {"interface.eth0": STATIC, "dns": DNS}
+    changed = before[file].replace(key, key.split("=")[0] + "=" + ('"203.0.112.120"' if file == "dns" else "203.0.112.120"))
+    assert changed != before[file]
+    before[file] = changed
+    assert {n: config(n) for n in before} == before
