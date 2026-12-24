@@ -22,12 +22,20 @@
  *                       <connector-id> <s>" for each buffer the pool makes,
  *                       and "lostdumb pool <connector-id> <s>" for each
  *                       DESTROY_DUMB that fails (its fd closed under it).
+ *   FAKEKMS_REFUSE      an element name: that sink will not start, as one
+ *                       whose display can't be opened; the others will.
+ *   FAKEKMS_CACHE       "1": tie each DMABuf frame's memory to this sink, as
+ *                       the real sink keeps its framebuffer with it.
+ *                       FAKEKMS_LOG gets "dmabuf" for a frame it can show and
+ *                       "othersfb" for one whose memory is tied to another
+ *                       sink already: a framebuffer of another display.
  *
  * Loaded by pointing GST_PLUGIN_SYSTEM_PATH_1_0 at a directory holding it
  * and every system plugin except libgstkms.so (video.fake_kms_env()).
  */
 #include <drm_fourcc.h>
 #include <errno.h>
+#include <gst/allocators/gstdmabuf.h>
 #include <gst/base/gstbasesink.h>
 #include <gst/gst.h>
 #include <stdio.h>
@@ -178,6 +186,12 @@ static gboolean gst_fake_kms_propose_allocation(GstBaseSink* sink, GstQuery* que
 
 static gboolean gst_fake_kms_start(GstBaseSink* sink) {
     GstFakeKms* self = GST_FAKE_KMS(sink);
+    const char* refuse = getenv("FAKEKMS_REFUSE");
+    if (refuse && !strcmp(refuse, GST_OBJECT_NAME(self))) {
+        record(self, "refusedstart");
+        GST_ELEMENT_ERROR(self, RESOURCE, OPEN_READ_WRITE, ("fakekms: display not available"), (NULL));
+        return FALSE;
+    }
     self->frames = 0;
     record(self, "start");
     // a real kmssink without skip-vsync reads page-flip events off its fd
@@ -255,11 +269,27 @@ static gboolean show_frame(GstFakeKms* self) {
     }
 }
 
+static void cache_framebuffer(GstFakeKms* self, GstBuffer* buf) {
+    GstMemory* mem = gst_buffer_peek_memory(buf, 0);
+    if (!gst_is_dmabuf_memory(mem)) {
+        return;
+    }
+    GQuark q = g_quark_from_static_string("fakekms-framebuffer");
+    gpointer owner = gst_mini_object_get_qdata(GST_MINI_OBJECT(mem), q);
+    if (!owner) {
+        gst_mini_object_set_qdata(GST_MINI_OBJECT(mem), q, owner = self, NULL);
+    }
+    record(self, owner == self ? "dmabuf" : "othersfb");
+}
+
 static GstFlowReturn gst_fake_kms_render(GstBaseSink* sink, GstBuffer* buf) {
     GstFakeKms* self = GST_FAKE_KMS(sink);
     const char* fail = getenv("FAKEKMS_FAIL_AFTER");
     const char* setplane = getenv("FAKEKMS_SETPLANE");
-    (void)buf;
+    const char* cache = getenv("FAKEKMS_CACHE");
+    if (cache && !strcmp(cache, "1")) {
+        cache_framebuffer(self, buf);
+    }
     if (fail && self->frames >= (guint)atoi(fail)) {
         GST_ELEMENT_ERROR(self, RESOURCE, WRITE, ("fakekms: display gone"), (NULL));
         return GST_FLOW_ERROR;

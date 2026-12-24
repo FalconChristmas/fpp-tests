@@ -554,3 +554,32 @@ def test_a_display_closed_after_each_video_leaves_no_sockets_behind(fppd, audio)
     starts_seen = sum(1 for e, *_ in display_events(fppd) if e == "start")
     assert starts_seen >= 7, f"only {starts_seen} displays were built, so this proves nothing"
     assert grown <= 2, f"fppd holds {grown} more unix sockets after six more displays than after the first"
+
+
+def test_a_video_is_shown_when_the_lasting_display_cannot_open(fppd, audio):
+    """The display that stays up between videos won't open (its kmssink
+    refuses to start): the video is shown all the same, on a sink of its
+    own, and the next entry plays after it."""
+    make_video(os.path.join(fppd.media, "videos", "One.mkv"), seconds=3)
+    make_video(os.path.join(fppd.media, "videos", "Two.mkv"), seconds=3)
+    fppd.write("playlists/Two.json", {**video_playlist("Two", "One.mkv", repeat=0),
+                                      "mainPlaylist": [media_entry("One.mkv"), media_entry("Two.mkv")]})
+    fppd.settings(DisableFakeNetworkBridges="1", LogLevel_MediaOut="debug")
+    preload, env = fakedrm.start_env(fppd)
+    env["FAKEKMS_REFUSE"] = "vdsink"
+    fppd.start(preload=preload, extra_env=env)
+    fppd.command("Start Playlist", "Two", "false", "false")
+
+    def passes():
+        """Frames shown between each start of a sink and its stop."""
+        out = []
+        for e, *_ in display_events(fppd):
+            if e == "start":
+                out.append(0)
+            elif e == "frame" and out:
+                out[-1] += 1
+        return out
+    fppd.wait_for(lambda: status(fppd).get("current_song") == "Two.mkv", timeout=30, what="the second video")
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=30, what="the playlist to end")
+    assert any(e == "refusedstart" for e, *_ in display_events(fppd)), "precondition: the display was refused"
+    assert len(passes()) == 2 and min(passes()) >= 15, f"frames shown of each 30-frame video: {passes()}"
