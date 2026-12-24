@@ -97,3 +97,21 @@ def test_the_fpp_mode_menu_marks_the_mode_and_sets_the_other(panel, fppd, web_st
     panel.choose(other, lambda f: not f.title, what="the status page")
     assert web_stand_in == [("PUT", "/api/settings/fppMode", other.lower()),
                             ("POST", "/api/system/fppd/restart", "")]
+
+
+@pytest.mark.parametrize("item, value", [("Automatic", "0"), ("On", "1")])
+def test_the_tethering_menu_marks_the_setting_and_offers_the_reboot(panel, web_stand_in, power_stubs, item, value):
+    """Main Menu > Tethering marks what EnableTethering is now (Off here).
+    Choosing Automatic or On writes it, sets the reboot flag, and asks whether
+    to reboot now; Cancel leaves the box up."""
+    panel.boot(EnableTethering=2)
+    panel.main_menu()
+    f = panel.choose("Tethering", lambda f: f.title == "Tethering", what="the tethering choices")
+    assert f.menu()[:4] == ["Automatic", "On", "*Off", "Back"]
+    f = panel.choose(item, lambda f: f.title == "Reboot?", what="the reboot question")
+    assert (f.plain(22), f.plain(32)) == ("Reboot Required", "Reboot FPPD?")
+    assert web_stand_in == [("PUT", "/api/settings/EnableTethering", value),
+                            ("PUT", "/api/settings/rebootFlag", "1")]
+    panel.press("Down", lambda f: f.selected([42]) == "Cancel", what="Cancel selected")
+    panel.press("Enter", lambda f: f.title == "Main Menu", what="the main menu")
+    assert power_stubs() == []
