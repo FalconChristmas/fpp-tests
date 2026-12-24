@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
 import { keepingFile, keepingSettings } from './privacy-helpers';
-import { answerUpdateCheck } from './standin-http';
+import { StandIn, answerUpdateCheck } from './standin-http';
 import { SecondPlayer } from './second-player';
 
 // The backup page's remote half -- a remote player's storage, its backup
@@ -106,4 +106,30 @@ test('regenerating the CSP drops the per-remote address entries older backup pag
   // The generated config, from the file as it was again (Apache was not
   // reloaded, so what it serves never changed).
   inPlayer('bash', '/opt/fpp/scripts/ManageApacheContentPolicy.sh', 'regenerate-norestart');
+});
+
+test("a remote's drive is unmounted by a POST to that remote, and an answer that is no answer is an error", async ({ request }) => {
+  // The remote here is a stand-in that logs what it is sent: a second player
+  // has no drive to unmount either.
+  const path = '/api/backups/devices/unmount/sdz9/remote_filecopy';
+  const peer = StandIn.sibling('unmount', { [path]: { json: { Status: 'OK', Message: 'fpp-tests unmounted' } } });
+  try {
+    peer.start();
+    const done = await request.post(`${path}?ip=${peer.address}`);
+    expect(done.status(), await done.text()).toBe(200);
+    expect(await done.json()).toEqual({ Status: 'OK', Message: 'fpp-tests unmounted' });
+    expect(peer.requests().map((r) => [r.method, r.path])).toEqual([['POST', path]]);
+
+    // A remote too old to know the call answers with a page.
+    peer.routes({ [path]: { body: '<html>FPP</html>' } });
+    const page = await request.post(`${path}?ip=${peer.address}`);
+    expect(page.status()).toBe(502);
+    expect(await page.json()).toEqual({ Status: 'Error', Message: `Invalid response from remote system ${peer.address}` });
+    peer.routes({});
+    const none = await request.post(`${path}?ip=${peer.address}`);
+    expect(none.status()).toBe(502);
+    expect(await none.json()).toEqual({ Status: 'Error', Message: `Could not reach remote system ${peer.address}` });
+  } finally {
+    peer.stop();
+  }
 });

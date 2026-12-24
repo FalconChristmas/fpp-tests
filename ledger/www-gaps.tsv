@@ -69,7 +69,7 @@ www/api/controllers/audioaliases.php	ApplyAudioCardAlias	50	1	5	todo		auto: not 
 www/api/controllers/audioaliases.php	GetAudioCardAliases	64	19	64	test	web/tests/audio-card-aliases-save.spec.ts	unconnected aliased card listed; rest needs real sound cards
 www/api/controllers/audioaliases.php	SaveAudioCardAliases	179	4	26	test	web/tests/audio-card-aliases-save.spec.ts	trim, 128 cut, empty removal, replace-all, bad JSON 400; test.fail x4 body without aliases clears them (FUTURE.md)
 www/api/controllers/backups.php	(top level)	0	1	2	todo		auto: not examined yet
-www/api/controllers/backups.php	ProxyBackupToRemote	18	4	24	todo		auto: not examined yet
+www/api/controllers/backups.php	ProxyBackupToRemote	18	4	24	test	web/tests/backup-remote-proxy.spec.ts	2026-12-24: an unmount for a remote reaches it as a POST, and an answer that is not JSON is a 502
 www/api/controllers/backups.php	GetAvailableBackupsFromDir	69	1	16	todo		auto: not examined yet
 www/api/controllers/backups.php	GetAvailableBackupsOnDevice	163	1	9	todo		auto: not examined yet
 www/api/controllers/backups.php	DriveMountHelper	202	10	75	todo		auto: not examined yet
