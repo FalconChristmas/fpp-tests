@@ -78,7 +78,7 @@ test('the setup wizard restores a File Copy backup from the local backups folder
 // when "x&y" was picked. The copy script takes no such name, and says so.
 test('the setup wizard asks for a folder with "&" in its name whole, and shows why it is refused', async ({ page }) => {
   test.setTimeout(120_000);
-  const odd = `${FOLDER}&more`;
+  const odd = `${FOLDER}&more[1]`;
   inPlayer('mkdir', '-p', `${MEDIA}/backups/${odd}/config`);
   try {
     await openFileCopyRestore(page);

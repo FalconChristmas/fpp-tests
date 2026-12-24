@@ -78,13 +78,14 @@ test('a branch or version that is not a name is refused', async ({ request }) =>
 // Regression: 7844aa41f ("harden MultiSync rsync + storage scripts against
 // shell injection"). copy_settings_to_storage.sh used its path unquoted, so a
 // path with a space in it was two paths: the copy made a folder for each word.
-// It now takes only a plain folder name. (The commit's other half,
+// It then took only a plain folder name, and now takes spaces and common
+// punctuation too, as one name. (The commit's other half,
 // copyFilesToRemote.php, has since been removed: 307566ca3.)
 // Regression: fpp 0ddf97208.  The refusal did not say what a name can have.
 test('a File Copy path that is not a plain folder name is refused', async ({ request }) => {
   const backups = `${MEDIA}/backups`;
   try {
-    for (const path of ['fpp-tests-a fpp-tests-b', 'fpp-tests-a;x', 'fpp-tests-a&x', "fpp-tests-a's"]) {
+    for (const path of ['fpp-tests-a;x', 'fpp-tests-a*', 'fpp-tests-a[b]', 'fpp-tests-a\\x', 'fpp-tests-a$(x)', 'fpp-tests-a/../x']) {
       const r = await request.get('/copystorage.php?wrapped=1&direction=TOLOCAL&flags=Configuration' +
         `&storageLocation=none&remoteStorage=none&path=${encodeURIComponent(path)}`, { timeout: 120_000 });
       const body = await r.text();
@@ -95,6 +96,20 @@ test('a File Copy path that is not a plain folder name is refused', async ({ req
     }
   } finally {
     inPlayer('sh', '-c', `rm -rf ${backups}/fpp-tests-a* ${backups}/fpp-tests-b* /opt/fpp/www/fpp-tests-b`);
+  }
+});
+
+// Regression: fpp 9ae1f7098.
+test('a File Copy folder with spaces and punctuation in its name is one folder', async ({ request }) => {
+  const backups = `${MEDIA}/backups`, name = "fpp-tests-a fpp-tests-b & Dad's (1), a+b #2";
+  try {
+    const r = await request.get('/copystorage.php?wrapped=1&direction=TOLOCAL&flags=Scripts' +
+      `&storageLocation=none&remoteStorage=none&path=${encodeURIComponent(name)}`, { timeout: 120_000 });
+    const body = await r.text();
+    expect(body).not.toContain('Invalid path');
+    expect(inPlayer('ls', backups).split('\n').filter((n) => n.startsWith('fpp-tests-a')), 'one folder').toEqual([name]);
+  } finally {
+    inPlayer('sh', '-c', `rm -rf ${backups}/fpp-tests-a*`);
   }
 });
 

@@ -134,6 +134,33 @@ def test_a_backup_to_remote_with_the_path_slash_goes_into_the_backups_folder_its
     assert (players[1] / "media" / "backups" / "settings").is_file(), out[-3000:]
 
 
+@pytest.mark.parametrize("folder", ["Dad's Show (2025)", "Lights & Music, a+b #1/two  spaces"])
+def test_a_folder_name_with_spaces_and_punctuation_goes_there_and_back(players, folder):
+    # Regression: fpp 9ae1f7098.
+    """Through the other player's rsync daemon, the way a remote File Copy
+    goes: the backup is in that very folder, and a restore reads it back."""
+    local, remote = players
+    out = copy(players, "TOREMOTE", "EEPROM", "Configuration", env={"FOLDER": folder})
+    assert "SCRIPT-RC=0" in out, out[-3000:]
+    assert (remote / "media" / "backups" / folder / "config" / "cape-eeprom.bin").read_bytes() == EEPROM
+    assert (remote / "media" / "backups" / folder / "settings").is_file(), out[-3000:]
+    (local / "settings").unlink()
+    out = copy(players, "FROMREMOTE", "Configuration", env={"FOLDER": folder})
+    assert "SCRIPT-RC=0" in out, out[-3000:]
+    assert "fpp-tests-local" in (local / "settings").read_text()
+
+
+@pytest.mark.parametrize("direction", ["TOREMOTE", "FROMREMOTE"])
+@pytest.mark.parametrize("folder", ["My media", "My media/2025", "Xmas remote_filecopy"])
+def test_a_folder_name_rsync_would_split_is_refused(players, direction, folder):
+    # Regression: fpp 9ae1f7098.
+    """" media/" in a remote path starts a second path to rsync: a backup with
+    the EEPROM failed, and before rsync 3.2.4 a restore could bring the other
+    player's live files."""
+    out = copy(players, direction, "Configuration", "EEPROM", env={"FOLDER": folder})
+    assert "SCRIPT-RC=91" in out and "Nothing was copied" in out, out[-3000:]
+
+
 def test_a_backup_to_the_other_players_usb_device_lands_on_it(players):
     """A Backup to Remote naming one of the other player's storage devices
     has that player mount it at /mnt/remote_filecopy and rsyncs to its
