@@ -46,8 +46,8 @@ scripts/media_report.php	resolutionBucket	538	0	1	test	web/tests/media-report-vi
 scripts/plugin_history.php	(top level)	0	82	263	todo		auto: not examined yet
 scripts/plugin_history.php	gitInfo	61	7	7	todo		auto: not examined yet
 scripts/plugin_history.php	shownPath	92	1	1	todo		auto: not examined yet
-scripts/plugin_update_check.php	(top level)	0	14	90	todo		auto: not examined yet
-scripts/plugin_update_check.php	PluginSweepDueList	46	2	13	todo		auto: not examined yet
+scripts/plugin_update_check.php	(top level)	0	14	90	test	web/tests/plugin-update-check-due.spec.ts	2026-12-24: a pass with nothing due keeps the last result and retry time; left: no plugins installed, running out of time
+scripts/plugin_update_check.php	PluginSweepDueList	46	2	13	test	web/tests/plugin-update-check-due.spec.ts	2026-12-24: fresh, old, failed and future-dated answers
 scripts/plugin_update_check.php	PluginSweepRecord	72	1	14	todo		auto: not examined yet
 scripts/plugin_update_check.php	PluginSweepOne	94	1	19	todo		auto: not examined yet
 scripts/regenerate_pipewire_groups	(top level)	0	44	108	todo		auto: not examined yet
