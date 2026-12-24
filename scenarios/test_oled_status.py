@@ -138,3 +138,26 @@ def test_a_box_whose_fppd_never_starts_says_so(panel):
     booting = [b for a, b in seen if a == "FPP Booting..."]
     between = [b for a, b in seen if a == "No Network" and b.startswith("Booting")]
     assert 55 <= len(booting) <= 62 and 13 <= len(between) <= 17, (len(booting), len(between))
+
+
+SENSORS = [{"label": "CPU: ", "valueType": "Temperature", "formatted": "50.0", "value": 50.0},
+           {"label": "Rail", "valueType": "Voltage", "formatted": "5.1", "value": 5.1},
+           {"label": "Fan", "valueType": "FanSpeed", "formatted": "1200", "value": 1200}]
+
+
+def test_enter_shows_the_sensors_before_the_menu(panel, fppd_stand_in):
+    """On a box with sensors Enter shows them, a temperature in both units;
+    Down brings the next to the top and the first round to the end, Up goes
+    back, and Enter again opens the main menu."""
+    fppd_stand_in.say(sensors=SENSORS)
+    panel.boot()
+    panel.wait_for(lambda f: f.text_at(17) == "Player: idle", what="fppd's status")
+    lines = ["CPU: 50.0C (122.0F)", "Rail 5.1", "Fan 1200"]
+
+    def shows(*want):
+        return lambda f: status_lines(f)[:3] == list(want)
+
+    panel.press("Enter", shows(*lines), what="the sensors")
+    panel.press("Down", shows(*lines[1:], lines[0]), what="the second sensor on top")
+    panel.press("Up", shows(*lines), what="the first on top again")
+    panel.press("Enter", lambda f: f.title == "Main Menu", what="the main menu")
