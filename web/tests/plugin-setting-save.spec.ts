@@ -17,6 +17,12 @@ async function open(page: Page, status = 200) {
     sent.push(`${new URL(route.request().url()).pathname.split('/').pop()}=${route.request().postData()}`);
     return route.fulfill({ json: { status: 'OK' } });
   });
+  // A status poll that answers during the save puts the player's own flags on
+  // the page, and an earlier spec may have left one up.
+  await page.route((u) => u.pathname === '/api/system/status', async (route) => {
+    const response = await route.fetch();
+    return route.fulfill({ response, json: { ...await response.json(), restartFlag: 0, rebootFlag: 0 } });
+  });
   await page.goto('/index.php');
   return sent;
 }
