@@ -318,3 +318,24 @@ def test_the_display_goes_off_while_its_i2c_pins_are_something_else(panel, netwo
         panel.wait_until(lambda: word(1) == 1, what="the display said to be on")
         panel.wait_until(lambda: panel.last().text_at(17) == "Player: idle", what="the status drawn again")
         assert os.path.exists(pin), "the I2C bus was not enabled again"
+
+
+def test_fppoled_waits_for_the_displays_i2c_bus_to_appear(panel):
+    """fppoled starts before udev has made the I2C device nodes: it waits for
+    the display's, and then draws.
+
+    Regression: 4b8087bc7. The first open failed at every boot, and the
+    display stayed dark until fppoled tried again after cape detection --
+    or for good, with the display type unchanged."""
+    if not oled.in_container():
+        pytest.skip("takes away /dev/i2c-0: only in run.sh's container")
+    os.remove("/dev/i2c-0")
+    try:
+        panel.boot()
+        log = os.path.join(oled.MEDIA, "logs", "fppd.log")
+        panel.wait_until(lambda: os.path.exists(log) and "Waiting for /dev/i2c-0 to appear" in open(log).read(),
+                         what="fppoled to wait for the bus")
+        assert panel.last() is None
+    finally:
+        os.symlink("/dev/null", "/dev/i2c-0")
+    panel.wait_for(lambda f: f.line(0) == "FPP Booting...", what="the status page")
