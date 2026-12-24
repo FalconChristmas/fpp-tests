@@ -93,3 +93,38 @@ test("a remote's channel ranges multiply by the universe count only for a type t
   expect((await cells(html[0])).map((r) => r[3])).toEqual(['1-512', '1-4096']);
   expect((await cells(html[1])).map((r) => r.slice(2))).toEqual([['512', '1'], ['4096', '8']]);
 });
+
+test('a remote too old to report the flags is asked for its configs, which say what is on', async ({ page }) => {
+  // One active row each way; then the same configs with the outputs switched
+  // off as a whole and every input row switched off.
+  const outputs = (enabled: number) => ({ channelOutputs: [{ type: 'universes', enabled, universes: [
+    { active: 1, type: 1, address: '192.0.2.5', description: 'fpptests-roof', startChannel: 1, channelCount: 510, universeCount: 2 }] }] });
+  const inputs = (active: number) => ({ channelInputs: [{ type: 'universes', enabled: 1, universes: [
+    { active, type: 1, address: '', startChannel: 1001, channelCount: 512, universeCount: 3 },
+    { active: 0, type: 0, address: '', startChannel: 9001, channelCount: 512, universeCount: 1 }] }] });
+  let on = 1;
+  const row = await remoteRow(page, {});
+  await page.route(`**/api/channel/output/universeOutputs?ip=${REMOTE}`, (route) => route.fulfill({ json: outputs(on) }));
+  await page.route(`**/api/channel/output/universeInputs?ip=${REMOTE}`, (route) => route.fulfill({ json: inputs(on) }));
+  await page.reload();
+  await expect(row.locator('.channel-io-icon-output')).toBeVisible({ timeout: 15_000 });
+  const icon = row.locator('.channel-io-icon-input');
+  await expect(icon).toBeVisible();
+  await icon.hover();
+  const pop = page.locator('.channel-io-popover');
+  await expect(pop).toContainText('Channel Inputs');
+  // Only the active row: where it starts, 3 universes of 512.
+  await expect(pop.locator('tr')).toHaveCount(2);
+  await expect(pop.locator('tr').nth(1).locator('td')).toHaveText([/E1\.31/, '1001', '1536', '3']);
+  // Gone once the pointer leaves it.
+  await page.mouse.move(5, 5);
+  await expect(pop).toHaveCount(0);
+
+  on = 0;
+  const asked = page.waitForResponse((r) => r.url().includes('/universeInputs?ip='));
+  await page.reload();
+  await asked;
+  await page.waitForFunction((ip) => !!(window as any).systemStatusCache?.[ip], REMOTE);
+  await expect(row).toContainText('Idle');
+  await expect(row.locator('.channel-io-icons')).toHaveCount(0);
+});
