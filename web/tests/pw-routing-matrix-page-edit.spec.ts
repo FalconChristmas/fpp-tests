@@ -1,0 +1,95 @@
+import { test, expect } from './fixtures';
+import type { Page, Route } from '@playwright/test';
+import { container, inPlayer } from './container';
+import { usesPipewirePage } from './pw-config-files';
+import { CONFIG } from './pw-helpers';
+
+// The Routing Matrix page (pipewire-routing-matrix.php): which input group
+// plays on which output group, which video source feeds which video group, the
+// input groups' EQ, and routing presets.  Saves are real: the receiving end is
+// the input groups' and video groups' files.  The applies, which restart
+// PipeWire, are answered by the test.
+
+test.skip(!container, 'saves the routing inside the run-web.sh container');
+
+const INPUT = 'pipewire-input-groups.json', OUTPUT = 'pipewire-audio-groups.json';
+const VIDEO = 'pipewire-video-groups.json', SOURCES = 'pipewire-video-input-sources.json';
+const { write, read } = usesPipewirePage(INPUT, OUTPUT, VIDEO, SOURCES);
+
+const PRESETS = `${CONFIG}/routing-presets`;
+test.afterEach(() => { inPlayer('sh', '-c', `rm -f ${PRESETS}/fpp-tests*.json; rmdir ${PRESETS} 2>/dev/null || true`); });
+
+const bus = (id: number, name: string, extra: object = {}) =>
+  ({ id, name, enabled: true, channels: 2, members: [], outputs: [], routing: {}, ...extra });
+const out = (id: number, name: string, enabled = true) => ({ id, name, enabled, channels: 2, members: [] });
+const inputGroup = (id: number) => read(INPUT).inputGroups.find((g: any) => g.id === id);
+
+const AUDIO_APPLY = '/api/pipewire/audio/input-groups/apply', VIDEO_APPLY = '/api/pipewire/video/groups/apply';
+// Opens the page; returns the applies it asks for, in order.  `answers`
+// replaces the answer to a POST of that path.
+async function openPage(page: Page, answers: Record<string, Parameters<Route['fulfill']>[0]> = {}) {
+  const applies: string[] = [];
+  await page.route((u) => u.pathname.startsWith('/api/pipewire/'), (r) => {
+    const path = new URL(r.request().url()).pathname;
+    if (r.request().method() !== 'POST') return r.fallback();
+    const isApply = path === AUDIO_APPLY || path === VIDEO_APPLY;
+    if (isApply) applies.push(path);
+    if (answers[path]) return r.fulfill(answers[path]);
+    return isApply ? r.fulfill({ json: { status: 'OK', message: 'fpp-tests applied' } }) : r.fallback();
+  });
+  await page.goto('/pipewire-routing-matrix.php');
+  await expect(page.locator('#matrixContainer table')).toBeVisible({ timeout: 15_000 });
+  return applies;
+}
+
+const cell = (page: Page, ig: number, og: number) => page.locator(`td[data-ig="${ig}"][data-og="${og}"]`);
+const route = (page: Page, ig: number, og: number) => cell(page, ig, og).locator('input[type="checkbox"]');
+const videoRoute = (page: Page, group: number, source: string) =>
+  page.locator(`#videoMatrixContainer input[name="vr_group_${group}"][value="${source}"]`);
+const saveAndApply = (page: Page) => page.locator('button[onclick="SaveAndApply()"]');
+const notice = (page: Page, text: string) => page.locator('.jGrowl-message', { hasText: text });
+const unsaved = (page: Page) => page.locator('#dirtyIndicator.show');
+
+function seedVideo() {
+  write(VIDEO, { videoOutputGroups: [
+    { id: 1, name: 'Wall', enabled: true, members: [{ type: 'overlay', overlayModel: 'M' }] },
+    { id: 2, name: 'Porch', enabled: true, videoSource: 'fpp_video_src_7_cam', members: [] },
+  ] });
+  write(SOURCES, { videoInputSources: [{ id: 7, name: 'Cam', enabled: true, type: 'videotestsrc' }] });
+}
+
+test('routes, mutes and video sources set on the matrix are saved for their own groups, then applied', async ({ page }) => {
+  write(INPUT, { inputGroups: [
+    bus(1, 'Music', { outputs: [3], routing: { 3: { volume: 80, mute: false } }, volume: 66 }),
+    bus(2, 'Mic', { outputs: [3, 4], routing: { 3: { volume: 50, mute: false }, 4: { volume: 40, mute: true } } }),
+  ] });
+  write(OUTPUT, { groups: [out(3, 'Yard'), out(4, 'House')] });
+  seedVideo();
+  const applies = await openPage(page);
+  await expect(route(page, 1, 3)).toBeChecked();
+  await expect(route(page, 1, 4)).not.toBeChecked();
+  await expect(videoRoute(page, 2, 'fpp_video_src_7_cam')).toBeChecked();
+
+  await route(page, 1, 4).check();
+  await route(page, 2, 3).uncheck();
+  await cell(page, 1, 3).locator('button.btn-mute').click();
+  await cell(page, 2, 4).locator('button.btn-mute').click();
+  await videoRoute(page, 1, 'fpp_video_src_7_cam').check();
+  await videoRoute(page, 2, '').check();
+  await expect(unsaved(page)).toBeVisible();
+  expect(inputGroup(1).outputs, 'saved before Save').toEqual([3]);
+
+  await saveAndApply(page).click();
+  await expect(notice(page, 'fpp-tests applied')).toBeVisible();
+  await expect(unsaved(page)).toHaveCount(0);
+  expect(applies).toEqual([VIDEO_APPLY, AUDIO_APPLY]);
+  expect(inputGroup(1)).toMatchObject({ name: 'Music', volume: 66, outputs: [3, 4],
+    routing: { 3: { volume: 80, mute: true }, 4: { volume: 100, mute: false } } });
+  // An unticked route keeps its level for when it is ticked again.
+  expect(inputGroup(2)).toMatchObject({ name: 'Mic', outputs: [4],
+    routing: { 3: { volume: 50, mute: false }, 4: { volume: 40, mute: false } } });
+  expect(read(VIDEO).videoOutputGroups).toEqual([
+    { id: 1, name: 'Wall', enabled: true, members: [{ type: 'overlay', overlayModel: 'M' }], videoSource: 'fpp_video_src_7_cam' },
+    { id: 2, name: 'Porch', enabled: true, videoSource: '', members: [] },
+  ]);
+});
