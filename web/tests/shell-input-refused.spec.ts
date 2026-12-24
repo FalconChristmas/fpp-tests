@@ -151,7 +151,7 @@ test("copystorage.php shows the command it runs as text, not markup", async ({ r
   // Regression: b6782642b.  The page echoed "Command: <the command>" as it
   // was, storage location and all, into a page the browser renders: a
   // location carrying markup ran as part of the page.
-  const r = await request.get('/copystorage.php?wrapped=1&direction=TOREMOTE&path=fpp-tests-remote&flags=Configuration' +
+  const r = await request.get('/copystorage.php?direction=TOREMOTE&path=fpp-tests-remote&flags=Configuration' +
     `&storageLocation=${encodeURIComponent('<img src=x onerror=alert(1)>')}&remoteStorage=none`, { timeout: 120_000 });
   const body = await r.text();
   const command = body.split('\n').find((l) => l.startsWith('Command: ')) ?? '';
@@ -196,4 +196,22 @@ test('a refused branch or version answers 400', async ({ request }) => {
     const r = await request.get(url, { timeout: 60_000 });
     expect(r.status(), `${url}: ${(await r.text()).slice(0, 200)}`).toBe(400);
   }
+});
+
+// The script repeats a refused name, and the page had it as HTML.
+// Regression: fpp c2d1a741f.
+test('a name in the copystorage.php URL is shown as text, not markup', async ({ request }) => {
+  const evil = '<img src=x onerror=alert(1)>';
+  const url = `/copystorage.php?direction=TOLOCAL&flags=Configuration&storageLocation=none&remoteStorage=none&path=${encodeURIComponent(evil)}`;
+  const page = await request.get(url, { timeout: 60_000 });
+  const html = await page.text();
+  expect(html).toContain('Invalid path: &lt;img src=x onerror=alert(1)&gt;');
+  expect(html).not.toContain('<img');
+  // What FPP's own pages ask for is not a page.
+  const wrapped = await request.get(`${url}&wrapped=1`, { timeout: 60_000 });
+  expect(wrapped.headers()['content-type']).toContain('text/plain');
+  expect(wrapped.headers()['x-content-type-options']).toBe('nosniff');
+  const text = await wrapped.text();
+  expect(text).toContain(`Invalid path: ${evil}`);
+  expect(text, 'the command is shown as it is').not.toContain('&lt;');
 });
