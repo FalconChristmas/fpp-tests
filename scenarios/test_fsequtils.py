@@ -388,6 +388,28 @@ def test_command_line_errors(src, tmp_path):
     assert not os.path.exists(tmp_path / "y.fseq"), out + err
 
 
+@pytest.mark.parametrize("bad", ["100", "abc", "5-", "5*8", "0-5", "20-10", "1-5x", "5+0"])
+def test_a_malformed_channel_range_is_refused(src, tmp_path, bad):
+    """-r takes start-end or start+count, channels from 1: anything else is
+    named in an error, exits non-zero and writes no file. The control is the
+    same command with a good range.
+
+    Regression: a7c293078. The parser stepped over whatever followed the
+    first number, for "-r 100" the end of the argument itself, and read the
+    second number from beyond it; the others were converted with a range the
+    user never asked for, and exit code 0.
+    """
+    out_file = tmp_path / "ranged.fseq"
+    rc, out, err = fsequtils("-c", "none", "-r", "1-16", "-o", str(out_file), src[0])
+    assert rc == 0 and out_file.exists(), out + err
+    out_file.unlink()
+
+    rc, out, err = fsequtils("-c", "none", "-r", bad, "-o", str(out_file), src[0])
+    assert rc != 0, f"accepted -r {bad}: {out}{err}"
+    assert f"Invalid channel range '{bad}'" in out, out + err
+    assert not out_file.exists()
+
+
 def test_its_log_goes_to_stderr_not_into_its_json(tmp_path):
     """fsequtils logs to stderr, so what a caller parses from stdout has no
     log lines in it.
