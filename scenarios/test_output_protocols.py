@@ -308,7 +308,7 @@ def test_kinet_universes_past_port_255_are_clamped(fppd):
     fit, with warning 26, instead of wrapping id 250 + 10 universes around to
     ports 0-3 (where it collides with unrelated outputs).
 
-    Regression: the KiNet port is one byte in both headers, but the output
+    Regression: a064a6181. The KiNet port is one byte in both headers, but the output
     assigned port + x to it without checking the range.
     """
     from test_output_warnings import wait_for_warnings
@@ -331,7 +331,7 @@ def test_kinet_id_outside_one_byte_disables_output(fppd):
     the output and raises warning 26, rather than emitting packets on the
     wrapped port numbers.
 
-    Regression: same missing range check as the clamping case, with the
+    Regression: a064a6181. Same missing range check as the clamping case, with the
     starting port itself outside 0-255.
     """
     from test_output_warnings import wait_for_warnings
