@@ -101,3 +101,23 @@ test('deleting an Opus RTP stream takes the one picked, and the last one can go 
   await expect(dialog(page)).toContainText('applied successfully');
   expect(instances()).toEqual([]);
 });
+
+test('an Opus RTP save or apply that fails says so', async ({ page }) => {
+  write(FILE, { instances: [instance(1, 'Porch')] });
+  const applies = await openPage(page, 1, 500);
+  await saveAndApply(page).click();
+  await expect(dialog(page)).toContainText('Apply Failed');
+  await expect(dialog(page)).toContainText('fpp-tests apply refusal');
+  expect(applies).toHaveLength(1);
+
+  const again = await openPage(page, 1);
+  await page.route('**/api/pipewire/opusrtp/instances', (r) => r.request().method() === 'POST'
+    ? r.fulfill({ status: 500, json: { status: 'ERROR', message: 'fpp-tests save refusal' } })
+    : r.continue());
+  await page.locator('button[onclick="AddInstance()"]').first().click();
+  await saveAndApply(page).click();
+  await expect(dialog(page)).toContainText('Save Failed');
+  await expect(dialog(page)).toContainText('fpp-tests save refusal');
+  await expect(page.locator('#unsavedChangesBanner')).toBeVisible();
+  expect(again).toEqual([]);
+});
