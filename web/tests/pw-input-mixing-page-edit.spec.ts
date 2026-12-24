@@ -248,3 +248,61 @@ test("changing a group's channel count drops a mapping made for the old count", 
   expect(m.channelMapping?.groupChannels ?? [], 'a mono group saved with a mapping onto FL/FR').not.toContain('FR');
   await expect(mapping(page), 'the old layout\'s mapping is still offered').toHaveCount(0, { timeout: 2_000 });
 });
+
+for (const [type, api, label] of [
+  ['aes67_receive', 'aes67', 'AES67'], ['opus_rtp_receive', 'opusrtp', 'Opus RTP'], ['vban_receive', 'vban', 'VBAN'],
+]) {
+  test(`a network stream received by ${label} is offered if it can be heard, and saved by its id`, async ({ page }) => {
+    const instance = (id: number, name: string, mode: string, enabled = true) => ({ id, name, mode, enabled, channels: 2 });
+    await page.route(`**/api/pipewire/${api}/instances`, (r) => r.fulfill({ json: { instances: [
+      instance(1, 'Sender', 'send'), instance(2, 'Off', 'receive', false), instance(3, 'Stage', 'receive'), instance(4, 'Talkback', 'both')] } }));
+    await openPage(page);
+    await page.locator('button[onclick="AddInputGroup()"]').first().click();
+    await group(page).locator('button[onclick^="AddMember"]').click();
+    await typeOf(page, 0, 1).selectOption(type);
+    const select = member(page, 0, 1).locator('select[onchange^="SelectReceiveInstance"]');
+    await expect(select.locator('option')).toHaveText([/Select/, 'Stage (2ch)', 'Talkback (2ch)']);
+    await select.selectOption('4');
+    // Named after the stream: the levels are kept against the name.
+    await expect(member(page, 0, 1).locator('input[onchange*="\'name\'"]')).toHaveValue(`Talkback (${label})`);
+    await select.selectOption('3');
+    await expect(member(page, 0, 1).locator('input[onchange*="\'name\'"]')).toHaveValue(`Talkback (${label})`);
+    await save(page);
+    const saved = savedGroups()[0].members[1];
+    expect(saved).toMatchObject({ type, name: `Talkback (${label})` });
+    expect(Number(saved.instanceId)).toBe(3);
+
+    // With none to receive, it says where to make one.
+    await page.unroute(`**/api/pipewire/${api}/instances`);
+    await page.route(`**/api/pipewire/${api}/instances`, (r) => r.fulfill({ json: { instances: [] } }));
+    await openPage(page);
+    await expect(member(page, 0, 1)).toContainText(`No ${label} receive`);
+    await expect(member(page, 0, 1).getByRole('link', { name: `Configure ${label}` })).toBeVisible();
+  });
+}
+
+test('each width of source is offered the maps that fit its group, and the one picked is saved', async ({ page }) => {
+  const sources = [MIC, LINE, { ...LINE, cardId: 'hw:9', name: 'alsa_input.fpp-tests-eight', description: 'Eight In', channels: 8 }];
+  const cap = (s: typeof LINE | typeof MIC) => ({ type: 'capture', cardId: s.cardId, nodeName: s.name, name: s.description, volume: 100, mute: false });
+  const bus = (id: number, ch: number, ...members: object[]) => ({ id, name: `Bus ${ch}`, enabled: true, channels: ch, outputs: [], members });
+  writeFile(FILE, { inputGroups: [bus(1, 1, cap(sources[1])), bus(2, 6, cap(sources[1])), bus(3, 2, cap(sources[2]))] });
+  await openPage(page);
+  await page.route('**/api/pipewire/audio/sources', (r) => r.fulfill({ json: sources }));
+  await page.reload();
+  await expect(mapping(page, 0).locator('option')).toHaveText(['Default (auto)', 'Left only → Mono', 'Right only → Mono']);
+  await expect(mapping(page, 1).locator('option')).toHaveText(['Default (auto)', 'Stereo → Front L+R', 'Stereo → Rear L+R']);
+  await expect(mapping(page, 2).locator('option')).toHaveText(['Default (auto)', 'First 2 channels']);
+  await mapping(page, 0).selectOption({ label: 'Right only → Mono' });
+  await mapping(page, 1).selectOption({ label: 'Stereo → Rear L+R' });
+  await mapping(page, 2).selectOption({ label: 'First 2 channels' });
+  await save(page);
+  expect(savedGroups().map((g) => g.members[0].channelMapping)).toEqual([
+    { sourceChannels: ['FR'], groupChannels: ['MONO'] },
+    { sourceChannels: ['FL', 'FR'], groupChannels: ['RL', 'RR'] },
+    { sourceChannels: ['FL', 'FR'], groupChannels: ['FL', 'FR'] },
+  ]);
+  // Default again is no map at all, which the generator works out.
+  await mapping(page, 1).selectOption({ label: 'Default (auto)' });
+  await save(page);
+  expect(savedGroups()[1].members[0]).not.toHaveProperty('channelMapping');
+});
