@@ -20,6 +20,32 @@ const SETTINGS = '/home/fpp/media/settings';
 // Back to no markers: a restore elsewhere in the suite sets them legitimately.
 const CLEAR = `rm -f /fpp_restored; sed -i '/^BootActions\\s*=/d; /^pluginReinstallNeededAfterOS\\s*=/d; s/^rebootFlag\\s*=.*/rebootFlag = "0"/' ${SETTINGS}`;
 
+// Regression: a restore the script refused ended with 1, as a copy that went
+// wrong halfway does, and asked for the reboot and the plugin reinstall.
+for (const [what, query, why] of [
+  ['a folder name it does not take', 'direction=FROMLOCAL&storageLocation=none&path=fpp-tests%3Bx', 'Invalid path: fpp-tests;x'],
+  ["a USB drive that can't be mounted", 'direction=FROMUSB&storageLocation=sdz9&path=fpp-tests', 'Failed to mount /dev/sdz9'],
+]) {
+  // Regression: fpp feaa4d318.
+  test(`a restore refused for ${what} marks nothing`, async ({ request }) => {
+    inPlayer('sh', '-c', CLEAR);
+    try {
+      const r = await request.get(`/copystorage.php?wrapped=1&${query}&remoteStorage=none&flags=Configuration%20Plugins`, { timeout: 60_000 });
+      const out = await r.text();
+      expect(out).toContain(why);
+      expect(out).toContain('BACKUP FAILED');
+      expect(out).toContain('Nothing was copied');
+      const settings = inPlayer('cat', SETTINGS);
+      expect(settings, 'BootActions was set').not.toMatch(/^BootActions\s*=/m);
+      expect(settings, 'rebootFlag was set').not.toMatch(/^rebootFlag\s*=\s*"1"/m);
+      expect(settings, 'a plugin reinstall was asked for').not.toMatch(/^pluginReinstallNeededAfterOS\s*=/m);
+      expect(inPlayer('sh', '-c', 'test -e /fpp_restored && echo yes || echo no').trim(), '/fpp_restored was made').toBe('no');
+    } finally {
+      inPlayer('sh', '-c', CLEAR);
+    }
+  });
+}
+
 test("a copy from a remote drive that can't be mounted copies and marks nothing", async ({ request }) => {
   const ip = playerAddress().ip;
   inPlayer('sh', '-c', CLEAR);
