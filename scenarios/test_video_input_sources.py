@@ -332,3 +332,14 @@ def test_an_mpeg_ts_stream_over_multicast_reaches_an_overlay_model(fppd, audio):
     finally:
         sender.kill()
         sender.wait()
+
+
+def test_a_file_input_with_sound_on_still_shows_its_picture(fppd, audio):
+    """Sound switched on for a source that can't publish any (a file): the
+    log says so and the picture is shown."""
+    path = os.path.join(fppd.media, "videos", "Bars.mkv")
+    make_video(path, seconds=30)
+    setup(fppd, [overlay_consumer(SOURCE)], [source("urisrc", uri="file://" + path, audioEnabled=True)])
+    fppd.start()
+    wait_for_bars(fppd)
+    assert "audioEnabled not supported for non-YouTube urisrc 'Test', ignoring audio" in fppd.log()
