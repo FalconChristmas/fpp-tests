@@ -286,3 +286,52 @@ def test_a_sender_that_stays_short_of_its_rate_is_rebuilt(fppd, audio):
             assert "under-delivery" in error, error
             fppd.wait_for(lambda: sending(cap, but=(first,), rate=800), timeout=60, what="a new stream")
     assert fppd.log().count("under-delivering") >= 3
+
+
+@pytest.mark.parametrize("kind", ["aes67", "opus"])
+def test_a_stream_that_cannot_start_does_not_keep_interrupting_the_others(fppd, audio, kind):
+    """A working sender beside a receiver whose port another program holds.
+    Trying the receiver again means building every stream again, so after the
+    first try the watchdog waits longer before the next: the sender is
+    interrupted once, then runs on unbroken through many watchdog passes.
+    With the port free the next try starts the receiver. (aud_fastwatch.c: a
+    pass every 2 s, not 30; the wait before the second try is still 30 s.)"""
+    import shims
+    from test_audio_opus_rtp import CONFIG as OPUS, RtpListener, opus_instance
+
+    blocker = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    blocker.bind(("0.0.0.0", 0))
+    rx_port = blocker.getsockname()[1]
+    rtp = RtpListener()
+    fppd.settings(MediaBackend="pipewire")
+    if kind == "opus":
+        fppd.write(OPUS, {"requireGroupSource": False, "instances": [
+            opus_instance(1, "tx", "send", rtp.port), opus_instance(2, "rx", "receive", rx_port)]})
+    else:
+        inst = {"enabled": True, "sapEnabled": False, "multicastIP": "127.0.0.1", "channels": 2}
+        fppd.write(CONFIG, {"ptpEnabled": False, "ptpInterface": "lo", "requireGroupSource": False, "instances": [
+            {"id": 1, "name": "tx", "mode": "send", "port": rtp.port, **inst},
+            {"id": 2, "name": "rx", "mode": "receive", "port": rx_port, **inst}]})
+    status = "/aes67/status" if kind == "aes67" else "/opusrtp/status"
+
+    def running():
+        return sorted(p["mode"] for p in fppd.get(status)["pipelines"] if p["running"])
+    try:
+        with KeepLinked(audio, "aes67_tx_send" if kind == "aes67" else "opusrtp_tx_send"):
+            fppd.start(timeout=90, preload=[shims.build("aud_fastwatch.c")], extra_env={"FASTWATCH": "15"})
+            first = fppd.wait_for(rtp.flowing, timeout=40, what="the sender's stream")
+            second = fppd.wait_for(lambda: rtp.flowing(but=first), timeout=30, what="the first try's new stream")
+            t = time.monotonic()
+            time.sleep(15)  # seven passes, well inside the 30 s wait
+            since = [(at, ssrc) for at, ssrc in list(rtp.packets) if at >= t]
+            gap = max(b[0] - a[0] for a, b in zip(since, since[1:]))
+            assert {s for _, s in since} == {second}, "the sender was built again within 15 s of the first try"
+            assert gap < 2, f"the sender paused {gap:.1f} s"
+            assert running() == ["send"]
+            blocker.close()
+            fppd.wait_for(lambda: running() == ["receive", "send"], timeout=90, interval=0.5,
+                          what="the receiver to start with its port free")
+            fppd.wait_for(lambda: rtp.flowing(but=second), timeout=20, what="the sender beside it")
+    finally:
+        blocker.close()
+        rtp.close()
