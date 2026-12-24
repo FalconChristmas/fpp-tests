@@ -99,3 +99,17 @@ def test_an_lcd_goes_dark_after_three_minutes(panel, network, fppd_stand_in, cha
     panel.wait_until(lambda: lcd.on() == (False, False), timeout=20, what="the LCD off")
     assert panel.keys.hold("Down", lambda: lcd.on() == (True, True)), panel.log()
     panel.wait_until(lambda: lcd.rows()[1] == "Player: idle", what="the status")
+
+
+@pytest.mark.parametrize("display", [1, 15], ids=["oled", "lcd"])
+def test_a_box_without_the_display_it_is_set_to_leaves_fppoled_done(panel, char_lcd, display):
+    """With nothing at the display's address and no buttons, fppoled has
+    nothing to do: it says so and exits 0, so systemd doesn't restart it, and
+    registers no expander."""
+    lcd = char_lcd(15, found=False)
+    boot(panel, lcd, display, buttons=())
+    assert panel.wait_until(lambda: panel.proc.poll() is not None or None, what="fppoled to exit")
+    assert panel.proc.returncode == 0, panel.log()
+    assert lcd.new_device.read_text() == ""
+    if display == 1:
+        assert "Could not initialize display" in panel.log() or "could not open" in panel.log(), panel.log()
