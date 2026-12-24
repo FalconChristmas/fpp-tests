@@ -96,3 +96,41 @@ test('a stick whose WebSocket the browser refuses does not empty the table', asy
   await expect(page.locator('tr.systemRow', { hasText: 'fpptests-esps3' })).toBeVisible();
   await expect(page.locator('tr.systemRow', { hasText: 'FPPTESTLOCAL' })).toBeVisible();
 });
+
+test('a 3.x stick shows what it says over its WebSocket, and is asked again on a refresh', async ({ page }) => {
+  // The two-letter commands of the 3.x firmware: G1 is its config, G2 its
+  // version, XJ its status.  An XA is only answered by newer ones.
+  const sent: string[] = [];
+  let packets = 100;
+  const send = { G1: () => ({ device: { id: 'fpptests porch <b>' }, network: {} }), G2: () => ({ version: '3.2-fpptests' }),
+    XJ: () => ({ system: { rssi: '-70', freeheap: '20000', uptime: '7384000' },
+      e131: { universe: '1', uniLast: '4', num_packets: String(packets), seq_errors: '3', packet_errors: '2', last_clientIP: '0.0.0.0' } }) };
+  await page.routeWebSocket(new RegExp(`/proxy/${ESPS3.replace(/\./g, '\\.')}/ws$`), (ws) => {
+    ws.onMessage((m) => {
+      sent.push(String(m));
+      const answer = send[String(m) as keyof typeof send];
+      if (answer) ws.send(String(m) + JSON.stringify(answer()));
+    });
+  });
+  await openMultisync(page, [], []);
+  const row = page.locator('#fppSystems tr.systemRow', { hasText: 'fpptests-esps3' });
+  await expect(row).toContainText(/Tot Pkts:\s*100\s*Seq Errs:\s*3\s*Pkt Errs:\s*2/, { timeout: 15_000 });
+  await expect(row).toContainText('3.2-fpptests');
+  // The name set on the stick, as text; and how long it has been up.
+  await expect(row.locator('.hostDescriptionSM')).toHaveText('fpptests porch <b>');
+  await expect(row).toContainText(/UP:\s*2h/);
+  // -70 dBm is 60%: next to its address.
+  await expect(row.locator('.wifi-icon')).toHaveAttribute('title', '60% -70dBm');
+  await expect(row.locator('.wifi-icon')).toHaveClass(/wifi-good/);
+  expect(sent.slice(0, 2)).toEqual(['G1', 'G2']);
+  expect(sent).toContain('XJ');
+
+  packets = 250;
+  await page.locator('#refreshStatsButton').click();
+  await expect(row).toContainText(/Tot Pkts:\s*250/);
+  // And on its own while Auto Refresh is on, with the one socket.
+  await page.locator('#MultiSyncRefreshStatus').check();
+  packets = 300;
+  await expect(row).toContainText(/Tot Pkts:\s*300/, { timeout: 10_000 });
+  expect(sent.filter((m) => m === 'G1')).toHaveLength(1);
+});
