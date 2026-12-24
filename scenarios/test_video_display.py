@@ -583,3 +583,28 @@ def test_a_video_is_shown_when_the_lasting_display_cannot_open(fppd, audio):
     fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=30, what="the playlist to end")
     assert any(e == "refusedstart" for e, *_ in display_events(fppd)), "precondition: the display was refused"
     assert len(passes()) == 2 and min(passes()) >= 15, f"frames shown of each 30-frame video: {passes()}"
+
+
+def test_a_player_without_kmssink_says_so_and_goes_on(fppd, audio):
+    """An install with no kmssink (gstreamer1.0-plugins-bad missing): a
+    video for the HDMI output raises the banner that names the package,
+    and the song after it in the playlist is heard."""
+    from audio import RATE
+    from test_audio_backends import tone_level
+    make_video(os.path.join(fppd.media, "videos", "One.mkv"), seconds=3)
+    write_tone_wav(os.path.join(fppd.media, "music", "Song.wav"), 20, freq=1500)
+    fppd.write("playlists/Two.json", {**video_playlist("Two", "One.mkv", repeat=0),
+                                      "mainPlaylist": [media_entry("One.mkv"), media_entry("Song.wav", "")]})
+    fppd.settings(DisableFakeNetworkBridges="1")
+    preload, env = fakedrm.start_env(fppd)
+    os.unlink(os.path.join(env["GST_PLUGIN_SYSTEM_PATH_1_0"], "libgstfakekms.so"))
+    fppd.start(preload=preload, extra_env=env)
+    fppd.command("Start Playlist", "Two", "false", "false")
+    fppd.wait_for(lambda: [w for w in status(fppd).get("warnings", []) if "install gstreamer1.0-plugins-bad" in w],
+                  timeout=20, what="the banner that names the missing package")
+
+    def heard():
+        rec = audio.record()
+        time.sleep(1)
+        return tone_level(rec.stop()[-RATE // 2:], 1500) > 0.3
+    fppd.wait_for(heard, timeout=30, what="the next song")
