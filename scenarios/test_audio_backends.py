@@ -600,3 +600,25 @@ def test_a_playing_track_is_asked_its_duration_about_once_a_second(fppd, audio):
     time.sleep(6)
     asked = count() - before
     assert asked <= 15, f"the duration was queried {asked} times in 6 s of playback"
+
+
+def test_a_5_1_file_keeps_its_channel_order_after_a_restart(fppd, audio):
+    """fppd works out once whether this pipewiresink mixes up 5.1 channels
+    and keeps the answer for later starts: after a restart each tone of a
+    5.1 file still reaches the speaker of its name."""
+    add_sink(audio, "fpp_test_51", SURROUND)
+    fppd.settings(PipeWireSinkName="fpp_test_51")
+    write_tones_wav(os.path.join(fppd.media, "music", "Six.wav"), 6, TONES)
+    want = dict(zip(SURROUND, TONES))
+    for run in ("first", "second"):
+        fppd.start()
+        rec = ChannelRecording(audio, "fpp_test_51", SURROUND)
+        fppd.command("Play Media", "Six.wav", "1", "0", "1")
+        fppd.wait_for(lambda: (slot_status(fppd, 1) or {}).get("status") == "playing", timeout=10,
+                      what="the 5.1 file to play")
+        time.sleep(3)
+        heard = heard_tones(rec.stop())
+        assert heard == want, f"{run} start: tones by sink channel: {heard}, want {want}"
+        if run == "first":
+            assert os.path.exists(os.path.join(fppd.media, "config", "gst-pipewire-quirks.json"))
+            assert fppd.stop() == 0
