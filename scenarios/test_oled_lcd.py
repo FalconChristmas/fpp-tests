@@ -55,3 +55,33 @@ def test_an_lcd_shows_the_status(panel, network, fppd_stand_in, char_lcd, displa
         assert lcd.rows()[3] == ""
     chip = "mcp23017" if display == 11 else "pcf8574"
     assert lcd.new_device.read_text() == f"{chip} {lcd.address}"
+
+
+def press(panel, lcd, button, *rows):
+    """Presses a button and waits for the LCD to read `rows`."""
+    got = panel.keys.hold(button, lambda: lcd.rows() == list(rows))
+    assert got, f"{button}: {lcd.rows()}, not {list(rows)}\n{panel.log()}"
+
+
+@pytest.mark.parametrize("display", [14, 15], ids=["16x2", "20x4"])
+def test_the_menu_on_an_lcd_marks_the_selected_item(panel, fppd_stand_in, web_stand_in, char_lcd, display):
+    """The menus on an LCD: the title between "=" signs, as many items as fit
+    with the selected one in <>, Down and Up through them (Up from the first
+    to the last), and choosing one does it."""
+    lcd = char_lcd(display)
+    boot(panel, lcd, display, EnableTethering=1)
+    panel.wait_until(lambda: lcd.rows()[1] == "Player: idle", what="the status page")
+    if display == 14:
+        press(panel, lcd, "Enter", "== Main Menu ===", "<Start Playlist>")
+        press(panel, lcd, "Down", "== Main Menu ===", "<FPP Mode>")
+        press(panel, lcd, "Up", "== Main Menu ===", "<Start Playlist>")
+        press(panel, lcd, "Up", "== Main Menu ===", "<Back>")
+        press(panel, lcd, "Up", "== Main Menu ===", "<About>")
+    else:
+        title = "==== Main Menu ====="
+        press(panel, lcd, "Enter", title, "<Start Playlist>", "FPP Mode", "Network")
+        press(panel, lcd, "Down", title, "Start Playlist", "<FPP Mode>", "Network")
+        press(panel, lcd, "Down", title, "Start Playlist", "FPP Mode", "<Network>")
+        press(panel, lcd, "Down", title, "FPP Mode", "Network", "<Tethering>")
+        tethering = "==== Tethering ====="
+        press(panel, lcd, "Enter", tethering, "< Automatic>", "*On", " Off")
