@@ -702,3 +702,36 @@ def test_the_self_test_says_whose_clock_the_streams_run_on(fppd, ptp):
     write_config(fppd, ptpEnabled=False)
     apply(fppd)
     assert says("PTP is disabled")[0]
+
+
+def sdp_of(packet):
+    """The SDP in a SAP announcement, or None for a deletion."""
+    return None if packet[0] & 0x04 else packet[packet.index(b"\0", 8) + 1:].decode()
+
+
+def test_a_new_grandmaster_is_announced_to_the_receivers(fppd, audio, ptp):
+    """A SAP-announcing sender following one grandmaster is announced with
+    that clock's identity. When another takes over, a new announcement goes
+    out within seconds, not at the next half minute, naming the new clock
+    under a higher session version; receivers refuse a stream whose clock
+    is not the one they are locked to."""
+    from capture import UdpCapture
+    from test_aes67_sdp_identity import SAP_SENDER
+    from test_aes67_wire import start_sender
+    from test_output_protocols import default_route_interface
+
+    def announced(cap, clock):
+        """The last announcement naming `clock`: (when, version), or None."""
+        found = [(t, int(sdp.split("\r\n")[1].split()[2])) for t, _, _, p in cap.snapshot()
+                 if (sdp := sdp_of(p)) and f"ts-refclk:ptp=IEEE1588-2008:{clock}:" in sdp]
+        return found[-1] if found else None
+    ptp.answer(port_state="SLAVE", gm_present="true", gm_identity="aabbcc.fffe.000001", master_offset=100)
+    with UdpCapture(9875, iface=default_route_interface()) as cap:
+        start_sender(fppd, audio, env=ptp.env(), instances=SAP_SENDER)
+        first = fppd.wait_for(lambda: announced(cap, "AA-BB-CC-FF-FE-00-00-01"), timeout=20,
+                              what="the stream to be announced")
+        ptp.answer(port_state="SLAVE", gm_present="true", gm_identity="aabbcc.fffe.000002", master_offset=100)
+        t = time.monotonic()
+        second = fppd.wait_for(lambda: announced(cap, "AA-BB-CC-FF-FE-00-00-02"), timeout=20,
+                               what="the new grandmaster to be announced")
+    assert second[0] - t < 20 and second[1] > first[1], f"versions {first[1]}, then {second[1]}"
