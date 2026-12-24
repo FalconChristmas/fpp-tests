@@ -1,8 +1,9 @@
-"""The banner a media file that won't play raises when the fault is the
-file's own: cut off, or not media at all. The other two kinds need what a
-container hasn't got: a video output that fails needs a display, and a
-stall can't be made here (with the PipeWire daemon stopped, fppd's own
-output stream keeps the position moving, so the watchdog never fires).
+"""The banner a media file that won't play raises, and what a playlist does
+next: a file cut off, damaged, unreadable or not media at all, and a sound
+output that stops taking a song. (That last needs a song with a
+pipewiresink of its own: with the PipeWire daemon stopped, fppd's own
+output stream keeps the position moving, so its stall watchdog never fires.
+A video output that fails is in test_video_display.)
 
 Feature: a67eb306b. Before it a damaged file stopped with only a log
 line."""
@@ -66,3 +67,51 @@ def test_a_file_that_is_not_media_says_so(fppd, audio):
     w = fppd.wait_for(lambda: banner(fppd, "Can't play Noise.mp3"), timeout=15, interval=0.5,
                       what="the damaged-file banner")
     assert "looks damaged or is not a media file" in w, w
+
+
+@pytest.mark.parametrize("when", ["mid-song", "last-second"])
+def test_a_playlist_goes_on_past_a_song_whose_sound_output_stops(fppd, audio, when):
+    """The sound output stops taking a song (PipeWire is frozen; the song has
+    six channels, so it has a pipewiresink of its own). Mid-song: within
+    seconds fppd gives it up, a banner says it stalled, and the playlist
+    goes on. In its last second: it is counted as played, with no banner,
+    and the playlist goes on just the same. With the output back the next
+    song is heard."""
+    import signal
+    import time
+    from audio import write_tone_wav
+    from show import playlist, status
+    from test_audio_backends import tone_level
+    from test_media_commands import slot_status
+    from test_remote_media import write_six_channel_wav
+    length = 30 if when == "mid-song" else 6
+    write_six_channel_wav(os.path.join(fppd.media, "music", "Six.wav"), length, length)
+    write_tone_wav(os.path.join(fppd.media, "music", "Next.wav"), 60, freq=1500)
+    fppd.write("playlists/Two.json", playlist("Two", [
+        {"type": "media", "enabled": 1, "playOnce": 0, "mediaName": n} for n in ("Six.wav", "Next.wav")]))
+    fppd.start()
+    fppd.command("Start Playlist", "Two", "false", "false")
+
+    def elapsed():
+        s = slot_status(fppd, 1) or {}
+        return s.get("status") == "playing" and s["secondsElapsed"] + s["subSecondsElapsed"] / 100
+    fppd.wait_for(lambda: elapsed() > (2 if when == "mid-song" else length - 0.8), timeout=30, interval=0.03,
+                  what="the song to get there")
+    pipewire = audio.procs[0]
+    os.kill(pipewire.pid, signal.SIGSTOP)
+    try:
+        t = time.monotonic()
+        fppd.wait_for(lambda: status(fppd).get("current_song") != "Six.wav", timeout=45, what="the song to be given up")
+        took = time.monotonic() - t
+    finally:
+        os.kill(pipewire.pid, signal.SIGCONT)
+    assert took > 3, f"precondition: the frozen output held the song (it went on after {took:.1f} s)"
+    stalled = banner(fppd, "Playback of Six.wav stalled and was stopped")
+    assert bool(stalled) == (when == "mid-song"), warnings(fppd)
+
+    def heard():
+        rec = audio.record()
+        time.sleep(1.5)
+        return tone_level(rec.stop(), 1500) > 0.3
+    fppd.wait_for(heard, timeout=60, what="the next song from the output that is back")
+    assert status(fppd).get("current_song") == "Next.wav"
