@@ -296,3 +296,20 @@ def test_a_camera_unplugged_in_a_show_comes_back_when_plugged_in(fppd, audio, sh
     playing.finish()
     assert camera.streams() == ["YUYV 320x240 1/10"] * 2
     assert camera.controls_set()[before:][:4] == [POWER, HOLD_RATE, MANUAL, SHUTTER]
+
+
+def test_a_camera_swapped_for_another_is_captured_in_the_new_ones_mode(fppd, audio):
+    """The camera is unplugged and another, without the first one's mode, is
+    plugged into its place: the input comes back by itself, in the mode of
+    the new camera nearest to the one configured."""
+    camera = cam.Camera(fppd, [cam.fmt("YUYV", cam.size(320, 240, 10))])
+    capture(fppd)
+    fppd.start(**camera.start_args())
+    wait_for_bars(fppd, timeout=25)
+    camera.unplug()
+    fppd.wait_for(lambda: not running(fppd), what="the input to notice")
+    camera.describe([cam.fmt("UYVY", cam.size(640, 360, 25), cam.size(640, 480, 25))])
+    camera.plug()
+    fppd.command("Overlay Model Clear", MODEL)
+    wait_for_bars(fppd, timeout=20)
+    assert camera.streams() == ["YUYV 320x240 1/10", "UYVY 640x360 1/25"], camera_log(fppd)
