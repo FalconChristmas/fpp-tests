@@ -265,3 +265,41 @@ test('a camera is offered only the controls it has, and one not plugged in can b
   await saved200(page, () => saveButton(page).click());
   expect(savedSources()[0]).toMatchObject({ type: 'v4l2src', device: '/dev/video4' });
 });
+
+test('a preview shows frames until stopped, and says when none come', async ({ page }) => {
+  writeFile(FILE, { videoInputSources: [{ id: 6, name: 'Bars', enabled: false, type: 'videotestsrc', pattern: 'smpte', width: 320, height: 240, framerate: 10 }] });
+  let frames = 0;
+  let working = true;
+  const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
+  await page.route('**/api/pipewire/video/input-sources/6/preview*', (r) => {
+    frames++;
+    return working ? r.fulfill({ contentType: 'image/jpeg', body: jpeg }) : r.fulfill({ status: 503, json: { status: 'error' } });
+  });
+  await page.clock.install();
+  await openPage(page);
+  const button = page.locator('#videoPreviewBtn6');
+  await button.click();
+  await expect(page.locator('#videoPreviewImg6')).toBeVisible();
+  await expect.poll(() => frames).toBeGreaterThan(2);
+  await expect(button).toHaveText(/Stop Preview/);
+
+  working = false;
+  const message = page.locator('#videoPreviewMsg6');
+  await expect(message).toBeVisible();
+  await expect(message).toContainText('No frames. Check the device is connected');
+  await expect(page.locator('#videoPreviewImg6')).toBeHidden();
+  // It keeps trying, and shows frames again once there are some.
+  working = true;
+  await expect(page.locator('#videoPreviewImg6')).toBeVisible({ timeout: 10_000 });
+  await expect(message).toBeHidden();
+
+  await button.click();
+  await expect(button).toHaveText(/Start Preview/);
+  await expect(page.locator('#videoPreviewImg6')).toBeHidden();
+  // Five seconds on by the page's clock, and one request after them that is
+  // answered: any frame asked for in between has been counted by then.
+  const before = frames;
+  await page.clock.runFor(5000);
+  await page.evaluate(() => fetch('/api/system/status').then((r) => r.text()));
+  expect(frames - before, 'still fetching after Stop').toBeLessThanOrEqual(1);
+});
