@@ -569,7 +569,7 @@ www/backup.php	BackupConfigFolderConfigs	1641	1	23	todo		auto: not examined yet
 www/backup.php	RestoreConfigFolderConfigs	1773	1	17	test	web/tests/backup-restore-misc-configs.spec.ts	json written back, path names skipped; 2 test.fail (non-json and other areas' files are written)
 www/backup.php	ConfigAreasForFolder	1909	5	32	todo		auto: not examined yet
 www/backup.php	performBackup	2032	5	28	todo		auto: not examined yet
-www/backup.php	doBackupDownload	2096	16	55	todo		auto: not examined yet
+www/backup.php	doBackupDownload	2096	16	55	test	web/tests/backup-not-written.spec.ts	2026-12-24: a backup that cannot be written is reported as failed; left: mkdir failing, and no data at all
 www/backup.php	genSelectList	2231	0	21	covered		auto: every line reached
 www/backup.php	ListExtraNetworkInterfaceFiles	2304	1	9	todo		auto: not examined yet
 www/backup.php	moveBackupFiles_ToBackupDirectory	2412	1	5	todo		auto: not examined yet
