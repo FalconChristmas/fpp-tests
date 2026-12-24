@@ -53,6 +53,7 @@ for (const [field, bad, good, key] of FIELDS) {
     await save.click();
     expect(await input.evaluate((el: HTMLInputElement) => el.value)).toBe(bad);
     expect(await page.evaluate(() => !!(window as any).validateUniverseData())).toBe(false);
+    expect(said.join()).toContain(`${bad} is not between`);
     expect(said.join()).toContain(`and ${good}`);
     await expect(input).toHaveValue('');
     await expect(input).toHaveCSS('border-top-color', 'rgb(255, 0, 0)');
