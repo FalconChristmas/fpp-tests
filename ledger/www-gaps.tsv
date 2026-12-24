@@ -945,8 +945,8 @@ www/js/fpp-filemanager.js	BuildRows	1589	2	80	todo		auto: not examined yet
 www/js/fpp-filemanager.js	BulkAddPlaylist	1759	5	47	test	web/tests/filemanager-bulk-add.spec.ts	2026-12-24: a playlist that cannot be read is not written over; one that was not saved is test.fail (FUTURE.md); left: an error in an OK-status answer, which the API no longer gives
 www/js/fpp-filemanager.js	RunScript	1819	1	32	todo		auto: not examined yet
 www/js/fpp-filemanager.js	EditScript	1854	1	37	todo		auto: not examined yet
-www/js/fpp-filemanager.js	SaveScript	1894	1	17	todo		auto: not examined yet
-www/js/fpp-filemanager.js	SaveConfigFile	1963	6	27	todo		auto: not examined yet
+www/js/fpp-filemanager.js	SaveScript	1894	1	17	test	web/tests/filemanager-editors.spec.ts	2026-12-24: a save that failed is reported and the editor keeps the text
+www/js/fpp-filemanager.js	SaveConfigFile	1963	6	27	test	web/tests/filemanager-editors.spec.ts	2026-12-24: a save that failed or was refused is reported and the editor keeps the text
 www/js/fpp-privacy-lights.js	isPublicIp6	250	0	16	test	web/tests/plugin-privacy-lights-rules.spec.ts	2026-11-13: colour table per light, undeclared/no block, escaping; FAULT .sh/.py hosts not internet (FUTURE.md)
 www/js/fpp-privacy-lights.js	lineHtml	762	0	12	covered		auto: every line reached
 www/js/fpp-privacy-lights.js	headlineFor	782	0	37	covered		auto: every line reached

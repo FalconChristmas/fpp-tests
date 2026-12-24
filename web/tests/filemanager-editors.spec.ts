@@ -185,3 +185,33 @@ test.describe('the config editor (Developer level)', () => {
     await expect.poll(() => exists(`${CONFIG}/${name}`) || exists(`${CONFIG}/${second}`)).toBe(false);
   });
 });
+
+for (const [what, tab, table, dir, dialogId, textId, api] of [
+  ['script', 'scripts', 'Scripts', SCRIPTS, 'scriptEditorDialog', 'scriptText', '/api/scripts/'],
+  ['config file', 'config', 'Config', CONFIG, 'configEditorDialog', 'configText', '/api/file/Config/'],
+] as const) {
+  for (const [how, answer, said] of [
+    ['answered with an error status', { status: 500, body: 'no' }, 'Save Failed!'],
+    ['answered with a reason', { json: { status: 'Unable to write file' } }, 'Save Failed: Unable to write file'],
+  ] as const) {
+    // A script's is the test above, of one deleted while it was open.
+    if (what === 'script' && how === 'answered with a reason') continue;
+    test(`a ${what} save ${how} is reported, and the editor stays open with what was typed`, async ({ page, request }) => {
+      const name = `${P}-refused.${what === 'script' ? 'sh' : 'json'}`;
+      put(`${dir}/${name}`, 'as it was\n');
+      await setLevel(request, '3');
+      await openTab(page, tab, table, name);
+      await page.locator(`#tab-${tab} input[value="Edit"]`).click();
+      const text = page.locator(`#${dialogId} #${textId}`);
+      await expect(text).toHaveValue('as it was\n');
+      await page.route((u) => u.pathname === api + name, (route) => route.request().method() === 'POST'
+        ? route.fulfill(answer) : route.fallback());
+      await text.fill('an hour of work\n');
+      await page.locator(`#${dialogId}`).getByRole('button', { name: 'Save' }).click();
+      await expect(page.locator('.modal.show', { hasText: 'Save Failed' }).last()).toContainText(said);
+      await expect(page.locator(`#${dialogId}`)).toHaveClass(/show/);
+      await expect(text).toHaveValue('an hour of work\n');
+      expect(read(`${dir}/${name}`)).toBe('as it was\n');
+    });
+  }
+}
