@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import { container, docker } from './container';
-import { PluginRepo, PLUGINS, pluginInfo, restoreState, saveState, sh } from './plugin-repo';
+import { PluginRepo, PLUGINS, exists, history, pluginInfo, privacyRecord, restoreState, saveState, sh } from './plugin-repo';
 
 // An update whose code landed but whose own upgrade script failed says so,
 // rather than blaming git.  Fixed in fpp 0e37a62ff ("fix(plugins): say which
@@ -55,7 +55,6 @@ test('an update while another check holds the plugin is refused and changes noth
     const v1 = repo.commit({ 'pluginInfo.json': pluginInfo(NAME), 'version.txt': '1\n' }, 'v1');
     expect((await (await request.post('/api/plugin', { data: repo.body(), timeout: 120_000 })).json()).Status).toBe('OK');
     const v2 = repo.commit({ 'version.txt': '2\n' }, 'v2');
-    const head = () => sh(`git -C ${PLUGINS}/${NAME} rev-parse HEAD`).trim();
 
     sh(`mkdir -p /home/fpp/media/cache && touch ${lock} && chmod 666 ${lock}`);
     docker('exec', '-d', container, 'flock', '-o', lock, 'sleep', '170');
@@ -78,6 +77,55 @@ test('an update while another check holds the plugin is refused and changes noth
     expect(head()).toBe(v2);
   } finally {
     release();
+    repo.remove();
+    restoreState([NAME]);
+  }
+});
+
+const head = () => sh(`git -C ${PLUGINS}/${NAME} rev-parse HEAD`).trim();
+// The Plugins page's own way: the answer is the progress shown in its popup.
+const streamedUpgrade = async (request: any) =>
+  (await request.post(`/api/plugin/${NAME}/upgrade?stream=true`, { timeout: 120_000 })).text();
+
+test('a streamed update that would land an unseen disclosure, or cannot fetch, says why and changes nothing', async ({ request }) => {
+  const A = { sends: [{ to: 'example.invalid', what: 'fpp-tests A' }], remoteAccess: 'none' };
+  const B = { sends: [{ to: 'other.invalid', what: 'fpp-tests B' }], remoteAccess: 'none' };
+  saveState();
+  const repo = new PluginRepo(NAME);
+  try {
+    const v1 = repo.commit({ 'pluginInfo.json': pluginInfo(NAME, { privacy: A }) }, 'v1');
+    const got = await (await request.post('/api/plugin', { data: repo.body({ privacyAccepted: A }), timeout: 120_000 })).json();
+    expect(got.Status, JSON.stringify(got)).toBe('OK');
+
+    // Update All and a script post no acceptance.
+    const v2 = repo.commit({
+      'pluginInfo.json': pluginInfo(NAME, { privacy: B }),
+      'scripts/fpp_upgrade.sh': { content: `#!/bin/sh\ntouch /tmp/${NAME}-ran\n`, mode: '755' },
+    }, 'v2');
+    const unseen = await streamedUpgrade(request);
+    expect(unseen).toContain(`ERROR: The privacy disclosure of '${NAME}' has changed since it was installed. Review it on the Plugins page and press Update there.`);
+    expect(unseen).toMatch(/\nDone\s*$/);
+    expect(head(), unseen).toBe(v1);
+    expect(exists(`/tmp/${NAME}-ran`), "the new version's upgrade script ran").toBe(false);
+    expect(privacyRecord(NAME)?.privacy).toEqual(A);
+
+    // The repository cannot be reached (a player with no Internet).
+    sh(`mv ${repo.bare} ${repo.bare}.gone`);
+    const offline = await streamedUpgrade(request);
+    sh(`mv ${repo.bare}.gone ${repo.bare}`);
+    expect(offline).toContain(`Could not fetch updates for '${NAME}' (offline, or the repository is unreachable). Nothing was changed.`);
+    expect(offline).toMatch(/\nDone\s*$/);
+    expect(head(), offline).toBe(v1);
+    expect(exists(`/tmp/${NAME}-ran`), 'the upgrade script of a version that was not fetched ran').toBe(false);
+    expect(history(NAME).map((e) => e.action)).toEqual(['install']);
+
+    // The control: accepted, the same update lands and its script runs.
+    const ok = await (await request.post(`/api/plugin/${NAME}/upgrade`, { data: { privacyAccepted: B }, timeout: 120_000 })).json();
+    expect(ok.Status, JSON.stringify(ok)).toBe('OK');
+    expect(head()).toBe(v2);
+    expect(exists(`/tmp/${NAME}-ran`)).toBe(true);
+  } finally {
+    sh(`rm -rf /tmp/${NAME}-ran ${repo.bare}.gone`);
     repo.remove();
     restoreState([NAME]);
   }
