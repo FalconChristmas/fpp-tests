@@ -355,8 +355,8 @@ def groups_conf():
 def test_unfed_senders_are_held_idle(fppd, groups_conf):
     """An AES67 and an Opus RTP sender that no Audio Output Group feeds are
     held idle: no pipeline is tried (it would block the apply for 30 s and
-    fail), no failure warning, and each status lists the sender as waiting
-    for audio. Once a group targets each of them, an Apply starts them.
+    fail), no failure warning, each status lists the sender as waiting for
+    audio, and the AES67 self-test passes it as idle. Once a group targets each of them, an Apply starts them.
 
     Regression: 549b41a93 (Opus RTP) and Feature: 22a811f10 (AES67). Before
     them every apply started such a sender, blocked, and ended in the
@@ -382,6 +382,9 @@ def test_unfed_senders_are_held_idle(fppd, groups_conf):
             problems.append(f"tried anyway: {what}")
     if SEND_FAILED in warnings(fppd):
         problems.append("send failure warning raised")
+    idle = [t for t in fppd.get("/aes67/test", timeout=30)["tests"] if t["test"] == "send_pipeline_1"]
+    if not (len(idle) == 1 and idle[0]["passed"] and "is idle" in idle[0]["message"]):
+        problems.append(f"the self-test doesn't pass the sender as idle: {idle}")
     assert not problems, "\n".join(problems)
 
     groups_conf("aes67_tx_send", "opusrtp_op_send")
