@@ -222,3 +222,21 @@ test('the format prompt offers exFAT, and choosing it types the partition 07 and
   expect(ran.find((c) => c.startsWith('sfdisk --part-type')), ran.join('\n')).toBe('sfdisk --part-type /dev/sdz 5 07');
   expect(ran.some((c) => /^mkfs\.exfat (-- )?\/dev\/sdz5$/.test(c)), ran.join('\n')).toBe(true);
 });
+
+test('a flash that fails says the disk is not usable, and the BTRFS and reboot choices reach the script', async ({ request }) => {
+  // The script's exit code is all that tells a half written disk from a good
+  // one once its output has scrolled by.
+  standInDisks();
+  const flash = async (query: string) => (await request.get(`/flash-storage.php?dev=sdz&${query}`, { timeout: 60_000 })).text();
+  const script = '/opt/fpp/SD/flash_storage.sh -y';
+  expect(await flash('mode=create&btrfs=true')).not.toContain('FAILED');
+  expect(await flash('mode=copy&reboot=true')).not.toContain('FAILED');
+  expect(await flash('mode=create&btrfs=1&reboot=false')).not.toContain('FAILED');
+  expect(calls().map((c) => c.slice(c.indexOf(script)))).toEqual([
+    `${script} --fresh --btrfs sdz`, `${script} --clone --reboot sdz`, `${script} --fresh sdz`]);
+
+  install('stdbuf', 'echo "fpp-tests: No space left on device"\nexit 3');
+  const out = await flash('mode=copy');
+  expect(out).toContain('fpp-tests: No space left on device');
+  expect(out).toContain('FAILED (exit 3) -- /dev/sdz is not usable.');
+});

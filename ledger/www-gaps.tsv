@@ -829,7 +829,7 @@ www/effects.php	(inline script)	0	22	219	todo		auto: not examined yet
 www/effects.php	PrintEffectRows	149	2	13	todo		auto: not examined yet
 www/filemanager.php	(inline script)	0	35	357	todo		auto: not examined yet
 www/filemanager.php	(top level)	0	1	83	todo		auto: not examined yet
-www/flash-storage.php	(top level)	0	5	33	todo		auto: not examined yet
+www/flash-storage.php	(top level)	0	5	33	test	web/tests/storage-format-flash.spec.ts	2026-12-24: failure text, --btrfs and --reboot; left: the reboot flag on a recovery.bin
 www/fppEEPROM.php	(top level)	0	1	2	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 www/fppEEPROM.php	parseData	30	0	60	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 www/fppEEPROM.php	generateData	118	6	81	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
