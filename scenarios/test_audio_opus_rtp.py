@@ -358,3 +358,74 @@ def test_an_opus_stream_over_multicast_is_heard_at_the_far_end(fppd, audio):
         settles_at(full, "the song at full volume again")
     finally:
         feeder.close()
+
+
+class RtpListener:
+    """RTP packets to a port of 127.0.0.1: (arrival, SSRC) of each. A sender
+    that is rebuilt sends with a new SSRC."""
+
+    def __init__(self):
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.settimeout(0.2)
+        self.port = self.sock.getsockname()[1]
+        self.packets = []
+        self.done = threading.Event()
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self):
+        while not self.done.is_set():
+            try:
+                data = self.sock.recv(65536)
+            except socket.timeout:
+                continue
+            if len(data) >= 12:
+                self.packets.append((time.monotonic(), int.from_bytes(data[8:12], "big")))
+
+    def flowing(self, but=None):
+        """The SSRC sending now -- 20 packets or more in the last second --
+        or None; `but` one."""
+        now = time.monotonic()
+        recent = [s for t, s in list(self.packets) if t > now - 1 and s != but]
+        return recent[-1] if len(recent) >= 20 else None
+
+    def close(self):
+        self.done.set()
+        self.thread.join(5)
+        self.sock.close()
+
+
+def test_an_opus_sender_that_dies_is_brought_back(fppd, audio):
+    """An Opus RTP sender whose PipeWire node is destroyed under it stops
+    sending; the status says it has an error, and the watchdog builds it
+    again: packets arrive once more, from a new stream. (The watchdog's 30 s
+    between passes is 3 s here, aud_fastwatch.c.)
+
+    Feature: 9a88f2bbd (Opus RTP streaming, with its watchdog)."""
+    import subprocess
+
+    import shims
+    from test_aes67_recovery import node_ids
+    advanced_backend(fppd)
+    write_tone_wav(os.path.join(fppd.media, "music", "Tone.wav"), 120, amplitude=0.5)
+    rtp = RtpListener()
+    fppd.write(CONFIG, {"requireGroupSource": False,
+                        "instances": [opus_instance(1, "tx", "send", rtp.port)]})
+    feeder = Feeder("opusrtp_tx_send")
+    try:
+        fppd.start(timeout=90, preload=[shims.build("aud_fastwatch.c")])
+        fppd.command("Play Media", "Tone.wav", "1", "0", "1")
+        first = fppd.wait_for(rtp.flowing, timeout=30, what="the stream (precondition)")
+        assert not any("error" in p for p in fppd.get("/opusrtp/status")["pipelines"])
+        node = node_ids(audio, "opusrtp_tx_send")[0]
+        subprocess.run(["pw-cli", "destroy", str(node)], env=audio.env, capture_output=True, timeout=10)
+        fppd.wait_for(lambda: not rtp.flowing(), timeout=15, what="the stream to stop (precondition)")
+        fppd.wait_for(lambda: any(p.get("error") for p in fppd.get("/opusrtp/status")["pipelines"]),
+                      timeout=30, interval=0.05, what="the status to say the sender failed")
+        fppd.wait_for(lambda: rtp.flowing(but=first), timeout=60, what="a new stream from the sender")
+        assert running_modes(fppd) == ["send"]
+        assert not any("error" in p for p in fppd.get("/opusrtp/status")["pipelines"])
+    finally:
+        feeder.close()
+        rtp.close()
