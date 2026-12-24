@@ -646,3 +646,28 @@ def test_status_while_ptp4l_starts_and_stops(fppd, ptp):
         for t in threads:
             t.join(30)
     assert not errors, errors
+
+
+def test_a_ptp4l_that_dies_during_the_lock_wait_does_not_hold_the_streams(fppd, ptp):
+    """ptp4l dies while an "AES67 Apply" waits up to 30 s for it to lock: the
+    streams are started right away, as nothing is left to wait for, and the
+    status and a warning say they were not started on a locked clock."""
+    import signal
+    import threading
+    ptp.keep_name()
+    ptp.answer(port_state="LISTENING", gm_present="false")
+    write_config(fppd)
+    start(fppd, ptp)
+    ptp.answer(port_state="UNCALIBRATED", gm_present="true", master_offset=5000000)
+    write_config(fppd, ptpLockWaitMs=30000, ptpDomain=4)
+    done = threading.Thread(target=apply, args=(fppd,))
+    done.start()
+    fppd.wait_for(lambda: "waiting for PTP — UNCALIBRATED" in fppd.log(), timeout=20,
+                  what="the apply to wait for the lock")
+    t = time.monotonic()
+    os.kill(int(ptp.read("ptp4l.pid")), signal.SIGKILL)
+    done.join(60)
+    took = time.monotonic() - t
+    assert took < 20, f"the streams waited {took:.0f} s for a ptp4l that was gone"
+    assert ptp_status(fppd)["lockedAtStart"] is False
+    assert NO_LOCK in warnings(fppd)
