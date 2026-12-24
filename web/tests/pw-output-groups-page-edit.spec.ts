@@ -14,8 +14,9 @@ import { listen, nullSink, sinkVolume, startPipeWire, stopPipeWire } from './pw-
 // after each test with the config backup each save makes removed.  The card
 // list is served by the test.  Apply's server side regenerates PipeWire's
 // config and the page then restarts fppd; both are answered here (the
-// generator is covered by pw-output-group-apply.spec.ts).  The fader test
-// runs a real PipeWire (pw-live.ts) and reads the sink's level back.
+// generator is covered by pw-output-group-apply.spec.ts), as is Sync
+// Calibration's playback (pw-calibration.spec.ts).  The fader tests run a real
+// PipeWire (pw-live.ts) and read the sink's level back.
 
 test.skip(!container, 'saves the output groups inside the run-web.sh container');
 
@@ -223,7 +224,98 @@ test('Save & Apply asks first, then saves and applies; a refused apply says so',
   expect(live.restart).toBe(0);
 });
 
-test.describe('the group fader on a real PipeWire', () => {
+test.describe('Sync Calibration', () => {
+  type Sync = { calls: [string, any][]; answer?: { status?: number; body?: string; json?: object } };
+  async function calibrating(page: Page): Promise<Sync> {
+    const sync: Sync = { calls: [] };
+    writeFile(FILE, { groups: [
+      { id: 1, name: 'Yard', enabled: true, channels: 2, members: [{ cardId: 'S3', channels: 2 }] },
+      { id: 2, name: 'Porch', enabled: true, channels: 2, members: [{ cardId: 'USB', channels: 2 }] }] });
+    await page.route('**/api/pipewire/audio/sync/*', (r) => {
+      sync.calls.push([new URL(r.request().url()).pathname.split('/').pop()!, r.request().postDataJSON()]);
+      return r.fulfill(sync.answer ?? { json: { status: 'OK' } });
+    });
+    await page.route('**/api/media', (r) => r.fulfill({ json: ['Carol.mp3', 'clip.mp4', 'Bells & Co.FLAC', 'notes.txt', 'Wind.ogg'] }));
+    await openPage(page);
+    return sync;
+  }
+  const button = (page: Page, name: string) => page.locator('#sync-cal-panel-1').getByRole('button', { name, exact: true });
+
+  test('plays the click track to the group it was opened for, and closing it stops the clicks', async ({ page }) => {
+    const sync = await calibrating(page);
+    const toggle = page.locator('#sync-cal-btn-1');
+    await toggle.click();
+    await expect(page.locator('#sync-cal-panel-1')).toBeVisible();
+    await expect(page.locator('#sync-cal-panel-0')).toBeHidden();
+    await button(page, 'Play Click Track').click();
+    await expect(button(page, 'Playing...')).toBeEnabled();
+    expect(sync.calls).toEqual([['start', { groupIndex: 1 }]]);
+
+    // The delay it is there to set goes out as it is typed.
+    const delays: any[] = [];
+    await page.route('**/api/pipewire/audio/delay/update', (r) => { delays.push(r.request().postDataJSON()); return r.fulfill({ json: { status: 'OK' } }); });
+    await memberSel(page, 'UpdateMemberDelay', 1).fill('120');
+    await expect.poll(() => delays.at(-1)).toEqual({ groupId: 2, cardId: 'USB', delayMs: 120, channels: 2 });
+
+    await toggle.click();
+    await expect(page.locator('#sync-cal-panel-1')).toBeHidden();
+    await expect.poll(() => sync.calls.at(-1)?.[0]).toBe('stop');
+    await toggle.click();
+    await expect(button(page, 'Play Click Track')).toBeVisible();
+  });
+
+  test('plays a song from the library instead, once one is picked', async ({ page }) => {
+    const sync = await calibrating(page);
+    await page.locator('#sync-cal-btn-1').click();
+    const song = page.locator('#sync-media-select-1');
+    // Only what a sound player can take.
+    await expect(song.locator('option')).toHaveText(['-- Select from library --', 'Carol.mp3', 'Bells & Co.FLAC', 'Wind.ogg']);
+    await button(page, 'Play').click();
+    await expect(page.locator('.jGrowl-message', { hasText: 'Select a media file first' })).toBeVisible();
+    expect(sync.calls).toEqual([]);
+
+    await song.selectOption('Bells & Co.FLAC');
+    await button(page, 'Play').click();
+    await expect(page.locator('.jGrowl-message', { hasText: 'Playing on this group: Bells & Co.FLAC' })).toBeVisible();
+    expect(sync.calls).toContainEqual(['start', { groupIndex: 1, mediaFile: 'Bells & Co.FLAC' }]);
+    await expect(page.locator('#sync-media-btn-1')).toHaveText(/Playing\.\.\./);
+
+    sync.calls.length = 0;
+    await button(page, 'Stop').click();
+    await expect(page.locator('.jGrowl-message', { hasText: 'Calibration playback stopped' })).toBeVisible();
+    expect(sync.calls).toEqual([['stop', {}]]);
+    await expect(button(page, 'Play')).toBeVisible();
+
+    sync.answer = { json: { status: 'ERROR', message: 'fpp-tests: no such song' } };
+    await button(page, 'Play').click();
+    await expect(page.locator('.modal.show')).toContainText('fpp-tests: no such song');
+    await expect(button(page, 'Play')).toBeEnabled();
+  });
+
+  test('a click track that could not be asked for says so', async ({ page }) => {
+    const sync = await calibrating(page);
+    await page.locator('#sync-cal-btn-1').click();
+    sync.answer = { status: 500, body: 'fpp-tests: no PHP' };
+    await button(page, 'Play Click Track').click();
+    await expect(page.locator('.modal.show')).toContainText('Failed to start click track: fpp-tests: no PHP');
+    await expect(button(page, 'Play Click Track')).toBeEnabled();
+  });
+
+  test('Save & Apply stops the clicks before PipeWire restarts under them', async ({ page }) => {
+    const sync = await calibrating(page);
+    await page.locator('#sync-cal-btn-1').click();
+    await button(page, 'Play Click Track').click();
+    await expect(button(page, 'Playing...')).toBeEnabled();
+    let stoppedFirst: boolean | undefined;
+    page.on('request', (r) => { if (r.url().endsWith('/groups/apply')) stoppedFirst = sync.calls.at(-1)?.[0] === 'stop'; });
+    await page.locator('button[onclick="ApplyGroups()"]').first().click();
+    await page.locator('#applyConfirmDialog .modal-footer button', { hasText: 'Save & Apply' }).click();
+    await expect.poll(() => stoppedFirst).toBe(true);
+    await expect(page.locator('#sync-cal-panel-1')).toBeHidden();
+  });
+});
+
+test.describe('the faders on a real PipeWire', () => {
   test('moves the group sink', async ({ page }) => {
     writeFile(FILE, { groups: [{ id: 1, name: 'Yard', enabled: true, channels: 2, volume: 100, members: [] }] });
     pipewire = true;
