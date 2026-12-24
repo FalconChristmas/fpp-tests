@@ -12,6 +12,9 @@
  * fail, as for a folder the web user has no search permission on: PHP's
  * is_executable() asks access(), which root always passes on a folder.
  *
+ * A "write <folder>/" line, with the slash, is every file in that folder: a
+ * save that writes a temporary file beside the real one and renames it.
+ *
  * The calls are the ones PHP's plain-file wrapper opens files with: open,
  * open64, openat, openat64, fopen and fopen64.
  */
@@ -66,6 +69,22 @@ static int listed(const char* path, int writing, int entering) {
             continue;
         if (strcmp(p, path) == 0)
             return 1;
+        size_t len = strlen(p);
+        if (len > 1 && p[len - 1] == '/') {
+            char dir[4096];
+            const char* name = strrchr(path, '/');
+            if (strncmp(p, path, len) == 0)
+                return 1;
+            /* The file may not be there yet, so resolve its folder. */
+            if (name && (size_t)(name - path) < sizeof(dir)) {
+                char d[4096], q[4096];
+                memcpy(dir, path, name - path);
+                dir[name - path] = '\0';
+                if (realpath(dir, d) && realpath(p, q) && strcmp(d, q) == 0)
+                    return 1;
+            }
+            continue;
+        }
         /* PHP opens the resolved path: the media directory is a symlink. */
         char a[4096];
         if (haveResolved && realpath(p, a) && strcmp(a, resolved) == 0)

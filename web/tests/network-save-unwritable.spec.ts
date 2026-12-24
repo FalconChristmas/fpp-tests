@@ -98,7 +98,7 @@ for (const [what, file, old, field, value, said] of SAVES) {
   test(`a new ${what} the player could not write is not said to be saved`, async ({ page }) => {
     await kept(async () => {
       await open(page);
-      await denying({ write: [file] }, async () => {
+      await denying({ write: [`${MEDIA}/config/`] }, async () => {
         await save(page, what, field, value);
         await page.waitForFunction(() => (window as any).jQuery.active === 0);
       });
