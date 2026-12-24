@@ -62,3 +62,13 @@ test('an update that pulled but did not build is reported failed, with the reaso
   expect(restarted, 'FPP was left stopped').toBe(true);
   expect([activity.inProgress, activity.failed], JSON.stringify(activity)).toEqual([false, true]);
 });
+
+test('a rebuild with the update source out of reach is a rebuild, and says nothing was updated', async ({ request }) => {
+  const { out, log, restarted, activity } = await update(request, 4);
+  expect(out).toContain('===== Rebuild Complete =====');
+  expect(out).toContain('no updates were pulled');
+  expect(out).not.toMatch(/Upgrade Complete|FAILED/);
+  expect(log).toContain('rebuilt the existing code only (git_pull rc=4)');
+  expect(restarted).toBe(true);
+  expect([activity.inProgress, activity.failed], JSON.stringify(activity)).toEqual([false, false]);
+});
