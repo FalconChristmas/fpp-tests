@@ -16,6 +16,7 @@ environment names in FPP_TESTS_PTP_DIR:
            (ptp4l.argv, one per line), the config it was given (ptp4l.conf)
            and its pid (ptp4l.pid), and stays up -- as "sleep", or, after
            keep_name(), as "ptp4l", which fppd before pidfds checked for.
+           After ignore_term() it does not exit on SIGTERM.
            After software_only() it exits at once on a config asking for
            hardware timestamping, as on a NIC without a PHC.
   pmc      prints the file named after the TLV it is asked for
@@ -50,6 +51,7 @@ case " $* " in
     echo $$ > "$d/ptp4l.pid"
     if [ -f "$d/keep-name" ]; then
         trap 'exit 0' TERM
+        [ -f "$d/ignore-term" ] && trap '' TERM
         while :; do sleep 1 & wait $!; done
     fi
     exec sleep 1000 ;;
@@ -136,6 +138,12 @@ class Ptp:
         rather than exec'ing sleep: fppd before 1b6dc7564 took a ptp4l of
         any other name for one that had died."""
         open(os.path.join(self.dir, "keep-name"), "w").close()
+
+    def ignore_term(self):
+        """Make the ptp4l daemon ignore SIGTERM, as one stuck in a driver
+        does. (Its name is kept too.)"""
+        self.keep_name()
+        open(os.path.join(self.dir, "ignore-term"), "w").close()
 
     def software_only(self):
         """Make the ptp4l daemon refuse hardware timestamping, as on a NIC

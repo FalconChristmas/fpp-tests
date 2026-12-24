@@ -648,6 +648,33 @@ def test_status_while_ptp4l_starts_and_stops(fppd, ptp):
     assert not errors, errors
 
 
+@pytest.mark.parametrize("stop", ["apply", "shutdown"])
+def test_a_ptp4l_that_ignores_sigterm_is_killed(fppd, ptp, stop):
+    """ptp4l doesn't exit when asked to (one stuck in a driver). Turning PTP
+    off with an "AES67 Apply" kills it, and the Apply finishes; and stopping
+    fppd kills it and still exits, cleanly, in good time. Left behind it
+    would go on as a clock on the network, and hold the PTP ports against
+    the next fppd's."""
+    ptp.ignore_term()
+    ptp.answer(port_state="LISTENING", gm_present="false")
+    write_config(fppd)
+    start(fppd, ptp)
+    fppd.wait_for(ptp.running, timeout=30, what="ptp4l to be started")
+    time.sleep(0.5)  # its trap is set just after its pid is written
+    t = time.monotonic()
+    if stop == "apply":
+        write_config(fppd, ptpEnabled=False)
+        apply(fppd)
+    else:
+        fppd.exit_expected = True
+        rc = fppd.stop(timeout=45)
+        assert rc == 0 and not fppd.sanitizer_reports(), f"fppd exited with {rc}\n{fppd.tail()}"
+    took = time.monotonic() - t
+    assert not ptp.running(), "ptp4l was left running"
+    assert took > 2.5, f"precondition: ptp4l ignored SIGTERM (gone in {took:.1f} s)"
+    assert took < 25, f"took {took:.0f} s"
+
+
 def test_a_ptp4l_that_dies_during_the_lock_wait_does_not_hold_the_streams(fppd, ptp):
     """ptp4l dies while an "AES67 Apply" waits up to 30 s for it to lock: the
     streams are started right away, as nothing is left to wait for, and the
