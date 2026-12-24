@@ -28,7 +28,7 @@ esac
 exec /usr/bin/lsblk "$@"`,
   findmnt: `case "$*" in
   *"-S /dev/sdz5"|*"-- /dev/sdz5") cat ${MOUNTED} 2>/dev/null; exit 0 ;;
-  *"--mountpoint /mnt/tmp_sdz5") [ -e ${MOUNTED} ] && echo /dev/sdz5; exit 0 ;;
+  *"--mountpoint /mnt/tmp_sdz5"|*"--mountpoint /tmp/smnt") [ -e ${MOUNTED} ] && echo /dev/sdz5; exit 0 ;;
 esac
 exec /usr/bin/findmnt "$@"`,
   lsof: `echo "rsync 4242 /mnt/tmp_sdz5/${EVIL}"`,
@@ -101,4 +101,45 @@ test('a drive that FPP itself is using is listed with no Force Unmount', async (
   await expect(row.locator('#mounted-usb-location_sdz5')).toContainText('/home/fpp/media');
   await expect(row.locator('#mounted-usb-action_sdz5')).toHaveText(/Can't be unmounted here/);
   await expect(row.locator('input[value="Force Unmount"]')).toHaveCount(0);
+});
+
+// Where a USB File Copy mounts its drive, and the lock it holds meanwhile.
+const LOCK = '/run/fpp-filecopy-usb.lock';
+const holdLock = () => inPlayer('sh', '-c', `flock ${LOCK} sleep 61.25 > /dev/null 2>&1 &
+  for i in $(seq 50); do flock -n ${LOCK} true || exit 0; sleep 0.1; done; exit 1`);
+const letGo = () => inPlayer('sh', '-c', "pkill -f '[s]leep 61.25' || true");
+
+// Regression: fpp 4d00a938e.
+test('a drive that a killed File Copy left mounted can be freed', async ({ page }) => {
+  putFile(MOUNTED, '/tmp/smnt\n');
+  await page.goto('/settings.php?tab=Storage');
+  const row = page.locator('#unmount_sdz5');
+  const answered = page.waitForResponse((r) => r.url().includes('/devices/unmount/'));
+  await row.locator('input[value="Force Unmount"]').click({ timeout: 15_000 });
+  expect((await (await answered).json()).Status).toBe('OK');
+  expect(calls()).toBe('umount -l -- /tmp/smnt');
+  await expect(row).toHaveCount(0);
+});
+
+// Regression: fpp 4d00a938e.
+test('a drive that a File Copy is using is not unmounted', async ({ page }) => {
+  putFile(MOUNTED, '/tmp/smnt\n');
+  try {
+    // One that starts once the page is open
+    await page.goto('/settings.php?tab=Storage');
+    const row = page.locator('#unmount_sdz5');
+    const button = row.locator('input[value="Force Unmount"]');
+    await expect(button).toBeVisible({ timeout: 15_000 });
+    holdLock();
+    await button.click();
+    await expect(page.locator('.modal.show')).toContainText('A File Copy is using this drive');
+    await expect(row).toHaveCount(1);
+    // and one that was running already
+    await page.reload();
+    await expect(row.locator('#mounted-usb-action_sdz5')).toHaveText(/In use by a File Copy/, { timeout: 15_000 });
+    await expect(button).toHaveCount(0);
+    expect(calls()).toBe('');
+  } finally {
+    letGo();
+  }
 });
