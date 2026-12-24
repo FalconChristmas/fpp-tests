@@ -28,6 +28,7 @@ const FIELDS: [string, string, string, string][] = [
   // field, a value too large, the largest that is taken, its key when saved
   ['txtUniverse', '64000', '63999', 'id'],
   ['txtSize', '513', '512', 'channelCount'],
+  ['numUniverseCount', '64001', '64000', 'universeCount'],
   ['txtPriority', '10000', '9999', 'priority'],
   ['txtSyncUniverse', '64000', '63999', 'syncUniverse'],
 ];
@@ -65,3 +66,67 @@ for (const [field, bad, good, key] of FIELDS) {
     await expect.poll(async () => Number((await stored(request))[key]), { timeout: 5_000 }).toBe(Number(good));
   });
 }
+
+// Regression: fpp 1f33c80e4.
+const TYPES: [string, number, string][] = [
+  // type, its number, the boxes that can't be empty
+  ['E1.31 unicast', 1, 'numUniverseCount txtUniverse'],
+  ['ArtNet port', 3, 'numUniverseCount txtUniverse'],
+  ['KiNet v1', 6, 'numUniverseCount txtUniverse'],
+  ['ArtNet unicast', 9, 'numUniverseCount txtUniverse'],
+];
+for (const [name, type, fields] of TYPES) {
+  for (const field of fields.split(' ')) {
+    test(`an ${name} output with an empty ${field} is not saved`, async ({ page, request }) => {
+      const c = config();
+      c.channelOutputs[0].universes[0].type = type;
+      expect((await request.post(URL, { data: c })).ok()).toBe(true);
+      const first = await stored(request);
+      const said: string[] = [];
+      page.on('dialog', (d) => { said.push(d.message()); return d.accept(); });
+      await page.goto('/channeloutputs.php');
+      await page.locator('#tab-e131-tab').click();
+      const input = page.locator(`[id="${field}[0]"]`);
+      await expect(page.locator('[id="txtUniverse[0]"]')).toHaveValue('10', { timeout: 15_000 });
+      await input.fill('');
+      const save = page.locator('#frmUniverses input[value="Save"]:not(.Zebra_Pin_Clone *)');
+      await save.click();
+      await expect.poll(() => said.join()).toContain('An empty box is not between');
+      await expect(page.locator('.modal.show')).toContainText('Validation Failed');
+      expect(await stored(request)).toEqual(first);
+      // The control: filled in, the same row saves.
+      await page.reload();
+      await page.locator('#tab-e131-tab').click();
+      await expect(page.locator('[id="txtUniverse[0]"]')).toHaveValue('10', { timeout: 15_000 });
+      await input.fill('7');
+      await save.click();
+      await expect.poll(async () => Number((await stored(request))[field === 'txtUniverse' ? 'id' : 'universeCount']), { timeout: 5_000 }).toBe(7);
+    });
+  }
+}
+
+// Regression: fpp 1f33c80e4.
+test('a DDP output, whose universe boxes are off, still saves', async ({ page, request }) => {
+  const c = config();
+  Object.assign(c.channelOutputs[0].universes[0], { type: 4, id: 0, priority: 0 });
+  expect((await request.post(URL, { data: c })).ok()).toBe(true);
+  await page.goto('/channeloutputs.php');
+  await page.locator('#tab-e131-tab').click();
+  const size = page.locator('[id="txtSize[0]"]');
+  await expect(size).toHaveValue('510', { timeout: 15_000 });
+  await size.fill('900');
+  await page.locator('#frmUniverses input[value="Save"]:not(.Zebra_Pin_Clone *)').click();
+  await expect.poll(async () => (await stored(request)).channelCount, { timeout: 5_000 }).toBe(900);
+});
+
+// Regression: fpp 1f33c80e4.
+test('an ArtNet output saved with no universe number or priority can still be opened', async ({ page, request }) => {
+  // As an emptied box used to be saved: the rows did not show at all.
+  const c = config();
+  Object.assign(c.channelOutputs[0].universes[0], { type: 3, id: null, priority: null });
+  expect((await request.post(URL, { data: c })).ok()).toBe(true);
+  await page.goto('/channeloutputs.php');
+  await page.locator('#tab-e131-tab').click();
+  await expect(page.locator('[id="txtUniverse[0]"]')).toHaveValue('0', { timeout: 15_000 });
+  await expect(page.locator('[id="txtPriority[0]"]')).toHaveValue('0');
+});
