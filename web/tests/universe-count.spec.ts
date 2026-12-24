@@ -109,3 +109,15 @@ test('the first Inputs Count makes that many inputs, one after another, saved as
     [1, 1, 1, 512], [1, 2, 513, 512], [1, 3, 1025, 512]]);
   expect(await (await request.get(OUT)).text(), 'the outputs are left alone').toBe(outputsBefore);
 });
+
+// Regression: fpp 747394f05. Every added row got universe 0 too.  DDP has no universe number.
+test('rows added after an ArtNet output on universe 0 count up from it', async ({ page, request }) => {
+  for (const [type, ids] of [[3, [0, 1, 2]], [4, [0, 0, 0]]] as const) {
+    await openOutputs(page, request, [universe(1, { type, id: 0 })]);
+    await setCount(page, 3);
+    await save(page, OUT);
+    const now = (await (await request.get(OUT)).json()).channelOutputs[0].universes;
+    expect(now.map((u: any) => u.id), `type ${type}`).toEqual(ids);
+    page.removeAllListeners('dialog');
+  }
+});
