@@ -177,3 +177,41 @@ test('a file name with quotes and markup is added as it is', async ({ page, requ
     sh(`rm -f "${MEDIA}/music/fpp-tests it's \\"odd\\" <b>.mp3"`);
   }
 });
+
+test('a playlist that cannot be read is not written over with only the added files', async ({ page, request }) => {
+  await setLevel(request, '1');
+  const before = savedPlaylist();
+  const dialog = await openBulkAdd(page, [`${PAIR}.mp3`]);
+  let posts = 0;
+  await page.route((u) => u.pathname === `/api/playlist/${PLAYLIST}`, (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ status: 500, body: 'no' });
+    posts++;
+    return route.fallback();
+  });
+  await dialog.locator('#bulkAddAddButton').click();
+  await expect.poll(() => toasts(page)).toContain(`Error: Unable to get api/playlist/${PLAYLIST}`);
+  expect(posts).toBe(0);
+  expect(await toasts(page)).not.toContain('Playlist updated');
+  expect(savedPlaylist()).toEqual(before);
+});
+
+test('a playlist the player did not save is not called updated', async ({ page, request }) => {
+  test.fail(true, 'BulkAddPlaylist() looks for the error in the answer, but Post() returns {} for one, so it says "Playlist updated" (FUTURE.md)');
+  await setLevel(request, '1');
+  const dialog = await openBulkAdd(page, [`${PAIR}.mp3`]);
+  await page.route((u) => u.pathname === `/api/playlist/${PLAYLIST}`, (route) => route.request().method() === 'POST'
+    ? route.fulfill({ status: 500, json: { Status: 'Error', Message: 'Unable to open file for writing' } }) : route.fallback());
+  // Every toast asked for, at once: they are drawn a moment later.
+  await page.evaluate(() => {
+    const w = window as any;
+    const grow = w.$.jGrowl;
+    w.__fppTestsAsked = [];
+    w.$.jGrowl = Object.assign((m: string, o: unknown) => { w.__fppTestsAsked.push(m); return grow(m, o); }, grow);
+  });
+  const answered = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(PLAYLIST));
+  await dialog.locator('#bulkAddAddButton').click();
+  expect((await answered).status()).toBe(500);
+  const asked: string[] = await page.evaluate(() => (window as any).__fppTestsAsked);
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked).not.toContain('Playlist updated');
+});
