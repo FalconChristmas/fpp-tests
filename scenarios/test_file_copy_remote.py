@@ -636,3 +636,54 @@ def test_a_killed_copy_lets_go_of_the_other_players_drive(players, direction, si
         assert asked == [["mount", "sda1", "remote_filecopy"], ["unmount", "sda1", "remote_filecopy"]], out[-3000:]
     finally:
         shutil.rmtree(store, ignore_errors=True)
+
+
+def killed_restore(players, direction, *flags, **env):
+    local, remote = players
+    home = (remote / "media") if direction == "FROMREMOTE" else local
+    folder = home / "backups" / "fpp-test"
+    write(folder / "settings", 'HostName = "backed-up"\n')
+    write(folder / "config" / "schedule.json", "[]")
+    write(folder / "music" / "song.mp3", "mp3")
+    write(folder / "plugins" / "p" / "a", "a")
+    out = copy(players, direction, *flags, env={"KILL": "TERM", **env})
+    assert "SCRIPT-RC=143" in out, out[-3000:]
+    return out, (local / "settings").read_text()
+
+
+@pytest.mark.parametrize("direction", ["FROMREMOTE", "FROMLOCAL"])
+def test_a_restore_killed_partway_asks_for_the_reboot(players, direction):
+    # Regression: fpp 56aa93d56.
+    """What it had restored by then (Configuration; it is killed in Music) is
+    the fpp user's and asks for the reboot, which copystorage.php, killed with
+    it, does after a restore that ends."""
+    out, settings = killed_restore(players, direction, "Configuration", "Music", KILL_AT="2")
+    assert 'HostName = "backed-up"' in settings, settings
+    assert "RESTORED-MARKER" in out, out[-3000:]
+    assert 'rebootFlag = "1"' in settings and 'BootActions = "settings"' in settings, settings
+    assert "pluginReinstall" not in settings, settings
+    assert (players[0] / "config" / "schedule.json").stat().st_uid == pwd.getpwnam("fpp").pw_uid
+
+
+def test_a_restore_of_plugins_killed_partway_asks_for_their_reinstall(players):
+    # Regression: fpp 56aa93d56.
+    out, settings = killed_restore(players, "FROMLOCAL", "Plugins", "Music", KILL_AT="2")
+    assert "RESTORED-MARKER" in out and 'pluginReinstallNeededAfterOS = "1"' in settings, settings
+
+
+@pytest.mark.parametrize("direction,flags", [("FROMLOCAL", ["Music"]), ("FROMLOCAL", [STAGE_FLAG + "run1"]), ("TOLOCAL", ["Configuration"])])
+def test_a_killed_copy_that_restored_no_setup_asks_for_no_reboot(players, direction, flags):
+    # Regression: fpp 56aa93d56.
+    """Media, a settings-area restore (nothing is in place yet), and a backup."""
+    out, settings = killed_restore(players, direction, *flags)
+    assert "RESTORED-MARKER" not in out and "rebootFlag" not in settings, out[-3000:] + settings
+
+
+def test_a_restore_marks_the_reboot_itself(players):
+    # Regression: fpp 56aa93d56.
+    """copystorage.php can have been killed while this ran on."""
+    local, _ = players
+    write(local / "backups" / "fpp-test" / "settings", "")
+    out = copy(players, "FROMLOCAL", "Configuration")
+    assert "SCRIPT-RC=0" in out and "RESTORED-MARKER" in out, out[-3000:]
+    assert 'rebootFlag = "1"' in (local / "settings").read_text()
