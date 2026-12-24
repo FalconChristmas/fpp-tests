@@ -522,3 +522,17 @@ def test_a_rate_converted_graph_reports_no_source_gaps_but_a_real_one_is(fppd):
         graph.close()
     real = [float(g) for g in re.findall(gap_line, fppd.log())]
     assert any(100 <= g <= 600 for g in real), f"gaps reported: {real}"
+
+
+def test_out_of_range_stream_settings_are_put_right(fppd, audio):
+    """A packet time AES67 does not have (3 ms), and a PTP lock wait below zero,
+    from a hand-edited config: the sender starts, with the packets of the
+    default 1 ms."""
+    with RtpCapture(5004) as cap:
+        start_sender(fppd, audio, ptpLockWaitMs=-5, instances=[
+            {"id": 1, "name": "tx", "mode": "send", "enabled": True, "sapEnabled": False,
+             "multicastIP": "127.0.0.1", "port": 5004, "channels": 2, "ptime": 3}])
+        pk = window(cap, 2)
+    assert {len(p.payload) for p in pk} == {48 * 2 * 3} and len(pk) > 1800, \
+        f"{len(pk)} packets of {sorted({len(p.payload) for p in pk})} bytes in 2 s"
+    assert not discontinuities(pk, 48)
