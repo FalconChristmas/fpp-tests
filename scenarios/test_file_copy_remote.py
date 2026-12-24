@@ -693,7 +693,9 @@ def test_a_restore_marks_the_reboot_itself(players):
 LACKS = [("music/a.mp3", "Configuration"), ("config/plugin.x", "Configuration"), ("config/backups/a.json", "Configuration"),
          ("config/cape-eeprom.bin", "Configuration"), ("config/schedule.json", "Plugins"), ("config/schedule.json", "EEPROM"),
          ("config/schedule.json", "JsonBackups"), ("music/a.mp3", "Videos"), ("backups/a/settings", "All"), ("", "All"),
-         ("System Volume Information/a", "All"), ("System Volume Information/a", "Configuration"), ("._x", "Configuration")]
+         ("System Volume Information/a", "All"), ("System Volume Information/a", "Configuration"), ("._x", "Configuration"),
+         ("photos/a.jpg", "Configuration"), ("photos/a.jpg", "All"), ("MyShow/config/a", "Configuration"), ("MyShow/config/a", "All"),
+         ("Plugins/x/a", "Plugins"), ("Config/schedule.json", "Configuration")]  # not what its rsync filters match
 HAS = [("settings", "Configuration"), ("config/schedule.json", "Configuration"), ("config/my file.json", "Configuration"),
        ("config/plugin.x", "Plugins"), ("plugins/x/a", "Plugins"), ("plugindata/a", "Plugins"), ("config/cape-eeprom.bin", "EEPROM"),
        ("config/backups/a.json", "JsonBackups"), ("music/a.mp3", "Music"), ("music/a.mp3", "All"), ("scripts/a.sh", "Scripts"),
@@ -750,3 +752,37 @@ def test_a_restore_with_delete_extras_leaves_alone_what_the_backup_has_none_of(p
     assert (local / "settings").is_file() and (local / "config" / "cape-eeprom.bin").is_file() and (local / "plugins" / "p" / "a").is_file()
     # The control: Delete extras did delete, in the item that is there.
     assert (local / "music" / "new.mp3").is_file() and not (local / "music" / "old.mp3").exists()
+
+
+@pytest.mark.parametrize("direction", ["FROMREMOTE", "FROMLOCAL"])
+@pytest.mark.parametrize("item,path", [("All", "music/new.mp3"), ("All", "photos/a.jpg"), ("Configuration", "MyShow/config/a"),
+                                       ("Plugins", "Plugins/x/a")])
+def test_a_restore_with_delete_extras_of_a_folder_without_the_settings_is_refused(players, direction, item, path):
+    # Regression: fpp 5c17fbd8a.
+    """Any name in the folder counted as the item, and Delete extras then
+    deleted this player's."""
+    local, remote = players
+    folder = ((remote / "media") if direction == "FROMREMOTE" else local) / "backups" / "fpp-test"
+    write(folder / path, "x")
+    write(local / "plugins" / "p" / "a", "a")
+    out = copy(players, direction, item, env={"DELETE": "yes"})
+    assert "SCRIPT-RC=91" in out and "RESTORED-MARKER" not in out, out[-3000:]
+    assert (local / "settings").is_file() and (local / "config" / "cape-eeprom.bin").is_file() and (local / "plugins" / "p" / "a").is_file()
+
+
+def test_a_restore_of_all_without_delete_extras_takes_a_backup_of_only_music(players):
+    # Regression: fpp 5c17fbd8a.
+    local, _ = players
+    write(local / "backups" / "fpp-test" / "music" / "new.mp3", "mp3")
+    out = copy(players, "FROMLOCAL", "All")
+    assert "none of the chosen items" not in out and (local / "music" / "new.mp3").is_file(), out[-3000:]
+
+
+def test_a_skipped_item_asks_for_no_reboot_and_the_banner_does_not_claim_it(players):
+    # Regression: fpp 5c17fbd8a.
+    local, _ = players
+    write(local / "backups" / "fpp-test" / "music" / "new.mp3", "mp3")
+    out = copy(players, "FROMLOCAL", "Music", "Plugins", "Configuration")
+    assert "SCRIPT-RC=0" in out and "The backup has no Plugins" in out, out[-3000:]
+    assert "All selected items" not in out and "that the backup has have been successfully copied" in out, out[-3000:]
+    assert "RESTORED-MARKER" not in out and "rebootFlag" not in (local / "settings").read_text(), out[-3000:]
