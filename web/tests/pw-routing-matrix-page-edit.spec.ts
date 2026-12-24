@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { container, inPlayer } from './container';
 import { usesPipewirePage } from './pw-config-files';
-import { CONFIG } from './pw-helpers';
+import { CONFIG, cleanupPipeWire, commandLog, standInCommand, standInPwDump } from './pw-helpers';
 
 // The Routing Matrix page (pipewire-routing-matrix.php): which input group
 // plays on which output group, which video source feeds which video group, the
@@ -170,6 +170,34 @@ test.describe('EQ', () => {
     expect(bands(1), "the other group's EQ").toEqual([60]);
   });
 
+  test("moving a band's gain, frequency and Q changes that band of the running bus, and is kept", async ({ page }) => {
+    write(INPUT, { inputGroups: [bus(1, 'Music', { effects: { eq: { enabled: true, bands: [band(60, 3)] } } }),
+      bus(2, 'Mic', { effects: { eq: { enabled: true, bands: [band(100, -2), band(500, 4)] } } })] });
+    write(OUTPUT, { groups: [out(3, 'Yard')] });
+    // The buses' EQ, running: a stand-in pw-dump, and a pw-cli that logs what it is told.
+    standInPwDump([51, 52].map((id, i) => ({ id, type: 'PipeWire:Interface:Node', info: { state: 'running', props: { 'node.name': `fpp_fx_ig_${i + 1}` } } })));
+    standInCommand('pw-cli', '');
+    try {
+      await openPage(page);
+      const second = page.locator('#eqBand_2_1');
+      await second.locator('input[type=range]').fill('-6.5');
+      await expect(page.locator('#gainVal_2_1')).toHaveText('-6.5 dB');
+      await second.locator('input[onchange*="\'freq\'"]').fill('630');
+      await second.locator('input[onchange*="\'freq\'"]').press('Tab');
+      await second.locator('input[onchange*="\'q\'"]').fill('2.5');
+      await second.locator('input[onchange*="\'q\'"]').press('Tab');
+      await expect.poll(() => inputGroup(2).effects.eq.bands).toEqual([band(100, -2), { type: 'bq_peaking', freq: 630, gain: -6.5, q: 2.5 }]);
+      expect(inputGroup(1).effects.eq.bands, "the other bus's EQ").toEqual([band(60, 3)]);
+      const told = commandLog('pw-cli').filter((l) => l.startsWith('set-param'));
+      for (const p of ['"eq_l_1:Gain": -6.5', '"eq_r_1:Gain": -6.5', '"eq_l_1:Freq": 630', '"eq_r_1:Q": 2.5']) {
+        expect(told.filter((l) => l.includes(p)), p).toHaveLength(1);
+      }
+      expect(told.filter((l) => !l.startsWith('set-param 52 ')), 'another node was told').toEqual([]);
+    } finally {
+      cleanupPipeWire();
+    }
+  });
+
   test('changing the EQ keeps the routes ticked but not saved yet', async ({ page }) => {
     write(INPUT, { inputGroups: [bus(1, 'Music')] });
     write(OUTPUT, { groups: [out(3, 'Yard')] });
@@ -225,4 +253,16 @@ test('a routing preset is saved, loaded and deleted by name, asking before it ov
   await expect(preset('fpp-tests day')).toHaveCount(0);
   await expect(preset('fpp-tests night')).toBeVisible();
   expect(inPlayer('ls', PRESETS).trim()).toBe('fpp-tests night.json');
+});
+
+test('with nothing to route it says what to make first', async ({ page }) => {
+  write(OUTPUT, { groups: [] });
+  await page.goto('/pipewire-routing-matrix.php');
+  await expect(page.locator('#matrixContainer')).toContainText('No output groups configured');
+  await expect(page.locator('#matrixContainer a')).toHaveAttribute('href', 'pipewire-audio.php');
+  write(OUTPUT, { groups: [out(3, 'Yard')] });
+  await page.reload();
+  await expect(page.locator('#matrixContainer')).toContainText('No input groups configured');
+  await expect(page.locator('#matrixContainer a')).toHaveAttribute('href', 'pipewire-input-mixing.php');
+  await expect(page.locator('#effectsSection')).toBeHidden();
 });
