@@ -291,3 +291,70 @@ def test_opus_stream_failed_warnings_come_down_at_cleanup(fppd):
     os.unlink(os.path.join(fppd.media, CONFIG))
     fppd.command("Opus RTP Cleanup", timeout=60)
     assert opus_warnings(fppd) == set(), f"after the cleanup: {sorted(opus_warnings(fppd))}"
+
+
+def eth():
+    """The container's interface with a route out, which multicast leaves by."""
+    from test_output_protocols import default_route_interface
+    return default_route_interface()
+
+
+def heard_from(audio, node, seconds=1.5):
+    """The samples pw-record hears from a stream's PipeWire node."""
+    import struct
+    import subprocess
+    import tempfile
+    import wave
+    path = tempfile.mktemp(suffix=".wav")
+    p = subprocess.Popen(["pw-record", "--target", node, "--rate", "48000", "--channels", "1",
+                          "--format", "s16", path], env=audio.env,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(seconds)
+    p.terminate()
+    p.wait(5)
+    try:
+        with wave.open(path) as w:
+            data = w.readframes(w.getnframes())
+    except (FileNotFoundError, EOFError, wave.Error):
+        return []
+    finally:
+        if os.path.exists(path):
+            os.unlink(path)
+    return [s / 32768 for s in struct.unpack(f"<{len(data) // 2}h", data)]
+
+
+def test_an_opus_stream_over_multicast_is_heard_at_the_far_end(fppd, audio):
+    """An Opus RTP stream sent to a multicast group on a named interface and
+    received from that group by fppd itself (one instance, mode "both"): the
+    song playing into the sender is heard out of the receiver's node, the
+    same tone. With the volume turned from 100 to 50 while it runs, what is
+    heard drops by the 18 dB the volume control's curve gives 50, and comes
+    back with the volume.
+
+    Feature: 9a88f2bbd (Opus RTP streaming)."""
+    from test_audio_backends import tone_level
+    advanced_backend(fppd)
+    write_tone_wav(os.path.join(fppd.media, "music", "Tone.wav"), 120, freq=1000, amplitude=0.5)
+    fppd.write(CONFIG, {"requireGroupSource": False, "instances": [
+        {"id": 1, "name": "FOH link", "mode": "both", "enabled": True, "destIP": "239.69.7.1",
+         "interface": eth(), "port": 15020, "channels": 2}]})
+    feeder = Feeder("opusrtp_foh_link_send")
+    try:
+        fppd.start(timeout=90)
+        fppd.command("Play Media", "Tone.wav", "1", "0", "1")
+
+        def level():
+            return tone_level(heard_from(audio, "opusrtp_foh_link_recv", 2), 1000)
+
+        def settles_at(want, what):
+            return fppd.wait_for(lambda: abs((got := level()) - want) < want * 0.2 and got, timeout=30,
+                                 what=f"{what} (about {want:.3f})")
+        full = fppd.wait_for(lambda: (got := level()) > 0.3 and got, timeout=30,
+                             what="the song from the receiver")
+        assert running_modes(fppd) == ["receive", "send"]
+        fppd.post("/fppd/volume/50")
+        settles_at(full / 8, "the song at half volume")
+        fppd.post("/fppd/volume/100")
+        settles_at(full, "the song at full volume again")
+    finally:
+        feeder.close()
