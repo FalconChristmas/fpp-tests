@@ -1065,12 +1065,12 @@ www/js/fpp.js	RevealAdvancedArgsWithValues	4925	1	17	todo		auto: not examined ye
 www/js/fpp.js	RemovePlaylistEntry	4946	6	14	todo		auto: not examined yet
 www/js/fpp.js	PingIP	4966	1	23	todo		auto: not examined yet
 www/js/fpp.js	PingE131IP	4997	4	4	todo		auto: not examined yet
-www/js/fpp.js	OpenE131IP	5007	35	35	todo		auto: not examined yet
+www/js/fpp.js	OpenE131IP	5007	35	35	test	web/tests/e131-open-button.spec.ts	2026-12-24: tested since 2026-11-30; the nightly's coverage does not count it
 www/js/fpp.js	go	5030	8	8	todo		auto: not examined yet
 www/js/fpp.js	ViewReleaseNotes	5055	1	26	todo		auto: not examined yet
 www/js/fpp.js	VersionUpgradeDone	5086	3	3	todo		auto: not examined yet
 www/js/fpp.js	UpgradeFPPVersion	5089	14	62	test	web/tests/upgrade-version-ref.spec.ts	2026-12-24: refused while an OS upgrade runs; left: the Mac's dialog buttons and the Reboot button
-www/js/fpp.js	ChangeGitBranch	5165	30	47	todo		auto: not examined yet
+www/js/fpp.js	ChangeGitBranch	5165	30	47	skip		2026-12-24: the unreached half is its pull request branch, which cannot run: settings-developer.php, the only page with the picker, replaces the function with one that handles pull requests itself
 www/js/fpp.js	RebuildFPPSource	5214	3	3	todo		auto: not examined yet
 www/js/fpp.js	SetUniverseCount	5275	9	108	todo		auto: not examined yet
 www/js/fpp.js	IPOutputTypeChanged	5396	0	74	covered		auto: every line reached
@@ -1160,7 +1160,7 @@ www/js/fpp.js	ReportCrashUploadResults	10822	0	53	test	crash-upload-delivery.spe
 www/js/fpp.js	SetupSelectableTableRow	10877	8	50	todo		auto: not examined yet
 www/js/fpp.js	handleVisibilityChange	11011	0	15	test	web/tests/status-socket-client.spec.ts	socket closed by fppd / hidden tab / held snapshot drawn when shown
 www/js/fpp.js	syntaxHighlight	11036	3	24	todo		auto: not examined yet
-www/js/fpp.js	CommandToJSON	11061	18	70	todo		auto: not examined yet
+www/js/fpp.js	CommandToJSON	11061	18	70	skip		2026-12-24: what is left needs an adjustable argument, and nothing passes configAdjustable=true to the command editor
 www/js/fpp.js	UpdateChildVisibility	11230	2	37	todo		auto: not examined yet
 www/js/fpp.js	UpdateGenericArgChildVisibility	11275	2	22	todo		auto: not examined yet
 www/js/fpp.js	CommandListSummary	11318	2	16	todo		auto: not examined yet
