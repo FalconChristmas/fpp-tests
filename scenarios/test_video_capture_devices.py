@@ -342,3 +342,29 @@ def test_a_camera_in_use_by_another_program_is_taken_once_it_is_free(fppd, audio
     assert "is busy" in fppd.log(), camera_log(fppd)
     camera.set("busy", False)
     wait_for_bars(fppd, timeout=20)
+
+
+def test_a_camera_that_stops_sending_holds_up_neither_show_nor_apply(fppd, audio, show):
+    """A camera goes quiet, still plugged in, while a sequence plays: the
+    sequence loses no frame, the preview still answers, and the page's Apply
+    (which starts the camera afresh) answers at once and brings its picture
+    back once it sends again."""
+    camera = cam.Camera(fppd, [cam.fmt("YUYV", cam.size(320, 240, 10))])
+    capture(fppd, shown=False)
+    playing = show()
+    fppd.start(**camera.start_args())
+    fppd.wait_for(lambda: running(fppd), timeout=20, what="the camera's picture")
+    playing.start()
+    camera.set("stall")
+    playing.wait(1)
+    asked = time.monotonic()
+    input_preview(fppd)
+    assert time.monotonic() - asked < 4, "the preview hung on the camera"
+    playing.wait(1)
+    camera.set("stall", False)
+    asked = time.monotonic()
+    send("reloadVideoInputs")
+    assert time.monotonic() - asked < 1
+    fppd.wait_for(lambda: len(camera.streams()) == 2 and running(fppd), timeout=15,
+                  what="the camera to be started afresh")
+    playing.finish()
