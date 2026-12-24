@@ -264,3 +264,25 @@ def test_a_sender_whose_ptp_hardware_clock_fails_goes_on_by_the_system_clock(fpp
     assert len(pk) > 2500 and 0 < lead[len(lead) // 2] < 50, \
         f"{len(pk)} packets in 3 s, median lead {lead and lead[len(lead) // 2]} ms"
     assert not discontinuities(pk, 48)
+
+
+def test_a_sender_that_stays_short_of_its_rate_is_rebuilt(fppd, audio):
+    """A sender that keeps losing one packet in 16 on the way out
+    (rtpdrop.c) is under the watchdog's 95% line at every pass: it is left
+    alone for the first two, and on the third the status says why and it is
+    built again: a new stream arrives. (aud_fastwatch.c: a pass every 6 s.)"""
+    import shims
+    from rtp_capture import RtpCapture
+    from test_aes67_wire import start_sender
+
+    with RtpCapture(PORT) as cap:
+        start_sender(fppd, audio, preload=[shims.build("rtpdrop.c"), shims.build("aud_fastwatch.c")],
+                     env={"FASTWATCH": "5"})
+        first = fppd.wait_for(lambda: sending(cap, rate=800), timeout=30, what="the stream")
+        with KeepLinked(audio, "aes67_tx_send"):
+            error = fppd.wait_for(lambda: next((p["error"] for p in fppd.get("/aes67/status")["pipelines"]
+                                                if p.get("error")), None), timeout=90, interval=0.05,
+                                  what="the status to say the sender is short")
+            assert "under-delivery" in error, error
+            fppd.wait_for(lambda: sending(cap, but=(first,), rate=800), timeout=60, what="a new stream")
+    assert fppd.log().count("under-delivering") >= 3
