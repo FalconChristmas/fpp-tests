@@ -985,7 +985,7 @@ www/js/fpp.js	CopyTextToClipboard	225	2	6	todo		auto: not examined yet
 www/js/fpp.js	fallback	226	2	12	todo		auto: not examined yet
 www/js/fpp.js	common_PageLoad_PostDOMLoad_ActionsSetup	371	2	75	todo		auto: not examined yet
 www/js/fpp.js	setViewPortControl	600	0	22	covered		auto: every line reached
-www/js/fpp.js	findPrefixedVariable	706	12	12	todo		auto: not examined yet
+www/js/fpp.js	findPrefixedVariable	706	12	12	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	sortHTMLSelectByText	719	33	33	skip		dead: no caller in the fpp tree
 www/js/fpp.js	DoModalDialog	872	8	110	todo		auto: not examined yet
 www/js/fpp.js	handleKeypress	1235	3	36	todo		auto: not examined yet
@@ -1010,16 +1010,16 @@ www/js/fpp.js	HandleTableRowMouseClick	2023	17	38	test	web/tests/command-presets
 www/js/fpp.js	StreamURL	2111	9	92	todo		auto: not examined yet
 www/js/fpp.js	StreamJobs	2258	8	57	todo		auto: not examined yet
 www/js/fpp.js	PostPutHelper	2321	4	20	todo		auto: not examined yet
-www/js/fpp.js	Delete	2352	3	3	todo		auto: not examined yet
+www/js/fpp.js	Delete	2352	3	3	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	Get	2376	1	17	todo		auto: not examined yet
-www/js/fpp.js	GetSync	2396	3	3	todo		auto: not examined yet
-www/js/fpp.js	GetAsync	2400	3	3	todo		auto: not examined yet
-www/js/fpp.js	SetElementValue	2404	7	7	todo		auto: not examined yet
-www/js/fpp.js	GetItemCount	2412	14	14	todo		auto: not examined yet
+www/js/fpp.js	GetSync	2396	3	3	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	GetAsync	2400	3	3	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	SetElementValue	2404	7	7	skip		2026-12-24: only GetItemCount calls it, which nothing in FPP calls
+www/js/fpp.js	GetItemCount	2412	14	14	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	HideAllToolTips	2437	2	11	todo		auto: not examined yet
 www/js/fpp.js	ShowTableWrapper	2576	5	17	todo		auto: not examined yet
-www/js/fpp.js	ShowPlaylistDetails	2601	5	5	todo		auto: not examined yet
-www/js/fpp.js	HidePlaylistDetails	2607	5	5	todo		auto: not examined yet
+www/js/fpp.js	ShowPlaylistDetails	2601	5	5	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	HidePlaylistDetails	2607	5	5	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	PlaylistEntryTypeToString	2623	8	36	todo		auto: not examined yet
 www/js/fpp.js	psiDetailsForEntrySimpleBranch	2718	10	24	todo		auto: not examined yet
 www/js/fpp.js	psiDetailsForEntrySimple	2748	11	62	todo		auto: not examined yet
@@ -1028,7 +1028,7 @@ www/js/fpp.js	psiDetailsBranchDestination	2924	13	34	todo		auto: not examined ye
 www/js/fpp.js	psiDetailsForEntryBranch	2962	20	51	todo		auto: not examined yet
 www/js/fpp.js	psiExtraMediaBadge	3059	7	36	todo		auto: not examined yet
 www/js/fpp.js	GetPlaylistRowHTML	3103	9	102	todo		auto: not examined yet
-www/js/fpp.js	BranchItemToString	3232	17	17	todo		auto: not examined yet
+www/js/fpp.js	BranchItemToString	3232	17	17	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	PlaylistTypeChanged	3251	2	54	todo		auto: not examined yet
 www/js/fpp.js	PlaylistNameOK	3319	0	11	covered		auto: every line reached
 www/js/fpp.js	SetupPlaylistWarningToolTips	3376	2	9	todo		auto: not examined yet
@@ -1057,7 +1057,7 @@ www/js/fpp.js	GetTimeZone	4689	2	10	todo		auto: not examined yet
 www/js/fpp.js	GetGeoLocation	4702	0	11	covered		auto: every line reached
 www/js/fpp.js	GeoIPTestQuery	4727	2	6	todo		auto: not examined yet
 www/js/fpp.js	ViewLatLon	4734	6	6	todo		auto: not examined yet
-www/js/fpp.js	RemoveIllegalChars	4750	7	7	todo		auto: not examined yet
+www/js/fpp.js	RemoveIllegalChars	4750	7	7	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	AssignPlaylistEditorFPPCommandArgsFromList	4771	37	37	skip		dead: no caller in the fpp tree
 www/js/fpp.js	EditPlaylistEntry	4815	6	16	test	web/tests/playlist-entry-bool-args.spec.ts	sets each checkbox arg from the row, ticked and unticked, for Script, Remap and Dynamic (plugin) entries. Left: the no-selection error (every caller selects the row first) and the non-command 'args' branch (only Command has args)
 www/js/fpp.js	LoadPlaylistEntryIntoForm	4833	10	69	todo		auto: not examined yet
@@ -1089,10 +1089,10 @@ www/js/fpp.js	ExtendSchedule	6407	0	10	test	web/tests/extend-schedule-popup.spec
 www/js/fpp.js	ExtendSchedulePopup	6418	0	22	test	web/tests/extend-schedule-popup.spec.ts	2026-11-13: seconds sent, range refusals, cancel; FAULT non-number sent as [null] (FUTURE.md)
 www/js/fpp.js	GetPlaylistArray	6445	2	19	todo		auto: not examined yet
 www/js/fpp.js	GetSequenceArray	6466	5	16	todo		auto: not examined yet
-www/js/fpp.js	GetMediaArray	6484	13	13	todo		auto: not examined yet
+www/js/fpp.js	GetMediaArray	6484	13	13	skip		2026-12-24: its only call is in a commented-out block
 www/js/fpp.js	GetFiles	6498	102	102	skip		dead: only filemanager.php calls GetFiles, and fpp-filemanager.js's own GetFiles (3 args) replaces this one there
 www/js/fpp.js	moveFile	6625	4	17	test	web/tests/filemanager-upload-outcomes.spec.ts	a move refused (a directory where the song would go) says why and keeps the upload; still unreached: the .fail() branch, for a move request that gets no JSON answer
-www/js/fpp.js	updateFPPStatus	6643	3	3	todo		auto: not examined yet
+www/js/fpp.js	updateFPPStatus	6643	3	3	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	changeTemperatureUnit	6737	10	10	todo		auto: not examined yet
 www/js/fpp.js	GetFPPStatus	6747	55	116	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: the boot delay in the banner, timed and waiting for the time; left: the page while FPP is updating, and a volume that cannot be read with fppd stopped
 www/js/fpp.js	isSafeFixUrl	6913	4	10	todo		auto: not examined yet
@@ -1113,7 +1113,7 @@ www/js/fpp.js	ReloadSettingOptions	8092	34	34	skip		dead: only a setting with re
 www/js/fpp.js	SetRebootFlag	8168	1	9	todo		auto: not examined yet
 www/js/fpp.js	SkipBootDelay	8275	11	11	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: Boot Now, and one that fails: both test.fail, the button is shown as text (FUTURE.md)
 www/js/fpp.js	RestartFPPD	8287	0	52	test	web/tests/restart-fppd-quick-request.spec.ts web/tests/restart-fppd-lost-answer.spec.ts	quick and full requests; no answer to the restart: the rebooting notice once, waiting while fppd is down, success and the flag cleared once it runs, the error after the last try
-www/js/fpp.js	zeroPad	8358	4	4	todo		auto: not examined yet
+www/js/fpp.js	zeroPad	8358	4	4	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	ControlFPPD	8363	1	20	test	web/tests/footer-fppd-stop-start.spec.ts	2026-12-24: a stop that failed: test.fail, its message throws (FUTURE.md)
 www/js/fpp.js	PlayPlaylist	8516	4	17	test	web/tests/player-control-failures.spec.ts	2026-12-24: a start that failed is reported; left: the toast for no playlist, which the File Manager never asks for
 www/js/fpp.js	StartPlaylistNow	8537	4	22	test	web/tests/status-start-at-entry.spec.ts	row picked after a lead-in and entry 110 of 120: fppd starts at that entry
@@ -1246,7 +1246,7 @@ www/js/fpp.js	ScheduleCalendar	15903	3	43	todo		auto: not examined yet
 www/js/fpp.js	FetchScheduleCalendarEvents	16051	4	52	todo		auto: not examined yet
 www/js/fpp.js	ScheduleCalendarItemInfo	16160	9	39	todo		auto: not examined yet
 www/js/fpp.js	ToggleMenu	16209	8	20	todo		auto: not examined yet
-www/js/fpp.js	SetSystemAugRefreshSeconds	16539	11	11	todo		auto: not examined yet
+www/js/fpp.js	SetSystemAugRefreshSeconds	16539	11	11	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	PluginIndicatorSafeLink	16631	2	11	todo		auto: not examined yet
 www/js/fpp.js	BuildPluginHeaderIndicator	16646	2	41	todo		auto: not examined yet
 www/js/fpp.js	InitHeaderPlayerTooltip	16712	11	29	todo		auto: not examined yet
