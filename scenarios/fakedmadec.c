@@ -17,6 +17,10 @@
  * when it has chosen DMABuf.  Ranked above vp8dec, so decodebin picks it;
  * filed as a hardware decoder, as the V4L2 ones are.  Each choice appends
  * "dmabuf" or "system" to FAKEDMADEC_LOG, if set.
+ *
+ * With FAKEDMADEC_PLAIN=1 it always hands out what most such decoders do:
+ * ordinary video/x-raw caps, over DMABuf memory, the same few buffers of its
+ * own time after time.
  */
 #define _GNU_SOURCE
 #define PACKAGE "fpp-tests"
@@ -38,6 +42,8 @@ struct _GstFakeDmaDec {
     GstPad* src;
     gboolean decided;
     gboolean use_dmabuf;
+    GstMemory* pool[8];  /* FAKEDMADEC_PLAIN */
+    guint next;
 };
 
 G_DEFINE_TYPE(GstFakeDmaDec, gst_fake_dma_dec, GST_TYPE_BIN)
@@ -81,8 +87,25 @@ static gboolean choose_dmabuf(GstFakeDmaDec* self) {
     return dmabuf;
 }
 
+static gboolean plain(void) {
+    const char* p = getenv("FAKEDMADEC_PLAIN");
+    return p && !strcmp(p, "1");
+}
+
 static GstBuffer* to_dmabuf(GstFakeDmaDec* self, GstBuffer* in) {
     gsize size = gst_buffer_get_size(in);
+    GstMemory** slot = &self->pool[self->next++ % G_N_ELEMENTS(self->pool)];
+    if (plain() && *slot && gst_memory_get_sizes(*slot, NULL, NULL) == size) {
+        GstMapInfo map;
+        if (gst_memory_map(*slot, &map, GST_MAP_WRITE)) {
+            gst_buffer_extract(in, 0, map.data, size);
+            gst_memory_unmap(*slot, &map);
+        }
+        GstBuffer* again = gst_buffer_new();
+        gst_buffer_append_memory(again, gst_memory_ref(*slot));
+        gst_buffer_copy_into(again, in, (GstBufferCopyFlags)(GST_BUFFER_COPY_FLAGS | GST_BUFFER_COPY_TIMESTAMPS), 0, -1);
+        return again;
+    }
     int fd = memfd_create("fakedmadec", MFD_CLOEXEC);
     if (fd < 0 || ftruncate(fd, size) < 0) {
         if (fd >= 0) {
@@ -98,7 +121,14 @@ static GstBuffer* to_dmabuf(GstFakeDmaDec* self, GstBuffer* in) {
     gst_buffer_extract(in, 0, dst, size);
     munmap(dst, size);
     GstBuffer* out = gst_buffer_new();
-    gst_buffer_append_memory(out, gst_dmabuf_allocator_alloc(self->dmabuf, fd, size));
+    GstMemory* mem = gst_dmabuf_allocator_alloc(self->dmabuf, fd, size);
+    if (plain()) {
+        if (*slot) {
+            gst_memory_unref(*slot);
+        }
+        *slot = gst_memory_ref(mem);
+    }
+    gst_buffer_append_memory(out, mem);
     gst_buffer_copy_into(out, in, (GstBufferCopyFlags)(GST_BUFFER_COPY_FLAGS | GST_BUFFER_COPY_TIMESTAMPS), 0, -1);
     return out;
 }
@@ -112,7 +142,7 @@ static GstPadProbeReturn on_output(GstPad* pad, GstPadProbeInfo* info, gpointer 
         }
         if (!self->decided) {
             self->decided = TRUE;
-            self->use_dmabuf = choose_dmabuf(self);
+            self->use_dmabuf = !plain() && choose_dmabuf(self);
             note(self->use_dmabuf ? "dmabuf" : "system");
         }
         if (self->use_dmabuf) {
@@ -128,7 +158,7 @@ static GstPadProbeReturn on_output(GstPad* pad, GstPadProbeInfo* info, gpointer 
         return GST_PAD_PROBE_OK;
     }
     GstBuffer* in = GST_PAD_PROBE_INFO_BUFFER(info);
-    if (in && self->use_dmabuf) {
+    if (in && (self->use_dmabuf || plain())) {
         GstBuffer* out = to_dmabuf(self, in);
         if (out) {
             gst_buffer_unref(in);
@@ -159,7 +189,13 @@ static void gst_fake_dma_dec_init(GstFakeDmaDec* self) {
 }
 
 static void gst_fake_dma_dec_finalize(GObject* obj) {
-    gst_object_unref(GST_FAKE_DMA_DEC(obj)->dmabuf);
+    GstFakeDmaDec* self = GST_FAKE_DMA_DEC(obj);
+    for (guint i = 0; i < G_N_ELEMENTS(self->pool); i++) {
+        if (self->pool[i]) {
+            gst_memory_unref(self->pool[i]);
+        }
+    }
+    gst_object_unref(self->dmabuf);
     G_OBJECT_CLASS(gst_fake_dma_dec_parent_class)->finalize(obj);
 }
 

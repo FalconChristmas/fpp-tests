@@ -109,3 +109,32 @@ def test_hardware_decoded_h264_reaches_an_overlay_model_every_time(fppd, audio):
                       what="the video to stop")
         # The model keeps the last frame: dark again, so the next play must light it.
         fppd.command("Overlay Model Clear", MODEL)
+
+
+def test_two_displays_each_get_frames_of_their_own_from_a_hardware_decoder(fppd, audio):
+    """A video on two HDMI outputs at once from a decoder whose frames are in
+    device memory (fakedmadec.c): kmssink keeps its framebuffer with a
+    frame's memory, so handed the very memory another display has already
+    shown it would use that one's framebuffer, which its own display knows
+    nothing of. Both displays get the video, in device memory still, and no
+    frame that is already another's. The video ends as it should."""
+    from test_video import fake_kms_env, hdmi_consumer, kms_events
+    make_video(os.path.join(fppd.media, "videos", "Bars.mkv"), seconds=4)
+    setup(fppd, [hdmi_consumer(1, source=None, connector_id=77, card="", group=4),
+                 hdmi_consumer(2, source=None, connector_id=78, card="", group=4)])
+    env = fake_kms_env(fppd, FAKEKMS_CACHE=1, FAKEDMADEC_PLAIN=1)
+    flags = subprocess.run(["pkg-config", "--cflags", "--libs", "gstreamer-1.0", "gstreamer-video-1.0",
+                            "gstreamer-allocators-1.0"], capture_output=True, text=True)
+    so = shims.build("fakedmadec.c", libs=("-ldl", *flags.stdout.split()))
+    os.symlink(so, os.path.join(env["GST_PLUGIN_SYSTEM_PATH_1_0"], "libgstfakedmadec.so"))
+    fppd.settings(LogLevel_MediaOut="debug")
+    fppd.start(extra_env=env)
+    fppd.command("Play Media", "Bars.mkv", "1", "0", "1", "HDMI-A-1")
+
+    def shown(connector, event="frame"):
+        return sum(1 for e, _, c, _ in kms_events(fppd) if e == event and c == connector)
+    fppd.wait_for(lambda: shown(77) >= 20 and shown(78) >= 20, timeout=20, what="20 frames on each display")
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=20, what="the video to end")
+    others = {c: shown(c, "othersfb") for c in (77, 78)}
+    assert not any(others.values()), f"frames that already were another display's: {others}"
+    assert shown(77, "dmabuf") >= 20 and shown(78, "dmabuf") >= 20, "precondition: the frames are in device memory"
