@@ -429,3 +429,40 @@ def test_an_opus_sender_that_dies_is_brought_back(fppd, audio):
     finally:
         feeder.close()
         rtp.close()
+
+
+def test_an_opus_receiver_that_dies_says_so_and_an_apply_brings_it_back(fppd, audio):
+    """An Opus RTP receiver whose PipeWire node is destroyed under it, with a
+    tone arriving: the status names it as failed, and "Opus RTP Apply" makes
+    it heard again. (aud_fastwatch.c: a watchdog pass every 3 s, not 30.)
+
+    Feature: 9a88f2bbd (Opus RTP streaming, with its watchdog)."""
+    import subprocess
+
+    import shims
+    from test_aes67_recovery import node_ids
+    advanced_backend(fppd)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    fppd.write(CONFIG, {"requireGroupSource": False, "instances": [opus_instance(1, "rx", "receive", port)]})
+    sender = subprocess.Popen(["gst-launch-1.0", "-q", "audiotestsrc", "is-live=true", "freq=1000", "volume=0.5", "!",
+                               "audio/x-raw,rate=48000,channels=2", "!", "opusenc", "!", "rtpopuspay", "pt=96", "!",
+                               "udpsink", "host=127.0.0.1", f"port={port}"])
+    node = "opusrtp_rx_recv"
+
+    def heard():
+        return max(map(abs, heard_from(audio, node)), default=0) > 0.2
+    try:
+        fppd.start(timeout=90, preload=[shims.build("aud_fastwatch.c")])
+        fppd.wait_for(heard, timeout=30, what="the tone from the receiver (precondition)")
+        first = node_ids(audio, node)
+        subprocess.run(["pw-cli", "destroy", str(first[0])], env=audio.env, capture_output=True, timeout=10)
+        fppd.wait_for(lambda: any(p.get("error") for p in fppd.get("/opusrtp/status")["pipelines"]),
+                      timeout=30, interval=0.05, what="the status to say the receiver failed")
+        opus_apply(fppd)
+        fppd.wait_for(heard, timeout=30, what="the tone from the receiver after the apply")
+        assert not any("error" in p for p in fppd.get("/opusrtp/status")["pipelines"])
+    finally:
+        sender.kill()
+        sender.wait()
