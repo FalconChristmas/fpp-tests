@@ -81,6 +81,55 @@ def test_a_script_saving_a_setting_on_windows_leaves_the_others_alone(tmp_path):
         ["", 'MQTTPassword = "ab0x0Fx01"', 'fppMode = "remote"'], r.stdout + r.stderr
 
 
+@pytest.mark.parametrize("folder", ["media", "FPP media"])
+def test_a_plugins_scripts_run_with_a_space_in_the_media_folders_name(tmp_path, folder):
+    """A plugin's install, upgrade and uninstall scripts run in the plugin's
+    folder wherever the media folder is, though most start with an unquoted
+    cd $(dirname $0).
+
+    Regression: 020d0fe90. With a space they ended up in another folder and
+    failed."""
+    media, work = tmp_path / folder, tmp_path / "work"
+    for d in ("plugins", "logs", "config", "tmp"):
+        (media / d).mkdir(parents=True)
+    (media / "settings").write_text("")
+    bindir = tmp_path / "app"
+    bindir.mkdir()
+    (bindir / "uname").write_text("#!/bin/sh\necho Darwin\n")  # which has no use for sudo
+    (bindir / "uname").chmod(0o755)
+    (work / "scripts").mkdir(parents=True)
+    for name in ("install", "upgrade", "uninstall"):
+        f = work / f"scripts/fpp_{name}.sh"
+        f.write_text(f'#!/bin/bash\nset -e\nBASEDIR=$(dirname $0)\ncd $BASEDIR\ncd ..\n'
+                     f'echo "{name} $(cat release)" >> "{tmp_path}/ran.txt"\n')
+        f.chmod(0o755)
+    git = ["git", "-C", str(work), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+
+    def release(number):
+        (work / "release").write_text(f"{number}\n")
+        subprocess.run(git + ["add", "-A"], check=True)
+        subprocess.run(git + ["commit", "-q", "-m", "t"], check=True)
+
+    path = f"{bindir}:/usr/bin:/bin"
+    env = {"PATH": path, "FPP_DESKTOP_PATH": path, "FPP_DESKTOP": "1", "FPPDIR": TREE,
+           "FPP_MEDIA_DIR": str(media), "HOME": str(tmp_path)}
+
+    def plugin(script, *args):
+        r = subprocess.run([os.path.join(TREE, "scripts", script), "p", *args], env=env, capture_output=True,
+                           text=True, timeout=60)
+        return r.stdout + r.stderr
+
+    subprocess.run(git + ["init", "-q", "-b", "master"], check=True)
+    release(1)
+    out = plugin("install_plugin", f"file://{work}", "master", "")
+    release(2)
+    out += plugin("upgrade_plugin")
+    out += plugin("uninstall_plugin")
+    ran = (tmp_path / "ran.txt").read_text().split("\n") if (tmp_path / "ran.txt").exists() else []
+    assert ran == ["install 1", "upgrade 2", "uninstall 2", ""], out
+    assert not (media / "plugins/p").exists(), out
+
+
 @pytest.mark.parametrize("script", ["install_plugin", "uninstall_plugin", "upgrade_plugin", "fpp_tree_guard",
                                     "eventScript", "installScript"])
 def test_the_scripts_a_desktop_runs_have_nothing_only_bash_can_parse(script):
