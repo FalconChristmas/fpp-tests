@@ -224,6 +224,43 @@ test('Save & Apply asks first, then saves and applies; a refused apply says so',
   expect(live.restart).toBe(0);
 });
 
+test('a group switched off, a member removed and another channel count are saved', async ({ page }) => {
+  writeFile(FILE, { groups: [
+    { id: 1, name: 'Yard', enabled: true, channels: 2, members: [{ cardId: 'S3', channels: 8 }, { cardId: 'USB', channels: 2 }] },
+    { id: 2, name: 'Porch', enabled: true, channels: 2, members: [] }] });
+  await openPage(page);
+  await groupSel(page, 'ToggleGroupEnabled', 1).uncheck();
+  await expect(page.locator('#group-2')).toHaveClass(/disabled-group/);
+  await expect(page.locator('#group-1')).not.toHaveClass(/disabled-group/);
+  await page.locator('[onclick="RemoveMember(0,0)"]').click();
+  await expect(memberSel(page, 'UpdateMemberCard')).toHaveValue('USB');
+  await expect(memberSel(page, 'UpdateMemberCard', 0, 1)).toHaveCount(0);
+  await memberSel(page, 'UpdateMemberChannels').selectOption('1');
+  await expect(page.locator('[onchange^="UpdateChannelMap(0,0,"]')).toHaveCount(1);
+  await save(page);
+  expect(savedGroups()).toMatchObject([
+    { id: 1, enabled: true, members: [{ cardId: 'USB', channels: 1, channelMapping: { cardChannels: ['MONO'], groupChannels: ['FL'] } }] },
+    { id: 2, enabled: false }]);
+  expect(savedGroups()[0].members).toHaveLength(1);
+
+  await groupSel(page, 'ToggleGroupEnabled', 1).check();
+  await expect(page.locator('#group-2')).not.toHaveClass(/disabled-group/);
+  await save(page);
+  expect(savedGroups()[1].enabled).toBe(true);
+});
+
+test('AES67 streams are listed apart from the sound cards, with where they send', async ({ page }) => {
+  writeFile(FILE, { groups: [{ id: 1, name: 'Yard', enabled: true, channels: 2, members: [{ cardId: 'aes67_4', channels: 2 }] }] });
+  await openPage(page, { cards: false });
+  await page.route('**/api/pipewire/audio/cards', (r) => r.fulfill({ json: [...CARDS,
+    { cardId: 'aes67_4', cardName: 'Stage "A"', channels: 2, isAES67: true, multicastIP: '239.69.1.4', port: 5004 }] }));
+  await page.reload();
+  const select = memberSel(page, 'UpdateMemberCard');
+  await expect(select).toHaveValue('aes67_4', { timeout: 15_000 });
+  await expect(select.locator('optgroup[label="Physical Sound Cards"] option')).toHaveText(['Sound Eight [S3]', 'USB Audio [USB]']);
+  await expect(select.locator('optgroup[label="AES67 Network Sinks"] option')).toHaveText([/Stage "A" \(239\.69\.1\.4:5004\)$/]);
+});
+
 test('Save & Apply warns when its cards share one USB bandwidth budget, and names them', async ({ page }) => {
   // Feature: e0977461d.  Cards behind one single-TT hub cannot all play, so
   // the page says so before the show finds out; a group that is off, or only
