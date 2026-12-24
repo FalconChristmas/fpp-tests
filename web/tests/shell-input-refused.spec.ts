@@ -80,14 +80,17 @@ test('a branch or version that is not a name is refused', async ({ request }) =>
 // path with a space in it was two paths: the copy made a folder for each word.
 // It now takes only a plain folder name. (The commit's other half,
 // copyFilesToRemote.php, has since been removed: 307566ca3.)
+// Regression: fpp 0ddf97208.  The refusal did not say what a name can have.
 test('a File Copy path that is not a plain folder name is refused', async ({ request }) => {
   const backups = `${MEDIA}/backups`;
   try {
-    for (const path of ['fpp-tests-a fpp-tests-b', 'fpp-tests-a;x']) {
+    for (const path of ['fpp-tests-a fpp-tests-b', 'fpp-tests-a;x', 'fpp-tests-a&x', "fpp-tests-a's"]) {
       const r = await request.get('/copystorage.php?wrapped=1&direction=TOLOCAL&flags=Configuration' +
         `&storageLocation=none&remoteStorage=none&path=${encodeURIComponent(path)}`, { timeout: 120_000 });
       const body = await r.text();
-      expect(body, path).toContain('Invalid path');
+      expect(body, path).toContain(`Invalid path: ${path}`);
+      expect(body, `${path}: what a name can have`).toContain('can only have the letters A-Z');
+      expect(body, path).toContain('BACKUP FAILED');
       expect(exists(`${backups}/fpp-tests-a`), `the copy split "${path}"`).toBe(false);
     }
   } finally {
