@@ -209,3 +209,24 @@ def test_a_youtube_stream_without_a_known_rate_runs_at_the_configured_one(fppd, 
     assert "yt-dlp fps not available for 'Test', using config 10fps" in log
     built = [line for line in log.splitlines() if "Starting source 'Test'" in line]
     assert built and all("framerate=10/1" in line for line in built), built
+
+
+@pytest.mark.parametrize("why", ["no-sound-stream", "no-pipeline"])
+def test_a_youtube_input_whose_sound_fails_shows_its_picture(fppd, audio, why):
+    """A YouTube input with sound on, whose sound yt-dlp can't find, or for
+    which the pipeline with sound can't be built (a shim): it shows the
+    picture without."""
+    with served_bars(fppd) as url:
+        refuse = 'case "$*" in *bestaudio*) echo "ERROR: no sound here" >&2; exit 1;; esac\n'
+        env = ytdlp_stand_in(fppd, (refuse if why == "no-sound-stream" else "") + f'echo "{url}"\necho 10')
+        preload = []
+        if why == "no-pipeline":
+            preload.append(shims.build("failparse.c"))
+            env.update(FAILPARSE_MATCH="pipewiresink name=apwsink", FAILPARSE_COUNT="99")
+        setup(fppd, [overlay_consumer(SOURCE)], [source("urisrc", uri=YOUTUBE, audioEnabled=True)])
+        fppd.start(preload=preload, extra_env=env)
+        wait_for_bars(fppd, timeout=25)
+    log = fppd.log()
+    assert "'Test' failed to start with audio, retrying as video-only" in log
+    if why == "no-sound-stream":
+        assert "ERROR: no sound here" in log
