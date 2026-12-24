@@ -349,6 +349,21 @@ test.describe('Sync Calibration', () => {
 });
 
 test.describe('the faders on a real PipeWire', () => {
+  test("a card's fader moves its own stage in the chain, and is kept", async ({ page }) => {
+    writeFile(FILE, { groups: [{ id: 1, name: 'Yard', enabled: true, channels: 2, volume: 100, members: [
+      { cardId: 'S3', channels: 2, volume: 90 }, { cardId: 'USB', channels: 2, volume: 100 }] }] });
+    pipewire = true;
+    startPipeWire({ objects: ['fpp_group_yard', 'fpp_fx_g1_s3', 'fpp_fx_g1_usb'].map((n) => nullSink(n)) });
+    listen('fpp_fx_g1_usb');
+    listen('fpp_group_yard');
+    const group = sinkVolume('fpp_group_yard');
+    await openPage(page, { cards: true });
+    await page.locator('[oninput*="ScheduleMemberVolume(0,1,"]').fill('35');
+    await expect.poll(() => sinkVolume('fpp_fx_g1_usb')).toBe(35);
+    expect(sinkVolume('fpp_group_yard'), "the group's own level moved").toBe(group);
+    await expect.poll(() => savedGroups()[0].members.map((m: any) => m.volume)).toEqual([90, 35]);
+  });
+
   test('moves the group sink', async ({ page }) => {
     writeFile(FILE, { groups: [{ id: 1, name: 'Yard', enabled: true, channels: 2, volume: 100, members: [] }] });
     pipewire = true;
