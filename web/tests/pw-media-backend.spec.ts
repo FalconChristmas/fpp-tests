@@ -1,7 +1,7 @@
 import { test, expect as hardExpect } from './fixtures';
 import type { APIRequestContext } from '@playwright/test';
 import { container, inPlayer } from './container';
-import { CONFIG, cleanupPipeWire, commandLog, fakeSoundCards, hwParams, readFile, standInAplay, standInAt, writeFile } from './pw-helpers';
+import { CONFIG, cleanupPipeWire, commandLog, fakeDrmConnectors, fakeSoundCards, hwParams, readFile, standInAplay, standInAt, standInPwDump, writeFile } from './pw-helpers';
 import { filterParams, stopPipeWire } from './pw-live';
 import { describe, graph, loadGeneratedConf, reaches } from './pw-load';
 
@@ -21,7 +21,7 @@ const expect = process.env.FPP_TESTS_SOFT === '1' ? hardExpect.configure({ soft:
 test.skip(!container, 'stubs fppinit and systemctl inside the run-web.sh container');
 
 const SETTINGS = '/home/fpp/media/settings';
-const KEYS = /^(MediaBackend|AudioOutput|PipeWireSinkName(_\d)?) /;
+const KEYS = /^(MediaBackend|AudioOutput|VideoOutput|PipeWireSinkName(_\d)?) /;
 let saved: string[] = [];
 
 function setting(key: string): string | undefined {
@@ -57,7 +57,8 @@ test.afterEach(async ({ request }) => {
 
 async function switchBackend(request: APIRequestContext, to: string) {
   const started = Date.now();
-  const r = await request.put('/api/settings/MediaBackend', { data: to, timeout: 120_000 });
+  // Tried again if Apache was just closing the idle connection this would use.
+  const r = await request.put('/api/settings/MediaBackend', { data: to, timeout: 120_000, maxRetries: 2 });
   expect(r.ok(), await r.text()).toBe(true);
   return Date.now() - started;
 }
@@ -125,4 +126,20 @@ test('switching to Advanced mode answers before the PipeWire stack is restarted'
   await expect.poll(() => commandLog('fppinit'), { timeout: 10_000 }).toContain('setupAudio');
   // And the config for the new mode was written first.
   expect(setting('PipeWireSinkName')).toBe('fpp_input_bus');
+});
+
+test('Simple mode sends the video to the display picked, and to none that is not there', async ({ request }) => {
+  fakeSoundCards([{ id: 'X' }]);
+  fakeDrmConnectors([{ card: 1, name: 'HDMI-A-1', status: 'connected', id: 33, modes: ['1920x1080'] },
+    { card: 1, name: 'HDMI-A-2', status: 'connected', id: 42, modes: ['1920x1080'] }]);
+  standInPwDump([]);
+  const SIMPLE = `${CONFIG}/pipewire-video-groups-simple.json`;
+  const members = () => JSON.parse(readFile(SIMPLE)).videoOutputGroups.flatMap((g: any) => g.members);
+  writeSettings({ AudioOutput: '0', VideoOutput: 'HDMI-A-2' });
+  await switchBackend(request, 'pipewire-simple');
+  expect(members()).toEqual([{ type: 'hdmi', connector: 'HDMI-A-2', scaling: 'fit' }]);
+  await switchBackend(request, 'pipewire');
+  writeSettings({ MediaBackend: 'pipewire', AudioOutput: '0', VideoOutput: 'Composite-1' });
+  await switchBackend(request, 'pipewire-simple');
+  expect(members()).toEqual([]);
 });
