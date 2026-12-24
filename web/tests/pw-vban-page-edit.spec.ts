@@ -133,4 +133,11 @@ test.describe('refusals', () => {
     expect(streams()).toEqual([out]);
   });
 
+  test('a VBAN apply that fails is not reported as applied', async ({ page }) => {
+    write(FILE, { instances: [stream(1, 'Desk')] });
+    await openPage(page, 1, 500);
+    await saveAndApply(page).click();
+    await expect(dialog(page)).toContainText('Apply Failed');
+    await expect(dialog(page)).toContainText('fpp-tests apply refusal');
+  });
 });
