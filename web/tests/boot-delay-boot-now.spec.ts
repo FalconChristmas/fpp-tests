@@ -1,9 +1,9 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 
-// While fppinit holds fppd back at boot (the Boot Delay setting), every page
-// says how long is left, with a Boot Now button that ends the wait.  The
-// status and the request are answered by the test.
+// While fppinit holds fppd back at boot (the Boot Delay setting), the
+// Status page says how long is left, with a Boot Now button that ends the wait.
+// The status and the request are answered by the test.
 
 async function open(page: Page, status: object, skip: { status: number; json: object }) {
   const asked: string[] = [];
@@ -23,7 +23,6 @@ async function open(page: Page, status: object, skip: { status: number; json: ob
 
 const now = () => Math.floor(Date.now() / 1000);
 const TOAST = '.jGrowl-notification';
-const NO_BUTTON = "the banner escapes a warning's text since 69b499d9f, so the button's HTML is shown as text (FUTURE.md)";
 
 test('a boot delay is shown with the time left, not as fppd being down', async ({ page }) => {
   await open(page, { bootDelayStart: now(), bootDelayDuration: '600' }, { status: 200, json: { status: 'OK' } });
@@ -39,7 +38,7 @@ test('a boot delay that waits for the time says so, with the time left of its 5 
 });
 
 test('Boot Now ends the wait', async ({ page }) => {
-  test.fail(true, NO_BUTTON);
+  // Regression: the banner showed the button's HTML as text from 69b499d9f on; fixed in fpp 43266f3ce.
   const asked = await open(page, { bootDelayStart: now(), bootDelayDuration: '600' }, { status: 200, json: { status: 'OK' } });
   await page.locator('#warningsDiv').getByRole('button', { name: 'Boot Now' }).click({ timeout: 15_000 });
   await expect.poll(() => asked).toEqual(['POST']);
@@ -47,7 +46,6 @@ test('Boot Now ends the wait', async ({ page }) => {
 });
 
 test('a Boot Now that failed is reported', async ({ page }) => {
-  test.fail(true, NO_BUTTON);
   await open(page, { bootDelayStart: now(), bootDelayDuration: '600' }, { status: 500, json: {} });
   await page.locator('#warningsDiv').getByRole('button', { name: 'Boot Now' }).click({ timeout: 15_000 });
   await expect(page.locator('.modal.show')).toContainText('Failed to skip boot delay');
