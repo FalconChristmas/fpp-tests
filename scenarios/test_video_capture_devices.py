@@ -126,3 +126,27 @@ def test_a_cameras_picture_comes_in_right_in_each_pixel_format(fppd, audio, four
     said = {"VP80": "best mode is VP80 (no caps mapping), letting the device pick its own",
             "nosizes": "enumerated no capture modes, letting the device pick its own"}
     assert f"{cam.DEVICE} {said.get(fourcc, f'capturing {fourcc} 320x240@10')}" in fppd.log(), camera_log(fppd)
+
+
+ALL_FOUR = {"powerLineFrequency": 2, "exposureMode": "manual", "exposureTime100us": 100, "dynamicFramerate": 0}
+POWER, HOLD_RATE = ("power_line_frequency", 2), ("exposure_dynamic_framerate", 0)
+MANUAL, SHUTTER = ("auto_exposure", 1), ("exposure_time_absolute", 100)
+
+
+def test_a_cameras_settings_are_set_before_it_streams_and_again_once_it_does(fppd, audio):
+    """A camera set to 60 Hz mains, a manual 10 ms shutter and a steady frame
+    rate: all four controls are written before the camera starts, the
+    shutter last (the camera refuses one while its exposure is automatic),
+    and again once it streams, for a camera that forgets them on starting."""
+    camera = cam.Camera(fppd, [cam.fmt("YUYV", cam.size(320, 240, 10))], cam.webcam_controls())
+    capture(fppd, **ALL_FOUR)
+    fppd.start(**camera.start_args())
+    wait_for_bars(fppd, timeout=25)
+    want = [POWER, HOLD_RATE, MANUAL, SHUTTER]
+    fppd.wait_for(lambda: len(camera.controls_set()) >= 8, what="the controls to be set a second time")
+    assert camera.controls_set() == want * 2
+    log = camera.log()
+    start = next(i for i, line in enumerate(log) if line.startswith("streamon"))
+    assert sum(line.startswith("control") for line in log[:start]) == 4, log
+    assert ("Source 'Test' device controls: power_line_frequency=2, exposure_dynamic_framerate=0, "
+            "auto_exposure=1 (manual), exposure_time_absolute=100") in fppd.log(), camera_log(fppd)
