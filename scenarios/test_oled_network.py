@@ -51,3 +51,30 @@ def test_the_network_page_shows_the_saved_static_settings(static):
     static.move_to("D2:203.0.113.53")
     static.press("Back", lambda f: f.title == "Main Menu", what="the main menu")
     assert (config("interface.eth0"), config("dns")) == (STATIC, DNS)
+
+
+def test_choosing_the_type_switches_between_dhcp_and_static(panel, network, tmp_path):
+    """On DHCP the page shows the address, netmask, gateway and DNS servers
+    in use, and only Type can be chosen. Enter on it switches to Static,
+    saving what is in use as the static settings; Enter again goes back to
+    DHCP, and the address leaves the file."""
+    network.add("eth0", "198.51.100.7/24", gateway="198.51.100.1")
+    resolv = tmp_path / "resolv.conf"
+    resolv.write_text("# made by the test\nsearch example\nnameserver 192.0.2.53\nnameserver 203.0.113.53\n")
+    panel.boot(preload=[shims.build("fakesys.c")], extra_env={"FAKESYS": f"/etc/resolv.conf={resolv}"},
+               LogLevel_Command="debug")
+    in_use = ["IP:198.51.100.7", "NM:255.255.255.0", "GW:198.51.100.1", "D1:192.0.2.53"]
+    assert network_page(panel).menu() == ["Type: DHCP", *in_use]
+
+    # Down does nothing on DHCP: Enter after it still acts on Type
+    assert panel.keys.hold("Down", lambda: "OLED button action: Down" in panel.log()), panel.log()
+    assert panel.last().selected() == "Type: DHCP"
+
+    f = panel.press("Enter", lambda f: f.selected() == "Type: Static", what="Static")
+    assert f.menu() == ["Type: Static", *in_use]
+    assert config("interface.eth0") == ("INTERFACE=eth0\nPROTO=static\nADDRESS=198.51.100.7\n"
+                                        "NETMASK=255.255.255.0\nGATEWAY=198.51.100.1\n")
+    assert config("dns") == DNS
+
+    panel.press("Enter", lambda f: f.selected() == "Type: DHCP", what="DHCP")
+    assert config("interface.eth0") == "INTERFACE=eth0\nPROTO=dhcp\n"
