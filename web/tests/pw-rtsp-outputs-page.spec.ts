@@ -1,6 +1,8 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { container, inPlayer } from './container';
+import { usesPipewireConfig } from './pw-config-files';
+import { MEDIA, readFile } from './settings-file';
 
 // The RTSP Outputs page: what its status badge says when fppd cannot serve
 // RTSP, and what Save & Apply reports.
@@ -82,4 +84,35 @@ test("the status API tells fppd's answer apart from no answer", async ({ request
     expect(st.unavailable, JSON.stringify(st)).toBe(true);
     expect(st.reason, `fppd answered ${code}`).toBe('unsupported');
   }
+});
+
+test.describe('the saved settings', () => {
+  const FILE = 'pipewire-rtsp-outputs.json';
+  const write = usesPipewireConfig(FILE);
+  const onDisk = () => JSON.parse(readFile(`${MEDIA}/config/${FILE}`));
+  test.beforeEach(async ({ page }) => {
+    test.skip(!container, 'saves the settings inside the run-web.sh container');
+    await page.route('**/api/pipewire/rtspoutputs/status', (r) => r.fulfill({ json: { active: false, mounts: [] } }));
+    await page.route('**/api/pipewire/rtspoutputs/apply', (r) => r.fulfill({ json: { status: 'OK' } }));
+  });
+
+  test('the RTSP server is saved as set on the page, a buffer of 0 included', async ({ page }) => {
+    write(FILE, { enabled: true, port: 8600, latencyMs: 75 });
+    await page.goto('/pipewire-rtsp-outputs.php');
+    await expect(page.locator('#rtspPort')).toHaveValue('8600');
+    await expect(page.locator('#rtspLatency')).toHaveValue('75');
+    await expect(page.locator('#rtspEnabled')).toBeChecked();
+    await page.locator('#rtspPort').fill('8700');
+    await page.locator('#rtspLatency').fill('0');
+    // Out of the field, whose tooltip lies over the button.
+    await page.locator('#rtspLatency').press('Tab');
+    await page.locator('#saveBtn').click();
+    await expect(page.locator('#saveResult')).toContainText('Saved and applied.');
+    expect(onDisk()).toEqual({ enabled: true, port: 8700, latencyMs: 0 });
+    await expect(page.locator('#rtspLatency')).toHaveValue('0');
+    await page.locator('#rtspEnabled').uncheck();
+    await page.locator('#saveBtn').click();
+    await expect.poll(() => onDisk().enabled).toBe(false);
+  });
+
 });
