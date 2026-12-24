@@ -42,3 +42,22 @@ test('a batch of remote jobs with a bad one in it is refused whole, and no remot
   expect(r.status()).toBe(200);
   expect(remote.requests().some((q) => q.path.startsWith('/changebranch.php?branch=fpp-tests'))).toBe(true);
 });
+
+test('a remote that does not take its new FPPD mode is not restarted, and the answer is an error', async ({ request }) => {
+  // The MultiSync page's row shows failed on an HTTP error only.
+  const restart = { '/api/system/fppd/restart': { json: { status: 'OK' } }, '/api/fppd/status': { json: { status: 0 } } };
+  const restarts = () => remote.requests().filter((q) => q.path.startsWith('/api/system/fppd/restart'));
+  remote.routes({ '/api/settings/fppMode': { status: 500, body: 'fpp-tests' }, ...restart });
+  let r = await request.post(`/restartRemoteFPPD.php?ip=${remote.address}&mode=remote`, { timeout: 60_000 });
+  expect(r.status()).toBe(502);
+  expect(await r.text()).toContain(`${remote.address} did not take the FPPD mode remote (HTTP 500); not restarting it`);
+  expect(restarts(), 'the remote was restarted in its old mode').toEqual([]);
+
+  // Mode taken, restart refused: the mode is waiting there, and it says so.
+  remote.routes({ '/api/settings/fppMode': { json: { status: 'OK' } }, '/api/system/fppd/restart': { status: 403, body: 'fpp-tests' } });
+  r = await request.post(`/restartRemoteFPPD.php?ip=${remote.address}&mode=remote`, { timeout: 60_000 });
+  expect(r.status()).toBe(502);
+  const text = await r.text();
+  expect(text).toContain('refused the restart (HTTP 403)');
+  expect(text).toContain('Its FPPD mode was set to remote; restart it to apply.');
+});

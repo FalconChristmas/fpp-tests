@@ -1360,7 +1360,7 @@ www/rebootRemoteFPP.php	(top level)	0	5	46	test	web/tests/multisync-remote-reboo
 www/rebuildfpp.php	(top level)	0	5	51	todo		auto: not examined yet
 www/recurringtasks.php	(inline script)	0	89	447	test	web/tests/recurring-tasks-page.spec.ts	save, refusals, unreadable file guard and reload failure are tested (recurring-tasks-page.spec.ts, recurring-tasks-presets.spec.ts). Left: Test Run popup and the result Variable viewer (241-388), low value
 www/resetConfig.php	(top level)	0	2	99	todo		auto: not examined yet
-www/restartRemoteFPPD.php	(top level)	0	8	64	todo		auto: not examined yet
+www/restartRemoteFPPD.php	(top level)	0	8	64	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: a refused mode (502, no restart) and a refused restart after the mode was set
 www/runEventScript.php	(top level)	0	1	32	todo		auto: not examined yet
 www/run_normalize.php	(top level)	0	6	103	todo		auto: not examined yet
 www/scheduleCalendar.php	(top level)	0	2	12	todo		auto: not examined yet
