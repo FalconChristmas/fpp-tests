@@ -193,3 +193,19 @@ def test_a_youtube_input_starts_once_yt_dlp_is_installed(fppd, audio):
         assert "for 'Test': could not run yt-dlp" in fppd.log()
         os.rename(there + ".not-yet", there)
         wait_for_bars(fppd, timeout=20)
+
+
+def test_a_youtube_stream_without_a_known_rate_runs_at_the_configured_one(fppd, audio):
+    """yt-dlp prints two warnings, a blank line, the stream's URL with
+    trailing blanks and "NA" for its frame rate (what it says when it
+    doesn't know): the input shows the stream at the configured 10 fps."""
+    with served_bars(fppd) as url:
+        env = ytdlp_stand_in(fppd, "echo 'WARNING: one' >&2\necho 'WARNING: two' >&2\n"
+                                   f"echo\nsleep 1.5\nprintf '{url} \\r\\n'\necho NA")
+        setup(fppd, [overlay_consumer(SOURCE)], [source("urisrc", uri=YOUTUBE)])
+        fppd.start(extra_env=env)
+        wait_for_bars(fppd, timeout=25)
+    log = fppd.log()
+    assert "yt-dlp fps not available for 'Test', using config 10fps" in log
+    built = [line for line in log.splitlines() if "Starting source 'Test'" in line]
+    assert built and all("framerate=10/1" in line for line in built), built
