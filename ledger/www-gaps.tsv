@@ -1094,7 +1094,7 @@ www/js/fpp.js	GetFiles	6498	102	102	skip		dead: only filemanager.php calls GetFi
 www/js/fpp.js	moveFile	6625	4	17	test	web/tests/filemanager-upload-outcomes.spec.ts	a move refused (a directory where the song would go) says why and keeps the upload; still unreached: the .fail() branch, for a move request that gets no JSON answer
 www/js/fpp.js	updateFPPStatus	6643	3	3	todo		auto: not examined yet
 www/js/fpp.js	changeTemperatureUnit	6737	10	10	todo		auto: not examined yet
-www/js/fpp.js	GetFPPStatus	6747	55	116	todo		auto: not examined yet
+www/js/fpp.js	GetFPPStatus	6747	55	116	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: the boot delay in the banner, timed and waiting for the time; left: the page while FPP is updating, and a volume that cannot be read with fppd stopped
 www/js/fpp.js	isSafeFixUrl	6913	4	10	todo		auto: not examined yet
 www/js/fpp.js	updateWarnings	6932	10	130	todo		auto: not examined yet
 www/js/fpp.js	modeToString	7162	3	13	todo		auto: not examined yet
@@ -1111,7 +1111,7 @@ www/js/fpp.js	SetSetting	7933	10	67	test	web/tests/setting-save-failed.spec.ts	2
 www/js/fpp.js	SetPluginSetting	8030	16	47	test	web/tests/plugin-setting-save.spec.ts	2026-12-24: the restart and reboot flags are raised before the callback, a failed save is reported and raises none; left: the Enabled toast
 www/js/fpp.js	ReloadSettingOptions	8092	34	34	skip		dead: only a setting with reloadOther calls it, and no setting in settings.json declares one
 www/js/fpp.js	SetRebootFlag	8168	1	9	todo		auto: not examined yet
-www/js/fpp.js	SkipBootDelay	8275	11	11	todo		auto: not examined yet
+www/js/fpp.js	SkipBootDelay	8275	11	11	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: Boot Now, and one that fails: both test.fail, the button is shown as text (FUTURE.md)
 www/js/fpp.js	RestartFPPD	8287	0	52	test	web/tests/restart-fppd-quick-request.spec.ts web/tests/restart-fppd-lost-answer.spec.ts	quick and full requests; no answer to the restart: the rebooting notice once, waiting while fppd is down, success and the flag cleared once it runs, the error after the last try
 www/js/fpp.js	zeroPad	8358	4	4	todo		auto: not examined yet
 www/js/fpp.js	ControlFPPD	8363	1	20	todo		auto: not examined yet
