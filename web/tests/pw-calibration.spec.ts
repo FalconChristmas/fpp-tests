@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
-import { CONFIG, cleanupPipeWire, writeFile } from './pw-helpers';
+import { CONFIG, cleanupPipeWire, exists, writeFile } from './pw-helpers';
 import { bursts, nodeProps, nullSink, readBinary, record, startPipeWire, stopPipeWire, wavSamples } from './pw-live';
 import { putFile } from './settings-file';
 import { callPhp, cleanupAsound, fakeCards, standInAplay } from './fake-asound';
@@ -99,6 +99,32 @@ test('calibration is sent to the chosen group, and an unknown group is refused',
 
   const bad = await request.post('/api/pipewire/audio/sync/start', { data: { groupIndex: 5 } });
   expect((await bad.json()).status).toBe('ERROR');
+});
+
+test('a song from the library plays into the chosen group once, and nothing outside the library does', async ({ request }) => {
+  const SONG = 'fpp-tests cal song.wav';
+  groupsNamed('Other', 'Cal');
+  startPipeWire({ objects: [nullSink('fpp_group_other'), nullSink('fpp_group_cal')] });
+  inPlayer('python3', '-c', 'import math,struct,sys,wave\n' +
+    'w=wave.open(sys.argv[1],"wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)\n' +
+    'w.writeframes(b"".join(struct.pack("<hh",*(2*[int(16384*math.sin(2*math.pi*440*i/44100))])) for i in range(44100*4)))', `${MUSIC}/${SONG}`);
+  try {
+    for (const mediaFile of ['../settings', '../../../../etc/passwd', 'fpp-tests not there.wav', '.']) {
+      const r = await request.post('/api/pipewire/audio/sync/start', { data: { groupIndex: 1, mediaFile } });
+      expect(await r.json(), mediaFile).toEqual({ status: 'ERROR', message: `Media file not found: ${mediaFile}` });
+    }
+    expect(inPlayer('sh', '-c', 'pgrep -x gst-launch-1.0 || true').trim(), 'something is playing').toBe('');
+
+    const r = await request.post('/api/pipewire/audio/sync/start', { data: { groupIndex: 1, mediaFile: SONG } });
+    expect(await r.json()).toMatchObject({ status: 'OK', sink: 'fpp_group_cal' });
+    expect(bursts(record('fpp_group_cal', 1.5), 48000), 'the song in the chosen group').toHaveLength(1);
+    // Four seconds long, and not looped as the click track is.
+    await expect.poll(() => inPlayer('sh', '-c', 'pgrep -x gst-launch-1.0 || true').trim(), { timeout: 15_000 }).toBe('');
+    expect(bursts(record('fpp_group_cal', 1.5), 48000), 'the song started again').toEqual([]);
+    expect(exists(CLICK), 'a click track was made for a song').toBe(false);
+  } finally {
+    inPlayer('rm', '-f', `${MUSIC}/${SONG}`);
+  }
 });
 
 test("a card's delay is changed on its running filter-chain without a restart", async ({ request }) => {

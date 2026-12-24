@@ -229,8 +229,8 @@ www/api/controllers/pipewire.php	SetPipeWireGroupVolume	1826	3	55	test	web/tests
 www/api/controllers/pipewire.php	UpdatePipeWireEQRealtime	1917	3	31	todo		auto: not examined yet
 www/api/controllers/pipewire.php	UpdatePipeWireDelayRealtime	1974	3	25	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GetSyncCalibrationSinkForGroup	2020	3	13	todo		auto: not examined yet
-www/api/controllers/pipewire.php	StartSyncCalibration	2048	6	18	todo		auto: not examined yet
-www/api/controllers/pipewire.php	StartSyncCalibrationPlayback	2131	4	27	todo		auto: not examined yet
+www/api/controllers/pipewire.php	StartSyncCalibration	2048	6	18	test	web/tests/pw-calibration.spec.ts	2026-12-25: click track and library song to the chosen group, paths outside the library refused; left: a click track that cannot be written
+www/api/controllers/pipewire.php	StartSyncCalibrationPlayback	2131	4	27	test	web/tests/pw-calibration.spec.ts	2026-12-25: looped clicks, a song once; left: a shell that does not start
 www/api/controllers/pipewire.php	GetPipeWireInputGroups	2299	1	7	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SavePipeWireInputGroups	2318	1	27	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
 www/api/controllers/pipewire.php	ApplyPipeWireInputGroups	2372	1	104	test	web/tests/pw-input-groups-apply.spec.ts	2026-12-24: a playing playlist comes back, a disabled group is left out, cleared groups leave the config, an unreadable file leaves it alone; clearing stops the show and leaves fppd aimed at the deleted group (test.fail, FUTURE.md)
