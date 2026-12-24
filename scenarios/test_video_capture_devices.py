@@ -313,3 +313,17 @@ def test_a_camera_swapped_for_another_is_captured_in_the_new_ones_mode(fppd, aud
     fppd.command("Overlay Model Clear", MODEL)
     wait_for_bars(fppd, timeout=20)
     assert camera.streams() == ["YUYV 320x240 1/10", "UYVY 640x360 1/25"], camera_log(fppd)
+
+
+def test_a_camera_that_is_not_there_yet_at_boot_is_picked_up(fppd, audio):
+    """fppd starts before the camera is there: it starts all the same and
+    says the input failed; the camera plugged in later is captured in the
+    mode configured, not whatever it comes up in, and the warning goes."""
+    camera = cam.Camera(fppd, [cam.fmt("YUYV", cam.size(1280, 720, 30), cam.size(320, 240, 10))], plugged=False)
+    capture(fppd)
+    fppd.start(**camera.start_args())
+    fppd.wait_for(lambda: FAILED in input_warnings(fppd), timeout=15, what="the warning that the input failed")
+    camera.plug()
+    wait_for_bars(fppd, timeout=20)
+    fppd.wait_for(lambda: not input_warnings(fppd), what="the warning to go")
+    assert camera.streams() == ["YUYV 320x240 1/10"], camera_log(fppd)
