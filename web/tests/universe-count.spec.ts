@@ -78,6 +78,22 @@ test('rows added by a bigger Outputs Count are of the type chosen on the last ro
     [3, 1, 1, '192.0.2.1'], [3, 2, 511, '192.0.2.1'], [3, 3, 1021, '192.0.2.1']]);
 });
 
+// Regression: fpp 4e170e6d9.
+test('rows added by a bigger Outputs Count have the pacing rate just picked on the last row', async ({ page, request }) => {
+  const level = String((await (await request.get('/api/settings/uiLevel')).json()).value ?? '0');
+  await request.put('/api/settings/uiLevel', { data: '1' });
+  try {
+    await openOutputs(page, request, [universe(1)]);
+    await rows(page).nth(0).locator('select.pacingRate').selectOption('30');
+    await setCount(page, 3);
+    await save(page, OUT);
+    const now = (await (await request.get(OUT)).json()).channelOutputs[0].universes;
+    expect(now.map((u: any) => u.pacingRate)).toEqual([30, 30, 30]);
+  } finally {
+    await request.put('/api/settings/uiLevel', { data: level || '0' });
+  }
+});
+
 test('the first Inputs Count makes that many inputs, one after another, saved as inputs', async ({ page, request }) => {
   expect((await request.post(IN, { data: { channelInputs: [] } })).ok()).toBe(true);
   const outputsBefore = await (await request.get(OUT)).text();

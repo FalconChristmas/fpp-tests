@@ -1072,7 +1072,7 @@ www/js/fpp.js	VersionUpgradeDone	5086	3	3	todo		auto: not examined yet
 www/js/fpp.js	UpgradeFPPVersion	5089	14	62	test	web/tests/upgrade-version-ref.spec.ts	2026-12-24: refused while an OS upgrade runs; left: the Mac's dialog buttons and the Reboot button
 www/js/fpp.js	ChangeGitBranch	5165	30	47	skip		2026-12-24: the unreached half is its pull request branch, which cannot run: settings-developer.php, the only page with the picker, replaces the function with one that handles pull requests itself
 www/js/fpp.js	RebuildFPPSource	5214	3	3	todo		auto: not examined yet
-www/js/fpp.js	SetUniverseCount	5275	9	108	test	web/tests/universe-count.spec.ts	2026-12-24: a smaller Outputs Count keeps the first rows, a bigger one carries on (type: test.fail, FUTURE.md), the first Inputs Count makes inputs; left: a count that is not a number becomes 8, and De-duplicate on the copied row
+www/js/fpp.js	SetUniverseCount	5275	9	108	test	web/tests/universe-count.spec.ts	2026-12-24: a smaller Outputs Count keeps the first rows, a bigger one carries on with the type and pacing rate just picked, the first Inputs Count makes inputs; left: a count that is not a number becomes 8, and De-duplicate on the copied row
 www/js/fpp.js	IPOutputTypeChanged	5396	0	74	covered		auto: every line reached
 www/js/fpp.js	CloneUniverses	5925	0	54	test	web/tests/e131-universe-clone.spec.ts	rows overwritten and renumbered, saved, from the middle, not a number / 0 / cancelled, refused when too many; one too many and no row selected are test.fail() (FUTURE.md)
 www/js/fpp.js	CloneUniverse	5985	0	12	test	web/tests/e131-universe-clone.spec.ts	the prompt, answered and cancelled
