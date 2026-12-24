@@ -32,3 +32,22 @@ def test_reboot_and_shutdown_ask_first_and_cancel_does_nothing(panel, power_stub
     panel.press("Enter", lambda f: f.text_at(17) == doing, what=doing)
     panel.wait_until(power_stubs, what=f"/sbin/{command} run")
     assert power_stubs() == [command]
+
+
+def test_about_shows_the_version_and_the_branch(panel):
+    """Main Menu > About shows the version and branch the tree was built
+    with (its fppversion.c), and Back leaves it."""
+    import os
+    import re
+    src = open(os.path.join(panel.tree, "src", "fppversion.c")).read()
+
+    def built(fn):
+        return re.search(fn + r"\(void\)\s*\{\s*return\s+\"?([^\";]*)", src).group(1)
+
+    panel.boot()
+    panel.main_menu()
+    f = panel.choose("About", lambda f: f.title == "About FPP", what="the About page")
+    want = [f"Version: {built('getFPPMajorVersion')}.{built('getFPPMinorVersion')}",
+            f"Branch: {built('getFPPBranch')}"]
+    assert f.menu()[:2] == [w[:18].strip() for w in want]
+    panel.press("Back", lambda f: f.title == "Main Menu", what="the main menu")
