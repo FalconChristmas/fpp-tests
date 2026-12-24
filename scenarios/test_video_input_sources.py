@@ -343,3 +343,14 @@ def test_a_file_input_with_sound_on_still_shows_its_picture(fppd, audio):
     fppd.start()
     wait_for_bars(fppd)
     assert "audioEnabled not supported for non-YouTube urisrc 'Test', ignoring audio" in fppd.log()
+
+
+def test_a_preview_that_cannot_be_made_is_refused_and_the_next_one_works(fppd, audio):
+    """GStreamer fails to build the preview's pipeline once (a shim): that
+    request gets 503, the input runs on, and the next is a picture."""
+    setup(fppd, [overlay_consumer(SOURCE)], [source("videotestsrc", pattern="smpte")])
+    fppd.start(preload=[shims.build("failparse.c")], extra_env={"FAILPARSE_MATCH": "appsink name=snap"})
+    wait_for_bars(fppd)
+    assert input_preview(fppd) is None
+    assert "snapshot pipeline failed for source 1" in fppd.log()
+    assert (input_preview(fppd) or b"")[:2] == b"\xff\xd8"
