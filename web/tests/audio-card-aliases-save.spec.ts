@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
 import { container, inPlayer } from './container';
 import { MEDIA, exists, putFile, readFile } from './settings-file';
 
@@ -79,3 +80,45 @@ for (const [what, body] of [
     expect(r.status()).toBe(400);
   });
 }
+
+test.describe('the Sound Card Aliases page', () => {
+  test.use({ allowFailedRequests: [/\/api\/audio\/cardaliases/] });
+  const input = (page: Page, id: string) => page.locator(`.alias-input[data-card-id="${id}"]`);
+
+  test('saves the names typed, shows them again, and drops a cleared one', async ({ page }) => {
+    putFile(FILE, SEEDED);
+    await page.goto('/audio-card-aliases.php');
+    // Neither is plugged in here: they are listed so they can be cleared.
+    await expect(input(page, 'fpp-tests-card-a')).toHaveValue('Front of house');
+    await expect(page.locator('tr.stale-row', { hasText: 'fpp-tests-card-a' })).toContainText('(not currently connected)');
+    await input(page, 'fpp-tests-card-a').fill('Porch <b>"PA"</b>');
+    await input(page, 'fpp-tests-card-b').fill('  ');
+    await page.locator('button[onclick="SaveAliases()"]').first().click();
+    await expect.poll(stored).toEqual({ aliases: { 'fpp-tests-card-a': 'Porch <b>"PA"</b>' } });
+    // The list is read again after the save: the one with no name is gone.
+    await expect(input(page, 'fpp-tests-card-b')).toHaveCount(0);
+    await expect(input(page, 'fpp-tests-card-a')).toHaveValue('Porch <b>"PA"</b>');
+  });
+
+  test('a save refused says why and keeps what was typed; a list that does not load leaves nothing to save over', async ({ page }) => {
+    putFile(FILE, SEEDED);
+    await page.goto('/audio-card-aliases.php');
+    await input(page, 'fpp-tests-card-a').fill('Barn');
+    let answer: { status?: number; json: object } = { status: 500, json: { status: 'error', message: 'fpp-tests: disk full' } };
+    await page.route('**/api/audio/cardaliases', (r) => (r.request().method() === 'POST' ? r.fulfill(answer) : r.continue()));
+    const save = page.locator('button[onclick="SaveAliases()"]').first();
+    await save.click();
+    await expect(page.locator('#aliasStatus.error')).toHaveText('Save failed: fpp-tests: disk full');
+    answer = { json: { status: 'error', message: 'fpp-tests: refused' } };
+    await save.click();
+    await expect(page.locator('#aliasStatus.error')).toHaveText('Save failed: fpp-tests: refused');
+    await expect(input(page, 'fpp-tests-card-a')).toHaveValue('Barn');
+    expect(readFile(FILE)).toBe(SEEDED);
+
+    await page.unroute('**/api/audio/cardaliases');
+    await page.route('**/api/audio/cardaliases', (r) => r.fulfill({ status: 500, json: {} }));
+    await page.reload();
+    await expect(page.locator('#aliasTableContainer')).toContainText('Failed to load sound cards.');
+    await expect(page.locator('.alias-input')).toHaveCount(0);
+  });
+});
