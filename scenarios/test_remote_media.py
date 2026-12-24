@@ -609,3 +609,73 @@ def test_a_remote_with_its_own_sink_keeps_up_with_a_fast_master(fppd, audio):
     assert max(abs(o) for o in offsets) <= 250 and abs(drift) <= 60, \
         f"remote minus master, ms, from 30 s: {offsets} (status round trips, ms: {rtts})"
     assert 38 <= heard_s <= 40.4, f"41 s of tone took {heard_s:.2f} s to play"
+
+
+# How far the master's position moves away from the remote's, in seconds, and
+# how long the remote has to be back with it.
+MASTER_MOVES = {
+    "far-ahead": (20, 10),  # past 10 s it jumps
+    "far-back": (-12, 10),
+    "ahead": (4, 40),  # less than that it plays faster or slower
+    "back": (-3, 40),
+}
+
+
+@pytest.mark.parametrize("move", list(MASTER_MOVES))
+def test_a_remote_finds_its_way_back_to_a_master_that_moved(fppd, audio, move):
+    """A remote is playing along when its master's position moves: by 20 s
+    on or 12 s back, and it goes straight there; by 4 s on or 3 s back, and
+    it plays faster or slower until it is there. It is then within 300 ms of
+    the master for 3 s together, and what is heard at the end is that part
+    of the file. (Six channels: a pipewiresink of the file's own, which
+    AdjustSpeed() steers.)"""
+    from audio import RATE
+    from test_audio_backends import chirp_time, write_chirp_wav
+    from test_media_commands import slot_status
+    by, within = MASTER_MOVES[move]
+    before = 16 if by < -10 else 6
+    write_chirp_wav(os.path.join(fppd.media, "music", "Rise.wav"), 90, 6, rate_hz_per_s=100.0)
+    fppd.settings(fppMode="remote")
+    fppd.start()
+    rec = audio.record()
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    send = lambda *a: sock.sendto(sync_packet(*a), ("127.0.0.1", PORT))
+    offsets = []  # (since the move, remote minus master in s)
+    try:
+        send("open", "media", 0, 0.0, "Rise.wav")
+        time.sleep(1)
+        send("start", "media", 0, 0.0, "Rise.wav")
+        t0 = time.monotonic()
+        master = lambda now: now - t0 + (by if now - t0 >= before else 0)
+        nxt = t0 + 0.5
+        together = None  # since when it has been within 300 ms
+        while True:
+            now = time.monotonic()
+            if now >= nxt:
+                send("sync", "media", 0, master(now), "Rise.wav")
+                nxt += 0.5
+            asked = time.monotonic()
+            sl = slot_status(fppd, 1) or {}
+            got = time.monotonic()
+            if now - t0 > before + 0.6 and sl.get("status") == "playing" and got - asked < 0.1:
+                off = sl["secondsElapsed"] + sl["subSecondsElapsed"] / 100 - master((asked + got) / 2)
+                offsets.append((round(now - t0 - before, 1), round(off, 2)))
+                if abs(off) > 0.3:
+                    together = None
+                elif together is None:
+                    together = now
+            if together and now - together >= 3:
+                break
+            assert now - t0 < before + within + 3, \
+                f"not back with the master within {within} s (s since, offset): {offsets[::8]}"
+            time.sleep(0.05)
+        end = master(time.monotonic())
+        samples = rec.stop()
+        send("stop", "media", 0, 0.0, "Rise.wav")
+    finally:
+        sock.close()
+    at = chirp_time(samples, len(samples) - RATE // 5, rate_hz_per_s=100.0, window_s=0.1)
+    assert at is not None and abs(at - end) < 1.2, f"heard {at} s into the file with the master at {end:.1f} s"
+    if abs(by) < 10:
+        # Played, not jumped: the first seconds after the move it is still on the way.
+        assert any(abs(o) > abs(by) * 0.5 for t, o in offsets if t < 3), f"it jumped: {offsets[:20]}"
