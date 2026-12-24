@@ -523,3 +523,13 @@ def test_a_restore_from_a_remote_drive_without_the_folder_is_refused_and_the_dri
         assert out.count("Remote Host: 127.0.0.1 reported") == 2, "mounted and unmounted: " + out[-3000:]
     finally:
         shutil.rmtree(store, ignore_errors=True)
+
+
+@pytest.mark.parametrize("sig", ["TERM", "HUP"])
+def test_a_usb_copy_that_is_killed_lets_go_of_the_drive(usb, sig):
+    # Regression: fpp b67b276c6.
+    """The drive stayed mounted at /tmp/smnt, where File Copy did not list it
+    and the Storage tab could not unmount it, until a reboot."""
+    out = usb("TOUSB", "good", kill=sig)
+    assert "WAS-MOUNTED" in out and "SCRIPT-RC=0" not in out, out[-3000:]
+    assert "NOT-MOUNTED" in out, out[-3000:]
