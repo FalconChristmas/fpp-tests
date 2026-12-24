@@ -174,3 +174,22 @@ def test_a_youtube_lookup_that_hangs_is_given_up_and_tried_again(fppd, audio):
         finally:
             for pid in sleepers():
                 os.kill(pid, signal.SIGKILL)
+
+
+def test_a_youtube_input_starts_once_yt_dlp_is_installed(fppd, audio):
+    """A YouTube input on a player without yt-dlp: a warning names the input
+    and the log says yt-dlp could not be run; once it is installed the
+    input starts by itself."""
+    if shutil.which("yt-dlp"):
+        pytest.skip("yt-dlp is installed here")
+    with served_bars(fppd) as url:
+        env = ytdlp_stand_in(fppd, f'echo "{url}"\necho 10')
+        there = os.path.join(fppd.media, "tmp", "bin", "yt-dlp")
+        os.rename(there, there + ".not-yet")
+        setup(fppd, [overlay_consumer(SOURCE)], [source("urisrc", uri=YOUTUBE)])
+        fppd.start(extra_env=env)
+        fppd.wait_for(lambda: any("'Test': yt-dlp could not resolve" in w for w in input_warnings(fppd)),
+                      timeout=15, what="the input's warning")
+        assert "for 'Test': could not run yt-dlp" in fppd.log()
+        os.rename(there + ".not-yet", there)
+        wait_for_bars(fppd, timeout=20)
