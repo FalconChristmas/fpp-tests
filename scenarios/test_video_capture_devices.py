@@ -368,3 +368,17 @@ def test_a_camera_that_stops_sending_holds_up_neither_show_nor_apply(fppd, audio
     fppd.wait_for(lambda: len(camera.streams()) == 2 and running(fppd), timeout=15,
                   what="the camera to be started afresh")
     playing.finish()
+
+
+def test_a_camera_whose_pipeline_cannot_be_built_is_tried_again(fppd, audio):
+    """GStreamer fails to build the camera's pipeline once (a shim): the
+    input is tried again and shows the camera."""
+    import shims
+    camera = cam.Camera(fppd, [cam.fmt("YUYV", cam.size(320, 240, 10))])
+    capture(fppd)
+    args = camera.start_args()
+    args["preload"].append(shims.build("failparse.c"))
+    args["extra_env"]["FAILPARSE_MATCH"] = "v4l2src"
+    fppd.start(**args)
+    wait_for_bars(fppd, timeout=25)
+    assert "Failed to create pipeline for 'Test'" in fppd.log(), camera_log(fppd)
