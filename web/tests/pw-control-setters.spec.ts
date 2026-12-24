@@ -243,14 +243,38 @@ test('under any other backend every setter is a 409 that names the backend, and 
   writeFile(INPUT, BUS);
   const before = [readFile(OUTPUT), readFile(INPUT)];
   for (const [path, data] of [
+    ['groups/7/volume', { volume: 10 }],
     ['groups/7/mute', { mute: true }],
     ['groups/7/members/S3/volume', { volume: 10 }],
+    ['groups/7/members/S3/mute', { mute: true }],
     ['input-groups/1/members/0/volume', { volume: 10 }],
     ['input-groups/1/members/0/mute', { mute: false }],
     ['routing/1/7/volume', { volume: 10 }],
     ['routing/1/7/mute', { mute: true }],
+    ['streams/2/volume', { volume: 10 }],
   ] as const) {
     await refused(request, path, data, 409, 'PipeWire backend is not active (MediaBackend=alsa)');
   }
   expect([readFile(OUTPUT), readFile(INPUT)]).toEqual(before);
+});
+
+test("a member card that is not in the group, and a mute or level that is not given, are refused and nothing is saved", async ({ request }) => {
+  writeFile(OUTPUT, { groups: [{ id: 6, name: 'No cards' }, { id: 7, name: 'Front Yard', volume: 60, members: [{ cardId: 'S3', mute: true }] }] });
+  const before = readFile(OUTPUT);
+  // S3 is a card of group 7 only; group 6 has no cards at all.
+  await refused(request, 'groups/7/members/S4/mute', { mute: false }, 404, "Card 'S4' not found in group 7");
+  await refused(request, 'groups/6/members/S3/mute', { mute: false }, 404, "Card 'S3' not found in group 6");
+  await refused(request, 'groups/7/members/S3/mute', { muted: false }, 400, MUTE_HOW);
+  await refused(request, 'groups/7/volume', { level: 20 }, 400, "Missing 'volume'");
+  await refused(request, 'streams/2/volume', { level: 20 }, 400, "Missing 'volume'");
+  expect(readFile(OUTPUT)).toBe(before);
+  // The control: the same card in its own group is unmuted and saved.
+  expect(await post(request, 'groups/7/members/S3/mute', { mute: false })).toMatchObject({ status: 'OK', mute: false });
+  expect(groups()[1].members[0]).toMatchObject({ cardId: 'S3', mute: false });
+});
+
+test('a level for a stream slot that plays nothing is an error, not "set"', async ({ request }) => {
+  // Slots 2-5 have no saved level here: one that did not take is lost.
+  const answer = await post(request, 'streams/3/volume', { volume: 250 });
+  expect(answer).toEqual({ status: 'ERROR', slot: 3, volume: 100, applied: false, control: 'pipewire', message: 'Stream slot 3 not active' });
 });

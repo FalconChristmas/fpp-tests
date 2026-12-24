@@ -325,17 +325,17 @@ www/api/controllers/pipewire_control.php	pwctl_not_pipewire_response	420	0	4	tes
 www/api/controllers/pipewire_control.php	PWCtl_GetStatus	443	2	26	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	PWCtl_GetGroups	544	1	6	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	PWCtl_GetGroup	568	2	7	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	PWCtl_SetGroupVolume	598	4	32	todo		auto: not examined yet
+www/api/controllers/pipewire_control.php	PWCtl_SetGroupVolume	598	4	32	test	web/tests/pw-control-setters.spec.ts	2026-12-24: a missing level and another backend are refused; left: a config that cannot be written
 www/api/controllers/pipewire_control.php	PWCtl_SetGroupMute	660	2	35	test	web/tests/pw-control-setters.spec.ts	set, toggle, a sink not running, 400, 404, against a real PipeWire
 www/api/controllers/pipewire_control.php	PWCtl_SetMemberVolume	727	1	40	test	web/tests/pw-control-setters.spec.ts	applied to the card's sink, clamped to 0-150, a card with no sink, 400, 404s
-www/api/controllers/pipewire_control.php	PWCtl_SetMemberMute	798	8	43	todo		auto: not examined yet
+www/api/controllers/pipewire_control.php	PWCtl_SetMemberMute	798	8	43	test	web/tests/pw-control-setters.spec.ts	2026-12-24: an unknown card, a missing mute and another backend are refused; left: a group deleted between the read and the write, a config that cannot be written
 www/api/controllers/pipewire_control.php	pwctl_input_member_loopback_names	864	0	2	test	web/tests/pw-control-setters.spec.ts	a capture member's and the media stream's names
 www/api/controllers/pipewire_control.php	pwctl_build_input_group_view	870	16	25	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	pwctl_find_input_member	958	0	6	test	web/tests/pw-control-setters.spec.ts	found, no such member, no such group
 www/api/controllers/pipewire_control.php	PWCtl_SetInputMemberVolume	989	1	36	test	web/tests/pw-control-setters.spec.ts	saved and unmuted, both not-applied messages, 400, 404s; applied but not taken by a running loopback is a test.fail() (FUTURE.md)
 www/api/controllers/pipewire_control.php	PWCtl_SetInputMemberMute	1056	6	44	test	web/tests/pw-control-setters.spec.ts	set, toggle, level kept, 400, 404s
 www/api/controllers/pipewire_control.php	PWCtl_GetStreams	1134	0	22	covered		auto: every line reached
-www/api/controllers/pipewire_control.php	PWCtl_SetStreamVolume	1187	12	25	todo		auto: not examined yet
+www/api/controllers/pipewire_control.php	PWCtl_SetStreamVolume	1187	12	25	test	web/tests/pw-control-setters.spec.ts	2026-12-24: slots 2-5: a slot that plays nothing, a missing level and another backend are errors; left: a level a playing slot takes
 www/api/controllers/pipewire_control.php	pwctl_apply_routing_volume	1280	7	36	test	web/tests/pw-control-setters.spec.ts	no graph running; left: the node match, which no real route satisfies (FUTURE.md)
 www/api/controllers/pipewire_control.php	pwctl_persist_routing	1332	0	14	test	web/tests/pw-control-setters.spec.ts	a new path, an existing one, the other group's left alone
 www/api/controllers/pipewire_control.php	PWCtl_SetRoutingVolume	1367	1	25	test	web/tests/pw-control-setters.spec.ts	saved and clamped, 400; unknown groups answered as saved is a test.fail() (FUTURE.md)
