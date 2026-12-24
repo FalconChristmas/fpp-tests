@@ -1082,8 +1082,8 @@ www/js/fpp.js	PacingRateChanged	6114	4	4	todo		auto: not examined yet
 www/js/fpp.js	postUniverseJSON	6119	3	94	todo		auto: not examined yet
 www/js/fpp.js	disableTestModeIfActive	6234	2	29	todo		auto: not examined yet
 www/js/fpp.js	validateEmail	6266	5	5	todo		auto: not examined yet
-www/js/fpp.js	validateUniverseData	6272	17	64	todo		auto: not examined yet
-www/js/fpp.js	validateNumber	6377	9	17	todo		auto: not examined yet
+www/js/fpp.js	validateUniverseData	6272	17	64	test	web/tests/universe-output-limits.spec.ts; web/tests/kinet-port-range.spec.ts	2026-12-24: universe, size, priority, sync universe and KiNet port past their limits; left: a start channel out of range
+www/js/fpp.js	validateNumber	6377	9	17	test	web/tests/universe-output-limits.spec.ts	2026-12-24: refused, emptied and outlined; left: text that is no number
 www/js/fpp.js	StartNextScheduledItemNow	6395	3	11	todo		auto: not examined yet
 www/js/fpp.js	ExtendSchedule	6407	0	10	test	web/tests/extend-schedule-popup.spec.ts	via ExtendSchedulePopup
 www/js/fpp.js	ExtendSchedulePopup	6418	0	22	test	web/tests/extend-schedule-popup.spec.ts	2026-11-13: seconds sent, range refusals, cancel; FAULT non-number sent as [null] (FUTURE.md)
