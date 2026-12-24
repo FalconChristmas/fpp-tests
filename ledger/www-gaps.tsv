@@ -46,18 +46,18 @@ scripts/media_report.php	resolutionBucket	538	0	1	test	web/tests/media-report-vi
 scripts/plugin_history.php	(top level)	0	82	263	todo		auto: not examined yet
 scripts/plugin_history.php	gitInfo	61	7	7	todo		auto: not examined yet
 scripts/plugin_history.php	shownPath	92	1	1	todo		auto: not examined yet
-scripts/plugin_update_check.php	(top level)	0	14	90	test	web/tests/plugin-update-check-due.spec.ts	2026-12-24: a pass with nothing due keeps the last result and retry time; left: no plugins installed, running out of time
-scripts/plugin_update_check.php	PluginSweepDueList	46	2	13	test	web/tests/plugin-update-check-due.spec.ts	2026-12-24: fresh, old, failed and future-dated answers
+scripts/plugin_update_check.php	(top level)	0	11	90	test	web/tests/plugin-update-check-due.spec.ts	2026-12-24: a pass with nothing due keeps the last result and retry time; left: no plugins installed, running out of time
+scripts/plugin_update_check.php	PluginSweepDueList	46	0	13	test	web/tests/plugin-update-check-due.spec.ts	2026-12-24: fresh, old, failed and future-dated answers
 scripts/plugin_update_check.php	PluginSweepRecord	72	1	14	todo		auto: not examined yet
 scripts/plugin_update_check.php	PluginSweepOne	94	1	19	todo		auto: not examined yet
-scripts/regenerate_pipewire_groups	(top level)	0	44	108	test	web/tests/pw-regenerate-groups.spec.ts	2026-12-24: output and input groups written, exit 2 when changed and 0 when not, Simple mode removing the input groups' config; left: the skip without --force when the cached config has no warnings, a corrupt groups file
+scripts/regenerate_pipewire_groups	(top level)	0	23	108	test	web/tests/pw-regenerate-groups.spec.ts	2026-12-24: output and input groups written, exit 2 when changed and 0 when not, Simple mode removing the input groups' config; left: the skip without --force when the cached config has no warnings, a corrupt groups file
 scripts/regenerate_pipewire_groups	json	61	1	1	todo		auto: not examined yet
 scripts/upgradeCapeFirmware	(top level)	0	124	171	skip		covered by scenarios/test_cape_identity.py (run outside the web coverage)
 scripts/upgradeCapeFirmware	find_eeprom_offsets	25	14	17	test	scenarios/test_cape_identity.py	2026-12-24: the signature carried across an in-place upgrade; a scenario, which web coverage does not count
 scripts/upgradeCapeFirmware	mintCapeSerial	70	1	1	test	scenarios/test_cape_identity.py	2026-12-24: a blank EEPROM gets a serial of its own; a scenario, which web coverage does not count
 scripts/upgradeCapeFirmware	blankCapeChecksum	79	17	17	test	scenarios/test_cape_identity.py	2026-12-24: the image's cs record blanked in place; a scenario, which web coverage does not count
 www/CSP_regeneration_script.php	(top level)	0	1	7	todo		auto: not examined yet
-www/about.php	(inline script)	0	76	1019	test	web/tests/git-origin-log-escaped.spec.ts	partly done 2026-11-13: pending Git changes dialog (buildGitLogTableHtml, GetGitOriginLog) (git-origin-log-escaped.spec.ts); test.fail author/msg written as HTML (FUTURE.md). Left: OS image download (1314-1331), release notes fallbacks (1340-1432), in-progress refusals (1056, 1091, 1253)
+www/about.php	(inline script)	0	76	1017	test	web/tests/git-origin-log-escaped.spec.ts	partly done 2026-11-13: pending Git changes dialog (buildGitLogTableHtml, GetGitOriginLog) (git-origin-log-escaped.spec.ts); test.fail author/msg written as HTML (FUTURE.md). Left: OS image download (1314-1331), release notes fallbacks (1340-1432), in-progress refusals (1056, 1091, 1253)
 www/about.php	(top level)	0	10	93	todo		auto: not examined yet
 www/aes67-config.php	(inline script)	0	40	668	test	web/tests/aes67-page-edit.spec.ts	2026-11-13: Add, every stream field, PTP enable/interface/domain/role and fallbacks, channels vs ptime, delete with confirm (last one too), Save & Apply and refused save / failed apply / restart dialogs, idle notice both wordings, status line and PTP detail, SDP dialog (stale fields, disabled, download bytes, not applied) (aes67-page-edit.spec.ts); test.fail failed load then Save wipes the instances, non-ASCII badge slug, two names on one node (FUTURE.md)
 www/api/api.html	(inline script)	0	1	20	todo		auto: not examined yet
@@ -69,14 +69,14 @@ www/api/controllers/audioaliases.php	ApplyAudioCardAlias	50	1	5	todo		auto: not 
 www/api/controllers/audioaliases.php	GetAudioCardAliases	64	19	64	test	web/tests/audio-card-aliases-save.spec.ts	unconnected aliased card listed; rest needs real sound cards
 www/api/controllers/audioaliases.php	SaveAudioCardAliases	179	4	26	test	web/tests/audio-card-aliases-save.spec.ts	trim, 128 cut, empty removal, replace-all, bad JSON 400; test.fail x4 body without aliases clears them (FUTURE.md)
 www/api/controllers/backups.php	(top level)	0	1	2	todo		auto: not examined yet
-www/api/controllers/backups.php	ProxyBackupToRemote	18	4	24	test	web/tests/backup-remote-proxy.spec.ts	2026-12-24: an unmount for a remote reaches it as a POST, and an answer that is not JSON is a 502
+www/api/controllers/backups.php	ProxyBackupToRemote	18	0	24	test	web/tests/backup-remote-proxy.spec.ts	2026-12-24: an unmount for a remote reaches it as a POST, and an answer that is not JSON is a 502
 www/api/controllers/backups.php	GetAvailableBackupsFromDir	69	1	16	todo		auto: not examined yet
 www/api/controllers/backups.php	GetAvailableBackupsOnDevice	163	1	9	todo		auto: not examined yet
 www/api/controllers/backups.php	DriveMountHelper	202	10	75	todo		auto: not examined yet
 www/api/controllers/backups.php	MountDevice	369	6	29	todo		auto: not examined yet
-www/api/controllers/backups.php	UnmountDevice	443	7	34	test	web/tests/backup-mount-refusals.spec.ts	2026-12-24: names that are no drive or mount point refused; left: umount itself failing, and the proxied call
+www/api/controllers/backups.php	UnmountDevice	443	2	34	test	web/tests/backup-mount-refusals.spec.ts	2026-12-24: names that are no drive or mount point refused; left: umount itself failing, and the proxied call
 www/api/controllers/backups.php	process_jsonbackup_file_data_helper	582	0	81	covered		auto: every line reached
-www/api/controllers/backups.php	MakeJSONBackup	766	3	23	todo		auto: not examined yet
+www/api/controllers/backups.php	MakeJSONBackup	766	1	23	todo		auto: not examined yet
 www/api/controllers/backups.php	GetAvailableJSONBackupsOnDevice	855	9	9	todo		auto: not examined yet
 www/api/controllers/backups.php	RestoreJsonBackup	903	6	39	test	web/tests/backup-api-drive-download-restore.spec.ts	from the backup drive, with no drive chosen, a missing or undecodable file, an unknown area and directory; left: an empty body restoring every area
 www/api/controllers/backups.php	DownloadJsonBackup	1026	5	41	test	web/tests/backup-api-drive-download-restore.spec.ts	from the backup drive with its attachment header, not found on the drive and with no drive chosen; left: a backup whose out-of-line blobs cannot be rebuilt
@@ -107,12 +107,12 @@ www/api/controllers/configfile.php	DeleteConfigFile	236	2	14	test	web/tests/conf
 www/api/controllers/crashes.php	(top level)	0	1	6	todo		auto: not examined yet
 www/api/controllers/crashes.php	CrashReportPath	58	2	21	test	web/tests/crash-report-names.spec.ts	bad names, path cut to basename, not-found, symlink out of the folder
 www/api/controllers/crashes.php	PostCrashUpload	187	8	36	test	web/tests/crash-report-names.spec.ts	refusals only (consent, names); a passing request uploads to the internet, so not tested
-www/api/controllers/crashes.php	PostCrashReport	294	9	59	test	web/tests/crash-report-names.spec.ts	non-JSON requests refused, no report built; building one is not tested here
+www/api/controllers/crashes.php	PostCrashReport	294	0	59	test	web/tests/crash-report-names.spec.ts	non-JSON requests refused, no report built; building one is not tested here
 www/api/controllers/crashes.php	FppdListening	344	0	0	gone		auto: no longer in the tree
-www/api/controllers/crashes.php	BuildManualCrashReportWithoutFppd	408	11	44	todo		auto: not examined yet
+www/api/controllers/crashes.php	BuildManualCrashReportWithoutFppd	408	6	44	todo		auto: not examined yet
 www/api/controllers/crashes.php	ManualCrashReportBaseName	468	1	8	todo		auto: not examined yet
 www/api/controllers/crashes.php	InstallManualCrashReport	487	5	12	todo		auto: not examined yet
-www/api/controllers/crashes.php	BuildMinimalCrashReportWithoutFppd	514	41	41	test	web/tests/diagnostic-report-fppd-failure.spec.ts	2026-12-24: made with no zip command and fppd refusing; left: its own failures
+www/api/controllers/crashes.php	BuildMinimalCrashReportWithoutFppd	514	12	41	test	web/tests/diagnostic-report-fppd-failure.spec.ts	2026-12-24: made with no zip command and fppd refusing; left: its own failures
 www/api/controllers/docs.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/docs.php	ServeApiDocs	8	1	5	todo		auto: not examined yet
 www/api/controllers/docs.php	ServeApiHtml	15	4	4	todo		auto: not examined yet
@@ -147,8 +147,8 @@ www/api/controllers/files.php	ZipLogs	1203	1	28	todo		auto: not examined yet
 www/api/controllers/files.php	ZipConfigs	1300	1	14	todo		auto: not examined yet
 www/api/controllers/files.php	DeleteFile	1416	3	38	test	web/tests/backup-blob-delete-guard.spec.ts	the blob refusal; an unlink that fails cannot be staged as root
 www/api/controllers/files.php	emulated_fseek_for_big_files	1495	11	14	test	web/tests/file-upload-blocks.spec.ts	the under-PHP_INT_MAX seek; the loop past it runs only on a 32-bit PHP (offsets over 2 GB), which no test player is
-www/api/controllers/files.php	PatchFile	1543	9	39	test	web/tests/chunked-upload.spec.ts	2026-12-24: a chunk that cannot be stored is a 500, the old file is kept and a retry completes; left: the lock file failing, a Latin-1 name
-www/api/controllers/files.php	PatchFileReceiveChunk	1615	8	24	test	web/tests/chunked-upload.spec.ts	2026-12-24: a chunk file that cannot be created; left: a read or write failing part way
+www/api/controllers/files.php	PatchFile	1543	6	39	test	web/tests/chunked-upload.spec.ts	2026-12-24: a chunk that cannot be stored is a 500, the old file is kept and a retry completes; left: the lock file failing, a Latin-1 name
+www/api/controllers/files.php	PatchFileReceiveChunk	1615	6	24	test	web/tests/chunked-upload.spec.ts	2026-12-24: a chunk file that cannot be created; left: a read or write failing part way
 www/api/controllers/files.php	PatchFileAddChunk	1663	2	29	todo		auto: not examined yet
 www/api/controllers/files.php	PatchFileAssemble	1726	12	50	test	web/tests/chunked-upload-locked-file.spec.ts	locked non-sequence target refused and untouched, retry after the lock assembles (chunked-upload-locked-file.spec.ts); the .replace path is fseq-upload-while-playing.spec.ts. Left: read/write/disk-full errors (cannot be staged as root)
 www/api/controllers/files.php	PostFile	1821	0	36	test	web/tests/file-upload-blocks.spec.ts	blocks by sb/bs in any order, whole-file replace; 5 test.fail (unchecked sb/bs, locked file emptied before the lock)
@@ -182,20 +182,20 @@ www/api/controllers/network.php	(top level)	0	1	3	todo		auto: not examined yet
 www/api/controllers/network.php	network_wifi_scan_cache_save	380	1	6	todo		auto: not examined yet
 www/api/controllers/network.php	WifiHotspotIsActive	568	1	10	todo		auto: not examined yet
 www/api/controllers/network.php	network_wifi_status	585	1	118	todo		auto: not examined yet
-www/api/controllers/network.php	network_save_dns	937	2	17	test	web/tests/network-save-unwritable.spec.ts	2026-12-24: an address that is not one is refused and the saved servers stay; one that cannot be written is not said to be saved
-www/api/controllers/network.php	network_save_gateway	1021	2	14	test	web/tests/network-save-unwritable.spec.ts	2026-12-24: an address that is not one is refused and the saved gateway stays; one that cannot be written is not said to be saved
-www/api/controllers/network.php	network_is_valid_wpa_key	1092	0	4	test	web/tests/network-helper-branches.spec.ts	lengths, 64 hex, null and non-strings
-www/api/controllers/network.php	network_get_interface	1129	1	73	todo		auto: not examined yet
-www/api/controllers/network.php	network_add_interface	1271	1	11	todo		auto: not examined yet
-www/api/controllers/network.php	network_delete_interface	1320	4	28	todo		auto: not examined yet
-www/api/controllers/network.php	network_write_file_atomically	1384	0	9	test	web/tests/network-helper-branches.spec.ts	missing directory, rename onto a directory, no temp left, mode 0644
-www/api/controllers/network.php	network_set_interface	1417	3	88	test	web/tests/config-save-unwritable.spec.ts	2026-12-24: an interface file, or only its leases, that cannot be written is said and the old one stays; left: a saved file that does not parse
+www/api/controllers/network.php	network_save_dns	939	0	17	test	web/tests/network-save-unwritable.spec.ts	2026-12-24: an address that is not one is refused and the saved servers stay; one that cannot be written is not said to be saved
+www/api/controllers/network.php	network_save_gateway	1026	0	14	test	web/tests/network-save-unwritable.spec.ts	2026-12-24: an address that is not one is refused and the saved gateway stays; one that cannot be written is not said to be saved
+www/api/controllers/network.php	network_is_valid_wpa_key	1097	0	4	test	web/tests/network-helper-branches.spec.ts	lengths, 64 hex, null and non-strings
+www/api/controllers/network.php	network_get_interface	1134	1	73	todo		auto: not examined yet
+www/api/controllers/network.php	network_add_interface	1276	1	11	todo		auto: not examined yet
+www/api/controllers/network.php	network_delete_interface	1325	4	28	todo		auto: not examined yet
+www/api/controllers/network.php	network_write_file_atomically	1389	0	9	test	web/tests/network-helper-branches.spec.ts	missing directory, rename onto a directory, no temp left, mode 0644
+www/api/controllers/network.php	network_set_interface	1424	3	88	test	web/tests/config-save-unwritable.spec.ts	2026-12-24: an interface file, or only its leases, that cannot be written is said and the old one stays; left: a saved file that does not parse
 www/api/controllers/options.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/options.php	GetAudioCurrentCard	8	12	18	untestable	web/tests/options-api.spec.ts	the rest is the MacOS system_profiler branch
 www/api/controllers/options.php	GetOptions_AudioFormat	55	3	17	todo		auto: not examined yet
 www/api/controllers/options.php	GetOptions_AudioMixerDevice	89	4	15	test	web/tests/options-api.spec.ts	card id, legacy number and none resolved for amixer; amixer failing gives no controls. The MacOS branch is left
 www/api/controllers/options.php	GetOptions_PipeWireNodes	144	2	34	test	web/tests/options-api.spec.ts	sources and sinks, internal fpp_tee_/fpp_fx_ nodes, nick in the label, aliases, node.name vs node.description, pw-dump failing
-www/api/controllers/options.php	GetOptions_AudioOutputDevice	224	21	58	todo	web/tests/options-api.spec.ts	the PipeWire list is tested; the ALSA lists are audio-card-lists.spec.ts's. Left: MacOS (untestable) and ALSA lines 273-290 (a card id from a device line, the Select an Audio Device entry)
+www/api/controllers/options.php	GetOptions_AudioOutputDevice	224	14	58	todo	web/tests/options-api.spec.ts	the PipeWire list is tested; the ALSA lists are audio-card-lists.spec.ts's. Left: MacOS (untestable) and ALSA lines 273-290 (a card id from a device line, the Select an Audio Device entry)
 www/api/controllers/options.php	GetOptions_AudioInputDevice	350	3	31	test	web/tests/options-api.spec.ts	ALSA short and full lists, twin cards renamed by number, Playing Media, aliases, PipeWire sources
 www/api/controllers/options.php	GetOptions_FrameBuffer	421	2	2	todo		auto: not examined yet
 www/api/controllers/options.php	GetOptions_TimeZone	490	1	10	todo		auto: not examined yet
@@ -209,101 +209,103 @@ www/api/controllers/pipewire.php	pw_not_saved_response	114	2	2	todo		auto: not e
 www/api/controllers/pipewire.php	pw_not_saved_warning	125	5	5	todo		auto: not examined yet
 www/api/controllers/pipewire.php	pw_find_combine_streams	145	0	19	test	web/tests/pipewire-helper-branches.spec.ts	legacy and output.<combine>_<target> stream names matched by node.target/target.object, with non-node entries skipped
 www/api/controllers/pipewire.php	pw_node_channel_count	177	0	5	test	web/tests/pipewire-helper-branches.spec.ts	channelVolumes length and the stereo fallback
-www/api/controllers/pipewire.php	RestartPipeWireServices	375	2	13	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireAudioGroups	405	1	7	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SavePipeWireAudioGroups	424	1	27	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
-www/api/controllers/pipewire.php	pw_store_node_targets	480	2	17	todo		auto: not examined yet
-www/api/controllers/pipewire.php	ApplyPipeWireAudioGroups	509	15	190	test	web/tests/pw-input-groups-apply.spec.ts	2026-12-24: a groups file that cannot be read is a 500 and the working config stays; left: input groups removed in Simple mode, the USB headroom and graph clock changes, slots 2-5 aimed at input groups, playback started again
-www/api/controllers/pipewire.php	GetPipeWireSinks	872	0	14	covered		auto: every line reached
-www/api/controllers/pipewire.php	AudioFormatSettingRate	992	3	8	todo		auto: not examined yet
-www/api/controllers/pipewire.php	QueryAlsaCardBestRate	1012	0	6	test	web/tests/pipewire-helper-branches.spec.ts	discrete list, continuous range, single rate, graph-clock preference and fallback
-www/api/controllers/pipewire.php	DetectAlsaCardMaxChannels	1031	4	21	todo		auto: not examined yet
-www/api/controllers/pipewire.php	PipeWireProbeFormatRate	1099	0	14	test	web/tests/pipewire-helper-branches.spec.ts	unknown format, exact rate, refinement, refusal and default rate/channels
-www/api/controllers/pipewire.php	PipeWireBestFormatForRate	1140	0	23	test	web/tests/pipewire-helper-branches.spec.ts	with a stand-in aplay: free widen, costly widen, no S16 baseline, no S16 at all and the advertised fallback
-www/api/controllers/pipewire.php	PipeWireCardHwParams	1182	8	18	test	web/tests/pipewire-helper-branches.spec.ts	aplay HW params and a dead card; left: the /proc synthesised busy-card path, which needs an open device
-www/api/controllers/pipewire.php	GetPipeWireAudioCards	1230	1	261	todo		auto: not examined yet
-www/api/controllers/pipewire.php	UsbFindTTOwner	1673	15	15	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetUsbAudioBandwidthCheck	1709	47	64	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SetPipeWireGroupVolume	1814	3	55	test	web/tests/pw-group-volume-persist.spec.ts	live PipeWire: member by fx node and nodeTarget, clamp, mute, refusals, unknown sink; test.fail non-numeric level is 0 (FUTURE.md)
-www/api/controllers/pipewire.php	UpdatePipeWireEQRealtime	1905	3	31	todo		auto: not examined yet
-www/api/controllers/pipewire.php	UpdatePipeWireDelayRealtime	1962	3	25	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetSyncCalibrationSinkForGroup	2008	3	13	todo		auto: not examined yet
-www/api/controllers/pipewire.php	StartSyncCalibration	2036	6	18	todo		auto: not examined yet
-www/api/controllers/pipewire.php	StartSyncCalibrationPlayback	2119	4	27	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireInputGroups	2287	1	7	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SavePipeWireInputGroups	2306	1	27	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
-www/api/controllers/pipewire.php	ApplyPipeWireInputGroups	2360	18	102	test	web/tests/pw-input-groups-apply.spec.ts	2026-12-24: a playing playlist comes back, a disabled group is left out, cleared groups leave the config, an unreadable file leaves it alone; clearing stops the show and leaves fppd aimed at the deleted group (test.fail, FUTURE.md)
-www/api/controllers/pipewire.php	SetInputGroupVolume	2634	6	48	todo		auto: not examined yet
-www/api/controllers/pipewire.php	RestorePipeWireInputGroupVolumes	2719	2	18	todo		auto: not examined yet
-www/api/controllers/pipewire.php	RestoreInputGroupSendAndPathLevels	2754	3	34	todo		auto: not examined yet
-www/api/controllers/pipewire.php	PersistInputGroupMemberVolume	2822	3	17	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SetInputGroupMemberVolume	2856	2	67	test	web/tests/pw-input-member-volume-refusals.spec.ts	missing fields, no/invalid file, group/member not found, no PipeWire, no loopback, direct-to-bus stream; test.fail non-numeric index is member 0 (FUTURE.md)
-www/api/controllers/pipewire.php	SaveStreamSlotVolume	2991	1	9	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SetStreamSlotVolume	3031	4	24	todo		auto: not examined yet
-www/api/controllers/pipewire.php	PipeWireEntityStates	3136	2	60	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SetPipeWireAudioMeters	3241	13	13	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireAudioPreview	3270	10	57	todo		auto: not examined yet
-www/api/controllers/pipewire.php	PipeWirePreviewKill	3416	2	8	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireVolumeTargets	3440	1	43	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetStreamSlotStatus	3511	9	43	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetRoutingMatrix	3585	2	58	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SaveRoutingMatrix	3674	2	41	test	web/tests/pw-audio-routing-save-refusals.spec.ts	stored routes, clamp, untouched groups, refusals; test.fail x3 non-list routes, non-object route, no output group (FUTURE.md)
-www/api/controllers/pipewire.php	SetRoutingPathVolume	3746	7	66	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SaveRoutingPreset	3913	1	46	todo		auto: not examined yet
-www/api/controllers/pipewire.php	LoadRoutingPreset	3995	5	48	todo		auto: not examined yet
-www/api/controllers/pipewire.php	DeleteRoutingPreset	4079	2	12	todo		auto: not examined yet
-www/api/controllers/pipewire.php	pw_store_preset_video_routing	4106	1	18	todo		auto: not examined yet
-www/api/controllers/pipewire.php	pw_store_routing_preset	4138	1	15	todo		auto: not examined yet
-www/api/controllers/pipewire.php	LiveApplyRoutingPreset	4176	1	163	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SaveInputGroupEffects	4451	3	31	todo		auto: not examined yet
-www/api/controllers/pipewire.php	UpdateInputGroupEQRealtime	4507	3	72	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireAudioSources	4623	4	40	todo		auto: not examined yet
-www/api/controllers/pipewire.php	ResolvePipeWireNodeAudio	4747	3	34	todo		auto: not examined yet
-www/api/controllers/pipewire.php	ResolvePipeWireNodeChannels	4805	2	2	todo		auto: not examined yet
-www/api/controllers/pipewire.php	ResolveAlsaCaptureNodeName	4814	6	24	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GeneratePipeWireInputGroupsConfig	4899	37	414	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GroupsAreDummyOnly	5554	3	16	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SyncBootAdapterUsbHeadroom	5603	19	40	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SyncBootGraphClock	5694	2	38	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GeneratePipeWireGroupsConfig	5749	45	576	todo		auto: not examined yet
-www/api/controllers/pipewire.php	RestorePipeWireGroupVolumes	6859	1	32	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SaveAES67Instances	6946	0	54	test	web/tests/aes67-save-refusals.spec.ts	defaults filled in, PTP domain/role refusals, bad bodies; test.fail x5 unchecked streams (FUTURE.md)
-www/api/controllers/pipewire.php	RebuildAudioGraphForSenderChange	7057	2	20	todo		auto: not examined yet
-www/api/controllers/pipewire.php	InputGroupsConfigChanged	7099	1	10	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SignalFPPDCommand	7136	2	18	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetAES67Status	7211	2	7	todo		auto: not examined yet
-www/api/controllers/pipewire.php	AES67FetchSDP	7254	2	7	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetAES67SDP	7282	3	6	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetAES67SDPFile	7312	2	18	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetAES67NetworkInterfaces	7349	2	9	todo		auto: not examined yet
-www/api/controllers/pipewire.php	RTSPOutputsConfigFile	7383	0	1	covered		auto: every line reached
-www/api/controllers/pipewire.php	GetRTSPOutputs	7394	0	7	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
-www/api/controllers/pipewire.php	SaveRTSPOutputs	7408	0	15	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
-www/api/controllers/pipewire.php	ApplyRTSPOutputs	7438	2	2	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetRTSPOutputsStatus	7449	6	11	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SaveOpusRTPInstances	7492	2	41	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
-www/api/controllers/pipewire.php	ApplyOpusRTPInstances	7548	12	12	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetOpusRTPStatus	7583	2	7	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SaveVBANInstances	7660	2	83	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
-www/api/controllers/pipewire.php	GenerateVBANConfig	7807	5	119	todo		auto: not examined yet
-www/api/controllers/pipewire.php	ApplyVBANInstances	7977	4	35	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetVBANStatus	8049	4	39	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireNodeMap	8113	9	17	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireGraph	8154	1	505	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetVideoConnectors	9002	2	45	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetVideoOverlayModels	9072	4	19	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireVideoGroups	9115	1	7	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SavePipeWireVideoGroups	9134	1	25	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
-www/api/controllers/pipewire.php	ApplyPipeWireVideoGroups	9239	1	162	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireVideoInputSources	9508	1	14	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SavePipeWireVideoInputSources	9539	0	22	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
-www/api/controllers/pipewire.php	GetV4L2Devices	9725	1	39	test	web/tests/pw-v4l2-device-list.spec.ts	stand-in v4l2-ctl and /dev/video9x: capture nodes only, name, bus, flicker, exposure
-www/api/controllers/pipewire.php	GetV4L2DeviceModes	9809	1	27	test	web/tests/pw-v4l2-device-list.spec.ts	sizes and rates parsed; test.fail last size of a format lost at the next format (FUTURE.md)
-www/api/controllers/pipewire.php	FetchFppdVideoPreview	9855	1	6	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetVideoInputPreview	9865	42	103	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SaveVideoRoutingMatrix	10136	2	30	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
-www/api/controllers/pipewire.php	ResolveAlsaCardNumberToId	10212	7	7	todo		auto: not examined yet
-www/api/controllers/pipewire.php	BuildSimpleVideoGroupsData	10263	13	15	todo		auto: not examined yet
+www/api/controllers/pipewire.php	PipeWireNotSupportedHere	376	2	2	todo		auto: not examined yet
+www/api/controllers/pipewire.php	RestartPipeWireServices	382	1	12	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireAudioGroups	411	1	7	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SavePipeWireAudioGroups	430	1	27	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
+www/api/controllers/pipewire.php	pw_store_node_targets	486	2	17	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ApplyPipeWireAudioGroups	515	14	192	test	web/tests/pw-input-groups-apply.spec.ts	2026-12-24: a groups file that cannot be read is a 500 and the working config stays; left: input groups removed in Simple mode, the USB headroom and graph clock changes, slots 2-5 aimed at input groups, playback started again
+www/api/controllers/pipewire.php	GetPipeWireSinks	884	0	14	covered		auto: every line reached
+www/api/controllers/pipewire.php	AudioFormatSettingRate	1004	3	8	todo		auto: not examined yet
+www/api/controllers/pipewire.php	QueryAlsaCardBestRate	1024	0	6	test	web/tests/pipewire-helper-branches.spec.ts	discrete list, continuous range, single rate, graph-clock preference and fallback
+www/api/controllers/pipewire.php	DetectAlsaCardMaxChannels	1043	4	21	todo		auto: not examined yet
+www/api/controllers/pipewire.php	PipeWireProbeFormatRate	1111	0	14	test	web/tests/pipewire-helper-branches.spec.ts	unknown format, exact rate, refinement, refusal and default rate/channels
+www/api/controllers/pipewire.php	PipeWireBestFormatForRate	1152	0	23	test	web/tests/pipewire-helper-branches.spec.ts	with a stand-in aplay: free widen, costly widen, no S16 baseline, no S16 at all and the advertised fallback
+www/api/controllers/pipewire.php	PipeWireCardHwParams	1194	8	18	test	web/tests/pipewire-helper-branches.spec.ts	aplay HW params and a dead card; left: the /proc synthesised busy-card path, which needs an open device
+www/api/controllers/pipewire.php	GetPipeWireAudioCards	1242	1	261	todo		auto: not examined yet
+www/api/controllers/pipewire.php	UsbFindTTOwner	1685	15	15	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetUsbAudioBandwidthCheck	1721	47	64	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SetPipeWireGroupVolume	1826	3	55	test	web/tests/pw-group-volume-persist.spec.ts	live PipeWire: member by fx node and nodeTarget, clamp, mute, refusals, unknown sink; test.fail non-numeric level is 0 (FUTURE.md)
+www/api/controllers/pipewire.php	UpdatePipeWireEQRealtime	1917	3	31	todo		auto: not examined yet
+www/api/controllers/pipewire.php	UpdatePipeWireDelayRealtime	1974	3	25	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetSyncCalibrationSinkForGroup	2020	3	13	todo		auto: not examined yet
+www/api/controllers/pipewire.php	StartSyncCalibration	2048	6	18	todo		auto: not examined yet
+www/api/controllers/pipewire.php	StartSyncCalibrationPlayback	2131	4	27	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireInputGroups	2299	1	7	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SavePipeWireInputGroups	2318	1	27	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
+www/api/controllers/pipewire.php	ApplyPipeWireInputGroups	2372	1	104	test	web/tests/pw-input-groups-apply.spec.ts	2026-12-24: a playing playlist comes back, a disabled group is left out, cleared groups leave the config, an unreadable file leaves it alone; clearing stops the show and leaves fppd aimed at the deleted group (test.fail, FUTURE.md)
+www/api/controllers/pipewire.php	SetInputGroupVolume	2652	6	48	todo		auto: not examined yet
+www/api/controllers/pipewire.php	RestorePipeWireInputGroupVolumes	2737	1	18	todo		auto: not examined yet
+www/api/controllers/pipewire.php	RestoreInputGroupSendAndPathLevels	2772	3	34	todo		auto: not examined yet
+www/api/controllers/pipewire.php	PersistInputGroupMemberVolume	2840	3	17	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SetInputGroupMemberVolume	2874	2	67	test	web/tests/pw-input-member-volume-refusals.spec.ts	missing fields, no/invalid file, group/member not found, no PipeWire, no loopback, direct-to-bus stream; test.fail non-numeric index is member 0 (FUTURE.md)
+www/api/controllers/pipewire.php	SaveStreamSlotVolume	3009	1	9	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SetStreamSlotVolume	3049	4	24	todo		auto: not examined yet
+www/api/controllers/pipewire.php	PipeWireEntityStates	3154	2	60	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SetPipeWireAudioMeters	3259	13	13	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireAudioPreview	3288	10	57	todo		auto: not examined yet
+www/api/controllers/pipewire.php	PipeWirePreviewKill	3434	2	8	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireVolumeTargets	3458	1	43	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetStreamSlotStatus	3529	9	43	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetRoutingMatrix	3603	1	58	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SaveRoutingMatrix	3692	2	41	test	web/tests/pw-audio-routing-save-refusals.spec.ts	stored routes, clamp, untouched groups, refusals; test.fail x3 non-list routes, non-object route, no output group (FUTURE.md)
+www/api/controllers/pipewire.php	SetRoutingPathVolume	3764	7	66	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SaveRoutingPreset	3931	1	46	todo		auto: not examined yet
+www/api/controllers/pipewire.php	LoadRoutingPreset	4013	5	48	todo		auto: not examined yet
+www/api/controllers/pipewire.php	DeleteRoutingPreset	4097	2	12	todo		auto: not examined yet
+www/api/controllers/pipewire.php	pw_store_preset_video_routing	4124	1	18	todo		auto: not examined yet
+www/api/controllers/pipewire.php	pw_store_routing_preset	4156	1	15	todo		auto: not examined yet
+www/api/controllers/pipewire.php	LiveApplyRoutingPreset	4194	1	163	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SaveInputGroupEffects	4469	3	31	todo		auto: not examined yet
+www/api/controllers/pipewire.php	UpdateInputGroupEQRealtime	4525	3	72	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireAudioSources	4641	4	40	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ResolvePipeWireNodeAudio	4765	3	34	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ResolvePipeWireNodeChannels	4823	2	2	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ResolveAlsaCaptureNodeName	4832	6	24	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GeneratePipeWireInputGroupsConfig	4917	35	414	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GroupsAreDummyOnly	5572	3	16	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SyncBootAdapterUsbHeadroom	5621	19	40	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SyncBootGraphClock	5712	2	38	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GeneratePipeWireGroupsConfig	5767	45	576	todo		auto: not examined yet
+www/api/controllers/pipewire.php	RestorePipeWireGroupVolumes	6877	1	32	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SaveAES67Instances	6964	0	54	test	web/tests/aes67-save-refusals.spec.ts	defaults filled in, PTP domain/role refusals, bad bodies; test.fail x5 unchecked streams (FUTURE.md)
+www/api/controllers/pipewire.php	RebuildAudioGraphForSenderChange	7075	2	20	todo		auto: not examined yet
+www/api/controllers/pipewire.php	InputGroupsConfigChanged	7117	1	10	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SignalFPPDCommand	7154	2	18	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetAES67Status	7229	2	7	todo		auto: not examined yet
+www/api/controllers/pipewire.php	AES67FetchSDP	7272	2	7	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetAES67SDP	7300	3	6	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetAES67SDPFile	7330	2	18	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetAES67NetworkInterfaces	7367	2	9	todo		auto: not examined yet
+www/api/controllers/pipewire.php	RTSPOutputsConfigFile	7401	0	1	covered		auto: every line reached
+www/api/controllers/pipewire.php	GetRTSPOutputs	7412	0	7	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
+www/api/controllers/pipewire.php	SaveRTSPOutputs	7426	0	15	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
+www/api/controllers/pipewire.php	ApplyRTSPOutputs	7456	0	2	covered		auto: every line reached
+www/api/controllers/pipewire.php	GetRTSPOutputsStatus	7467	6	11	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SaveOpusRTPInstances	7510	2	41	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
+www/api/controllers/pipewire.php	ApplyOpusRTPInstances	7566	12	12	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetOpusRTPStatus	7601	2	7	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SaveVBANInstances	7678	2	83	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
+www/api/controllers/pipewire.php	GenerateVBANConfig	7825	5	119	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ApplyVBANInstances	7995	4	35	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetVBANStatus	8067	4	39	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireNodeMap	8131	9	17	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireGraph	8172	1	505	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetVideoConnectors	9020	2	45	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetVideoOverlayModels	9090	4	19	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireVideoGroups	9133	1	7	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SavePipeWireVideoGroups	9152	1	25	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
+www/api/controllers/pipewire.php	ApplyPipeWireVideoGroups	9257	1	162	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireVideoInputSources	9526	1	14	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SavePipeWireVideoInputSources	9557	0	22	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
+www/api/controllers/pipewire.php	GetV4L2Devices	9743	1	39	test	web/tests/pw-v4l2-device-list.spec.ts	stand-in v4l2-ctl and /dev/video9x: capture nodes only, name, bus, flicker, exposure
+www/api/controllers/pipewire.php	GetV4L2DeviceModes	9827	1	27	test	web/tests/pw-v4l2-device-list.spec.ts	sizes and rates parsed; test.fail last size of a format lost at the next format (FUTURE.md)
+www/api/controllers/pipewire.php	FetchFppdVideoPreview	9873	1	6	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetVideoInputPreview	9883	42	103	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SaveVideoRoutingMatrix	10154	2	30	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
+www/api/controllers/pipewire.php	ResolveAlsaCardNumberToId	10230	7	7	todo		auto: not examined yet
+www/api/controllers/pipewire.php	BuildSimpleVideoGroupsData	10281	13	15	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ApplyPipeWireSimpleConfig	10327	1	22	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	(top level)	0	1	3	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	pwctl_load_output_groups	87	1	7	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	pwctl_load_input_groups	98	1	7	todo		auto: not examined yet
@@ -325,17 +327,17 @@ www/api/controllers/pipewire_control.php	pwctl_not_pipewire_response	420	0	4	tes
 www/api/controllers/pipewire_control.php	PWCtl_GetStatus	443	2	26	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	PWCtl_GetGroups	544	1	6	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	PWCtl_GetGroup	568	2	7	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	PWCtl_SetGroupVolume	598	4	32	test	web/tests/pw-control-setters.spec.ts	2026-12-24: a missing level and another backend are refused; left: a config that cannot be written
+www/api/controllers/pipewire_control.php	PWCtl_SetGroupVolume	598	1	32	test	web/tests/pw-control-setters.spec.ts	2026-12-24: a missing level and another backend are refused; left: a config that cannot be written
 www/api/controllers/pipewire_control.php	PWCtl_SetGroupMute	660	2	35	test	web/tests/pw-control-setters.spec.ts	set, toggle, a sink not running, 400, 404, against a real PipeWire
 www/api/controllers/pipewire_control.php	PWCtl_SetMemberVolume	727	1	40	test	web/tests/pw-control-setters.spec.ts	applied to the card's sink, clamped to 0-150, a card with no sink, 400, 404s
-www/api/controllers/pipewire_control.php	PWCtl_SetMemberMute	798	8	43	test	web/tests/pw-control-setters.spec.ts	2026-12-24: an unknown card, a missing mute and another backend are refused; left: a group deleted between the read and the write, a config that cannot be written
+www/api/controllers/pipewire_control.php	PWCtl_SetMemberMute	798	2	43	test	web/tests/pw-control-setters.spec.ts	2026-12-24: an unknown card, a missing mute and another backend are refused; left: a group deleted between the read and the write, a config that cannot be written
 www/api/controllers/pipewire_control.php	pwctl_input_member_loopback_names	864	0	2	test	web/tests/pw-control-setters.spec.ts	a capture member's and the media stream's names
 www/api/controllers/pipewire_control.php	pwctl_build_input_group_view	870	16	25	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	pwctl_find_input_member	958	0	6	test	web/tests/pw-control-setters.spec.ts	found, no such member, no such group
 www/api/controllers/pipewire_control.php	PWCtl_SetInputMemberVolume	989	1	36	test	web/tests/pw-control-setters.spec.ts	saved and unmuted, both not-applied messages, 400, 404s; applied but not taken by a running loopback is a test.fail() (FUTURE.md)
 www/api/controllers/pipewire_control.php	PWCtl_SetInputMemberMute	1056	6	44	test	web/tests/pw-control-setters.spec.ts	set, toggle, level kept, 400, 404s
 www/api/controllers/pipewire_control.php	PWCtl_GetStreams	1134	0	22	covered		auto: every line reached
-www/api/controllers/pipewire_control.php	PWCtl_SetStreamVolume	1187	12	25	test	web/tests/pw-control-setters.spec.ts	2026-12-24: slots 2-5: a slot that plays nothing, a missing level and another backend are errors; left: a level a playing slot takes
+www/api/controllers/pipewire_control.php	PWCtl_SetStreamVolume	1187	0	25	test	web/tests/pw-control-setters.spec.ts	2026-12-24: slots 2-5: a slot that plays nothing, a missing level and another backend are errors; left: a level a playing slot takes
 www/api/controllers/pipewire_control.php	pwctl_apply_routing_volume	1280	7	36	test	web/tests/pw-control-setters.spec.ts	no graph running; left: the node match, which no real route satisfies (FUTURE.md)
 www/api/controllers/pipewire_control.php	pwctl_persist_routing	1332	0	14	test	web/tests/pw-control-setters.spec.ts	a new path, an existing one, the other group's left alone
 www/api/controllers/pipewire_control.php	PWCtl_SetRoutingVolume	1367	1	25	test	web/tests/pw-control-setters.spec.ts	saved and clamped, 400; unknown groups answered as saved is a test.fail() (FUTURE.md)
@@ -380,8 +382,8 @@ www/api/controllers/plugin.php	PluginTryQuickListFetch	949	7	19	todo		auto: not 
 www/api/controllers/plugin.php	PluginWarmListDetached	990	1	9	todo		auto: not examined yet
 www/api/controllers/plugin.php	ResolveUnverifiedPlugins	1014	4	25	todo		auto: not examined yet
 www/api/controllers/plugin.php	CleanupPartialPluginInstall	1128	3	6	todo		auto: not examined yet
-www/api/controllers/plugin.php	InstallPlugin	1320	15	49	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: a second install of the same plugin is refused, streamed or not; left: a body with no repoName, re-accepting a disclosure, a refused dependency plugin
-www/api/controllers/plugin.php	InstallPluginFromInfo	1413	23	168	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: a failed install script is said and recorded; left: a dependency loop or chain too deep, packages or pip on a platform without them, credentials that are not set
+www/api/controllers/plugin.php	InstallPlugin	1320	7	49	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: a second install of the same plugin is refused, streamed or not; left: a body with no repoName, re-accepting a disclosure, a refused dependency plugin
+www/api/controllers/plugin.php	InstallPluginFromInfo	1413	21	168	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: a failed install script is said and recorded; left: a dependency loop or chain too deep, packages or pip on a platform without them, credentials that are not set
 www/api/controllers/plugin.php	ResolveLocalDependencies	1768	3	60	todo		auto: not examined yet
 www/api/controllers/plugin.php	ResolveDependencyPlugins	1905	1	41	todo		auto: not examined yet
 www/api/controllers/plugin.php	SelectPluginVersion	2004	0	5	test	web/tests/plugin-helper-branches.spec.ts	branch and sha selected, and no versions entry
@@ -394,17 +396,17 @@ www/api/controllers/plugin.php	PluginCachedIconData	2251	2	11	todo		auto: not ex
 www/api/controllers/plugin.php	PluginServeIcon	2293	5	36	todo		auto: not examined yet
 www/api/controllers/plugin.php	FPPDPluginLifecycle	2386	2	10	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginSharedLibraryFingerprint	2418	3	8	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginReloadAfterUpgrade	2442	5	11	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: an update fppd cannot load raises the restart flag; left: fppd not running
+www/api/controllers/plugin.php	PluginReloadAfterUpgrade	2442	1	11	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: an update fppd cannot load raises the restart flag; left: fppd not running
 www/api/controllers/plugin.php	UninstallPlugin	2459	9	65	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginFetchLock	2647	11	23	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginFetchLock	2647	3	23	todo		auto: not examined yet
 www/api/controllers/plugin.php	CheckForPluginUpdates	2710	11	54	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginFetchFailureReason	2825	0	24	test	web/tests/plugin-fetch-verdict.spec.ts	each failure git can report: a timeout (rv 124 and 137, naming the timeout), credentials, a missing repo, an unreachable host, a ref lock, and git's first line or a bare 'git fetch failed' for anything else
 www/api/controllers/plugin.php	PluginUpdateCheckSrcURL	2871	5	22	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginFetchReinstallTargetByURL	2909	1	8	todo		auto: not examined yet
 www/api/controllers/plugin.php	UndeclaredPackageClaims	2992	1	5	todo		auto: not examined yet
 www/api/controllers/plugin.php	ReleaseUndeclaredPackageClaims	3008	2	4	todo		auto: not examined yet
-www/api/controllers/plugin.php	ReconcilePluginDependencies	3028	8	18	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: plugins the new version depends on and are not installed are named, not installed; left: a plugin with no readable dependencies block
-www/api/controllers/plugin.php	UpgradePlugin	3062	19	115	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: streamed: a changed disclosure, a repository out of reach and another check holding the plugin are each said and change nothing; left: a name that is none, package changes in the history, a pull that fails
+www/api/controllers/plugin.php	ReconcilePluginDependencies	3028	1	18	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: plugins the new version depends on and are not installed are named, not installed; left: a plugin with no readable dependencies block
+www/api/controllers/plugin.php	UpgradePlugin	3062	3	115	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: streamed: a changed disclosure, a repository out of reach and another check holding the plugin are each said and change nothing; left: a name that is none, package changes in the history, a pull that fails
 www/api/controllers/plugin.php	PluginRecordUpgradedPrivacy	3283	4	14	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginPrivacyMaterial	3377	1	17	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginPrivacyRecordIsForThisDevice	3436	1	4	todo		auto: not examined yet
@@ -454,7 +456,7 @@ www/api/controllers/plugin.php	_PluginExtractPageFromRaw	5851	14	36	todo		auto: 
 www/api/controllers/plugin.php	PluginApiDeclaredFunctions	5951	14	50	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginApiFunctionConflicts	6045	1	7	todo		auto: not examined yet
 www/api/controllers/plugin.php	collectPluginEndpoints	6074	2	43	todo		auto: not examined yet
-www/api/controllers/plugin.php	addPluginEndpoints	6161	8	14	test	web/tests/plugin-php-api.spec.ts	2026-12-24: POST, PUT and DELETE endpoints are each served for their own method only, and one with no function is left out
+www/api/controllers/plugin.php	addPluginEndpoints	6161	0	14	test	web/tests/plugin-php-api.spec.ts	2026-12-24: POST, PUT and DELETE endpoints are each served for their own method only, and one with no function is left out
 www/api/controllers/pluginHeaders.php	(top level)	0	1	3	todo		auto: not examined yet
 www/api/controllers/pluginHeaders.php	GetPluginHeaderIndicators	26	3	44	todo		auto: not examined yet
 www/api/controllers/pluginHeaders.php	ReadPluginHeaderIndicatorCache	116	1	7	todo		auto: not examined yet
@@ -505,47 +507,47 @@ www/api/controllers/stats.php	stats_multiSyncCollect	891	4	63	test	web/tests/sta
 www/api/controllers/stats.php	stats_getSchedule	1080	5	14	todo		auto: not examined yet
 www/api/controllers/stats.php	stats_getPlugins	1126	5	10	todo		auto: not examined yet
 www/api/controllers/stats.php	stats_getSequenceShape	1156	4	64	test	web/tests/stats-helper-branches.spec.ts	step/channel/version/compression/playlist buckets, >250 truncation and bad metas; left: localhost unreadable and the mediaDirectory fallback
-www/api/controllers/stats.php	stats_universeRowChannels	1480	0	4	test	web/tests/stats-helper-branches.spec.ts	flat DDP/Twinkly rows keep channelCount; other rows multiply by universes
-www/api/controllers/stats.php	stats_universeRowUniverses	1497	0	4	test	web/tests/stats-helper-branches.spec.ts	flat rows contribute zero universes; a missing count means one
-www/api/controllers/stats.php	stats_universe_in	1506	0	33	test	web/tests/stats-helper-branches.spec.ts	flat types, an inactive row, a missing count and a missing file
-www/api/controllers/stats.php	stats_multiSyncPeerLookup	1599	5	27	todo		auto: not examined yet
-www/api/controllers/stats.php	stats_addressForm	1672	0	11	test	web/tests/stats-helper-branches.spec.ts	unicast, broadcast, multicast, IPv6 and hostname forms
-www/api/controllers/stats.php	stats_universe_out	1702	1	87	test	web/tests/stats-helper-branches.spec.ts	two output blocks, flat rows, priority/deDupe/monitor and UDP target shapes; left: an entry with no universes
-www/api/controllers/stats.php	stats_panel_out	1937	0	12	test	web/tests/stats-helper-branches.spec.ts	panels counted from a crafted config; left: a config with no channelOutputs key
-www/api/controllers/stats.php	stats_other_out	1977	0	23	test	web/tests/stats-helper-branches.spec.ts	enabled types and their channel counts, plus both refusal statuses
-www/api/controllers/stats.php	stats_pixel_or_pi	2024	0	41	test	web/tests/stats-helper-branches.spec.ts	all six pixel buckets, virtual strings and protocols; left: a config with no channelOutputs key
-www/api/controllers/stats.php	stats_pwm_out	2141	0	21	test	web/tests/stats-helper-branches.spec.ts	LED and Servo counts and the frequency, plus both refusal statuses
+www/api/controllers/stats.php	stats_universeRowChannels	1481	0	4	test	web/tests/stats-helper-branches.spec.ts	flat DDP/Twinkly rows keep channelCount; other rows multiply by universes
+www/api/controllers/stats.php	stats_universeRowUniverses	1498	0	4	test	web/tests/stats-helper-branches.spec.ts	flat rows contribute zero universes; a missing count means one
+www/api/controllers/stats.php	stats_universe_in	1507	0	33	test	web/tests/stats-helper-branches.spec.ts	flat types, an inactive row, a missing count and a missing file
+www/api/controllers/stats.php	stats_multiSyncPeerLookup	1600	5	27	todo		auto: not examined yet
+www/api/controllers/stats.php	stats_addressForm	1673	0	11	test	web/tests/stats-helper-branches.spec.ts	unicast, broadcast, multicast, IPv6 and hostname forms
+www/api/controllers/stats.php	stats_universe_out	1703	1	87	test	web/tests/stats-helper-branches.spec.ts	two output blocks, flat rows, priority/deDupe/monitor and UDP target shapes; left: an entry with no universes
+www/api/controllers/stats.php	stats_panel_out	1938	0	12	test	web/tests/stats-helper-branches.spec.ts	panels counted from a crafted config; left: a config with no channelOutputs key
+www/api/controllers/stats.php	stats_other_out	1978	0	23	test	web/tests/stats-helper-branches.spec.ts	enabled types and their channel counts, plus both refusal statuses
+www/api/controllers/stats.php	stats_pixel_or_pi	2025	0	41	test	web/tests/stats-helper-branches.spec.ts	all six pixel buckets, virtual strings and protocols; left: a config with no channelOutputs key
+www/api/controllers/stats.php	stats_pwm_out	2142	0	21	test	web/tests/stats-helper-branches.spec.ts	LED and Servo counts and the frequency, plus both refusal statuses
 www/api/controllers/system.php	(top level)	0	1	4	todo		auto: not examined yet
-www/api/controllers/system.php	RebootDevice	18	1	5	todo		auto: not examined yet
-www/api/controllers/system.php	SystemShutdownOS	46	1	5	todo		auto: not examined yet
-www/api/controllers/system.php	StartFPPD	73	9	9	todo		auto: not examined yet
-www/api/controllers/system.php	StopFPPDNoStatus	94	9	9	todo		auto: not examined yet
-www/api/controllers/system.php	StopFPPD	129	3	3	todo		auto: not examined yet
-www/api/controllers/system.php	RestartFPPD	149	2	9	todo		auto: not examined yet
-www/api/controllers/system.php	GetUpdateStatus	230	68	117	skip		unreached lines are the ?test= UI simulation branches (fixed JSON); real path covered
-www/api/controllers/system.php	UpdateActivityLogFile	476	5	7	todo		auto: not examined yet
-www/api/controllers/system.php	UpdateActivityLockFile	510	1	7	todo		auto: not examined yet
-www/api/controllers/system.php	UpdateActivityLockHolder	547	2	16	todo		auto: not examined yet
-www/api/controllers/system.php	UpdateActivityRequestedLines	574	0	8	test	web/tests/update-activity-log-tail.spec.ts	the default and the 1..500 clamp
-www/api/controllers/system.php	UpdateActivityWorkersActive	596	4	14	todo		auto: not examined yet
-www/api/controllers/system.php	UpdateActivityAnyAlive	665	0	3	covered		auto: every line reached
-www/api/controllers/system.php	UpdateActivityReadTail	677	2	20	todo		auto: not examined yet
-www/api/controllers/system.php	UpdateActivityLastLines	718	8	35	test	web/tests/update-activity-log-tail.spec.ts	the last N lines exact: a multi-megabyte log, the 1 MB cap, CRLF, trailing blank lines, no final line break; left: an unreadable file
-www/api/controllers/system.php	UpdateActivityReadCache	790	4	16	todo		auto: not examined yet
-www/api/controllers/system.php	UpdateActivityWriteCache	818	2	11	todo		auto: not examined yet
-www/api/controllers/system.php	GetUpdateActivityInternal	851	6	163	test	web/tests/update-activity.spec.ts web/tests/update-activity-finalizing.spec.ts web/tests/update-activity-log-tail.spec.ts	runs from the log, failure, the idle cache, the finishing request; the log tail trimmed to the run, a continuation's first START; left: the 4 MB retry when START is outside the 512 KB window, stale runs
-www/api/controllers/system.php	GetUpdateActivity	1194	7	12	todo		auto: not examined yet
-www/api/controllers/system.php	SystemVolumeAdjustLock	1217	1	5	todo		auto: not examined yet
-www/api/controllers/system.php	SystemSetAudio	1240	1	23	todo		auto: not examined yet
-www/api/controllers/system.php	SystemParseVolumeTarget	1294	0	8	test	web/tests/api-volume-target-read.spec.ts	the flat key and the object form
-www/api/controllers/system.php	SystemGetTargetVolume	1317	0	54	test	web/tests/api-volume-target-read.spec.ts	slots, sinks (group, filter node, node target), input members and routing paths; unknown targets, missing and malformed config
-www/api/controllers/system.php	SystemSetTargetedAudio	1411	8	27	test	web/tests/api-volume-target-write.spec.ts	live PipeWire: sink targets flat and object form, adjust clamp, bad targets 400, master untouched; test.fail x2 no level is 75 (FUTURE.md)
-www/api/controllers/system.php	SystemGetAudio	1465	2	25	todo		auto: not examined yet
-www/api/controllers/system.php	SystemGetStatus	1537	5	95	todo		auto: not examined yet
-www/api/controllers/system.php	GetFPPDRestartBlocked	1756	9	45	todo		auto: not examined yet
-www/api/controllers/system.php	finalizeStatusJson	1859	9	44	todo		auto: not examined yet
-www/api/controllers/system.php	ReadPackageNamesFrom	1961	1	10	todo		auto: not examined yet
-www/api/controllers/system.php	CollectOSPackageNames	2003	3	6	todo		auto: not examined yet
+www/api/controllers/system.php	RebootDevice	19	3	8	todo		auto: not examined yet
+www/api/controllers/system.php	SystemShutdownOS	56	3	8	todo		auto: not examined yet
+www/api/controllers/system.php	StartFPPD	92	9	9	todo		auto: not examined yet
+www/api/controllers/system.php	StopFPPDNoStatus	113	9	9	todo		auto: not examined yet
+www/api/controllers/system.php	StopFPPD	148	3	3	todo		auto: not examined yet
+www/api/controllers/system.php	RestartFPPD	168	2	9	todo		auto: not examined yet
+www/api/controllers/system.php	GetUpdateStatus	249	68	117	skip		unreached lines are the ?test= UI simulation branches (fixed JSON); real path covered
+www/api/controllers/system.php	UpdateActivityLogFile	495	5	7	todo		auto: not examined yet
+www/api/controllers/system.php	UpdateActivityLockFile	529	1	7	todo		auto: not examined yet
+www/api/controllers/system.php	UpdateActivityLockHolder	566	2	16	todo		auto: not examined yet
+www/api/controllers/system.php	UpdateActivityRequestedLines	593	0	8	test	web/tests/update-activity-log-tail.spec.ts	the default and the 1..500 clamp
+www/api/controllers/system.php	UpdateActivityWorkersActive	615	4	14	todo		auto: not examined yet
+www/api/controllers/system.php	UpdateActivityAnyAlive	684	0	3	covered		auto: every line reached
+www/api/controllers/system.php	UpdateActivityReadTail	696	2	20	todo		auto: not examined yet
+www/api/controllers/system.php	UpdateActivityLastLines	737	8	35	test	web/tests/update-activity-log-tail.spec.ts	the last N lines exact: a multi-megabyte log, the 1 MB cap, CRLF, trailing blank lines, no final line break; left: an unreadable file
+www/api/controllers/system.php	UpdateActivityReadCache	809	4	16	todo		auto: not examined yet
+www/api/controllers/system.php	UpdateActivityWriteCache	837	2	11	todo		auto: not examined yet
+www/api/controllers/system.php	GetUpdateActivityInternal	870	6	163	test	web/tests/update-activity.spec.ts web/tests/update-activity-finalizing.spec.ts web/tests/update-activity-log-tail.spec.ts	runs from the log, failure, the idle cache, the finishing request; the log tail trimmed to the run, a continuation's first START; left: the 4 MB retry when START is outside the 512 KB window, stale runs
+www/api/controllers/system.php	GetUpdateActivity	1213	7	12	todo		auto: not examined yet
+www/api/controllers/system.php	SystemVolumeAdjustLock	1236	1	5	todo		auto: not examined yet
+www/api/controllers/system.php	SystemSetAudio	1259	1	23	todo		auto: not examined yet
+www/api/controllers/system.php	SystemParseVolumeTarget	1313	0	8	test	web/tests/api-volume-target-read.spec.ts	the flat key and the object form
+www/api/controllers/system.php	SystemGetTargetVolume	1336	0	54	test	web/tests/api-volume-target-read.spec.ts	slots, sinks (group, filter node, node target), input members and routing paths; unknown targets, missing and malformed config
+www/api/controllers/system.php	SystemSetTargetedAudio	1430	8	27	test	web/tests/api-volume-target-write.spec.ts	live PipeWire: sink targets flat and object form, adjust clamp, bad targets 400, master untouched; test.fail x2 no level is 75 (FUTURE.md)
+www/api/controllers/system.php	SystemGetAudio	1484	2	25	todo		auto: not examined yet
+www/api/controllers/system.php	SystemGetStatus	1556	5	95	todo		auto: not examined yet
+www/api/controllers/system.php	GetFPPDRestartBlocked	1775	9	45	todo		auto: not examined yet
+www/api/controllers/system.php	finalizeStatusJson	1878	9	44	todo		auto: not examined yet
+www/api/controllers/system.php	ReadPackageNamesFrom	1980	1	10	todo		auto: not examined yet
+www/api/controllers/system.php	CollectOSPackageNames	2022	3	6	todo		auto: not examined yet
 www/api/controllers/testmode.php	(top level)	0	1	3	todo		auto: not examined yet
 www/api/controllers/testmode.php	testMode_Set	50	1	5	todo		auto: not examined yet
 www/api/controllers/validate.php	(top level)	0	1	2	todo		auto: not examined yet
@@ -555,31 +557,31 @@ www/api/controllers/validate.php	validateFPPCommand	124	2	67	test	web/tests/comm
 www/api/controllers/validate.php	validate_commands	242	0	8	covered		auto: every line reached
 www/api/index.php	(inline script)	0	25	67	todo		auto: not examined yet
 www/api/index.php	(top level)	0	1	315	todo		auto: not examined yet
-www/audio-card-aliases.php	(inline script)	0	54	207	todo		auto: not examined yet
-www/backup.php	(inline script)	0	115	630	todo	web/tests/backup-storage-location-failures.spec.ts	partly done 2026-11-12: list actions (backup-page-list-actions.spec.ts); File Copy refusals and restore confirms (backup-file-copy-refusals.spec.ts); storage-location save/read failures (backup-storage-location-failures.spec.ts). Left: alternate-drive list rows (3151-3255)
+www/audio-card-aliases.php	(inline script)	0	52	207	todo		auto: not examined yet
+www/backup.php	(inline script)	0	113	635	todo	web/tests/backup-storage-location-failures.spec.ts	partly done 2026-11-12: list actions (backup-page-list-actions.spec.ts); File Copy refusals and restore confirms (backup-file-copy-refusals.spec.ts); storage-location save/read failures (backup-storage-location-failures.spec.ts). Left: alternate-drive list rows (3151-3255)
 www/backup.php	(top level)	0	21	203	todo	web/tests/backup-restore-keep-boxes.spec.ts	partly done 2026-11-30: the restore form's keepExitingNetwork and keepMasterSlave fields (backup-restore-keep-boxes); the rest not examined
 www/backup.php	doRestore	304	5	49	test	web/tests/backup-api-drive-download-restore.spec.ts	the undecodable-backup and invalid-area errors; left: channelOutputs restored with the backup's system settings
 www/backup.php	ParseIniConfigForBackup	467	1	4	todo		auto: not examined yet
 www/backup.php	BackupProvenance	555	1	14	todo		auto: not examined yet
 www/backup.php	GetSettingsNotCarriedByRestore	624	1	13	todo		auto: not examined yet
-www/backup.php	processRestoreData	703	22	277	test	web/tests/backup-restore-*.spec.ts	the email area with a relay password (enable, port, ApplyEmailConfig) added 2026-11-12; a foreign backup's address reaching the mail aliases is a test.fail() (FUTURE.md); left: the save_result=false lines of unwritable files, own-device pluginPrivacyAccepted; fppMode kept or taken by the keepMasterSlave box (backup-restore-keep-boxes.spec.ts, 2026-11-30)
-www/backup.php	processRestoreDataArray	1390	6	74	test	web/tests/backup-restore-file-names.spec.ts	2026-12-24: a skipped name leaves the rest of the area restored; left: the panel layout from a full backup's settings, a file that cannot be written, a restore type that is none of the three
-www/backup.php	IsSafeRestoreFilename	1604	3	9	test	web/tests/backup-restore-file-names.spec.ts	2026-12-24: playlist and script names that lead out of their folder are not written, a name of digits is; left: a name that is no string, which a JSON key never is
-www/backup.php	BackupConfigFolderConfigs	1641	1	23	todo		auto: not examined yet
-www/backup.php	RestoreConfigFolderConfigs	1773	1	17	test	web/tests/backup-restore-misc-configs.spec.ts	json written back, path names skipped; 2 test.fail (non-json and other areas' files are written)
-www/backup.php	ConfigAreasForFolder	1909	5	32	todo		auto: not examined yet
-www/backup.php	performBackup	2032	5	28	todo		auto: not examined yet
-www/backup.php	doBackupDownload	2096	16	55	test	web/tests/backup-not-written.spec.ts	2026-12-24: a backup that cannot be written is reported as failed; left: mkdir failing, and no data at all
-www/backup.php	genSelectList	2231	0	21	covered		auto: every line reached
-www/backup.php	ListExtraNetworkInterfaceFiles	2304	1	9	todo		auto: not examined yet
-www/backup.php	moveBackupFiles_ToBackupDirectory	2412	1	5	todo		auto: not examined yet
-www/backup.php	changeLocalFPPBackupFileLocation	2433	3	3	todo		auto: not examined yet
-www/backup.php	pruneOrRemoveAgedBackupFiles	2444	4	61	todo		auto: not examined yet
-www/backup.php	collectFppConfigVersion	2608	2	5	todo		auto: not examined yet
-www/backup.php	collectFppMajorVersion	2618	2	7	todo		auto: not examined yet
-www/backup.php	setBackupMaxAge	2641	3	3	todo		auto: not examined yet
-www/backup.php	setMinimumBackupCount	2654	3	3	todo		auto: not examined yet
-www/backup.php	is_array_empty	2663	2	6	todo		auto: not examined yet
+www/backup.php	processRestoreData	703	22	276	test	web/tests/backup-restore-*.spec.ts	the email area with a relay password (enable, port, ApplyEmailConfig) added 2026-11-12; a foreign backup's address reaching the mail aliases is a test.fail() (FUTURE.md); left: the save_result=false lines of unwritable files, own-device pluginPrivacyAccepted; fppMode kept or taken by the keepMasterSlave box (backup-restore-keep-boxes.spec.ts, 2026-11-30)
+www/backup.php	processRestoreDataArray	1389	5	74	test	web/tests/backup-restore-file-names.spec.ts	2026-12-24: a skipped name leaves the rest of the area restored; left: the panel layout from a full backup's settings, a file that cannot be written, a restore type that is none of the three
+www/backup.php	IsSafeRestoreFilename	1603	1	9	test	web/tests/backup-restore-file-names.spec.ts	2026-12-24: playlist and script names that lead out of their folder are not written, a name of digits is; left: a name that is no string, which a JSON key never is
+www/backup.php	BackupConfigFolderConfigs	1640	1	23	todo		auto: not examined yet
+www/backup.php	RestoreConfigFolderConfigs	1772	1	17	test	web/tests/backup-restore-misc-configs.spec.ts	json written back, path names skipped; 2 test.fail (non-json and other areas' files are written)
+www/backup.php	ConfigAreasForFolder	1908	5	32	todo		auto: not examined yet
+www/backup.php	performBackup	2031	5	28	todo		auto: not examined yet
+www/backup.php	doBackupDownload	2095	8	55	test	web/tests/backup-not-written.spec.ts	2026-12-24: a backup that cannot be written is reported as failed; left: mkdir failing, and no data at all
+www/backup.php	genSelectList	2230	0	21	covered		auto: every line reached
+www/backup.php	ListExtraNetworkInterfaceFiles	2303	1	9	todo		auto: not examined yet
+www/backup.php	moveBackupFiles_ToBackupDirectory	2411	1	5	todo		auto: not examined yet
+www/backup.php	changeLocalFPPBackupFileLocation	2432	3	3	todo		auto: not examined yet
+www/backup.php	pruneOrRemoveAgedBackupFiles	2443	4	61	todo		auto: not examined yet
+www/backup.php	collectFppConfigVersion	2607	2	5	todo		auto: not examined yet
+www/backup.php	collectFppMajorVersion	2617	2	7	todo		auto: not examined yet
+www/backup.php	setBackupMaxAge	2640	3	3	todo		auto: not examined yet
+www/backup.php	setMinimumBackupCount	2653	3	3	todo		auto: not examined yet
+www/backup.php	is_array_empty	2662	2	6	todo		auto: not examined yet
 www/cape-info.php	(inline script)	0	112	710	test	web/tests/cape-firmware-restore-and-force.spec.ts	partly done 2026-11-13 (25+ older cape-*.spec.ts cover voucher/signing; stale count): backup list and Restore, Reset-to-defaults flag, cape/firmware mismatch confirm then force (restore and vendor upgrade), declined mismatch, Upgrade with nothing chosen (cape-firmware-restore-and-force.spec.ts, no fault). Note: .html('') does not clear the textarea, so a forced flash's log starts with the refused attempt's text (cosmetic). Left: offline signing file/packet upload (859-1051); cape-eeprom-upgrade-select.spec.ts: vendor-list arrival order pinned, test.fail x1 a later vendor list unlocks the Basic-level lock (FUTURE.md)
 www/cape-info.php	(top level)	0	39	273	todo		auto: not examined yet
 www/capeLicense.inc	(top level)	0	1	4	test	web/tests/cape-license-check-notice.spec.ts	2026-11-13: notice URL/params, 7-day quiet, 24h retry, logo fallback, non-http/no marker, 404 without marker; FAULT stale lastSuccess on new cape / failed weekly (FUTURE.md)
@@ -594,12 +596,12 @@ www/changebranch.php	(top level)	0	5	138	test	changebranch-pr-and-fork.spec.ts	P
 www/changebranch.php	PendingConfigMigrations	128	1	29	test	web/tests/changebranch-pr-and-fork.spec.ts	pending migrations listed with their descriptions, none pending, no config version; left: ls-tree failing
 www/changelog.php	(inline script)	0	41	154	todo		auto: not examined yet
 www/changelog.php	(top level)	0	10	98	todo		auto: not examined yet
-www/channelinputs.php	(inline script)	0	36	259	todo		auto: not examined yet
-www/channelinputs.php	(top level)	0	2	30	todo		auto: not examined yet
-www/channeloutputs.php	(inline script)	0	315	5451	test	web/tests/led-panels-pwm-register-profile.spec.ts; web/tests/led-panels-orientation-views.spec.ts; web/tests/pwm-led-servo-ports.spec.ts; web/tests/other-outputs-overlay-model-rows.spec.ts	partly done 2026-11-12: co-other.php legacy types; co-pixelStrings.php clone refusals etc; co-other-modules.php GPIO, GPIO-595, MQTT, PCF8574, 3D display; co-ledPanels.php PWM register profiles and OE timing (led-panels-pwm-register-profile.spec.ts). 2026-11-30: co-ledPanels.php orientation clicks in back and front view, the Front View toggle, Auto Layout output overflow on a cape, the advanced canvas's Rotate, selected-panel output/colour, drag clamps and canvas growth (led-panels-orientation-views.spec.ts; test.fail: drag bounded by the canvas's first 900x400, FUTURE.md). co-pwm.php LED and servo ports, LED type change, save failure and the Testing dropdown (pwm-led-servo-ports.spec.ts). co-other-modules.php AutoFB rows (legacy ModelName/PixelSize, model to Auto Create and back, counts), PCA9685 with no asUsec, Control Channel Add (other-outputs-overlay-model-rows.spec.ts; test.fail: Add loses edited preset values, FUTURE.md). Still unreached (2026-11-29 nightly): console.trace lines (verboseDebug only, ~60); co-pixelStrings.php Pi DPI/spixels types, cape pinout versions (1251-1283, 1848-1858), bank sliders and cape limits (2503, 2620-2641), pixel timing groups (288-305), virtual EEPROM install (99-143) — each needs a spoofed Pi or a cape's string JSON; co-ledPanels.php the Add dialog's Pi/BBB connections (2892-2910, 3031-3054) and vendor panel-type settings (3542-3561); co-universes.php sortable drag helpers.
+www/channelinputs.php	(inline script)	0	37	267	todo		auto: not examined yet
+www/channelinputs.php	(top level)	0	2	26	todo		auto: not examined yet
+www/channeloutputs.php	(inline script)	0	315	5468	test	web/tests/led-panels-pwm-register-profile.spec.ts; web/tests/led-panels-orientation-views.spec.ts; web/tests/pwm-led-servo-ports.spec.ts; web/tests/other-outputs-overlay-model-rows.spec.ts	partly done 2026-11-12: co-other.php legacy types; co-pixelStrings.php clone refusals etc; co-other-modules.php GPIO, GPIO-595, MQTT, PCF8574, 3D display; co-ledPanels.php PWM register profiles and OE timing (led-panels-pwm-register-profile.spec.ts). 2026-11-30: co-ledPanels.php orientation clicks in back and front view, the Front View toggle, Auto Layout output overflow on a cape, the advanced canvas's Rotate, selected-panel output/colour, drag clamps and canvas growth (led-panels-orientation-views.spec.ts; test.fail: drag bounded by the canvas's first 900x400, FUTURE.md). co-pwm.php LED and servo ports, LED type change, save failure and the Testing dropdown (pwm-led-servo-ports.spec.ts). co-other-modules.php AutoFB rows (legacy ModelName/PixelSize, model to Auto Create and back, counts), PCA9685 with no asUsec, Control Channel Add (other-outputs-overlay-model-rows.spec.ts; test.fail: Add loses edited preset values, FUTURE.md). Still unreached (2026-11-29 nightly): console.trace lines (verboseDebug only, ~60); co-pixelStrings.php Pi DPI/spixels types, cape pinout versions (1251-1283, 1848-1858), bank sliders and cape limits (2503, 2620-2641), pixel timing groups (288-305), virtual EEPROM install (99-143) — each needs a spoofed Pi or a cape's string JSON; co-ledPanels.php the Add dialog's Pi/BBB connections (2892-2910, 3031-3054) and vendor panel-type settings (3542-3561); co-universes.php sortable drag helpers.
 www/channeloutputs.php	(top level)	0	6	153	todo		auto: not examined yet
 www/co-ledPanels.php	(top level)	0	20	363	todo		auto: not examined yet
-www/co-other-modules.php	(top level)	0	36	110	todo		auto: not examined yet
+www/co-other-modules.php	(top level)	0	36	106	todo		auto: not examined yet
 www/co-pixelStrings.php	(top level)	0	11	162	todo		auto: not examined yet
 www/co-pixelStrings.php	readCapes	7	2	21	todo		auto: not examined yet
 www/co-pixelStrings.php	getLicensedOutputs	2354	1	8	todo		auto: not examined yet
@@ -607,7 +609,7 @@ www/co-pwm.php	(top level)	0	1	28	test	web/tests/pwm-led-servo-ports.spec.ts	a c
 www/co-pwm.php	outputTypeSelect	3	0	14	test	web/tests/pwm-led-servo-ports.spec.ts	a port the cape fixes to LED shows its type as a label with the select hidden, others offer Servo/LED
 www/co-pwm.php	outputPortRow	25	1	21	test	web/tests/pwm-led-servo-ports.spec.ts	label, no label (Port N), supports16bit false hides the 16 bit box, description
 www/co-universes.php	(top level)	0	1	17	todo		auto: not examined yet
-www/commandPresets.php	(inline script)	0	28	284	test	web/tests/command-presets-save-before-load.spec.ts	LoadCommands' return on an answer with no commands, SaveCommands with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
+www/commandPresets.php	(inline script)	0	24	286	test	web/tests/command-presets-save-before-load.spec.ts	LoadCommands' return on an answer with no commands, SaveCommands with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
 www/commandhelp.php	(inline script)	0	95	223	todo		auto: not examined yet
 www/commandsocket.php	(top level)	0	1	3	todo		auto: not examined yet
 www/commandsocket.php	SendCommand	15	19	51	todo		auto: not examined yet
@@ -615,112 +617,113 @@ www/common.php	(top level)	0	1	6	todo		auto: not examined yet
 www/common.php	check	4	2	5	todo		auto: not examined yet
 www/common.php	GetFPPUserIds	29	1	4	todo		auto: not examined yet
 www/common.php	ScrubFile	90	1	18	todo		auto: not examined yet
-www/common.php	IsPipeWireBackend	132	1	4	todo		auto: not examined yet
-www/common.php	IsSimplePipeWireBackend	146	1	4	todo		auto: not examined yet
-www/common.php	MissingSetupSettings	173	1	14	todo		auto: not examined yet
-www/common.php	ReadSettingFromFile	228	0	21	test	web/tests/plugin-settings-file.spec.ts	empty plugin file and a missing one
-www/common.php	custom_parse_ini_file	276	0	15	test	web/tests/plugin-settings-file.spec.ts	; and # comments, stray lines, quoted value with =
-www/common.php	RepairConfigFileOwnership	326	8	10	todo		auto: not examined yet
-www/common.php	JsonForScript	370	1	4	todo		auto: not examined yet
-www/common.php	IsRemotePeerHost	395	0	15	test	web/tests/common-value-checks.spec.ts	empty/null, localhost names, loopback literal; a resolving name via the container host name
-www/common.php	RemotePeerPinnedAddresses	439	0	7	test	web/tests/common-value-checks.spec.ts	a name judged on first use (the container host name)
-www/common.php	RemotePeerPinCurl	459	0	13	test	web/tests/common-value-checks.spec.ts	refused host, IPv6 literal, a name pinned with CURLOPT_RESOLVE
-www/common.php	RemotePeerConnectHost	484	0	4	test	web/tests/common-value-checks.spec.ts	refused literal gives null; IPv6 bracketed
-www/common.php	RemotePeerAddressAllowed	494	0	9	test	web/tests/common-value-checks.spec.ts	IPv4/IPv6 loopback and unspecified, IPv4-mapped forms, a non-address
-www/common.php	RemotePeerResolve	522	12	23	todo		auto: not examined yet
-www/common.php	ListNetworkLinkNames	564	1	14	todo		auto: not examined yet
-www/common.php	RemotePlayerAction	599	3	22	todo		auto: not examined yet
-www/common.php	RemotePlayerActionError	634	1	10	todo		auto: not examined yet
-www/common.php	IsValidSettingValue	718	0	30	test	web/tests/common-value-checks.spec.ts	InstalledCape, screensaverTimeout, TetherInterface, email cases and a CR
-www/common.php	IsValidEmailList	764	0	6	test	web/tests/common-value-checks.spec.ts	blank list, plain list, pipe and :include: refused
-www/common.php	WriteSettingToFile	824	4	34	todo		auto: not examined yet
-www/common.php	WriteFileAtomic	898	3	23	test	web/tests/plugin-settings-file.spec.ts	missing directory, rename onto a directory, mode kept. Left: a short fwrite (needs a full disk)
-www/common.php	OpenExclusiveLock	947	13	26	todo		auto: not examined yet
-www/common.php	ResolveAlsaCardIdToNumber	1005	0	9	covered		auto: every line reached
-www/common.php	SetAudioOutput	1097	13	33	todo		auto: not examined yet
-www/common.php	NormalizeAudioOutputToCardId	1164	0	14	covered		auto: every line reached
-www/common.php	EffectiveAudioOutput	1196	1	6	todo		auto: not examined yet
-www/common.php	DeleteSettingFromFile	1207	8	29	todo	web/tests/plugin-settings-file.spec.ts	plugin file path reached and checked. Left: open/write failures, which need a writer other than root or a full disk
-www/common.php	IfSettingEqualPrint	1255	2	12	todo		auto: not examined yet
-www/common.php	IfSettingInListPrint	1293	6	12	todo		auto: not examined yet
-www/common.php	LoadPluginSettingInfos	1325	1	11	todo		auto: not examined yet
-www/common.php	filterForPlatformControls	1351	7	7	todo		auto: not examined yet
-www/common.php	LoadTroubleShootingCommands	1371	1	9	todo		auto: not examined yet
-www/common.php	ParseBooleanValue	1447	1	1	todo		auto: not examined yet
-www/common.php	GetFanThermalZones	1489	38	41	todo		auto: not examined yet
-www/common.php	PrintFanThermalSettings	1559	48	51	skip		renders only from /sys/class/thermal fan-bound trip points; container has none and sysfs is read-only
-www/common.php	ShouldPrintSetting	1624	5	60	todo		auto: not examined yet
-www/common.php	PrintSetting	1721	9	172	todo		auto: not examined yet
-www/common.php	PrintPluginSettingGroup	1977	2	2	todo		auto: not examined yet
-www/common.php	PrintSettingGroup	1982	6	43	todo		auto: not examined yet
-www/common.php	PrintPluginSettingGroupTable	2066	2	2	todo		auto: not examined yet
-www/common.php	PrintSettingCheckbox	2140	1	47	todo		auto: not examined yet
-www/common.php	PrintSettingSelectInternal	2241	8	88	todo		auto: not examined yet
-www/common.php	PrintSettingText	2417	2	14	todo		auto: not examined yet
-www/common.php	PrintSettingPasswordSaved	2607	8	8	todo		auto: not examined yet
-www/common.php	PrintSettingSave	2630	4	18	todo		auto: not examined yet
-www/common.php	real_filesize	2678	4	7	todo		auto: not examined yet
-www/common.php	get_sequence_file_info	2699	4	52	todo		auto: not examined yet
-www/common.php	media_duration_cache	2858	1	28	todo		auto: not examined yet
-www/common.php	sequence_fps_cache	2925	4	25	todo		auto: not examined yet
-www/common.php	human_playtime	2996	1	4	todo		auto: not examined yet
-www/common.php	get_server_memory_info	3039	6	37	todo		auto: not examined yet
-www/common.php	file_cache_internal	3123	15	15	todo		auto: not examined yet
-www/common.php	fpp_exec_argv	3182	1	16	todo		auto: not examined yet
-www/common.php	get_cpu_stats	3325	1	17	todo		auto: not examined yet
-www/common.php	get_cpu_stats_raw	3360	2	4	todo		auto: not examined yet
-www/common.php	get_server_uptime	3418	2	24	todo		auto: not examined yet
-www/common.php	get_fpp_head_version	3460	10	10	todo		auto: not examined yet
-www/common.php	get_git_branch	3481	11	11	todo		auto: not examined yet
-www/common.php	get_remote_git_version	3546	6	52	todo		auto: not examined yet
-www/common.php	MatchesDeviceOSImage	3664	8	24	todo		auto: not examined yet
-www/common.php	check_fppstats_updates	3742	2	80	todo		auto: not examined yet
-www/common.php	getFPPVersionDisplay	3930	1	7	todo		auto: not examined yet
-www/common.php	ReplaceIllegalCharacters	3947	5	5	todo		auto: not examined yet
-www/common.php	ApplyEmailConfig	3980	10	79	todo		auto: not examined yet
-www/common.php	DisableOutputBuffering	4203	3	16	todo		auto: not examined yet
-www/common.php	PrintToolTip	4241	1	9	todo		auto: not examined yet
-www/common.php	PrintAwesomeFree	4259	5	5	todo		auto: not examined yet
-www/common.php	network_wifi_strength_obj	4272	35	61	todo		auto: not examined yet
-www/common.php	network_list_interfaces_array	4373	3	11	todo		auto: not examined yet
-www/common.php	network_interface_is_hardware	4409	1	4	todo		auto: not examined yet
-www/common.php	ConfigPathIsCredential	4446	0	13	test	web/tests/common-value-checks.spec.ts	dotfiles at any depth, top-level interface.*, outside paths and a non-string
-www/common.php	network_list_interfaces_obj	4471	19	55	todo		auto: not examined yet
-www/common.php	SanitizeDownloadFilename	4624	0	5	test	web/tests/common-value-checks.spec.ts	"..", empty, CR/LF and quotes, single quote kept
-www/common.php	is_valid_domain_name	4634	3	3	todo		auto: not examined yet
-www/common.php	getSystemUUID	4723	2	15	todo		auto: not examined yet
-www/common.php	getSystemUUIDSource	4788	3	16	todo		auto: not examined yet
-www/common.php	isValidSystemUUID	4836	1	22	test	web/tests/common-value-checks.spec.ts	non-strings, MAC:, BeagleBoard/GPB serial shape, denylist. Left: second denylist check (whitespace is refused first)
-www/common.php	GetSystemInfoJsonInternal	4923	11	91	todo		auto: not examined yet
-www/common.php	read_directory_files	5069	2	22	todo		auto: not examined yet
-www/common.php	IsBackupBlobRef	5174	0	5	test	web/tests/backup-blob-store.spec.ts	strict shape; no caller in FPP uses it yet
-www/common.php	ExtractBackupBlobs	5203	0	22	test	web/tests/backup-blob-store.spec.ts	stored once and reused; a store that cannot be made (a file in the way) or written (/proc) leaves the data inline
-www/common.php	BackupBlobRefsInJson	5264	0	5	covered		auto: every line reached
-www/common.php	InlineBackupBlobs	5294	0	32	test	web/tests/backup-blob-store.spec.ts	byte-for-byte round trip, missing and damaged blobs, no own directory, JsonBackups fallback, PCRE failure
-www/common.php	CollectUnreferencedBackupBlobs	5368	1	15	test	web/tests/backup-blob-store.spec.ts	referenced kept, unreferenced and non-blob names, no store. Left: scandir() failing on a store that is there
-www/common.php	GetBackupBlobReferenceMap	5410	2	22	test	web/tests/backup-blob-delete-guard.spec.ts	references read from the backups, cached or rewritten
-www/common.php	DescribeBackupBlobDeletion	5469	3	32	test	web/tests/backup-blob-delete-guard.spec.ts	blob file and blob folder refusals, the unreferenced and non-blob deletes
-www/common.php	DescribeBackupList	5533	0	3	covered		auto: every line reached
-www/common.php	SaveBackupMetadataCache	5600	1	5	todo		auto: not examined yet
-www/common.php	RememberBackupMetadata	5623	1	14	todo		auto: not examined yet
-www/common.php	GenerateBackupViaAPI	5652	2	13	todo		auto: not examined yet
-www/common.php	DoJsonBackupToUSB	5689	9	18	todo		auto: not examined yet
-www/common.php	GenerateBackupComment	5741	3	21	todo		auto: not examined yet
-www/common.php	GetAvailableBackupsDevices	5797	6	36	todo		auto: not examined yet
-www/common.php	CheckIfDeviceIsUsable	5869	2	12	todo		auto: not examined yet
-www/common.php	GetFlashTargetDevices	5909	4	51	todo		auto: not examined yet
-www/common.php	json_validate	6002	6	6	todo		auto: not examined yet
-www/common.php	json_array_validate	6031	1	6	todo		auto: not examined yet
-www/common.php	fetch_api_with_limit	6052	2	16	todo		auto: not examined yet
-www/common.php	fppUrlHost	6104	2	9	todo		auto: not examined yet
-www/common.php	fppSendCacheValidators	6235	5	17	todo		auto: not examined yet
-www/common.php	fppSendFileCacheValidators	6303	3	14	todo		auto: not examined yet
-www/common.php	GPIOPinLabel	6367	1	4	todo		auto: not examined yet
-www/common.php	SerialStableName	6392	2	7	todo		auto: not examined yet
-www/common.php	GetSerialDevices	6406	10	39	todo		auto: not examined yet
-www/common.php	PathIsWithin	6474	0	4	test	web/tests/common-value-checks.spec.ts	prefix that is not a parent, empty base, non-strings
-www/common.php	DeprecatedStateChangingGetRoute	6494	1	13	todo		auto: not examined yet
-www/common.php	NoteDeprecatedStateChangingGet	6527	1	22	todo		auto: not examined yet
+www/common.php	IsPipeWireBackend	141	1	6	todo		auto: not examined yet
+www/common.php	IsSimplePipeWireBackend	160	1	6	todo		auto: not examined yet
+www/common.php	MissingSetupSettings	192	1	14	todo		auto: not examined yet
+www/common.php	ReadSettingFromFile	247	0	21	test	web/tests/plugin-settings-file.spec.ts	empty plugin file and a missing one
+www/common.php	custom_parse_ini_file	295	0	15	test	web/tests/plugin-settings-file.spec.ts	; and # comments, stray lines, quoted value with =
+www/common.php	RepairConfigFileOwnership	345	8	10	todo		auto: not examined yet
+www/common.php	JsonForScript	389	1	4	todo		auto: not examined yet
+www/common.php	IsRemotePeerHost	414	0	15	test	web/tests/common-value-checks.spec.ts	empty/null, localhost names, loopback literal; a resolving name via the container host name
+www/common.php	RemotePeerPinnedAddresses	458	0	7	test	web/tests/common-value-checks.spec.ts	a name judged on first use (the container host name)
+www/common.php	RemotePeerPinCurl	478	0	13	test	web/tests/common-value-checks.spec.ts	refused host, IPv6 literal, a name pinned with CURLOPT_RESOLVE
+www/common.php	RemotePeerConnectHost	503	0	4	test	web/tests/common-value-checks.spec.ts	refused literal gives null; IPv6 bracketed
+www/common.php	RemotePeerAddressAllowed	513	0	9	test	web/tests/common-value-checks.spec.ts	IPv4/IPv6 loopback and unspecified, IPv4-mapped forms, a non-address
+www/common.php	RemotePeerResolve	541	12	23	todo		auto: not examined yet
+www/common.php	ListNetworkLinkNames	583	1	14	todo		auto: not examined yet
+www/common.php	RemotePlayerAction	618	3	22	todo		auto: not examined yet
+www/common.php	RemotePlayerActionError	653	1	10	todo		auto: not examined yet
+www/common.php	IsValidSettingValue	737	0	30	test	web/tests/common-value-checks.spec.ts	InstalledCape, screensaverTimeout, TetherInterface, email cases and a CR
+www/common.php	IsValidEmailList	783	0	6	test	web/tests/common-value-checks.spec.ts	blank list, plain list, pipe and :include: refused
+www/common.php	WriteSettingToFile	843	4	34	todo		auto: not examined yet
+www/common.php	WriteFileAtomic	917	3	23	test	web/tests/plugin-settings-file.spec.ts	missing directory, rename onto a directory, mode kept. Left: a short fwrite (needs a full disk)
+www/common.php	OpenExclusiveLock	966	13	26	todo		auto: not examined yet
+www/common.php	ResolveAlsaCardIdToNumber	1024	0	9	covered		auto: every line reached
+www/common.php	SetAudioOutput	1116	11	33	todo		auto: not examined yet
+www/common.php	NormalizeAudioOutputToCardId	1183	0	14	covered		auto: every line reached
+www/common.php	EffectiveAudioOutput	1215	1	6	todo		auto: not examined yet
+www/common.php	DeleteSettingFromFile	1226	8	29	todo	web/tests/plugin-settings-file.spec.ts	plugin file path reached and checked. Left: open/write failures, which need a writer other than root or a full disk
+www/common.php	IfSettingEqualPrint	1274	2	12	todo		auto: not examined yet
+www/common.php	IfSettingInListPrint	1312	6	12	todo		auto: not examined yet
+www/common.php	LoadPluginSettingInfos	1344	1	11	todo		auto: not examined yet
+www/common.php	filterForPlatformControls	1370	7	7	todo		auto: not examined yet
+www/common.php	LoadTroubleShootingCommands	1406	1	9	todo		auto: not examined yet
+www/common.php	ParseBooleanValue	1482	1	1	todo		auto: not examined yet
+www/common.php	GetFanThermalZones	1524	38	41	todo		auto: not examined yet
+www/common.php	PrintFanThermalSettings	1594	48	51	skip		renders only from /sys/class/thermal fan-bound trip points; container has none and sysfs is read-only
+www/common.php	ShouldPrintSetting	1659	5	60	todo		auto: not examined yet
+www/common.php	PrintSetting	1756	9	172	todo		auto: not examined yet
+www/common.php	PrintPluginSettingGroup	2012	2	2	todo		auto: not examined yet
+www/common.php	PrintSettingGroup	2017	6	43	todo		auto: not examined yet
+www/common.php	PrintPluginSettingGroupTable	2101	2	2	todo		auto: not examined yet
+www/common.php	PrintSettingCheckbox	2175	1	47	todo		auto: not examined yet
+www/common.php	PrintSettingSelectInternal	2276	8	88	todo		auto: not examined yet
+www/common.php	PrintSettingText	2452	2	14	todo		auto: not examined yet
+www/common.php	PrintSettingPasswordSaved	2642	8	8	todo		auto: not examined yet
+www/common.php	PrintSettingSave	2665	4	18	todo		auto: not examined yet
+www/common.php	real_filesize	2713	4	7	todo		auto: not examined yet
+www/common.php	get_sequence_file_info	2734	4	52	todo		auto: not examined yet
+www/common.php	media_duration_cache	2893	1	28	todo		auto: not examined yet
+www/common.php	sequence_fps_cache	2960	4	25	todo		auto: not examined yet
+www/common.php	human_playtime	3031	1	4	todo		auto: not examined yet
+www/common.php	get_server_memory_info	3074	6	37	todo		auto: not examined yet
+www/common.php	file_cache_internal	3158	15	15	todo		auto: not examined yet
+www/common.php	fpp_exec_argv	3217	1	16	todo		auto: not examined yet
+www/common.php	get_cpu_stats	3360	1	17	todo		auto: not examined yet
+www/common.php	get_cpu_stats_raw	3395	2	4	todo		auto: not examined yet
+www/common.php	get_server_uptime	3453	2	24	todo		auto: not examined yet
+www/common.php	get_fpp_head_version	3495	10	10	todo		auto: not examined yet
+www/common.php	get_git_branch	3516	11	11	todo		auto: not examined yet
+www/common.php	get_remote_git_version	3581	6	54	todo		auto: not examined yet
+www/common.php	MatchesDeviceOSImage	3704	8	24	todo		auto: not examined yet
+www/common.php	check_fppstats_updates	3782	2	80	todo		auto: not examined yet
+www/common.php	getFPPVersionDisplay	3970	1	7	todo		auto: not examined yet
+www/common.php	ReplaceIllegalCharacters	3987	5	5	todo		auto: not examined yet
+www/common.php	ApplyEmailConfig	4020	10	79	todo		auto: not examined yet
+www/common.php	DisableOutputBuffering	4243	3	16	todo		auto: not examined yet
+www/common.php	PrintToolTip	4281	1	9	todo		auto: not examined yet
+www/common.php	PrintAwesomeFree	4299	5	5	todo		auto: not examined yet
+www/common.php	network_wifi_strength_obj	4312	35	65	todo		auto: not examined yet
+www/common.php	network_list_interfaces_array	4423	3	11	todo		auto: not examined yet
+www/common.php	DefaultOutputInterface	4453	1	12	todo		auto: not examined yet
+www/common.php	network_interface_is_hardware	4489	1	4	todo		auto: not examined yet
+www/common.php	ConfigPathIsCredential	4526	0	13	test	web/tests/common-value-checks.spec.ts	dotfiles at any depth, top-level interface.*, outside paths and a non-string
+www/common.php	network_list_interfaces_obj	4551	19	55	todo		auto: not examined yet
+www/common.php	SanitizeDownloadFilename	4704	0	5	test	web/tests/common-value-checks.spec.ts	"..", empty, CR/LF and quotes, single quote kept
+www/common.php	is_valid_domain_name	4714	3	3	todo		auto: not examined yet
+www/common.php	getSystemUUID	4803	2	15	todo		auto: not examined yet
+www/common.php	getSystemUUIDSource	4868	3	16	todo		auto: not examined yet
+www/common.php	isValidSystemUUID	4916	1	22	test	web/tests/common-value-checks.spec.ts	non-strings, MAC:, BeagleBoard/GPB serial shape, denylist. Left: second denylist check (whitespace is refused first)
+www/common.php	GetSystemInfoJsonInternal	5003	11	91	todo		auto: not examined yet
+www/common.php	read_directory_files	5149	2	22	todo		auto: not examined yet
+www/common.php	IsBackupBlobRef	5254	0	5	test	web/tests/backup-blob-store.spec.ts	strict shape; no caller in FPP uses it yet
+www/common.php	ExtractBackupBlobs	5283	0	22	test	web/tests/backup-blob-store.spec.ts	stored once and reused; a store that cannot be made (a file in the way) or written (/proc) leaves the data inline
+www/common.php	BackupBlobRefsInJson	5344	0	5	covered		auto: every line reached
+www/common.php	InlineBackupBlobs	5374	0	32	test	web/tests/backup-blob-store.spec.ts	byte-for-byte round trip, missing and damaged blobs, no own directory, JsonBackups fallback, PCRE failure
+www/common.php	CollectUnreferencedBackupBlobs	5448	1	15	test	web/tests/backup-blob-store.spec.ts	referenced kept, unreferenced and non-blob names, no store. Left: scandir() failing on a store that is there
+www/common.php	GetBackupBlobReferenceMap	5490	2	22	test	web/tests/backup-blob-delete-guard.spec.ts	references read from the backups, cached or rewritten
+www/common.php	DescribeBackupBlobDeletion	5549	3	32	test	web/tests/backup-blob-delete-guard.spec.ts	blob file and blob folder refusals, the unreferenced and non-blob deletes
+www/common.php	DescribeBackupList	5613	0	3	covered		auto: every line reached
+www/common.php	SaveBackupMetadataCache	5680	1	5	todo		auto: not examined yet
+www/common.php	RememberBackupMetadata	5703	1	14	todo		auto: not examined yet
+www/common.php	GenerateBackupViaAPI	5732	2	13	todo		auto: not examined yet
+www/common.php	DoJsonBackupToUSB	5769	9	18	todo		auto: not examined yet
+www/common.php	GenerateBackupComment	5821	3	21	todo		auto: not examined yet
+www/common.php	GetAvailableBackupsDevices	5877	5	36	todo		auto: not examined yet
+www/common.php	CheckIfDeviceIsUsable	5949	2	12	todo		auto: not examined yet
+www/common.php	GetFlashTargetDevices	5989	4	51	todo		auto: not examined yet
+www/common.php	json_validate	6082	6	6	todo		auto: not examined yet
+www/common.php	json_array_validate	6111	1	6	todo		auto: not examined yet
+www/common.php	fetch_api_with_limit	6132	2	16	todo		auto: not examined yet
+www/common.php	fppUrlHost	6184	2	9	todo		auto: not examined yet
+www/common.php	fppSendCacheValidators	6315	5	17	todo		auto: not examined yet
+www/common.php	fppSendFileCacheValidators	6383	3	14	todo		auto: not examined yet
+www/common.php	GPIOPinLabel	6447	1	4	todo		auto: not examined yet
+www/common.php	SerialStableName	6472	2	7	todo		auto: not examined yet
+www/common.php	GetSerialDevices	6499	10	39	todo		auto: not examined yet
+www/common.php	PathIsWithin	6567	0	4	test	web/tests/common-value-checks.spec.ts	prefix that is not a parent, empty base, non-strings
+www/common.php	DeprecatedStateChangingGetRoute	6587	1	13	todo		auto: not examined yet
+www/common.php	NoteDeprecatedStateChangingGet	6620	1	22	todo		auto: not examined yet
 www/common/audioNormalize.inc.php	(top level)	0	1	8	todo		auto: not examined yet
 www/common/audioNormalize.inc.php	AN_Available	65	4	4	todo		auto: not examined yet
 www/common/audioNormalize.inc.php	AN_Run	77	5	36	todo		auto: not examined yet
@@ -815,21 +818,21 @@ www/common/settings.php	setVolume	637	7	23	todo		auto: not examined yet
 www/common/updateLock.inc.php	(top level)	0	1	2	todo		auto: not examined yet
 www/common/updateLock.inc.php	UpdateLockFile	42	3	9	todo		auto: not examined yet
 www/common/updateLock.inc.php	UpdateLockAcquireOrConflict	71	4	34	todo		auto: not examined yet
-www/config.php	(top level)	0	180	532	todo	web/tests/settings-file-legacy.spec.ts	the settings parser's master/bridge migration and Directory slash are tested. Left: platform and variant detection (/proc/device-tree, per board: device only), the container/OS logo branches, the debug error_logs
+www/config.php	(top level)	0	178	532	todo	web/tests/settings-file-legacy.spec.ts	the settings parser's master/bridge migration and Directory slash are tested. Left: platform and variant detection (/proc/device-tree, per board: device only), the container/OS logo branches, the debug error_logs
 www/config.php	VersionedAssetURL	97	1	5	todo		auto: not examined yet
 www/config.php	LoadLocale	141	1	17	todo		auto: not examined yet
 www/config.php	ApprovedCape	174	9	9	todo		auto: not examined yet
 www/config.php	GetDirSetting	806	1	41	todo		auto: not examined yet
 www/copystorage.php	(top level)	0	18	162	todo		auto: not examined yet
 www/credits.php	(inline script)	0	18	115	todo		auto: not examined yet
-www/currentmonitor.php	(inline script)	0	19	215	todo		auto: not examined yet
+www/currentmonitor.php	(inline script)	0	19	208	todo		auto: not examined yet
 www/currentmonitor.php	(top level)	0	1	19	todo		auto: not examined yet
 www/disableKiosk.php	(top level)	0	1	19	todo		auto: not examined yet
-www/effects.php	(inline script)	0	22	219	todo		auto: not examined yet
+www/effects.php	(inline script)	0	21	220	todo		auto: not examined yet
 www/effects.php	PrintEffectRows	149	2	13	todo		auto: not examined yet
-www/filemanager.php	(inline script)	0	35	357	todo		auto: not examined yet
+www/filemanager.php	(inline script)	0	35	366	todo		auto: not examined yet
 www/filemanager.php	(top level)	0	1	83	todo		auto: not examined yet
-www/flash-storage.php	(top level)	0	5	33	test	web/tests/storage-format-flash.spec.ts	2026-12-24: failure text, --btrfs and --reboot; left: the reboot flag on a recovery.bin
+www/flash-storage.php	(top level)	0	2	33	test	web/tests/storage-format-flash.spec.ts	2026-12-24: failure text, --btrfs and --reboot; left: the reboot flag on a recovery.bin
 www/fppEEPROM.php	(top level)	0	1	2	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 www/fppEEPROM.php	parseData	30	0	60	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 www/fppEEPROM.php	generateData	118	6	81	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
@@ -867,8 +870,8 @@ www/fppunknown_versions.php	getFPPVersionTriplet	31	1	1	todo		auto: not examined
 www/fppunknown_versions.php	writeFPPVersionJavascriptFunctions	38	2	2	todo		auto: not examined yet
 www/fppversion.php	(top level)	0	0	0	gone		auto: no longer in the tree
 www/gitCheckoutVersion.php	(top level)	0	1	38	todo		auto: not examined yet
-www/gpio.php	(inline script)	0	21	598	test	web/tests/gpio-save-failures-and-led.spec.ts; web/tests/gpio-save-before-load.spec.ts	save refusal/failure alerts, re-enable badges, LED flash label, reserved LED pin, editModalCmd; duplicate-pin alert (775) unreachable from the UI; loadGPIOConfig's .fail and not-a-list branch (gpio-save-before-load, the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5))
-www/gpio.php	(top level)	0	57	137	test	web/tests/gpio-cape-string-pins.spec.ts	2026-12-24: pins reserved by a cape's string configs (EEPROM chip: all; virtual: ports with pixels, driver in use, output on), and the cape's gpio show/hide lists
+www/gpio.php	(inline script)	0	21	618	test	web/tests/gpio-save-failures-and-led.spec.ts; web/tests/gpio-save-before-load.spec.ts	save refusal/failure alerts, re-enable badges, LED flash label, reserved LED pin, editModalCmd; duplicate-pin alert (775) unreachable from the UI; loadGPIOConfig's .fail and not-a-list branch (gpio-save-before-load, the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5))
+www/gpio.php	(top level)	0	0	137	test	web/tests/gpio-cape-string-pins.spec.ts	2026-12-24: pins reserved by a cape's string configs (EEPROM chip: all; virtual: ports with pixels, driver in use, output on), and the cape's gpio show/hide lists
 www/growsd.php	(top level)	0	4	21	todo		auto: not examined yet
 www/hdmi_table.json.php	(top level)	0	2	22	todo		auto: not examined yet
 www/healthCheck.php	(inline script)	0	18	130	todo		auto: not examined yet
@@ -911,15 +914,15 @@ www/help/variables.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spe
 www/help/vban-config.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on vban-config.php
 www/help/virtualdisplaywrapper.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on virtualdisplaywrapper.php
 www/help/virtualdisplaywrapper3d.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on virtualdisplaywrapper3d.php (test.fail: the 3D page itself dies with no virtualdisplaymap, FUTURE.md)
-www/index.php	(inline script)	0	55	886	test	web/tests/status-transport-buttons.spec.ts web/tests/volume-button-names.spec.ts	Next/Previous refused by the player are reported (PlayerControlFailed). The volume buttons stop at 0 and 100. Left: SetSpeakerIndicator's 6-25 band (cosmetic); the rest is not show control: menu.inc's Rebuild FPP and help link, the live-update/auto-scroll/verbose checkbox handlers, the breakpoint cases and theme listener
+www/index.php	(inline script)	0	53	900	test	web/tests/status-transport-buttons.spec.ts web/tests/volume-button-names.spec.ts	Next/Previous refused by the player are reported (PlayerControlFailed). The volume buttons stop at 0 and 100. Left: SetSpeakerIndicator's 6-25 band (cosmetic); the rest is not show control: menu.inc's Rebuild FPP and help link, the live-update/auto-scroll/verbose checkbox handlers, the breakpoint cases and theme listener
 www/index.php	(top level)	0	0	52	covered		auto: every line reached
-www/initialSetup.php	(inline script)	0	136	875	test	web/tests/initial-setup-step-checks-and-save-failure.spec.ts	partly done 2026-11-13 (15 older initial-setup-*.spec.ts; stale count): per-step refusals (privacy rules, lat/lon, host name, UI password choice and mismatch), Back keeps values, a failed setting save stops Finish before initialSetup-02 and the UI password (initial-setup-step-checks-and-save-failure.spec.ts, no fault). Left: restore drag-drop and upload errors (311-384), USB/remote restore refusals (439-464), SSH keys save; 2026-12-24: a File Copy folder with "&" in its name (initial-setup-file-copy-restore.spec.ts)
-www/initialSetup.php	(top level)	0	20	154	test	web/tests/initial-setup-restore-incomplete.spec.ts	2026-12-24: a backup whose blobs are missing is refused whole; left: upload and disk errors, a restore that fails, a restored player's already configured path
+www/initialSetup.php	(inline script)	0	136	880	test	web/tests/initial-setup-step-checks-and-save-failure.spec.ts	partly done 2026-11-13 (15 older initial-setup-*.spec.ts; stale count): per-step refusals (privacy rules, lat/lon, host name, UI password choice and mismatch), Back keeps values, a failed setting save stops Finish before initialSetup-02 and the UI password (initial-setup-step-checks-and-save-failure.spec.ts, no fault). Left: restore drag-drop and upload errors (311-384), USB/remote restore refusals (439-464), SSH keys save; 2026-12-24: a File Copy folder with "&" in its name (initial-setup-file-copy-restore.spec.ts)
+www/initialSetup.php	(top level)	0	16	154	test	web/tests/initial-setup-restore-incomplete.spec.ts	2026-12-24: a backup whose blobs are missing is refused whole; left: upload and disk errors, a restore that fails, a restored player's already configured path
 www/installKiosk.php	(top level)	0	1	14	test	web/tests/settings-progress-pages.spec.ts	run from the CLI with a stand-in sudo first on PATH: checks it hands sudo SD/FPP_Kiosk.sh and prints its banner; the script itself never runs (it installs the kiosk packages)
 www/jqupload.php	(top level)	0	8	23	todo		auto: not examined yet
 www/jqupload.php	isUploadBlockedExtension	34	2	12	todo		auto: not examined yet
 www/jqupload.php	sanitizeUploadFilename	60	1	3	todo		auto: not examined yet
-www/js/fpp-backup-filecopy.js	(top level)	0	28	308	test	web/tests/file-copy-usb-folders.spec.ts	2026-12-24: a restore from USB: drives with and without a vendor, the picked drive's folders, a list that fails, names with "&" and an apostrophe; left: folders on a remote's drive, failed drive list and rsync lookup, closing mid-copy, the no-data warning of the fallback log
+www/js/fpp-backup-filecopy.js	(top level)	0	19	308	test	web/tests/file-copy-usb-folders.spec.ts	2026-12-24: a restore from USB: drives with and without a vendor, the picked drive's folders, a list that fails, names with "&" and an apostrophe; left: folders on a remote's drive, failed drive list and rsync lookup, closing mid-copy, the no-data warning of the fallback log
 www/js/fpp-bootstrap-table.js	(top level)	0	0	114	covered		auto: every line reached
 www/js/fpp-bootstrap-table.js	makeFileTableOptions	75	1	31	todo		auto: not examined yet
 www/js/fpp-bootstrap-table.js	metricSorter	171	11	13	todo		auto: not examined yet
@@ -929,7 +932,7 @@ www/js/fpp-bootstrap-table.js	ClearBootstrapTableSelection	266	5	5	todo		auto: n
 www/js/fpp-bootstrap-table.js	RefreshBootstrapTable	278	6	6	todo		auto: not examined yet
 www/js/fpp-filemanager.js	IsFppOwnLog	96	3	3	todo		auto: not examined yet
 www/js/fpp-filemanager.js	GetFiles	143	2	155	todo		auto: not examined yet
-www/js/fpp-filemanager.js	next	430	2	24	todo		auto: not examined yet
+www/js/fpp-filemanager.js	next	430	0	24	covered		auto: every line reached
 www/js/fpp-filemanager.js	QueueGetAllFiles	481	2	9	todo		auto: not examined yet
 www/js/fpp-filemanager.js	LoadSequenceFPS	495	4	42	todo		auto: not examined yet
 www/js/fpp-filemanager.js	FindSequenceMedia	556	4	23	todo		auto: not examined yet
@@ -938,15 +941,15 @@ www/js/fpp-filemanager.js	FileManagerHideEmptyTabsToggled	889	5	5	todo		auto: no
 www/js/fpp-filemanager.js	RemoveFileManagerRow	909	18	80	test	web/tests/filemanager-delete-selected.spec.ts	several files deleted at once on Music (names with & < ' and a literal &amp;, against the row of another file), and a plugin tab's plain table, down to 'No files found.'; still unreached: the return for a dir with no table, and the fallback for a Bootstrap Table data model of another shape
 www/js/fpp-filemanager.js	GetVideoInfo	1033	6	23	todo		auto: not examined yet
 www/js/fpp-filemanager.js	ButtonHandler	1057	93	246	test	web/tests/filemanager-play-and-view.spec.ts	Play/Play Here (real fppd) and View added 2026-11-13; still unreached: the 'multiple files' DialogErrors, which the page cannot reach (single-file buttons are disabled with 2+ selected), and the crash-report Upload
-www/js/fpp-filemanager.js	ClearSelections	1332	5	5	test	web/tests/filemanager-delete-refused.spec.ts	2026-12-24: Clear unselects the files, and Delete has nothing to act on
+www/js/fpp-filemanager.js	ClearSelections	1332	0	5	test	web/tests/filemanager-delete-refused.spec.ts	2026-12-24: Clear unselects the files, and Delete has nothing to act on
 www/js/fpp-filemanager.js	pageSpecific_PageLoad_PostDOMLoad_ActionsSetup	1363	2	104	test	web/tests/filemanager-upload-outcomes.spec.ts	an upload the server refuses is reported and moves nothing (added 2026-12-01); still unreached: the row-click handlers of the Effects, Crashes and Backups tabs, the same as the other tabs'
 www/js/fpp-filemanager.js	SetUpShownFileManagerTable	1525	1	16	todo		auto: not examined yet
 www/js/fpp-filemanager.js	BuildRows	1589	2	80	todo		auto: not examined yet
-www/js/fpp-filemanager.js	BulkAddPlaylist	1759	5	47	test	web/tests/filemanager-bulk-add.spec.ts	2026-12-24: a playlist that cannot be read is not written over; one that was not saved is said to be, and the dialog stays; left: an error in an OK-status answer, which the API no longer gives
+www/js/fpp-filemanager.js	BulkAddPlaylist	1759	3	47	test	web/tests/filemanager-bulk-add.spec.ts	2026-12-24: a playlist that cannot be read is not written over; one that was not saved is said to be, and the dialog stays; left: an error in an OK-status answer, which the API no longer gives
 www/js/fpp-filemanager.js	RunScript	1819	1	32	todo		auto: not examined yet
 www/js/fpp-filemanager.js	EditScript	1854	1	37	todo		auto: not examined yet
-www/js/fpp-filemanager.js	SaveScript	1894	1	17	test	web/tests/filemanager-editors.spec.ts	2026-12-24: a save that failed is reported and the editor keeps the text
-www/js/fpp-filemanager.js	SaveConfigFile	1963	6	27	test	web/tests/filemanager-editors.spec.ts	2026-12-24: a save that failed or was refused is reported and the editor keeps the text
+www/js/fpp-filemanager.js	SaveScript	1894	0	17	test	web/tests/filemanager-editors.spec.ts	2026-12-24: a save that failed is reported and the editor keeps the text
+www/js/fpp-filemanager.js	SaveConfigFile	1963	0	27	test	web/tests/filemanager-editors.spec.ts	2026-12-24: a save that failed or was refused is reported and the editor keeps the text
 www/js/fpp-privacy-lights.js	isPublicIp6	250	0	16	test	web/tests/plugin-privacy-lights-rules.spec.ts	2026-11-13: colour table per light, undeclared/no block, escaping; FAULT .sh/.py hosts not internet (FUTURE.md)
 www/js/fpp-privacy-lights.js	lineHtml	762	0	12	covered		auto: every line reached
 www/js/fpp-privacy-lights.js	headlineFor	782	0	37	covered		auto: every line reached
@@ -984,7 +987,7 @@ www/js/fpp.js	buildHttpURL	205	2	9	todo		auto: not examined yet
 www/js/fpp.js	CopyTextToClipboard	225	2	6	todo		auto: not examined yet
 www/js/fpp.js	fallback	226	2	12	todo		auto: not examined yet
 www/js/fpp.js	common_PageLoad_PostDOMLoad_ActionsSetup	371	2	75	todo		auto: not examined yet
-www/js/fpp.js	setViewPortControl	600	0	22	covered		auto: every line reached
+www/js/fpp.js	setViewPortControl	600	3	22	todo		auto: not examined yet
 www/js/fpp.js	findPrefixedVariable	706	12	12	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	sortHTMLSelectByText	719	33	33	skip		dead: no caller in the fpp tree
 www/js/fpp.js	DoModalDialog	872	8	110	todo		auto: not examined yet
@@ -1005,13 +1008,13 @@ www/js/fpp.js	CheckOSPasswordVerify	1824	3	12	todo		auto: not examined yet
 www/js/fpp.js	RegexCheckData	1841	4	17	todo		auto: not examined yet
 www/js/fpp.js	CompareFPPVersions	1862	1	12	todo		auto: not examined yet
 www/js/fpp.js	Convert24HToUIFormat	1878	0	36	covered		auto: every line reached
-www/js/fpp.js	Convert24HFromUIFormat	1928	3	40	test	web/tests/scheduler-12-hour-times.spec.ts	2026-12-24: 12-hour times with seconds
-www/js/fpp.js	HandleTableRowMouseClick	2023	17	38	test	web/tests/command-presets-page.spec.ts	2026-12-24: Shift-click up, down and between two selections, then Delete
+www/js/fpp.js	Convert24HFromUIFormat	1928	0	40	test	web/tests/scheduler-12-hour-times.spec.ts	2026-12-24: 12-hour times with seconds
+www/js/fpp.js	HandleTableRowMouseClick	2023	0	38	test	web/tests/command-presets-page.spec.ts	2026-12-24: Shift-click up, down and between two selections, then Delete
 www/js/fpp.js	StreamURL	2111	9	92	todo		auto: not examined yet
 www/js/fpp.js	StreamJobs	2258	8	57	todo		auto: not examined yet
-www/js/fpp.js	PostPutHelper	2321	4	20	todo		auto: not examined yet
+www/js/fpp.js	PostPutHelper	2321	0	20	covered		auto: every line reached
 www/js/fpp.js	Delete	2352	3	3	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	Get	2376	1	17	todo		auto: not examined yet
+www/js/fpp.js	Get	2376	0	17	covered		auto: every line reached
 www/js/fpp.js	GetSync	2396	3	3	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	GetAsync	2400	3	3	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	SetElementValue	2404	7	7	skip		2026-12-24: only GetItemCount calls it, which nothing in FPP calls
@@ -1034,7 +1037,7 @@ www/js/fpp.js	PlaylistNameOK	3319	0	11	covered		auto: every line reached
 www/js/fpp.js	SetupPlaylistWarningToolTips	3376	2	9	todo		auto: not examined yet
 www/js/fpp.js	LoadPlaylistDetails	3386	1	19	todo		auto: not examined yet
 www/js/fpp.js	CreateNewPlaylist	3407	36	36	skip		dead: its only caller is #txtNewPlaylistName in playlists.php's .playlistCreateContainer, which is hidden and never shown (New Playlist uses the #playlistAdd dialog)
-www/js/fpp.js	UpdatePlaylistDurations	3531	4	46	test	web/tests/playlist-details-edit.spec.ts	2026-12-24: the Global Pause Between Sequences in the length
+www/js/fpp.js	UpdatePlaylistDurations	3531	0	46	test	web/tests/playlist-details-edit.spec.ts	2026-12-24: the Global Pause Between Sequences in the length
 www/js/fpp.js	GetSequenceDuration	3591	5	43	todo		auto: not examined yet
 www/js/fpp.js	SetPlaylistItemMetaData	3639	0	122	test	web/tests/playlist-entry-measured.spec.ts	media, Seq+Media and sub-playlist lengths, every not-found line, the image list failing; a name with markup rendered as HTML is a test.fail() (FUTURE.md)
 www/js/fpp.js	PopulatePlaylistItemDuration	3773	3	16	todo		auto: not examined yet
@@ -1045,7 +1048,7 @@ www/js/fpp.js	SavePlaylist	4048	0	8	covered		auto: every line reached
 www/js/fpp.js	updateAddGlobalPauseIndicator	4098	11	11	todo		auto: not examined yet
 www/js/fpp.js	updateMainPageGlobalPauseIndicator	4111	54	107	test	web/tests/status-page-idle-playlist-indicators.spec.ts	idle page: the picked playlist's pause and random mode, verbose off, after another playlist was stopped; the player-status branches are dead (api/player/status has neither field, FUTURE.md)
 www/js/fpp.js	updateRandomizeFromPlaylist	4142	0	12	covered		auto: every line reached
-www/js/fpp.js	RandomizePlaylistEntries	4397	14	14	test	web/tests/playlist-editor-randomize.spec.ts	2026-12-24: every entry kept once and unchanged, renumbered, Lead In/Out left alone
+www/js/fpp.js	RandomizePlaylistEntries	4397	0	14	test	web/tests/playlist-editor-randomize.spec.ts	2026-12-24: every entry kept once and unchanged, renumbered, Lead In/Out left alone
 www/js/fpp.js	ApplyGeoIPSettings	4433	4	15	todo		auto: not examined yet
 www/js/fpp.js	SetFromGeoIP	4458	4	12	test	web/tests/geoip-local-fallback-zone-aliases.spec.ts	FAULT sets a select to a missing option and fires change (FUTURE.md)
 www/js/fpp.js	BrowserLocaleHints	4490	0	13	test	web/tests/geoip-local-fallback.spec.ts	Intl's zone and region, and the language-tag fallback of a browser without Intl.Locale
@@ -1069,199 +1072,199 @@ www/js/fpp.js	OpenE131IP	5007	35	35	test	web/tests/e131-open-button.spec.ts	2026
 www/js/fpp.js	go	5030	8	8	todo		auto: not examined yet
 www/js/fpp.js	ViewReleaseNotes	5055	1	26	todo		auto: not examined yet
 www/js/fpp.js	VersionUpgradeDone	5086	3	3	todo		auto: not examined yet
-www/js/fpp.js	UpgradeFPPVersion	5089	14	62	test	web/tests/upgrade-version-ref.spec.ts	2026-12-24: refused while an OS upgrade runs; left: the Mac's dialog buttons and the Reboot button
+www/js/fpp.js	UpgradeFPPVersion	5089	11	62	test	web/tests/upgrade-version-ref.spec.ts	2026-12-24: refused while an OS upgrade runs; left: the Mac's dialog buttons and the Reboot button
 www/js/fpp.js	ChangeGitBranch	5165	30	47	skip		2026-12-24: the unreached half is its pull request branch, which cannot run: settings-developer.php, the only page with the picker, replaces the function with one that handles pull requests itself
 www/js/fpp.js	RebuildFPPSource	5214	3	3	todo		auto: not examined yet
-www/js/fpp.js	SetUniverseCount	5275	9	108	test	web/tests/universe-count.spec.ts	2026-12-24: a smaller Outputs Count keeps the first rows, a bigger one carries on (from universe 0 too) with the type and pacing rate just picked, the first Inputs Count makes inputs; left: a count that is not a number becomes 8, and De-duplicate on the copied row
-www/js/fpp.js	IPOutputTypeChanged	5396	0	74	covered		auto: every line reached
-www/js/fpp.js	CloneUniverses	5925	0	54	test	web/tests/e131-universe-clone.spec.ts	rows overwritten and renumbered, saved, from the middle, not a number / 0 / cancelled, refused when too many; one too many and no row selected are test.fail() (FUTURE.md)
-www/js/fpp.js	CloneUniverse	5985	0	12	test	web/tests/e131-universe-clone.spec.ts	the prompt, answered and cancelled
-www/js/fpp.js	UpdateSendingModeOptions	5998	8	20	todo		auto: not examined yet
-www/js/fpp.js	CalculatePacingMaxFPS	6021	0	79	covered		auto: every line reached
-www/js/fpp.js	PacingRateChanged	6114	4	4	todo		auto: not examined yet
-www/js/fpp.js	postUniverseJSON	6119	3	94	test	web/tests/universe-output-save.spec.ts	2026-12-24: one output's own pacing rate, 0 included, and a save that fails is reported
-www/js/fpp.js	disableTestModeIfActive	6234	2	29	todo		auto: not examined yet
-www/js/fpp.js	validateEmail	6266	5	5	todo		auto: not examined yet
-www/js/fpp.js	validateUniverseData	6272	17	64	test	web/tests/universe-output-limits.spec.ts; web/tests/kinet-port-range.spec.ts	2026-12-24: universe, size, priority, sync universe and KiNet port past their limits; left: a start channel out of range
-www/js/fpp.js	validateNumber	6377	9	17	test	web/tests/universe-output-limits.spec.ts	2026-12-24: refused, emptied and outlined, and named in the alert; left: text that is no number
-www/js/fpp.js	StartNextScheduledItemNow	6395	3	11	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	ExtendSchedule	6407	0	10	test	web/tests/extend-schedule-popup.spec.ts	via ExtendSchedulePopup
-www/js/fpp.js	ExtendSchedulePopup	6418	0	22	test	web/tests/extend-schedule-popup.spec.ts	2026-11-13: seconds sent, range refusals, cancel; FAULT non-number sent as [null] (FUTURE.md)
-www/js/fpp.js	GetPlaylistArray	6445	2	19	todo		auto: not examined yet
-www/js/fpp.js	GetSequenceArray	6466	5	16	todo		auto: not examined yet
-www/js/fpp.js	GetMediaArray	6484	13	13	skip		2026-12-24: its only call is in a commented-out block
-www/js/fpp.js	GetFiles	6498	102	102	skip		dead: only filemanager.php calls GetFiles, and fpp-filemanager.js's own GetFiles (3 args) replaces this one there
-www/js/fpp.js	moveFile	6625	4	17	test	web/tests/filemanager-upload-outcomes.spec.ts	a move refused (a directory where the song would go) says why and keeps the upload; still unreached: the .fail() branch, for a move request that gets no JSON answer
-www/js/fpp.js	updateFPPStatus	6643	3	3	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	changeTemperatureUnit	6737	10	10	todo		auto: not examined yet
-www/js/fpp.js	GetFPPStatus	6747	55	116	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: the boot delay in the banner, timed and on Auto; left: the page while FPP is updating, and a volume that cannot be read with fppd stopped
-www/js/fpp.js	isSafeFixUrl	6913	4	10	todo		auto: not examined yet
-www/js/fpp.js	updateWarnings	6932	10	130	todo		auto: not examined yet
-www/js/fpp.js	modeToString	7162	3	13	todo		auto: not examined yet
-www/js/fpp.js	updateSensorStatus	7198	8	60	todo		auto: not examined yet
-www/js/fpp.js	parseStatus	7260	26	299	test	web/tests/status-paused-playlist.spec.ts	every line reached; a paused playlist's Paused text, held time and Stop buttons now checked against fppd. A paused solo sequence is a test.fail (fppd says playing, and this branch assigns the name over 'Paused ', FUTURE.md)
-www/js/fpp.js	ResetMultiSyncStats	7691	5	5	todo		auto: not examined yet
-www/js/fpp.js	ResetUniverseBytesReceived	7703	12	12	todo		auto: not examined yet
-www/js/fpp.js	GetUniverseBytesReceived	7716	0	92	test	web/tests/status-page-bridge-stats-table.spec.ts	rows, the Suppressed column, the split into two and three tables, tables emptied, the refusal and failure messages; 100 universes in one table is a test.fail() (FUTURE.md)
-www/js/fpp.js	StopGracefully	7838	1	5	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	StopGracefullyAfterLoop	7844	1	5	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	ToggleSequencePause	7856	1	9	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	SingleStepSequence	7866	10	10	test	web/tests/sequence-step-method.spec.ts	2026-11-13: FAULT step is GET-only, missed by 77efc7561 (FUTURE.md); togglePause control
-www/js/fpp.js	SetSetting	7933	10	67	test	web/tests/setting-save-failed.spec.ts	2026-12-24: a failed save is said, changes nothing on the page and lets the next one through; left: the restart and reboot flags' own save failing
-www/js/fpp.js	SetPluginSetting	8030	16	47	test	web/tests/plugin-setting-save.spec.ts	2026-12-24: the restart and reboot flags are raised before the callback, a failed save is reported and raises none; left: the Enabled toast
-www/js/fpp.js	ReloadSettingOptions	8092	34	34	skip		dead: only a setting with reloadOther calls it, and no setting in settings.json declares one
-www/js/fpp.js	SetRebootFlag	8168	1	9	todo		auto: not examined yet
-www/js/fpp.js	SkipBootDelay	8275	11	11	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: Boot Now, one that fails, and one with no delay left to skip
-www/js/fpp.js	RestartFPPD	8287	0	52	test	web/tests/restart-fppd-quick-request.spec.ts web/tests/restart-fppd-lost-answer.spec.ts	quick and full requests; no answer to the restart: the rebooting notice once, waiting while fppd is down, success and the flag cleared once it runs, the error after the last try
-www/js/fpp.js	zeroPad	8358	4	4	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	ControlFPPD	8363	1	20	test	web/tests/footer-fppd-stop-start.spec.ts	2026-12-24: a stop that failed is reported
-www/js/fpp.js	PlayPlaylist	8516	4	17	test	web/tests/player-control-failures.spec.ts	2026-12-24: a start that failed is reported; left: the toast for no playlist, which the File Manager never asks for
-www/js/fpp.js	StartPlaylistNow	8537	4	22	test	web/tests/status-start-at-entry.spec.ts	row picked after a lead-in and entry 110 of 120: fppd starts at that entry
-www/js/fpp.js	StopEffect	8565	2	14	todo		auto: not examined yet
-www/js/fpp.js	GetRunningEffects	8584	12	56	todo		auto: not examined yet
-www/js/fpp.js	GetRunningOverlayEffects	8643	7	59	todo		auto: not examined yet
-www/js/fpp.js	RebootFPP	8749	6	25	todo		auto: not examined yet
-www/js/fpp.js	ShutdownFPP	8811	5	18	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	UpgradePlaylist	8831	0	113	test	playlist-upgrade-old-entries.spec.ts	branch compInfo/branchType, dynamic data, mqtt, volume, Overlay Model Text conversions saved; AutoEnable bug test.fail
-www/js/fpp.js	PopulatePlaylistDetails	9008	6	117	todo		auto: not examined yet
-www/js/fpp.js	PopulatePlaylistDetailsEntries	9151	2	24	todo		auto: not examined yet
-www/js/fpp.js	SetVolume	9180	1	25	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	SetFPPDmode	9222	1	10	todo		auto: not examined yet
-www/js/fpp.js	GetFPPDmodeLocal	9259	4	9	todo		auto: not examined yet
-www/js/fpp.js	GetFPPDmode	9270	3	28	todo		auto: not examined yet
-www/js/fpp.js	DisplayHelp	9307	0	52	covered		auto: every line reached
-www/js/fpp.js	ErUpdateNextBtn	9417	6	34	todo		auto: not examined yet
-www/js/fpp.js	ErGoToStep	9490	4	4	todo		auto: not examined yet
-www/js/fpp.js	ErNext	9506	2	16	todo		auto: not examined yet
-www/js/fpp.js	DisplayErrorReportDialog	9574	26	138	todo		auto: not examined yet
-www/js/fpp.js	close	9623	1	3	todo		auto: not examined yet
-www/js/fpp.js	ErBuildCrashReport	9733	13	58	test	diagnostics-privacy.spec.ts diagnostic-report-send-step.spec.ts	build, busy/rate-limited/build-failed/unavailable wording, fppd not running
-www/js/fpp.js	showError	9741	0	6	covered		auto: every line reached
-www/js/fpp.js	ErSendCrashReport	9799	3	62	test	diagnostic-report-send-step.spec.ts	sent/not deleted/cancelled/unconfirmed/refused/missing outcomes on the wizard
-www/js/fpp.js	ErOpenGitHubPrefilled	9868	26	26	todo		auto: not examined yet
-www/js/fpp.js	PlayFileInBrowser	9944	5	55	todo		auto: not examined yet
-www/js/fpp.js	FileCopyRenameError	10098	1	7	todo		auto: not examined yet
-www/js/fpp.js	CopyFile	10106	0	20	covered		auto: every line reached
-www/js/fpp.js	RenameFile	10128	0	20	covered		auto: every line reached
-www/js/fpp.js	DownloadFiles	10155	9	14	todo		auto: not examined yet
-www/js/fpp.js	FileURLPath	10184	0	7	covered		auto: every line reached
-www/js/fpp.js	ViewImage	10192	0	12	covered		auto: every line reached
-www/js/fpp.js	TailFollowFile	10231	25	75	todo		auto: not examined yet
-www/js/fpp.js	startTailFollowStream	10317	19	38	todo		auto: not examined yet
-www/js/fpp.js	ViewFileImpl	10367	1	38	todo		auto: not examined yet
-www/js/fpp.js	DeleteFile	10419	14	36	test	web/tests/filemanager-delete-refused.spec.ts	2026-12-24: a refused delete names the file and the reason, and keeps the row; left: the row taken out on a page without the file manager, and an OK-status answer that is not OK, which the API no longer gives
-www/js/fpp.js	UploadAndDeleteCrashReports	10492	1	10	todo		auto: not examined yet
-www/js/fpp.js	ShowCrashUploadDialog	10506	19	141	todo	crash-upload-dialog.spec.ts crash-upload-delivery.spec.ts	Yes/No paths and recipients tested; left: manual-report wording variants, popover placement
-www/js/fpp.js	UploadCrashReportsSequentially	10672	0	38	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
-www/js/fpp.js	next	10684	0	3	covered		auto: every line reached
-www/js/fpp.js	UploadCrashReportViaBrowser	10740	2	51	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
-www/js/fpp.js	DeleteUploadedCrashReport	10802	2	19	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
-www/js/fpp.js	ReportCrashUploadResults	10822	0	53	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
-www/js/fpp.js	SetupSelectableTableRow	10877	8	50	todo		auto: not examined yet
-www/js/fpp.js	handleVisibilityChange	11011	0	15	test	web/tests/status-socket-client.spec.ts	socket closed by fppd / hidden tab / held snapshot drawn when shown
-www/js/fpp.js	syntaxHighlight	11036	3	24	todo		auto: not examined yet
-www/js/fpp.js	CommandToJSON	11061	18	70	skip		2026-12-24: what is left needs an adjustable argument, and nothing passes configAdjustable=true to the command editor
-www/js/fpp.js	UpdateChildVisibility	11230	2	37	todo		auto: not examined yet
-www/js/fpp.js	UpdateGenericArgChildVisibility	11275	2	22	todo		auto: not examined yet
-www/js/fpp.js	CommandListSummary	11318	2	16	todo		auto: not examined yet
-www/js/fpp.js	LoadCommandListFromHiddenField	11347	2	9	todo		auto: not examined yet
-www/js/fpp.js	RenderCommandListRows	11369	3	39	todo		auto: not examined yet
-www/js/fpp.js	ReopenOuterCommandEditorAfterCommandListPick	11458	0	8	covered		auto: every line reached
-www/js/fpp.js	EditCommandListRow	11487	0	3	covered		auto: every line reached
-www/js/fpp.js	CommandListRowSavedThenReopen	11496	2	26	todo		auto: not examined yet
-www/js/fpp.js	CommandListRowCancelledThenReopen	11531	0	3	covered		auto: every line reached
-www/js/fpp.js	RemoveCommandListRow	11535	4	4	test	web/tests/playlist-entry-if-command-list.spec.ts	2026-12-24: the command removed is the one taken out and not saved
-www/js/fpp.js	MoveCommandListRow	11540	11	11	test	web/tests/playlist-entry-if-command-list.spec.ts	2026-12-24: moved up and down, and saved in that order
-www/js/fpp.js	FetchConditionNameOptions	11675	4	41	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 4 of 41
-www/js/fpp.js	done	11680	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	BuildInlineSelect	11759	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	NewGroup	11773	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	BackendJSONToTree	11795	2	19	todo		auto: not examined yet
-www/js/fpp.js	TreeToBackendJSON	11829	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	LoadConditionListFromHiddenField	11842	2	18	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 18
-www/js/fpp.js	SerializeConditionList	11907	0	8	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	RefreshConditionFormula	11928	0	9	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	MarkdownToSafeHtml	11963	6	88	test	web/tests/markdown-safe-html.spec.ts; web/tests/ui-page-behavior.spec.ts	bare URLs and their trailing punctuation, a link breaking out of its quote, code spans, closed and unclosed fences, one-line, multi-line and unclosed comments, nested lists, quote, rule, escaped table pipe: all with markup that must come out as text. Left: a list straight after a paragraph line (keepItems) and a list item continued on the next line
-www/js/fpp.js	safeUrl	11974	0	8	covered		auto: every line reached
-www/js/fpp.js	splitUrlTrail	11987	0	12	covered		auto: every line reached
-www/js/fpp.js	inline	12002	0	28	covered		auto: every line reached
-www/js/fpp.js	renderList	12037	0	22	covered		auto: every line reached
-www/js/fpp.js	cells	12060	0	20	covered		auto: every line reached
-www/js/fpp.js	stripComments	12087	0	36	covered		auto: every line reached
-www/js/fpp.js	BuildConditionFormula	12222	0	14	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	SummarizeConditionItemHtml	12246	4	28	todo		auto: not examined yet
-www/js/fpp.js	RenderConditionTree	12284	0	14	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	RenderMatchToggle	12310	2	28	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 28
-www/js/fpp.js	RenderConditionGroupRow	12344	10	67	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 10 of 67
-www/js/fpp.js	RenderConditionLeafRow	12416	10	51	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 10 of 51: the Move up and Remove of a leaf (Move down is the test.fail() for the depth bug, FUTURE.md)
-www/js/fpp.js	RenderAddButtons	12478	0	16	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	SummarizeConditionItem	12495	4	18	todo		auto: not examined yet
-www/js/fpp.js	RenderConditionFields	12523	0	272	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	RefreshConditionPreview	12536	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	FindUnwrappedVariableReference	12557	2	35	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 35
-www/js/fpp.js	RefreshConditionWarning	12593	0	23	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	onChange	12620	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	LabeledField	12813	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	EyeButtonField	12829	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	RenderSharedExpressionValueHelper	12898	1	88	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 1 of 88
-www/js/fpp.js	focusAtEnd	12915	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	insertPendingValue	12926	2	30	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 30
-www/js/fpp.js	position	12995	16	37	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 16 of 37: the fallback for Name and Value on separate lines (a narrow dialog)
-www/js/fpp.js	ShowConditionEvaluationPopup	13072	6	113	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 6 of 113: more than one variable referenced at once
-www/js/fpp.js	SubstituteVariableValues	13145	1	11	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 1 of 11
-www/js/fpp.js	FindReferencedVariableNames	13208	5	32	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 5 of 32
-www/js/fpp.js	ShowConditionSubEditor	13253	0	33	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	DebounceValidateExpression	13309	15	57	todo		auto: not examined yet
-www/js/fpp.js	RenderExpressionKindBadge	13370	5	25	todo		auto: not examined yet
-www/js/fpp.js	PopulateExpressionVarHelpers	13406	2	19	todo		auto: not examined yet
-www/js/fpp.js	RenderVarInsertHelper	13450	17	52	todo		auto: not examined yet
-www/js/fpp.js	InsertAtCursor	13505	2	14	todo		auto: not examined yet
-www/js/fpp.js	OnMultisyncChanged	13529	0	12	covered		auto: every line reached
-www/js/fpp.js	ReloadArgContentList	13545	2	11	todo		auto: not examined yet
-www/js/fpp.js	AddCustomMultisyncHost	13627	4	16	todo		auto: not examined yet
-www/js/fpp.js	SetMultisyncHosts	13646	4	25	todo		auto: not examined yet
-www/js/fpp.js	DisposeArgHelpTooltips	13691	2	11	todo		auto: not examined yet
-www/js/fpp.js	CommandSelectChanged	13703	9	93	todo		auto: not examined yet
-www/js/fpp.js	MoveEntryPropertiesToBottom	13817	4	15	todo		auto: not examined yet
-www/js/fpp.js	SubCommandChanged	13841	2	24	test	web/tests/command-args-editable.spec.ts	a subcommand changed in the editable printer: old sub-args removed, the new effect's printed
-www/js/fpp.js	valFunc	13941	32	148	test	web/tests/command-args-editable.spec.ts	PrintArgsInputsForEditable (fpp-osc's printer). Left: the time and date branches (no fppd command has those types) and the children bullet (children is never filled: dead)
-www/js/fpp.js	subCommandInitFunc	13990	0	6	test	web/tests/command-args-editable.spec.ts	the editable printer's subcommand select
-www/js/fpp.js	InitArgHelpTooltips	14127	4	16	todo		auto: not examined yet
-www/js/fpp.js	PrintArgInputs	14144	70	715	todo	web/tests/command-editor-subcommand.spec.ts	the subcommand select, range and colour args are tested now. Left: Adjustable checkboxes (configAdjustable is true only for playlist entry types' own args, which have none: plugin-only), date and time args (no command has them), onChange without children, the playlistEntryCommandOptions children hook
+www/js/fpp.js	SetUniverseCount	5275	3	111	test	web/tests/universe-count.spec.ts	2026-12-24: a smaller Outputs Count keeps the first rows, a bigger one carries on (from universe 0 too) with the type and pacing rate just picked, the first Inputs Count makes inputs; left: a count that is not a number becomes 8, and De-duplicate on the copied row
+www/js/fpp.js	IPOutputTypeChanged	5402	0	74	covered		auto: every line reached
+www/js/fpp.js	CloneUniverses	5931	0	54	test	web/tests/e131-universe-clone.spec.ts	rows overwritten and renumbered, saved, from the middle, not a number / 0 / cancelled, refused when too many; one too many and no row selected are test.fail() (FUTURE.md)
+www/js/fpp.js	CloneUniverse	5991	0	12	test	web/tests/e131-universe-clone.spec.ts	the prompt, answered and cancelled
+www/js/fpp.js	UpdateSendingModeOptions	6004	8	20	todo		auto: not examined yet
+www/js/fpp.js	CalculatePacingMaxFPS	6027	0	79	covered		auto: every line reached
+www/js/fpp.js	PacingRateChanged	6120	4	4	todo		auto: not examined yet
+www/js/fpp.js	postUniverseJSON	6125	0	94	test	web/tests/universe-output-save.spec.ts	2026-12-24: one output's own pacing rate, 0 included, and a save that fails is reported
+www/js/fpp.js	disableTestModeIfActive	6240	2	29	todo		auto: not examined yet
+www/js/fpp.js	validateEmail	6272	5	5	todo		auto: not examined yet
+www/js/fpp.js	validateUniverseData	6278	2	64	test	web/tests/universe-output-limits.spec.ts; web/tests/kinet-port-range.spec.ts	2026-12-24: universe, size, priority, sync universe and KiNet port past their limits; left: a start channel out of range
+www/js/fpp.js	validateNumber	6383	4	17	test	web/tests/universe-output-limits.spec.ts	2026-12-24: refused, emptied and outlined, and named in the alert; left: text that is no number
+www/js/fpp.js	StartNextScheduledItemNow	6401	0	11	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	ExtendSchedule	6413	0	10	test	web/tests/extend-schedule-popup.spec.ts	via ExtendSchedulePopup
+www/js/fpp.js	ExtendSchedulePopup	6424	0	22	test	web/tests/extend-schedule-popup.spec.ts	2026-11-13: seconds sent, range refusals, cancel; FAULT non-number sent as [null] (FUTURE.md)
+www/js/fpp.js	GetPlaylistArray	6451	2	19	todo		auto: not examined yet
+www/js/fpp.js	GetSequenceArray	6472	5	16	todo		auto: not examined yet
+www/js/fpp.js	GetMediaArray	6490	13	13	skip		2026-12-24: its only call is in a commented-out block
+www/js/fpp.js	GetFiles	6504	102	102	skip		dead: only filemanager.php calls GetFiles, and fpp-filemanager.js's own GetFiles (3 args) replaces this one there
+www/js/fpp.js	moveFile	6631	4	17	test	web/tests/filemanager-upload-outcomes.spec.ts	a move refused (a directory where the song would go) says why and keeps the upload; still unreached: the .fail() branch, for a move request that gets no JSON answer
+www/js/fpp.js	updateFPPStatus	6649	3	3	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	changeTemperatureUnit	6743	10	10	todo		auto: not examined yet
+www/js/fpp.js	GetFPPStatus	6753	4	115	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: the boot delay in the banner, timed and on Auto; left: the page while FPP is updating, and a volume that cannot be read with fppd stopped
+www/js/fpp.js	isSafeFixUrl	6917	4	10	todo		auto: not examined yet
+www/js/fpp.js	updateWarnings	6936	2	134	todo		auto: not examined yet
+www/js/fpp.js	modeToString	7170	3	13	todo		auto: not examined yet
+www/js/fpp.js	updateSensorStatus	7206	0	60	covered		auto: every line reached
+www/js/fpp.js	parseStatus	7268	0	299	test	web/tests/status-paused-playlist.spec.ts	every line reached; a paused playlist's Paused text, held time and Stop buttons now checked against fppd. A paused solo sequence is a test.fail (fppd says playing, and this branch assigns the name over 'Paused ', FUTURE.md)
+www/js/fpp.js	ResetMultiSyncStats	7699	5	5	todo		auto: not examined yet
+www/js/fpp.js	ResetUniverseBytesReceived	7711	12	12	todo		auto: not examined yet
+www/js/fpp.js	GetUniverseBytesReceived	7724	0	92	test	web/tests/status-page-bridge-stats-table.spec.ts	rows, the Suppressed column, the split into two and three tables, tables emptied, the refusal and failure messages; 100 universes in one table is a test.fail() (FUTURE.md)
+www/js/fpp.js	StopGracefully	7846	0	5	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	StopGracefullyAfterLoop	7852	0	5	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	ToggleSequencePause	7864	0	9	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	SingleStepSequence	7874	10	10	test	web/tests/sequence-step-method.spec.ts	2026-11-13: FAULT step is GET-only, missed by 77efc7561 (FUTURE.md); togglePause control
+www/js/fpp.js	SetSetting	7941	4	67	test	web/tests/setting-save-failed.spec.ts	2026-12-24: a failed save is said, changes nothing on the page and lets the next one through; left: the restart and reboot flags' own save failing
+www/js/fpp.js	SetPluginSetting	8038	1	47	test	web/tests/plugin-setting-save.spec.ts	2026-12-24: the restart and reboot flags are raised before the callback, a failed save is reported and raises none; left: the Enabled toast
+www/js/fpp.js	ReloadSettingOptions	8100	34	34	skip		dead: only a setting with reloadOther calls it, and no setting in settings.json declares one
+www/js/fpp.js	SetRebootFlag	8176	1	9	todo		auto: not examined yet
+www/js/fpp.js	SkipBootDelay	8283	0	11	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: Boot Now, one that fails, and one with no delay left to skip
+www/js/fpp.js	RestartFPPD	8295	0	52	test	web/tests/restart-fppd-quick-request.spec.ts web/tests/restart-fppd-lost-answer.spec.ts	quick and full requests; no answer to the restart: the rebooting notice once, waiting while fppd is down, success and the flag cleared once it runs, the error after the last try
+www/js/fpp.js	zeroPad	8366	4	4	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	ControlFPPD	8371	0	20	test	web/tests/footer-fppd-stop-start.spec.ts	2026-12-24: a stop that failed is reported
+www/js/fpp.js	PlayPlaylist	8524	3	17	test	web/tests/player-control-failures.spec.ts	2026-12-24: a start that failed is reported; left: the toast for no playlist, which the File Manager never asks for
+www/js/fpp.js	StartPlaylistNow	8545	4	22	test	web/tests/status-start-at-entry.spec.ts	row picked after a lead-in and entry 110 of 120: fppd starts at that entry
+www/js/fpp.js	StopEffect	8573	2	14	todo		auto: not examined yet
+www/js/fpp.js	GetRunningEffects	8592	12	56	todo		auto: not examined yet
+www/js/fpp.js	GetRunningOverlayEffects	8651	7	59	todo		auto: not examined yet
+www/js/fpp.js	RebootFPP	8757	6	25	todo		auto: not examined yet
+www/js/fpp.js	ShutdownFPP	8819	0	18	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	UpgradePlaylist	8839	0	113	test	playlist-upgrade-old-entries.spec.ts	branch compInfo/branchType, dynamic data, mqtt, volume, Overlay Model Text conversions saved; AutoEnable bug test.fail
+www/js/fpp.js	PopulatePlaylistDetails	9016	6	117	todo		auto: not examined yet
+www/js/fpp.js	PopulatePlaylistDetailsEntries	9159	2	24	todo		auto: not examined yet
+www/js/fpp.js	SetVolume	9188	0	25	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	SetFPPDmode	9230	1	10	todo		auto: not examined yet
+www/js/fpp.js	GetFPPDmodeLocal	9267	4	9	todo		auto: not examined yet
+www/js/fpp.js	GetFPPDmode	9278	3	28	todo		auto: not examined yet
+www/js/fpp.js	DisplayHelp	9315	0	52	covered		auto: every line reached
+www/js/fpp.js	ErUpdateNextBtn	9425	6	34	todo		auto: not examined yet
+www/js/fpp.js	ErGoToStep	9498	4	4	todo		auto: not examined yet
+www/js/fpp.js	ErNext	9514	2	16	todo		auto: not examined yet
+www/js/fpp.js	DisplayErrorReportDialog	9582	26	138	todo		auto: not examined yet
+www/js/fpp.js	close	9631	1	3	todo		auto: not examined yet
+www/js/fpp.js	ErBuildCrashReport	9741	13	58	test	diagnostics-privacy.spec.ts diagnostic-report-send-step.spec.ts	build, busy/rate-limited/build-failed/unavailable wording, fppd not running
+www/js/fpp.js	showError	9749	0	6	covered		auto: every line reached
+www/js/fpp.js	ErSendCrashReport	9807	3	62	test	diagnostic-report-send-step.spec.ts	sent/not deleted/cancelled/unconfirmed/refused/missing outcomes on the wizard
+www/js/fpp.js	ErOpenGitHubPrefilled	9876	26	26	todo		auto: not examined yet
+www/js/fpp.js	PlayFileInBrowser	9952	5	55	todo		auto: not examined yet
+www/js/fpp.js	FileCopyRenameError	10106	1	7	todo		auto: not examined yet
+www/js/fpp.js	CopyFile	10114	0	20	covered		auto: every line reached
+www/js/fpp.js	RenameFile	10136	0	20	covered		auto: every line reached
+www/js/fpp.js	DownloadFiles	10163	9	14	todo		auto: not examined yet
+www/js/fpp.js	FileURLPath	10192	0	7	covered		auto: every line reached
+www/js/fpp.js	ViewImage	10200	0	12	covered		auto: every line reached
+www/js/fpp.js	TailFollowFile	10239	25	75	todo		auto: not examined yet
+www/js/fpp.js	startTailFollowStream	10325	19	38	todo		auto: not examined yet
+www/js/fpp.js	ViewFileImpl	10375	1	38	todo		auto: not examined yet
+www/js/fpp.js	DeleteFile	10427	8	36	test	web/tests/filemanager-delete-refused.spec.ts	2026-12-24: a refused delete names the file and the reason, and keeps the row; left: the row taken out on a page without the file manager, and an OK-status answer that is not OK, which the API no longer gives
+www/js/fpp.js	UploadAndDeleteCrashReports	10500	1	10	todo		auto: not examined yet
+www/js/fpp.js	ShowCrashUploadDialog	10514	19	141	todo	crash-upload-dialog.spec.ts crash-upload-delivery.spec.ts	Yes/No paths and recipients tested; left: manual-report wording variants, popover placement
+www/js/fpp.js	UploadCrashReportsSequentially	10680	0	38	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
+www/js/fpp.js	next	10692	0	3	covered		auto: every line reached
+www/js/fpp.js	UploadCrashReportViaBrowser	10748	2	51	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
+www/js/fpp.js	DeleteUploadedCrashReport	10810	2	19	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
+www/js/fpp.js	ReportCrashUploadResults	10830	0	53	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
+www/js/fpp.js	SetupSelectableTableRow	10885	8	50	todo		auto: not examined yet
+www/js/fpp.js	handleVisibilityChange	11019	0	15	test	web/tests/status-socket-client.spec.ts	socket closed by fppd / hidden tab / held snapshot drawn when shown
+www/js/fpp.js	syntaxHighlight	11044	3	24	todo		auto: not examined yet
+www/js/fpp.js	CommandToJSON	11069	18	70	skip		2026-12-24: what is left needs an adjustable argument, and nothing passes configAdjustable=true to the command editor
+www/js/fpp.js	UpdateChildVisibility	11238	2	37	todo		auto: not examined yet
+www/js/fpp.js	UpdateGenericArgChildVisibility	11283	2	22	todo		auto: not examined yet
+www/js/fpp.js	CommandListSummary	11326	2	16	todo		auto: not examined yet
+www/js/fpp.js	LoadCommandListFromHiddenField	11355	2	9	todo		auto: not examined yet
+www/js/fpp.js	RenderCommandListRows	11377	0	39	covered		auto: every line reached
+www/js/fpp.js	ReopenOuterCommandEditorAfterCommandListPick	11466	0	8	covered		auto: every line reached
+www/js/fpp.js	EditCommandListRow	11495	0	3	covered		auto: every line reached
+www/js/fpp.js	CommandListRowSavedThenReopen	11504	2	26	todo		auto: not examined yet
+www/js/fpp.js	CommandListRowCancelledThenReopen	11539	0	3	covered		auto: every line reached
+www/js/fpp.js	RemoveCommandListRow	11543	0	4	test	web/tests/playlist-entry-if-command-list.spec.ts	2026-12-24: the command removed is the one taken out and not saved
+www/js/fpp.js	MoveCommandListRow	11548	2	11	test	web/tests/playlist-entry-if-command-list.spec.ts	2026-12-24: moved up and down, and saved in that order
+www/js/fpp.js	FetchConditionNameOptions	11683	4	41	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 4 of 41
+www/js/fpp.js	done	11688	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	BuildInlineSelect	11767	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	NewGroup	11781	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	BackendJSONToTree	11803	2	19	todo		auto: not examined yet
+www/js/fpp.js	TreeToBackendJSON	11837	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	LoadConditionListFromHiddenField	11850	2	18	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 18
+www/js/fpp.js	SerializeConditionList	11915	0	8	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	RefreshConditionFormula	11936	0	9	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	MarkdownToSafeHtml	11971	6	88	test	web/tests/markdown-safe-html.spec.ts; web/tests/ui-page-behavior.spec.ts	bare URLs and their trailing punctuation, a link breaking out of its quote, code spans, closed and unclosed fences, one-line, multi-line and unclosed comments, nested lists, quote, rule, escaped table pipe: all with markup that must come out as text. Left: a list straight after a paragraph line (keepItems) and a list item continued on the next line
+www/js/fpp.js	safeUrl	11982	0	8	covered		auto: every line reached
+www/js/fpp.js	splitUrlTrail	11995	0	12	covered		auto: every line reached
+www/js/fpp.js	inline	12010	0	28	covered		auto: every line reached
+www/js/fpp.js	renderList	12045	0	22	covered		auto: every line reached
+www/js/fpp.js	cells	12068	0	20	covered		auto: every line reached
+www/js/fpp.js	stripComments	12095	0	36	covered		auto: every line reached
+www/js/fpp.js	BuildConditionFormula	12230	0	14	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	SummarizeConditionItemHtml	12254	4	28	todo		auto: not examined yet
+www/js/fpp.js	RenderConditionTree	12292	0	14	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	RenderMatchToggle	12318	2	28	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 28
+www/js/fpp.js	RenderConditionGroupRow	12352	10	67	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 10 of 67
+www/js/fpp.js	RenderConditionLeafRow	12424	10	51	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 10 of 51: the Move up and Remove of a leaf (Move down is the test.fail() for the depth bug, FUTURE.md)
+www/js/fpp.js	RenderAddButtons	12486	0	16	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	SummarizeConditionItem	12503	4	18	todo		auto: not examined yet
+www/js/fpp.js	RenderConditionFields	12531	0	272	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	RefreshConditionPreview	12544	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	FindUnwrappedVariableReference	12565	2	35	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 35
+www/js/fpp.js	RefreshConditionWarning	12601	0	23	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	onChange	12628	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	LabeledField	12821	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	EyeButtonField	12837	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	RenderSharedExpressionValueHelper	12906	1	88	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 1 of 88
+www/js/fpp.js	focusAtEnd	12923	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	insertPendingValue	12934	2	30	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 30
+www/js/fpp.js	position	13003	16	37	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 16 of 37: the fallback for Name and Value on separate lines (a narrow dialog)
+www/js/fpp.js	ShowConditionEvaluationPopup	13080	6	113	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 6 of 113: more than one variable referenced at once
+www/js/fpp.js	SubstituteVariableValues	13153	1	11	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 1 of 11
+www/js/fpp.js	FindReferencedVariableNames	13216	5	32	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 5 of 32
+www/js/fpp.js	ShowConditionSubEditor	13261	0	33	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	DebounceValidateExpression	13317	15	57	todo		auto: not examined yet
+www/js/fpp.js	RenderExpressionKindBadge	13378	5	25	todo		auto: not examined yet
+www/js/fpp.js	PopulateExpressionVarHelpers	13414	2	19	todo		auto: not examined yet
+www/js/fpp.js	RenderVarInsertHelper	13458	17	52	todo		auto: not examined yet
+www/js/fpp.js	InsertAtCursor	13513	2	14	todo		auto: not examined yet
+www/js/fpp.js	OnMultisyncChanged	13537	0	12	covered		auto: every line reached
+www/js/fpp.js	ReloadArgContentList	13553	2	11	todo		auto: not examined yet
+www/js/fpp.js	AddCustomMultisyncHost	13635	4	16	todo		auto: not examined yet
+www/js/fpp.js	SetMultisyncHosts	13654	4	25	todo		auto: not examined yet
+www/js/fpp.js	DisposeArgHelpTooltips	13699	2	11	todo		auto: not examined yet
+www/js/fpp.js	CommandSelectChanged	13711	9	93	todo		auto: not examined yet
+www/js/fpp.js	MoveEntryPropertiesToBottom	13825	4	15	todo		auto: not examined yet
+www/js/fpp.js	SubCommandChanged	13849	2	24	test	web/tests/command-args-editable.spec.ts	a subcommand changed in the editable printer: old sub-args removed, the new effect's printed
+www/js/fpp.js	valFunc	13949	32	148	test	web/tests/command-args-editable.spec.ts	PrintArgsInputsForEditable (fpp-osc's printer). Left: the time and date branches (no fppd command has those types) and the children bullet (children is never filled: dead)
+www/js/fpp.js	subCommandInitFunc	13998	0	6	test	web/tests/command-args-editable.spec.ts	the editable printer's subcommand select
+www/js/fpp.js	InitArgHelpTooltips	14135	4	16	todo		auto: not examined yet
+www/js/fpp.js	PrintArgInputs	14152	70	715	todo	web/tests/command-editor-subcommand.spec.ts	the subcommand select, range and colour args are tested now. Left: Adjustable checkboxes (configAdjustable is true only for playlist entry types' own args, which have none: plugin-only), date and time args (no command has them), onChange without children, the playlistEntryCommandOptions children hook
 www/js/fpp.js	addItem	14744	0	0	gone		auto: no longer in the tree
-www/js/fpp.js	SyncMultistringChecks	14914	8	31	todo		auto: not examined yet
-www/js/fpp.js	ReloadContentList	14965	2	53	todo		auto: not examined yet
-www/js/fpp.js	MultiSyncHTTPPortsOf	15063	2	10	todo		auto: not examined yet
-www/js/fpp.js	FillContentList	15074	2	98	todo		auto: not examined yet
-www/js/fpp.js	PopulateExistingCommand	15187	6	110	todo		auto: not examined yet
-www/js/fpp.js	fppCommandColorPicker	15316	2	67	todo		auto: not examined yet
-www/js/fpp.js	EditCommandTemplateCanceled	15412	5	5	todo		auto: not examined yet
-www/js/fpp.js	EditCommandTemplateSaved	15418	0	3	covered		auto: every line reached
-www/js/fpp.js	EditCommandTemplate	15422	4	27	todo		auto: not examined yet
-www/js/fpp.js	GetCommandTemplateData	15452	6	10	todo		auto: not examined yet
-www/js/fpp.js	FillInCommandTemplate	15466	0	139	covered		auto: every line reached
-www/js/fpp.js	ValidateCommands	15630	2	22	todo		auto: not examined yet
-www/js/fpp.js	ShowCommandEditor	15803	0	51	covered		auto: every line reached
-www/js/fpp.js	ScheduleCalendar	15903	3	43	todo		auto: not examined yet
-www/js/fpp.js	FetchScheduleCalendarEvents	16051	4	52	todo		auto: not examined yet
-www/js/fpp.js	ScheduleCalendarItemInfo	16160	9	39	todo		auto: not examined yet
-www/js/fpp.js	ToggleMenu	16209	8	20	todo		auto: not examined yet
-www/js/fpp.js	SetSystemAugRefreshSeconds	16539	11	11	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	PluginIndicatorSafeLink	16631	2	11	todo		auto: not examined yet
-www/js/fpp.js	BuildPluginHeaderIndicator	16646	2	41	todo		auto: not examined yet
-www/js/fpp.js	InitHeaderPlayerTooltip	16712	11	29	todo		auto: not examined yet
-www/js/fpp.js	RefreshHeaderBar	16746	2	446	todo		auto: not examined yet
-www/js/fpp.js	PreviewStatistics	17228	15	15	todo		auto: not examined yet
-www/js/fpp.js	isValidIpAddress	17245	2	8	todo		auto: not examined yet
-www/js/fpp.js	isValidHostname	17256	4	24	todo		auto: not examined yet
-www/js/fpp.js	bytesToHuman	17289	2	20	todo		auto: not examined yet
-www/js/fpp.js	CreateSelect	17310	0	43	covered		auto: every line reached
-www/js/fpp.js	checkForFppUpdate	17436	13	133	todo		auto: not examined yet
-www/js/fpp.js	checkForPluginUpdates	17620	19	40	todo		auto: not examined yet
-www/js/fpp.js	finished	17630	0	21	covered		auto: every line reached
-www/js/fpp.js	requestPluginUpdateCheck	17690	7	18	todo		auto: not examined yet
-www/js/fpp.js	applyPluginUpdateStatus	17724	0	24	covered		auto: every line reached
-www/js/fpp.js	pluginUpdateCheckedAgo	17764	6	14	todo		auto: not examined yet
+www/js/fpp.js	SyncMultistringChecks	14922	8	31	todo		auto: not examined yet
+www/js/fpp.js	ReloadContentList	14973	2	53	todo		auto: not examined yet
+www/js/fpp.js	MultiSyncHTTPPortsOf	15071	2	10	todo		auto: not examined yet
+www/js/fpp.js	FillContentList	15082	2	98	todo		auto: not examined yet
+www/js/fpp.js	PopulateExistingCommand	15195	6	110	todo		auto: not examined yet
+www/js/fpp.js	fppCommandColorPicker	15324	2	67	todo		auto: not examined yet
+www/js/fpp.js	EditCommandTemplateCanceled	15420	5	5	todo		auto: not examined yet
+www/js/fpp.js	EditCommandTemplateSaved	15426	0	3	covered		auto: every line reached
+www/js/fpp.js	EditCommandTemplate	15430	4	27	todo		auto: not examined yet
+www/js/fpp.js	GetCommandTemplateData	15460	6	10	todo		auto: not examined yet
+www/js/fpp.js	FillInCommandTemplate	15474	0	139	covered		auto: every line reached
+www/js/fpp.js	ValidateCommands	15638	2	22	todo		auto: not examined yet
+www/js/fpp.js	ShowCommandEditor	15811	0	51	covered		auto: every line reached
+www/js/fpp.js	ScheduleCalendar	15911	3	43	todo		auto: not examined yet
+www/js/fpp.js	FetchScheduleCalendarEvents	16059	4	52	todo		auto: not examined yet
+www/js/fpp.js	ScheduleCalendarItemInfo	16168	9	39	todo		auto: not examined yet
+www/js/fpp.js	ToggleMenu	16217	8	20	todo		auto: not examined yet
+www/js/fpp.js	SetSystemAugRefreshSeconds	16547	11	11	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	PluginIndicatorSafeLink	16639	2	11	todo		auto: not examined yet
+www/js/fpp.js	BuildPluginHeaderIndicator	16654	2	41	todo		auto: not examined yet
+www/js/fpp.js	InitHeaderPlayerTooltip	16720	11	29	todo		auto: not examined yet
+www/js/fpp.js	RefreshHeaderBar	16754	2	446	todo		auto: not examined yet
+www/js/fpp.js	PreviewStatistics	17236	15	15	todo		auto: not examined yet
+www/js/fpp.js	isValidIpAddress	17253	2	8	todo		auto: not examined yet
+www/js/fpp.js	isValidHostname	17264	4	24	todo		auto: not examined yet
+www/js/fpp.js	bytesToHuman	17297	2	20	todo		auto: not examined yet
+www/js/fpp.js	CreateSelect	17318	0	43	covered		auto: every line reached
+www/js/fpp.js	checkForFppUpdate	17444	13	133	todo		auto: not examined yet
+www/js/fpp.js	checkForPluginUpdates	17628	13	40	todo		auto: not examined yet
+www/js/fpp.js	finished	17638	0	21	covered		auto: every line reached
+www/js/fpp.js	requestPluginUpdateCheck	17698	7	18	todo		auto: not examined yet
+www/js/fpp.js	applyPluginUpdateStatus	17732	0	24	covered		auto: every line reached
+www/js/fpp.js	pluginUpdateCheckedAgo	17772	6	14	todo		auto: not examined yet
 www/js/jquery4-compat.js	(top level)	0	31	101	todo		auto: not examined yet
 www/js/jquery4-compat.js	proxy	79	6	6	todo		auto: not examined yet
 www/js/pipewire-mixer.js	PWMixerSectionOpen	41	1	16	test	web/tests/pw-mixer-writes.spec.ts	the stored layout read; the localStorage failure catch is left
@@ -1317,37 +1320,37 @@ www/jurisdiction.inc	jurisdictionPriorOptInMap	145	1	7	todo		auto: not examined 
 www/jurisdiction.inc	jurisdictionForCountry	171	2	10	todo		auto: not examined yet
 www/jurisdiction.inc	localeForCountry	200	1	11	todo		auto: not examined yet
 www/localonly/cleanedphpinfo.php	(top level)	0	1	48	todo		auto: not examined yet
-www/manualUpdate.php	(top level)	0	6	79	test	web/tests/update-build-failed.spec.ts	2026-12-24: git_pull exits 1, 3 and 4: verdict, log, restart, updateActivity; left: a rebuild that leaves no fppd, the page opened unwrapped
-www/menu.inc	(top level)	0	8	181	test	web/tests/menu-pages-load.spec.ts	every menu page at Basic and Advanced answers 200 with no script error
+www/manualUpdate.php	(top level)	0	5	79	test	web/tests/update-build-failed.spec.ts	2026-12-24: git_pull exits 1, 3 and 4: verdict, log, restart, updateActivity; left: a rebuild that leaves no fppd, the page opened unwrapped
+www/menu.inc	(top level)	0	8	182	test	web/tests/menu-pages-load.spec.ts	every menu page at Basic and Advanced answers 200 with no script error
 www/menu.inc	list_plugin_entries	33	2	32	todo		auto: not examined yet
-www/multisync.php	(inline script)	0	401	2602	test	web/tests/multisync-batch-power-mode-copy.spec.ts	partly done 2026-11-13 (60+ older multisync-*.spec.ts cover most of the page; stale count): Reboot, Shutdown, Remote/Player mode and Copy Files on ticked systems reach only those, filtered-out rows left alone, nothing ticked / no action (multisync-batch-power-mode-copy.spec.ts, no fault). Left: ESPixelStick websocket status (2717-2894), OS-file copy refusals (4001-4044), clearDisplayOrder
+www/multisync.php	(inline script)	0	401	2603	test	web/tests/multisync-batch-power-mode-copy.spec.ts	partly done 2026-11-13 (60+ older multisync-*.spec.ts cover most of the page; stale count): Reboot, Shutdown, Remote/Player mode and Copy Files on ticked systems reach only those, filtered-out rows left alone, nothing ticked / no action (multisync-batch-power-mode-copy.spec.ts, no fault). Left: ESPixelStick websocket status (2717-2894), OS-file copy refusals (4001-4044), clearDisplayOrder
 www/multisync.php	(top level)	0	3	65	todo		auto: not examined yet
-www/networkconfig.php	(inline script)	0	112	1086	test	web/tests/network-interface-advanced-fields-kept.spec.ts	partly done 2026-11-13: also route metric / IP forwarding / DHCP server shown, sent and written at Advanced level, DHCP/Static switch keeps the typed address (network-interface-advanced-fields-kept.spec.ts); test.fail Basic-level Update drops DHCP server/metric/forwarding, WEP key never stored (FUTURE.md). setHostName/setHostDescription (1778-1835) are dead: no caller. Left: scan list signal/security badges (1575-1691), No Interface Selected
+www/networkconfig.php	(inline script)	0	112	1090	test	web/tests/network-interface-advanced-fields-kept.spec.ts	partly done 2026-11-13: also route metric / IP forwarding / DHCP server shown, sent and written at Advanced level, DHCP/Static switch keeps the typed address (network-interface-advanced-fields-kept.spec.ts); test.fail Basic-level Update drops DHCP server/metric/forwarding, WEP key never stored (FUTURE.md). setHostName/setHostDescription (1778-1835) are dead: no caller. Left: scan list signal/security badges (1575-1691), No Interface Selected
 www/networkconfig.php	(top level)	0	2	52	todo		auto: not examined yet
 www/newpartitionsd.php	(top level)	0	1	11	test	web/tests/settings-progress-pages.spec.ts	run from the CLI with a stand-in sudo first on PATH: checks it hands sudo SD/newpartition.sh; the script itself never runs (it repartitions the SD card)
-www/opus-rtp-config.php	(inline script)	0	117	434	test	web/tests/pw-opus-rtp-page-edit.spec.ts	2026-12-24: add and edit every field but the interface, saved beside the others and reloaded, delete with confirm, the last one too, a failed save and apply, the notice on a sender no enabled output group feeds; left: fppd's status lines and the held-idle poll, the multicast-over-WiFi warning, Restart FPPD (Save after a failed load: FUTURE.md, "Save before the config has loaded")
+www/opus-rtp-config.php	(inline script)	0	67	454	test	web/tests/pw-opus-rtp-page-edit.spec.ts	2026-12-24: add and edit every field but the interface, saved beside the others and reloaded, delete with confirm, the last one too, a failed save and apply, the notice on a sender no enabled output group feeds; left: fppd's status lines and the held-idle poll, the multicast-over-WiFi warning, Restart FPPD (Save after a failed load: FUTURE.md, "Save before the config has loaded")
 www/outputprocessors.php	(inline script)	0	20	401	test	web/tests/output-processors-save-before-load.spec.ts	GetOutputProcessors' .fail and a load that throws, SetOutputProcessors with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
 www/packages.php	(inline script)	0	47	319	test	web/tests/packages-lookup-install.spec.ts	2026-11-13: search suggestions (2-letter start, 50 cap, pick), lookup of a not-installed / installed / unknown package, Install and Reinstall stream packagesHelper.php for that package, blank name refused (packages-lookup-install.spec.ts, no fault). Left: list load failures (175-192), status Unknown (341)
 www/packagesHelper.php	(top level)	0	13	75	test	web/tests/packages-uninstall.spec.ts	uninstall (removed, shared, kept, refused, failed+retry, not-from-this-page, unmanaged); reinstall in plugin-packages.spec.ts, installmissing in packages-page.spec.ts
-www/pipewire-audio.php	(inline script)	0	146	931	todo	web/tests/pw-output-groups-page-edit.spec.ts	partly done 2026-11-13: group name/channels/latency, member card/channels/map/rate/period/delay, channel-count map rewrite, EQ panel (bands, live push), empty-name refusal, Save, Save & Apply (apply and restart stubbed), group fader on a live PipeWire (pw-output-groups-page-edit.spec.ts); test.fail non-ASCII group name's sink (FUTURE.md). Left: sync calibration (1575-1673), member fader fallback (1478-1513), USB bandwidth warnings (595-618)
-www/pipewire-graph.php	(inline script)	0	74	703	todo		auto: not examined yet
-www/pipewire-input-mixing.php	(inline script)	0	108	632	todo	web/tests/pw-input-mixing-page-edit.spec.ts	partly done 2026-11-13: add group/member, capture and PipeWire source pickers, channel mapping, output routing, live mute/volume, remove with confirm, Save, Save & Apply and their refusals (pw-input-mixing-page-edit.spec.ts); test.fail a channel count change keeps the old mapping (FUTURE.md). Left: AES67/Opus/VBAN receive pickers, generic downmix presets (1038-1087 partly), RefreshSources
-www/pipewire-routing-matrix.php	(inline script)	0	182	444	test	web/tests/pw-routing-matrix-page-edit.spec.ts	2026-12-24: routes, mutes and video sources saved for their own groups, applied in order, test.fail a save drops the routes to a switched-off output group (FUTURE.md), a failed audio save and apply, test.fail a failed video save or apply is reported as applied (FUTURE.md), EQ bands added and removed, test.fail an EQ change reloads over unsaved routes (FUTURE.md), presets saved, loaded and deleted with confirm; left: live EQ slider updates (UpdateEQBand), empty-matrix messages, iframe resize
-www/pipewire-rtsp-outputs.php	(inline script)	0	41	209	test	web/tests/pw-rtsp-outputs-page.spec.ts	2026-12-24: load and save of the settings on disk, test.fail Save after a failed load writes the defaults (FUTURE.md); left: the stream list and its notes (RenderMounts)
-www/pipewire-video-inputs.php	(inline script)	0	150	640	todo	web/tests/pw-video-inputs-page-edit.spec.ts	partly done 2026-11-13: Add, name, pattern, resolution presets and Custom, frame rate, type change (RTP, RTSP, URL fields), delete with confirm, Save, refused save, Save & Apply to the generated config (pw-video-inputs-page-edit.spec.ts, no fault). Left: V4L2 device/controls block (529-617), native-mode hint (474-498), preview polling (654-773)
+www/pipewire-audio.php	(inline script)	0	146	929	todo	web/tests/pw-output-groups-page-edit.spec.ts	partly done 2026-11-13: group name/channels/latency, member card/channels/map/rate/period/delay, channel-count map rewrite, EQ panel (bands, live push), empty-name refusal, Save, Save & Apply (apply and restart stubbed), group fader on a live PipeWire (pw-output-groups-page-edit.spec.ts); test.fail non-ASCII group name's sink (FUTURE.md). Left: sync calibration (1575-1673), member fader fallback (1478-1513), USB bandwidth warnings (595-618)
+www/pipewire-graph.php	(inline script)	0	74	700	todo		auto: not examined yet
+www/pipewire-input-mixing.php	(inline script)	0	108	630	todo	web/tests/pw-input-mixing-page-edit.spec.ts	partly done 2026-11-13: add group/member, capture and PipeWire source pickers, channel mapping, output routing, live mute/volume, remove with confirm, Save, Save & Apply and their refusals (pw-input-mixing-page-edit.spec.ts); test.fail a channel count change keeps the old mapping (FUTURE.md). Left: AES67/Opus/VBAN receive pickers, generic downmix presets (1038-1087 partly), RefreshSources
+www/pipewire-routing-matrix.php	(inline script)	0	46	465	test	web/tests/pw-routing-matrix-page-edit.spec.ts	2026-12-24: routes, mutes and video sources saved for their own groups, applied in order, test.fail a save drops the routes to a switched-off output group (FUTURE.md), a failed audio save and apply, test.fail a failed video save or apply is reported as applied (FUTURE.md), EQ bands added and removed, test.fail an EQ change reloads over unsaved routes (FUTURE.md), presets saved, loaded and deleted with confirm; left: live EQ slider updates (UpdateEQBand), empty-matrix messages, iframe resize
+www/pipewire-rtsp-outputs.php	(inline script)	0	34	209	test	web/tests/pw-rtsp-outputs-page.spec.ts	2026-12-24: load and save of the settings on disk, test.fail Save after a failed load writes the defaults (FUTURE.md); left: the stream list and its notes (RenderMounts)
+www/pipewire-video-inputs.php	(inline script)	0	150	644	todo	web/tests/pw-video-inputs-page-edit.spec.ts	partly done 2026-11-13: Add, name, pattern, resolution presets and Custom, frame rate, type change (RTP, RTSP, URL fields), delete with confirm, Save, refused save, Save & Apply to the generated config (pw-video-inputs-page-edit.spec.ts, no fault). Left: V4L2 device/controls block (529-617), native-mode hint (474-498), preview polling (654-773)
 www/pipewire-video-inputs.php	(top level)	0	1	43	todo		auto: not examined yet
-www/pipewire-video.php	(inline script)	0	216	519	test	web/tests/pw-video-groups-page-edit.spec.ts	2026-12-24: a group with HDMI, overlay, RTP and RTSP outputs, saved beside the others and reloaded, source and stream slots, output and group removal, the last group too, a failed save and apply; left: connector status marks, SDP link, audio node badge (Save after a failed load: FUTURE.md, "Save before the config has loaded")
-www/pixeloverlaymodels.php	(inline script)	0	91	741	test	web/tests/overlay-models-without-fppd-failures.spec.ts	2026-12-24: without fppd: unreadable saved models are not saved over, none saved opens empty, a failed save is reported; left: the framebuffer and submodel preview parts, the polar buffers table and the running effects dialog
+www/pipewire-video.php	(inline script)	0	35	551	test	web/tests/pw-video-groups-page-edit.spec.ts	2026-12-24: a group with HDMI, overlay, RTP and RTSP outputs, saved beside the others and reloaded, source and stream slots, output and group removal, the last group too, a failed save and apply; left: connector status marks, SDP link, audio node badge (Save after a failed load: FUTURE.md, "Save before the config has loaded")
+www/pixeloverlaymodels.php	(inline script)	0	87	744	test	web/tests/overlay-models-without-fppd-failures.spec.ts	2026-12-24: without fppd: unreadable saved models are not saved over, none saved opens empty, a failed save is reported; left: the framebuffer and submodel preview parts, the polar buffers table and the running effects dialog
 www/pixeloverlaymodels.php	(top level)	0	15	67	todo		auto: not examined yet
 www/playlistDetails.php	(top level)	0	1	11	todo		auto: not examined yet
 www/playlistEditor.php	(inline script)	0	0	0	covered	web/tests/playlist-entry-editor.spec.ts	the script runs inside playlists.php, which includes this file, and www-gaps.py counts an inline script under the page served: its lines are in the playlists.php row. This row only sees direct visits to playlistEditor.php.
 www/playlistEditor.php	(top level)	0	1	11	todo		auto: not examined yet
 www/playlists.php	(inline script)	0	79	921	test	web/tests/playlists-rename-and-copy-to.spec.ts	partly done 2026-11-13: Rename Playlist (move, same/invalid name refusals), Copy Playlist, select mode Copy to... (section, empty target, refusals, load/save failures) (playlists-rename-and-copy-to.spec.ts); test.fail rename deletes the original after a failed save or on an empty name, rename/copy overwrite an existing playlist (FUTURE.md). Left: export summary text (210-290), LoadInitialPlaylist, history back
-www/plugin.php	(inline script)	0	43	205	todo		auto: not examined yet
-www/plugin.php	(top level)	0	24	126	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: js/ and css/ of a plugin linked into its page; left: If-Modified-Since, an icon by iconURL only, plugin.php as the main page
-www/plugin.php	pluginRealPath	16	5	21	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: dot files, other characters, NUL, links out to a sibling, empty paths, arrays; as file= and page=
+www/plugin.php	(inline script)	0	43	201	todo		auto: not examined yet
+www/plugin.php	(top level)	0	12	126	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: js/ and css/ of a plugin linked into its page; left: If-Modified-Since, an icon by iconURL only, plugin.php as the main page
+www/plugin.php	pluginRealPath	16	0	21	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: dot files, other characters, NUL, links out to a sibling, empty paths, arrays; as file= and page=
 www/pluginconfig.php	(top level)	0	1	17	todo		auto: not examined yet
-www/plugins.php	(inline script)	0	355	2031	todo	web/tests/plugin-page-install-privacy.spec.ts	partly done 2026-11-13: Install from the page, the install refusal review (listing behind the repository: Accept, Cancel, first disclosure) and Update's changed/removed disclosure dialogs (plugin-page-install-privacy.spec.ts). Left: dependency refusal review, post-OS-upgrade reinstall review (1734-1777), release notes rendering (2393-2430), versions text (2801-2822)
+www/plugins.php	(inline script)	0	348	2024	todo	web/tests/plugin-page-install-privacy.spec.ts	partly done 2026-11-13: Install from the page, the install refusal review (listing behind the repository: Accept, Cancel, first disclosure) and Update's changed/removed disclosure dialogs (plugin-page-install-privacy.spec.ts). Left: dependency refusal review, post-OS-upgrade reinstall review (1734-1777), release notes rendering (2393-2430), versions text (2801-2822)
 www/plugins.php	(top level)	0	1	23	todo		auto: not examined yet
 www/privacyConsent.inc	(top level)	0	1	4	todo		auto: not examined yet
 www/privacyConsent.inc	RecordPrivacyConsent	108	3	19	todo		auto: not examined yet
@@ -1355,12 +1358,12 @@ www/privacyConsent.inc	PrivacyConsentDrift	181	2	12	todo		auto: not examined yet
 www/privacyConsent.inc	PrivacyConsentFor	209	1	9	todo		auto: not examined yet
 www/privacyDisclosures.inc	(top level)	0	1	3	todo		auto: not examined yet
 www/privacyTable.inc	(top level)	0	1	3	todo		auto: not examined yet
-www/proxies.php	(inline script)	0	21	299	todo		auto: not examined yet
+www/proxies.php	(inline script)	0	21	292	todo		auto: not examined yet
 www/rebootRemoteFPP.php	(top level)	0	5	46	test	web/tests/multisync-remote-reboot-helper.spec.ts	the reboot request, the 20 second wait and the status polls until the remote answers; a refused reboot reported as done is a test.fail() (FUTURE.md); left: the 180 second timeout message (too slow to wait for)
 www/rebuildfpp.php	(top level)	0	5	51	todo		auto: not examined yet
-www/recurringtasks.php	(inline script)	0	89	447	test	web/tests/recurring-tasks-page.spec.ts	save, refusals, unreadable file guard and reload failure are tested (recurring-tasks-page.spec.ts, recurring-tasks-presets.spec.ts). Left: Test Run popup and the result Variable viewer (241-388), low value
+www/recurringtasks.php	(inline script)	0	89	445	test	web/tests/recurring-tasks-page.spec.ts	save, refusals, unreadable file guard and reload failure are tested (recurring-tasks-page.spec.ts, recurring-tasks-presets.spec.ts). Left: Test Run popup and the result Variable viewer (241-388), low value
 www/resetConfig.php	(top level)	0	2	99	todo		auto: not examined yet
-www/restartRemoteFPPD.php	(top level)	0	8	64	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: a refused mode (502, no restart) and a refused restart after the mode was set
+www/restartRemoteFPPD.php	(top level)	0	1	64	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: a refused mode (502, no restart) and a refused restart after the mode was set
 www/runEventScript.php	(top level)	0	1	32	todo		auto: not examined yet
 www/run_normalize.php	(top level)	0	6	103	todo		auto: not examined yet
 www/scheduleCalendar.php	(top level)	0	2	12	todo		auto: not examined yet
@@ -1371,7 +1374,7 @@ www/schedulePreview.php	getItemInfo	129	3	34	todo		auto: not examined yet
 www/schedulePreview.php	showPlaylistEnds	188	3	31	todo		auto: not examined yet
 www/scheduleentry.php	(top level)	0	2	2	skip		dead: nothing includes scheduleentry.php (the ScheduleEntry class is unused since the JSON schedule)
 www/scheduleentry.php	__construct	17	14	14	skip		dead: nothing includes scheduleentry.php (the ScheduleEntry class is unused since the JSON schedule)
-www/scheduler.php	(inline script)	0	50	946	todo	web/tests/scheduler-holiday-rename-and-save-failures.spec.ts; web/tests/scheduler-command-multisync-hosts.spec.ts	partly done 2026-11-12: holiday rename/delete/save failure, schedule save failure, Specify Date swap. 2026-11-30: a MultiSync command's host list through Save (970-973). Left: datepicker Holidays button (381), playlist-problem marker (424), sunrise/sunset and day-mask presets (100-167); the Immediate-repeat reset for commands (960) is unreachable from the UI, which never offers Immediate for a command
+www/scheduler.php	(inline script)	0	46	948	todo	web/tests/scheduler-holiday-rename-and-save-failures.spec.ts; web/tests/scheduler-command-multisync-hosts.spec.ts	partly done 2026-11-12: holiday rename/delete/save failure, schedule save failure, Specify Date swap. 2026-11-30: a MultiSync command's host list through Save (970-973). Left: datepicker Holidays button (381), playlist-problem marker (424), sunrise/sunset and day-mask presets (100-167); the Immediate-repeat reset for commands (960) is unreachable from the UI, which never offers Immediate for a command
 www/scriptbrowser.php	(inline script)	0	18	113	skip		deprecated page (says so; scripts live in File Manager > Scripts); script-repository.spec.ts covers the notice
 www/settings-all.php	(top level)	0	28	62	todo		auto: not examined yet
 www/settings-av.php	(top level)	0	9	39	todo		auto: not examined yet
@@ -1379,7 +1382,7 @@ www/settings-developer.php	(top level)	0	13	40	todo		auto: not examined yet
 www/settings-developer.php	filterBranch	24	1	10	todo		auto: not examined yet
 www/settings-developer.php	PrintGitBranchOptions	42	44	82	todo		auto: not examined yet
 www/settings-email.php	(top level)	0	1	7	todo		auto: not examined yet
-www/settings-localization.php	(top level)	0	1	11	todo		auto: not examined yet
+www/settings-localization.php	(top level)	0	1	12	todo		auto: not examined yet
 www/settings-logs.php	(top level)	0	1	7	todo		auto: not examined yet
 www/settings-mqtt.php	(inline script)	0	60	60	skip	web/tests/page-help.spec.ts	its scripts run in settings.php's MQTT tab (page-help.spec.ts opens it) and are counted there; this row is the fragment loaded on its own, which only the Variables help's link does (test.fail in page-help-every-page.spec.ts, FUTURE.md)
 www/settings-mqtt.php	(top level)	0	1	6	todo		auto: not examined yet
@@ -1387,20 +1390,20 @@ www/settings-output.php	(top level)	0	1	7	todo		auto: not examined yet
 www/settings-playback.php	(top level)	0	1	8	todo		auto: not examined yet
 www/settings-privacy.php	(top level)	0	1	12	test	web/tests/settings-privacy-save-failures.spec.ts	2026-11-13: failed PUT (message, no consent, re-sent next change), consent POST failure message; FAULT partial failure leaves a saved withdrawal unstamped (FUTURE.md)
 www/settings-services.php	(top level)	0	2	16	todo		auto: not examined yet
-www/settings-storage.php	(top level)	0	34	85	test	web/tests/settings-storage-force-unmount.spec.ts	2026-12-24: Mounted USB Device Actions: name, place, open files, Force Unmount; left: New Partition button, BTRFS on eMMC, Pi 5 USB power note
+www/settings-storage.php	(top level)	0	14	85	test	web/tests/settings-storage-force-unmount.spec.ts	2026-12-24: Mounted USB Device Actions: name, place, open files, Force Unmount; left: New Partition button, BTRFS on eMMC, Pi 5 USB power note
 www/settings-storage.php	PrintStorageDeviceSelect	107	2	80	todo		auto: not examined yet
 www/settings-system.php	(top level)	0	1	28	todo		auto: not examined yet
 www/settings-ui.php	(top level)	0	1	26	todo		auto: not examined yet
-www/settings.php	(inline script)	0	40	670	todo		auto: not examined yet
-www/settings.php	(top level)	0	9	96	todo		auto: not examined yet
+www/settings.php	(inline script)	0	45	682	todo		auto: not examined yet
+www/settings.php	(top level)	0	9	94	todo		auto: not examined yet
 www/shutdownRemoteFPP.php	(top level)	0	6	26	test	web/tests/multisync-remote-reboot-helper.spec.ts	asked once by POST, by GET when the remote has no POST route; a refused shutdown reported as done is a test.fail() (FUTURE.md)
-www/streamRemoteJobs.php	(top level)	0	14	50	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: each refusal (method, no jobs, bad or repeated id, unknown type), with no remote contacted
-www/system-stats.php	(inline script)	0	40	576	todo		auto: not examined yet
+www/streamRemoteJobs.php	(top level)	0	1	50	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: each refusal (method, no jobs, bad or repeated id, unknown type), with no remote contacted
+www/system-stats.php	(inline script)	0	40	574	todo		auto: not examined yet
 www/system-stats.php	(top level)	0	17	131	todo		auto: not examined yet
 www/system-stats.php	formatMemBytes	784	1	6	todo		auto: not examined yet
-www/testing.php	(inline script)	0	36	985	test	web/tests/testing-page-channel-fader.spec.ts	Channel Testing (testing-page-patterns-and-strings, testing-page-custom-patterns-and-sequence), Channel Fader (testing-page-channel-fader): model pick, fader bytes, clamps, sine, takeover, failure
+www/testing.php	(inline script)	0	36	1008	test	web/tests/testing-page-channel-fader.spec.ts	Channel Testing (testing-page-patterns-and-strings, testing-page-custom-patterns-and-sequence), Channel Fader (testing-page-channel-fader): model pick, fader bytes, clamps, sine, takeover, failure
 www/testing.php	(top level)	0	8	82	todo		auto: not examined yet
-www/troubleshooting.php	(inline script)	0	129	622	todo		auto: not examined yet
+www/troubleshooting.php	(inline script)	0	129	635	todo		auto: not examined yet
 www/troubleshootingHelper.php	(top level)	0	5	43	todo		auto: not examined yet
 www/troubleshootingText.php	(top level)	0	13	67	todo		auto: not examined yet
 www/universeentry.php	(top level)	0	1	2	skip		2026-12-24: only the class line; both pages that include it are tested
@@ -1408,20 +1411,20 @@ www/universeentry.php	__construct	13	10	10	skip		2026-12-24: dead: channelinputs
 www/upgradeCapeFirmware.php	(top level)	0	8	77	todo		auto: not examined yet
 www/upgradeCapeFirmware.php	capeFirmwareUrlIsPublic	17	8	73	test	cape-firmware-url-guard.spec.ts	every refusal rule, public accepted; test.fail NAT64/6to4
 www/upgradeCapeFirmware.php	capeFirmwareResolveUrl	141	3	18	todo		auto: not examined yet
-www/upgradeOS.php	(top level)	0	10	160	test	web/tests/upgrade-os-keep-fpp.spec.ts	2026-12-24: keepOptFPP on and off, a stale upgradeOS-part1.sh, the unwrapped failure text; left: a success (it reboots), an invalid mirror URL
+www/upgradeOS.php	(top level)	0	5	160	test	web/tests/upgrade-os-keep-fpp.spec.ts	2026-12-24: keepOptFPP on and off, a stale upgradeOS-part1.sh, the unwrapped failure text; left: a success (it reboots), an invalid mirror URL
 www/upgradeOS.php	logStage	81	0	3	covered		auto: every line reached
 www/upgradeOS.php	downloadImage	88	25	25	skip		dead: only caller commented out (wget replaced PHP curl)
 www/upgradeOS.php	progress	416	15	15	skip		dead: curl progress callback of downloadImage
 www/upgradefpp.php	(top level)	0	11	43	test	upgradefpp-run.spec.ts	run, verdicts, log, version filter, lock; the non-wrapped HTML half is dead ($wrapped starts at 1)
 www/variables.php	(inline script)	0	52	422	test	web/tests/variables-page-row-actions.spec.ts	Clear, Delete (confirm and cancel), odd names, eye popup with fresh value, load error; sorting and MQTT table left
-www/vban-config.php	(inline script)	0	197	359	test	web/tests/pw-vban-page-edit.spec.ts	2026-12-24: add and edit every field, saved beside the others and reloaded, delete with confirm, test.fail deleting the last stream cannot be saved (FUTURE.md), a refused save, a failed apply; left: status badges and the live poll, the interface list (Save after a failed load: FUTURE.md, "Save before the config has loaded")
+www/vban-config.php	(inline script)	0	29	393	test	web/tests/pw-vban-page-edit.spec.ts	2026-12-24: add and edit every field, saved beside the others and reloaded, delete with confirm, test.fail deleting the last stream cannot be saved (FUTURE.md), a refused save, a failed apply; left: status badges and the live poll, the interface list (Save after a failed load: FUTURE.md, "Save before the config has loaded")
 www/virtualdisplay.php	(inline script)	0	50	279	todo		auto: not examined yet
 www/virtualdisplaybody.php	(top level)	0	9	71	todo		auto: not examined yet
 www/virtualdisplaybody3d.php	(top level)	0	118	169	todo		auto: not examined yet
-www/virtualdisplaywrapper.php	(inline script)	0	79	312	todo		auto: not examined yet
+www/virtualdisplaywrapper.php	(inline script)	0	73	312	todo		auto: not examined yet
 www/virtualdisplaywrapper3d.php	(inline script)	0	30	152	todo		auto: not examined yet
 www/virtualdisplaywrapper3d.php	(top level)	0	8	42	todo		auto: not examined yet
 www/warningHelper.php	(top level)	0	1	3	todo		auto: not examined yet
 www/win/index.php	(top level)	0	1	47	test	web/tests/wled-json.spec.ts	the XML frame and its headers; T=0, 1 and 2 by GET and POST; a running effect counts as on
-www/wled/index.php	(inline script)	0	312	499	todo		auto: not examined yet
-www/wled/index.php	(top level)	0	1	3	test	web/tests/wled-overlay-page.spec.ts	the WLED app redirect and ?wled=1 load it; effects and models listed
+www/wled/index.php	(inline script)	0	107	512	todo		auto: not examined yet
+www/wled/index.php	(top level)	0	1	4	test	web/tests/wled-overlay-page.spec.ts	the WLED app redirect and ?wled=1 load it; effects and models listed
