@@ -622,3 +622,17 @@ def test_a_5_1_file_keeps_its_channel_order_after_a_restart(fppd, audio):
         if run == "first":
             assert os.path.exists(os.path.join(fppd.media, "config", "gst-pipewire-quirks.json"))
             assert fppd.stop() == 0
+
+
+def test_a_video_for_an_overlay_that_is_gone_still_has_its_sound(fppd, audio):
+    """A video sent to an overlay model that no longer exists (deleted or
+    renamed): its sound plays all the same."""
+    make_video(os.path.join(fppd.media, "videos", "Quad.mkv"))
+    setup(fppd, [])
+    fppd.start()
+    rec = audio.record()
+    fppd.command("Play Media", "Quad.mkv", "1", "0", "1", "No Such Model")
+    fppd.wait_for(lambda: (slot_status(fppd, 1) or {}).get("status") == "playing", timeout=10,
+                  what="the video to play")
+    time.sleep(2)
+    assert tone_level(rec.stop(), 440) > 0.03, "the video's sound isn't heard"
