@@ -7,14 +7,12 @@ lines, pressed by flipping their pads' pulls with the real pinctrl (as in
 test_oled_expander_buttons.py) -- or, where a test needs no GPIO line, an
 analog cape input fakeadc.c serves from a file (AdcButtons).
 
-Device only: run-local.sh on a Pi (fppoled isn't built in a container).
+Device only: run-local.sh on a Pi.
 """
 
-import http.server
 import json
 import os
 import subprocess
-import threading
 import time
 
 import pytest
@@ -22,6 +20,7 @@ import pytest
 import hosttools
 import oled
 import shims
+from oled import AdcButtons, web_stand_in  # noqa: F401 -- a fixture
 from test_oled import lit, oled_media, screen  # noqa: F401 -- fixtures
 from test_oled_expander_buttons import held_by_fppoled, lines, main_menu, nav, pull
 from test_pi_gpio_inputs import on_pi
@@ -271,37 +270,6 @@ def test_a_gpio_json_buttons_line_is_labelled_for_its_action(oled_media, screen)
         assert 'consumer="FPPOLED-Up"' in line_info(keys["Up"]), line_info(keys["Up"])
 
 
-@pytest.fixture
-def web_stand_in():
-    """A stand-in for the player's web server on 127.0.0.1:80, which is where
-    fppoled sends its menu actions: records (method, path) of each request
-    and answers 200 "{}" ."""
-    seen = []
-
-    class Handler(http.server.BaseHTTPRequestHandler):
-        def handle_any(self):
-            n = int(self.headers.get("Content-Length") or 0)
-            body = self.rfile.read(n).decode() if n else ""
-            seen.append((self.command, self.path, body))
-            self.send_response(200)
-            self.send_header("Content-Length", "2")
-            self.end_headers()
-            self.wfile.write(b"{}")
-
-        do_GET = do_POST = do_PUT = do_DELETE = handle_any
-
-        def log_message(self, *a):
-            pass
-
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 80), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        yield seen
-    finally:
-        server.shutdown()
-        server.server_close()
-
-
 def open_main_menu(screen, keys):
     screen.wait_for(lambda f: f.line(0) in ("FPP Booting...", "No Network"), timeout=30,
                     what="the status page")
@@ -429,39 +397,6 @@ def test_the_testing_menu_starts_and_stops_a_test_through_the_command_api(oled_m
             (web_stand_in, everything(screen.frames()[-1]))
         assert start.get("multisyncCommand") is False, start
         assert stop.get("command") == "Test Stop", (stop, web_stand_in)
-
-
-class AdcButtons:
-    """OLED buttons that touch no GPIO line: a cape-inputs.json "ain" input
-    (fppoled reads /sys/bus/iio/devices/iio:device0/in_voltage0_raw every
-    poll and maps value ranges to actions), served from a file here by
-    fakeadc.c. A press writes the action's value for a moment and then 0.
-
-    Use .preload and .env when starting the screen."""
-
-    RANGES = {"Enter": 1000, "Down": 2000, "Up": 3000, "Back": 4000}
-
-    def __init__(self, oled_media, tmp_path, *actions):
-        iio = tmp_path / "iio"
-        iio.mkdir()
-        self.raw = iio / "in_voltage0_raw"
-        self.raw.write_text("0\n")
-        oled_media.put("tmp/cape-inputs.json", json.dumps({"inputs": [{
-            "mode": "ain", "input": 0,
-            "actions": [{"action": a, "minValue": self.RANGES[a], "maxValue": self.RANGES[a] + 999}
-                        for a in actions]}]}))
-        self.preload = [shims.build("fakeadc.c")]
-        self.env = {"FAKEADC_MAP": f"/sys/bus/iio/devices/iio:device0={iio}"}
-
-    def press(self, action):
-        # held for less than an action's 250 ms repeat interval, so one press
-        # is one action; fppoled reads the input every 100 ms
-        with open(self.raw, "w") as f:
-            f.write(f"{self.RANGES[action] + 500}\n")
-        time.sleep(0.2)
-        with open(self.raw, "w") as f:
-            f.write("0\n")
-        time.sleep(0.5)
 
 
 def test_turning_tethering_off_in_the_menu_puts_the_settings(oled_media, screen, no_reboot,

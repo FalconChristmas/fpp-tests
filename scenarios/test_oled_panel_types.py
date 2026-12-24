@@ -6,8 +6,7 @@ fake panel (fakessd1306.c) records every transaction, and oled.decode_stream()
 replays them the way a page-addressed controller would. A real display can't
 be read back over i2c, so what these pin is what fppoled sends.
 
-Device only: run-local.sh on a Pi or Beagle (fppoled isn't built in a
-container).
+These run in run.sh's container and on a device under run-local.sh.
 """
 
 import os

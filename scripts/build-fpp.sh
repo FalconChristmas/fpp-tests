@@ -28,7 +28,10 @@ NOPCH="${FPP_TESTS_NOPCH:-fallback}"
 # rebuilds what the new one adds.  Otherwise make finds nothing to do. So is a
 # tree that fell back to the PCH when NOPCH is now required: its objects were
 # never proven to build without it.
-if [ -f .fpp-tests-built ] && [ "$(cat .fpp-tests-built)" = "${FPP_TESTS_IMAGE:-}" ] &&
+# (The stamp also says the tree was offered fppoled, which trees built before
+# this script made it lack.)
+STAMP="${FPP_TESTS_IMAGE:-} fppoled"
+if [ -f .fpp-tests-built ] && [ "$(cat .fpp-tests-built)" = "$STAMP" ] &&
     { [ "$NOPCH" != require ] || [ "$(cat .fpp-tests-pch 2>/dev/null)" = nopch ]; }; then
     exit 0
 fi
@@ -103,8 +106,21 @@ if ! eval make -j"$JOBS" DISTRIBUTED_COMPILE=1 $TARGET > "$TREE/build.log" 2>&1;
         exit 10
     fi
 fi
+# fppoled, which the container marker leaves out too, on its own: an old commit
+# whose fppoled doesn't build here still gets its fppd (the OLED scenarios then
+# skip). With NOPCH required -- CI, on fpp master -- it has to build.
+if ! eval make -j"$JOBS" DISTRIBUTED_COMPILE=1 $TARGET BUILD_FPPOLED=1 >> "$TREE/build.log" 2>&1; then
+    grep -E "error:|Error" "$TREE/build.log" | tail -10 >&2
+    if [ "$NOPCH" = require ]; then
+        rm -f .fpp-tests-built .fpp-tests-pch
+        echo "fppoled does not build; full log in $TREE/build.log" >&2
+        exit 10
+    fi
+    rm -f fppoled
+    echo "fppoled does not build at this commit: its scenarios will skip" >&2
+fi
 printf '%s' "$PCHMODE" > .fpp-tests-pch
-printf '%s' "${FPP_TESTS_IMAGE:-}" > .fpp-tests-built
+printf '%s' "$STAMP" > .fpp-tests-built
 # A tree is built once and never incrementally: one built in an older image is
 # rebuilt from ccache, which holds every object. Dropping them takes a tree
 # from ~540 MB to ~190 MB, so the work volume keeps more of them. (coverage's

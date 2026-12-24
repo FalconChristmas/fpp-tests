@@ -1,8 +1,8 @@
 """fppoled, the cape's status display and buttons: reading gpio.json, and
 the cached cape logo it keeps outside the media directory.
 
-fppoled isn't built in a container, so these run on a device under
-run-local.sh. The gpio.json case runs fppoled with no display
+Those that need a device's GPIO lines run only under run-local.sh, the rest
+in run.sh's container too. The gpio.json case runs fppoled with no display
 (LEDDisplayType 0) in run-local.sh's namespaces, against its overlay of
 /home/fpp/media (fppoled hardcodes that path), naming GPIO lines the
 device's own fppoled already holds: fppoled finds the lines, its requests
@@ -22,17 +22,8 @@ import pytest
 import cape_eeprom as ee
 import hosttools
 from fppinit import fppinit  # noqa: F401 -- the fixture
+from oled import MEDIA, i2c_node, media_home, no_addresses
 from test_gpio_pins import PLAIN_PINS, free_pins
-
-MEDIA = "/home/fpp/media"
-
-
-def media_is_an_overlay():
-    try:
-        with open("/proc/self/mountinfo") as f:
-            return any(l.split()[4] == MEDIA and " - overlay " in l for l in f)
-    except OSError:
-        return False
 
 
 def held_lines(*names):
@@ -48,60 +39,19 @@ def held_lines(*names):
             pytest.skip(f"needs a GPIO line named {n} held by the device (a cape with OLED buttons)")
 
 
-class OledMedia:
-    """Files in run-local.sh's overlay of /home/fpp/media for one fppoled
-    run, put back as they were afterwards."""
-
-    def __init__(self):
-        self.saved = {}
-
-    def put(self, rel, content):
-        path = os.path.join(MEDIA, rel)
-        if path not in self.saved:
-            self.saved[path] = open(path, "rb").read() if os.path.exists(path) else None
-        if content is None:
-            if os.path.exists(path):
-                os.remove(path)
-            return
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w") as f:
-            f.write(content)
-
-    def settings(self, **kv):
-        path = os.path.join(MEDIA, "settings")
-        lines = open(path).read().splitlines() if os.path.exists(path) else []
-        lines = [l for l in lines if l.split("=")[0].strip() not in kv]
-        lines += [f'{k} = "{v}"' for k, v in kv.items()]
-        self.put("settings", "\n".join(lines) + "\n")
-
-    def restore(self):
-        for path, data in self.saved.items():
-            if data is None:
-                if os.path.exists(path):
-                    os.remove(path)
-            else:
-                with open(path, "wb") as f:
-                    f.write(data)
-
-
 @pytest.fixture
 def oled_media():
     tree = os.environ.get("FPP_TREE", "")
     if not os.path.exists(os.path.join(tree, "src", "fppoled")):
         pytest.skip("no fppoled in the tree under test")
-    if not media_is_an_overlay():
-        pytest.skip("/home/fpp/media is not run-local.sh's overlay")
-    m = OledMedia()
-    m.settings(LEDDisplayType=0)
-    m.put("tmp/cape_detect_done", "")
-    # no I2C enable pin to drive, and no cape inputs unless a test gives some
-    m.put("tmp/cape-info.json", None)
-    m.put("tmp/cape-inputs.json", None)
-    m.put("config/gpio.json", None)
-    try:
+    with media_home() as m, i2c_node(), no_addresses():
+        m.settings(LEDDisplayType=0)
+        m.put("tmp/cape_detect_done", "")
+        # no I2C enable pin to drive, and no cape inputs unless a test gives some
+        m.put("tmp/cape-info.json", None)
+        m.put("tmp/cape-inputs.json", None)
+        m.put("config/gpio.json", None)
         yield m
-    finally:
-        m.restore()
 
 
 def run_fppoled(timeout=40):
