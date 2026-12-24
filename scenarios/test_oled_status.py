@@ -258,3 +258,30 @@ def test_the_test_button_steps_through_the_patterns(panel, web_stand_in):
     assert press("Test") == ("Test Start", "500", "RGB Chase", "", "R-G-B", False)
     assert press("Test Multisync") == ("Test Start", "500", "RGB Chase", "", "R-G-B-All-None", True)
     assert press("Test") == ("Test Stop", False)
+
+
+def test_the_display_sleeps_after_three_minutes_and_wakes(panel, network, fppd_stand_in):
+    """Untouched for three minutes, in a menu here, the display goes blank. A
+    button only wakes it, to the status page; so does a sequence starting."""
+    network.add("eth7", "198.51.100.7/24")
+    preload, env = oled.fast_clock(20)
+    panel.boot(preload=preload, extra_env=env)
+    panel.wait_for(lambda f: f.text_at(17) == "Player: idle", what="fppd's status")
+
+    def asleep():
+        return not any(panel.last().data)
+
+    def awake():
+        return any(panel.last().data)
+
+    panel.keys.hold("Enter", lambda: panel.last().title == "Main Menu")
+    awake_at = panel.last().ms
+    panel.wait_until(asleep, timeout=20, what="the display off")
+    # 180 s at 20 times the speed
+    assert panel.last().ms - awake_at > 7000, panel.last().ms - awake_at
+    assert panel.keys.hold("Down", awake), panel.log()
+    assert not panel.last().title, "woken in the menu"
+    panel.wait_until(asleep, timeout=20, what="the display off again")
+    fppd_stand_in.say(**SHOW)
+    panel.wait_until(awake, what="the display on for the show")
+    panel.wait_until(lambda: status_lines(panel.last()) == SHOW_LINES, what="the show")
