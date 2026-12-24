@@ -33,7 +33,7 @@ const CLEAR = `rm -f /fpp_restored; sed -i '/^BootActions\\s*=/d; /^pluginReinst
   `s/^rebootFlag\\s*=.*/rebootFlag = "0"/' ${SETTINGS}`;
 
 test.beforeEach(() => {
-  inPlayer('sh', '-c', `${CLEAR}; mkdir -p ${MEDIA}/backups/${FOLDER}/config`);
+  inPlayer('sh', '-c', `${CLEAR}; mkdir -p ${MEDIA}/backups/${FOLDER}/config && echo '{}' > ${MEDIA}/backups/${FOLDER}/config/fpp-tests.json`);
 });
 test.afterEach(() => {
   inPlayer('sh', '-c', `${CLEAR}; rm -rf ${MEDIA}/backups/${FOLDER}`);

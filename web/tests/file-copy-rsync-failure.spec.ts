@@ -35,7 +35,8 @@ for a in "$@"; do
 done
 if [ $dd -gt 1 ]; then echo "rsync: link_stat \\"--\\" failed: No such file or directory" >&2; exit 23; fi
 # The folder is there: it is the copy that fails.
-case "$*" in *--list-only*) echo "drwxr-xr-x ."; exit 0 ;; esac
+case "$*" in *--list-only*) for n in . config playlists plugins settings; do
+  echo "drwxr-xr-x          4,096 2026/12/24 10:00:00 $n"; done; exit 0 ;; esac
 [ -e ${FAIL} ] && exit 23
 exit 0
 `;

@@ -687,3 +687,66 @@ def test_a_restore_marks_the_reboot_itself(players):
     out = copy(players, "FROMLOCAL", "Configuration")
     assert "SCRIPT-RC=0" in out and "RESTORED-MARKER" in out, out[-3000:]
     assert 'rebootFlag = "1"' in (local / "settings").read_text()
+
+
+# What a backup folder has, and an item it has none of
+LACKS = [("music/a.mp3", "Configuration"), ("config/plugin.x", "Configuration"), ("config/backups/a.json", "Configuration"),
+         ("config/cape-eeprom.bin", "Configuration"), ("config/schedule.json", "Plugins"), ("config/schedule.json", "EEPROM"),
+         ("config/schedule.json", "JsonBackups"), ("music/a.mp3", "Videos"), ("backups/a/settings", "All"), ("", "All"),
+         ("System Volume Information/a", "All"), ("System Volume Information/a", "Configuration"), ("._x", "Configuration")]
+HAS = [("settings", "Configuration"), ("config/schedule.json", "Configuration"), ("config/my file.json", "Configuration"),
+       ("config/plugin.x", "Plugins"), ("plugins/x/a", "Plugins"), ("plugindata/a", "Plugins"), ("config/cape-eeprom.bin", "EEPROM"),
+       ("config/backups/a.json", "JsonBackups"), ("music/a.mp3", "Music"), ("music/a.mp3", "All"), ("scripts/a.sh", "Scripts"),
+       ("Music/a.mp3", "Music"), ("Config/Backups/a.json", "JsonBackups")]  # as a FAT drive finds them
+
+
+@pytest.mark.parametrize("direction", ["FROMREMOTE", "FROMLOCAL"])
+def test_a_restore_of_items_the_backup_lacks_is_refused(players, direction):
+    # Regression: fpp 779824618.
+    """Its rsync ended with 23, a partial copy's code too, so it asked for a
+    reboot.  An item that is there is restored, alone or with one that isn't."""
+    local, remote = players
+    folder = ((remote / "media") if direction == "FROMREMOTE" else local) / "backups" / "fpp-test"
+    wrong = []
+    for path, item in LACKS + HAS:
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        if path:
+            write(folder / path, "x")
+        out = copy(players, direction, item)
+        refused = "has none of the chosen items" in out and "SCRIPT-RC=91" in out
+        if refused != ((path, item) in LACKS) or ("SCRIPT-RC=91" in out) != refused:
+            wrong.append((path, item, out[-400:]))
+    assert not wrong, wrong
+    shutil.rmtree(folder)
+    write(folder / "scripts" / "b.sh", "x")
+    out = copy(players, direction, "Videos", "Scripts")
+    assert "none of the chosen items" not in out and (local / "scripts" / "b.sh").is_file(), out[-3000:]
+
+
+def test_a_restore_with_delete_extras_of_an_empty_folder_deletes_nothing(players):
+    # Regression: fpp 779824618.
+    local, _ = players
+    (local / "backups" / "fpp-test").mkdir(parents=True)
+    write(local / "music" / "song.mp3", "mp3")
+    out = copy(players, "FROMLOCAL", "All", env={"DELETE": "yes"})
+    assert "SCRIPT-RC=91" in out, out[-3000:]
+    assert (local / "settings").is_file() and (local / "config" / "cape-eeprom.bin").is_file()
+
+
+@pytest.mark.parametrize("direction", ["FROMREMOTE", "FROMLOCAL"])
+def test_a_restore_with_delete_extras_leaves_alone_what_the_backup_has_none_of(players, direction):
+    # Regression: fpp 779824618.
+    """Configuration and Plugins from a backup of only music deleted this
+    player's settings and plugins, and said it had worked."""
+    local, remote = players
+    folder = ((remote / "media") if direction == "FROMREMOTE" else local) / "backups" / "fpp-test"
+    write(folder / "music" / "new.mp3", "mp3")
+    write(local / "music" / "old.mp3", "mp3")
+    write(local / "plugins" / "p" / "a", "a")
+    out = copy(players, direction, "Configuration", "Plugins", "Music", env={"DELETE": "yes"})
+    assert "SCRIPT-RC=0" in out, out[-3000:]
+    assert "The backup has no Configuration" in out and "The backup has no Plugins" in out, out[-3000:]
+    assert (local / "settings").is_file() and (local / "config" / "cape-eeprom.bin").is_file() and (local / "plugins" / "p" / "a").is_file()
+    # The control: Delete extras did delete, in the item that is there.
+    assert (local / "music" / "new.mp3").is_file() and not (local / "music" / "old.mp3").exists()

@@ -28,7 +28,7 @@ test.beforeEach(() => {
   // HOLD, while it exists, keeps the copy running.
   putFile(RSYNC, `#!/bin/sh\n# ${MARK}\necho "rsync $*" >> ${LOG}\n` +
     `while [ -e ${HOLD} ]; do sleep 0.2; done\nexit 23\n`);
-  inPlayer('sh', '-c', `chmod 755 ${RSYNC} && : > ${LOG} && chmod 666 ${LOG} && mkdir -p ${SOURCE}/backups`);
+  inPlayer('sh', '-c', `chmod 755 ${RSYNC} && : > ${LOG} && chmod 666 ${LOG} && mkdir -p ${SOURCE}/backups ${SOURCE}/playlists && : > ${SOURCE}/settings`);
 });
 
 test.afterEach(() => {

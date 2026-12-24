@@ -25,7 +25,7 @@ const CLEAR = `rm -f /fpp_restored; sed -i '/^BootActions\\s*=/d; /^pluginReinst
   `s/^rebootFlag\\s*=.*/rebootFlag = "0"/' ${SETTINGS}`;
 
 test.beforeEach(() => {
-  inPlayer('sh', '-c', `${CLEAR}; mkdir -p ${MEDIA}/backups/${FOLDER}/config`);
+  inPlayer('sh', '-c', `${CLEAR}; mkdir -p ${MEDIA}/backups && cd ${MEDIA}/backups && mkdir -p ${FOLDER}/config ${FOLDER}/sequences && echo '{}' > ${FOLDER}/config/fpp-tests.json`);
 });
 test.afterEach(() => {
   inPlayer('sh', '-c', `${CLEAR}; rm -rf ${MEDIA}/backups/${FOLDER}`);
@@ -52,6 +52,17 @@ test('a File Copy restore of Configuration asks for a reboot', async ({ page, re
   await page.goto('/index.php');
   await expect(page.locator('#rebootFlag'), 'the page shows no Reboot Required alert').toBeVisible({ timeout: 15_000 });
 });
+
+// Regression: fpp 779824618.
+for (const [flags, has] of [['Configuration', 'music'], ['Plugins', 'config'], ['EEPROM', 'config']]) {
+  test(`a restore of ${flags} from a folder with only ${has} is refused, and asks for no reboot`, async ({ request }) => {
+    inPlayer('sh', '-c', `cd ${MEDIA}/backups && rm -rf ${FOLDER} && mkdir -p ${FOLDER}/${has} && touch ${FOLDER}/${has}/a`);
+    const out = await fileCopy(request, 'FROMLOCAL', flags);
+    expect(out).toContain(`The folder "${FOLDER}" has none of the chosen items, so nothing was restored.`);
+    expect(settingInFile('rebootFlag') ?? '0').toBe('0');
+    expect(settingInFile('pluginReinstallNeededAfterOS') ?? '0').toBe('0');
+  });
+}
 
 test('a File Copy of other things, or to storage, does not ask for a reboot', async ({ request }) => {
   await fileCopy(request, 'FROMLOCAL', 'Sequences Images');
