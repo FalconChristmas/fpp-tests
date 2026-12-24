@@ -1,0 +1,81 @@
+import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
+import { container } from './container';
+import { usesPipewirePage } from './pw-config-files';
+
+// The VBAN Audio Streaming page's editor (vban-config.php).  Save is real:
+// the receiving end is pipewire-vban-instances.json.  The apply, which
+// restarts PipeWire and fppd, is answered by the test; its server side is in
+// pw-vban.spec.ts.
+
+test.skip(!container, 'saves the streams inside the run-web.sh container');
+
+const FILE = 'pipewire-vban-instances.json';
+const { write, read } = usesPipewirePage(FILE);
+const streams = (): any[] => read(FILE)?.instances ?? [];
+
+const stream = (id: number, name: string, extra: object = {}) => ({
+  id, name, enabled: true, mode: 'receive', streamName: `S${id}`, sourceIP: '0.0.0.0', destIP: '', port: 6980,
+  channels: 2, sampleRate: 48000, format: 'S16LE', interface: '', latency: 100, ttl: 1, dscp: 34, ...extra,
+});
+
+// Opens the page; returns the applies it asks for.
+async function openPage(page: Page, count: number, applyStatus = 200) {
+  const applies: string[] = [];
+  await page.route('**/api/pipewire/vban/apply', (r) => {
+    applies.push(r.request().method());
+    return r.fulfill(applyStatus === 200
+      ? { json: { status: 'OK', message: 'fpp-tests applied' } }
+      : { status: applyStatus, json: { status: 'ERROR', message: 'fpp-tests apply refusal' } });
+  });
+  const loaded = page.waitForResponse((r) => r.url().endsWith('/api/pipewire/vban/instances'));
+  await page.goto('/vban-config.php');
+  await loaded;
+  await expect(cards(page)).toHaveCount(count);
+  return applies;
+}
+
+const cards = (page: Page) => page.locator('#instancesContainer > .card');
+const field = (page: Page, n: number, name: string) => cards(page).nth(n).locator(`[onchange*="'${name}'"]`);
+const saveAndApply = (page: Page) => page.locator('#bottomToolbar button', { hasText: 'Save & Apply' });
+const dialog = (page: Page) => page.locator('#dialogOKPopup');
+async function type(page: Page, n: number, name: string, value: string) {
+  await field(page, n, name).fill(value);
+  await field(page, n, name).press('Tab');
+}
+
+test('a stream added on the VBAN page is saved as edited, beside the ones already there', async ({ page }) => {
+  const desk = stream(4, 'Desk');
+  write(FILE, { instances: [desk] });
+  const applies = await openPage(page, 1);
+  await page.locator('button[onclick="AddInstance()"]').first().click();
+  await expect(cards(page)).toHaveCount(2);
+  await type(page, 1, 'name', 'Yard PC');
+  await field(page, 1, 'mode').selectOption('both');
+  await type(page, 1, 'streamName', 'Show');
+  await type(page, 1, 'sourceIP', '192.0.2.4');
+  await type(page, 1, 'destIP', '192.0.2.10');
+  await type(page, 1, 'port', '6990');
+  await field(page, 1, 'channels').selectOption('6');
+  await field(page, 1, 'sampleRate').selectOption('44100');
+  await field(page, 1, 'format').selectOption('S24LE');
+  await type(page, 1, 'latency', '60');
+  // The node names the other pages list it under.
+  await expect(cards(page).nth(1)).toContainText('vban_yard_pc_recv');
+  await expect(cards(page).nth(1)).toContainText('vban_yard_pc_send');
+
+  await saveAndApply(page).click();
+  await expect(dialog(page)).toContainText('fpp-tests applied');
+  expect(applies).toEqual(['POST']);
+  expect(streams()).toEqual([desk, stream(5, 'Yard PC', {
+    mode: 'both', streamName: 'Show', sourceIP: '192.0.2.4', destIP: '192.0.2.10', port: 6990,
+    channels: 6, sampleRate: 44100, format: 'S24LE', latency: 60,
+  })]);
+
+  await openPage(page, 2);
+  await expect(field(page, 1, 'name')).toHaveValue('Yard PC');
+  await expect(field(page, 1, 'mode')).toHaveValue('both');
+  await expect(field(page, 1, 'destIP')).toHaveValue('192.0.2.10');
+  await expect(field(page, 1, 'format')).toHaveValue('S24LE');
+  await expect(field(page, 0, 'name')).toHaveValue('Desk');
+});

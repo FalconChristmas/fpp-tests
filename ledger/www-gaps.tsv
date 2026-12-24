@@ -1414,7 +1414,7 @@ www/upgradeOS.php	downloadImage	88	25	25	skip		dead: only caller commented out (
 www/upgradeOS.php	progress	416	15	15	skip		dead: curl progress callback of downloadImage
 www/upgradefpp.php	(top level)	0	11	43	test	upgradefpp-run.spec.ts	run, verdicts, log, version filter, lock; the non-wrapped HTML half is dead ($wrapped starts at 1)
 www/variables.php	(inline script)	0	52	422	test	web/tests/variables-page-row-actions.spec.ts	Clear, Delete (confirm and cancel), odd names, eye popup with fresh value, load error; sorting and MQTT table left
-www/vban-config.php	(inline script)	0	197	359	todo		auto: not examined yet
+www/vban-config.php	(inline script)	0	197	359	test	web/tests/pw-vban-page-edit.spec.ts	2026-12-24: add and edit every field, saved beside the others and reloaded; left: status badges and the live poll, the interface list (Save after a failed load: FUTURE.md, "Save before the config has loaded")
 www/virtualdisplay.php	(inline script)	0	50	279	todo		auto: not examined yet
 www/virtualdisplaybody.php	(top level)	0	9	71	todo		auto: not examined yet
 www/virtualdisplaybody3d.php	(top level)	0	118	169	todo		auto: not examined yet
