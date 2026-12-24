@@ -50,7 +50,7 @@ def test_common_runs_a_helper_named_on_its_command_line(fppd, tmp_path):
     and printed an error on every ssh login.
     Regression: 0677fb44c. f4d30c4e8 left a debug "BASENAME: ..." line that
     every source printed.
-    Regression: the dispatch passed "$@" unquoted, so a value with spaces
+    Regression: e51a502b6. The dispatch passed "$@" unquoted, so a value with spaces
     was split into several arguments and setSetting stored only the first
     word (glob characters in it were expanded as well)."""
     fppd.start()  # writes the media_root.txt the scripts find the media directory by
