@@ -248,3 +248,34 @@ test('an If two levels down takes its pick, and each picker comes back in turn',
   await expect(dialog).toBeHidden();
   await expect(entry.locator('#playlistEntryCommandOptions_arg_2_container .cmdListLabel')).toHaveText(/^If: .*If: .*Stop Now/);
 });
+
+test('the commands of a list are moved up and down, and saved in that order', async ({ page, request }) => {
+  // They run in the order listed, so a move that is shown and not saved, or
+  // that drops one, changes the show.
+  const errors = pageErrors(page);
+  await openEditor(page);
+  const entry = await newIfEntry(page);
+  const add = entry.locator('#playlistEntryCommandOptions input[value="+ Add Command"]').nth(0);
+  const list = entry.locator('#playlistEntryCommandOptions_arg_2_container');
+  for (const [i, name] of ['fppTestsA', 'fppTestsB', 'fppTestsC'].entries()) {
+    await add.click();
+    await pickSetVariable(page, name, String(i));
+    await expect(picker(page)).toBeHidden();
+    await expect(list.locator('.cmdListLabel')).toHaveCount(i + 1);
+  }
+  const names = async () => (await list.locator('.cmdListLabel').allInnerTexts()).map((t) => /fppTests./.exec(t)![0]);
+  expect(await names()).toEqual(['fppTestsA', 'fppTestsB', 'fppTestsC']);
+  await expect(list.getByTitle('Move up').first()).toBeDisabled();
+  await expect(list.getByTitle('Move down').last()).toBeDisabled();
+
+  await list.getByTitle('Move down').nth(0).click();
+  expect(await names()).toEqual(['fppTestsB', 'fppTestsA', 'fppTestsC']);
+  await list.getByTitle('Move up').nth(2).click();
+  expect(await names()).toEqual(['fppTestsB', 'fppTestsC', 'fppTestsA']);
+
+  await addEntry(page, entry);
+  await savePlaylist(page);
+  expect(commandsOf((await storedPlaylist(request)).mainPlaylist[0].args[1])).toEqual([
+    setVariable('fppTestsB', '1'), setVariable('fppTestsC', '2'), setVariable('fppTestsA', '0')]);
+  expect(errors).toEqual([]);
+});
