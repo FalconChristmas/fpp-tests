@@ -51,3 +51,24 @@ test('picking another USB drive lists that drive\'s folders, and the restore is 
   const q = new URL(asked).searchParams;
   expect([q.get('direction'), q.get('storageLocation'), q.get('path')]).toEqual(['FROMUSB', 'sdz1', 'Show2026']);
 });
+
+test.describe('a drive that cannot be listed', () => {
+  test('leaves no folder to restore from, and Copy is refused', async ({ page }) => {
+    await open(page, { sdy1: ['/', 'Show2025'], sdz1: 500 });
+    let copies = 0;
+    await page.route((u) => u.pathname.includes('copystorage.php'), (route) => {
+      copies++;
+      return route.fulfill({ contentType: 'text/plain', body: 'stub\n' });
+    });
+    page.on('dialog', (d) => d.accept());
+    await page.selectOption('#backup\\.USBDevice', 'sdy1');
+    await page.selectOption('#backup\\.Direction', 'FROMUSB');
+    await expect(folders(page)).toHaveText(['/', 'Show2025']);
+    await page.selectOption('#backup\\.USBDevice', 'sdz1');
+    await expect(folders(page), 'a folder, or "Loading...", is still offered').toHaveCount(0);
+    await expect(copy(page)).toBeEnabled();
+    await copy(page).click();
+    await expect(page.locator('.modal.show', { hasText: 'No path specified' })).toBeVisible();
+    expect(copies, 'a copy was started').toBe(0);
+  });
+});
