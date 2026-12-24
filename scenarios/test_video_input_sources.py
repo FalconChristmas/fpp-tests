@@ -354,3 +354,23 @@ def test_a_preview_that_cannot_be_made_is_refused_and_the_next_one_works(fppd, a
     assert input_preview(fppd) is None
     assert "snapshot pipeline failed for source 1" in fppd.log()
     assert (input_preview(fppd) or b"")[:2] == b"\xff\xd8"
+
+
+def test_a_youtube_input_with_sound_waits_out_pipewire(fppd, audio):
+    """PipeWire is down when a YouTube input with sound starts: a warning
+    says the input failed to start, and once PipeWire is up the input is
+    too, and the warning is gone."""
+    from audio import AudioServer
+    audio.close()
+    with served_bars(fppd) as url:
+        env = ytdlp_stand_in(fppd, f'echo "{url}"\necho 10')
+        setup(fppd, [overlay_consumer(SOURCE)], [source("urisrc", uri=YOUTUBE, audioEnabled=True)])
+        fppd.start(extra_env=env)
+        failed = "Video input 'Test' failed to start"
+        fppd.wait_for(lambda: failed in input_warnings(fppd), timeout=20, what="the input's warning")
+        again = AudioServer()
+        try:
+            wait_for_bars(fppd, timeout=30)
+            fppd.wait_for(lambda: not input_warnings(fppd), what="the warning to go")
+        finally:
+            again.close()
