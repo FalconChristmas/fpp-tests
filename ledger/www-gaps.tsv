@@ -868,7 +868,7 @@ www/fppunknown_versions.php	writeFPPVersionJavascriptFunctions	38	2	2	todo		auto
 www/fppversion.php	(top level)	0	0	0	gone		auto: no longer in the tree
 www/gitCheckoutVersion.php	(top level)	0	1	38	todo		auto: not examined yet
 www/gpio.php	(inline script)	0	21	598	test	web/tests/gpio-save-failures-and-led.spec.ts; web/tests/gpio-save-before-load.spec.ts	save refusal/failure alerts, re-enable badges, LED flash label, reserved LED pin, editModalCmd; duplicate-pin alert (775) unreachable from the UI; loadGPIOConfig's .fail and not-a-list branch (gpio-save-before-load, the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5))
-www/gpio.php	(top level)	0	57	137	todo		auto: not examined yet
+www/gpio.php	(top level)	0	57	137	test	web/tests/gpio-cape-string-pins.spec.ts	2026-12-24: pins reserved by a cape's string configs (EEPROM chip: all; virtual: ports with pixels, driver in use, output on), and the cape's gpio show/hide lists
 www/growsd.php	(top level)	0	4	21	todo		auto: not examined yet
 www/hdmi_table.json.php	(top level)	0	2	22	todo		auto: not examined yet
 www/healthCheck.php	(inline script)	0	18	130	todo		auto: not examined yet

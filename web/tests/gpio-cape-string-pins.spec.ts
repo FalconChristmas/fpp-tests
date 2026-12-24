@@ -86,3 +86,16 @@ test('of a virtual EEPROM only the ports with pixels are reserved, a smart recei
     expect(await offered(page)).toEqual(pins);
   });
 });
+
+test('the pins a cape hides are left out, and with a list to show only those are offered', async ({ page }) => {
+  const pins = await allPins(page);
+  const exactly = (p: string) => `^${p.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`;
+  await withCape({ hide: { gpio: [exactly(pins[1])] } }, async () => {
+    expect(await offered(page)).toEqual(pins.filter((p) => p !== pins[1]));
+  });
+  await withCape({ show: { gpio: [exactly(pins[0]), exactly(pins[2]), exactly(pins[3])] }, hide: { gpio: [exactly(pins[2])] } }, async () => {
+    expect(await offered(page)).toEqual([pins[0], pins[3]]);
+    setSettingInFile('showAllOptions', '1');
+    expect(await offered(page), 'Show All Options lists them all').toEqual(pins);
+  });
+});
