@@ -193,3 +193,46 @@ test('rows opened from a saved config already hide the fields their type does no
   await expect(field(1, 'txtIP')).toBeHidden();
   await expect(field(1, 'txtMonitor')).toBeHidden();
 });
+
+// Regression: fpp b06dab220.
+test('an output changed to DDP or Twinkly no longer counts its old universes', async ({ page, request }) => {
+  // The count, hidden for those types, still multiplied the End Channel and
+  // the start of the rows cloned from it or added after it.
+  await put(request, config([
+    universe(1, { type: 3, universeCount: 4, channelCount: 500 }),
+    universe(5, { type: 3, startChannel: 5001 }),
+  ]));
+  await openUniverses(page, 2);
+  const end = (i: number) => row(page, i).locator('span.numEndChannel');
+  const start = (i: number) => row(page, i).locator('input.txtStartAddress');
+  const type = row(page, 0).locator('select.universeType');
+  await expect(end(0)).toHaveText('2000');
+  for (const flat of ['4', '5', '8']) {
+    await type.selectOption(flat);
+    await expect(end(0), `the end of type ${flat}`).toHaveText('500');
+  }
+  // The control: a type that has universes counts them again.
+  await type.selectOption('9');
+  await expect(end(0)).toHaveText('2000');
+
+  await type.selectOption('4');
+  await row(page, 0).locator('td').first().dispatchEvent('mousedown');
+  await page.evaluate(() => (window as any).CloneUniverses(1));
+  await expect(start(1)).toHaveValue('501');
+  await expect(end(1)).toHaveText('1000');
+  await page.locator('#txtUniverseCount').fill('3');
+  await page.locator('#btnUniverseCount').click();
+  await expect(start(2)).toHaveValue('1001');
+  await expect(end(2)).toHaveText('1500');
+});
+
+// Regression: fpp b06dab220.
+test('the End Channel follows a type that lowers the size', async ({ page, request }) => {
+  await put(request, config([universe(1, { type: 4, channelCount: 3000 })]));
+  await openUniverses(page, 1);
+  const r = row(page, 0);
+  await expect(r.locator('span.numEndChannel')).toHaveText('3000');
+  await r.locator('select.universeType').selectOption('1');
+  await expect(r.locator('input.txtSize')).toHaveValue('512');
+  await expect(r.locator('span.numEndChannel')).toHaveText('512');
+});
