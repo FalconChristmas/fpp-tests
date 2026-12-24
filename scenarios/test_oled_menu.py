@@ -134,3 +134,26 @@ def test_reset_all_ticks_every_area_and_one_can_be_left_out(panel, web_stand_in)
     panel.press("Enter", lambda f: f.title == "Main Menu", what="the main menu")
     assert web_stand_in == [("POST", "/resetConfig.php?areas=networking,config,channeloutputs,settings,"
                                      "media,playlists,schedule", "")]
+
+
+@pytest.mark.parametrize("item, args", [
+    ("Red", ["RGB Single Color", "", "#ff0000"]),
+    ("Green", ["RGB Single Color", "", "#00ff00"]),
+    ("Blue", ["RGB Single Color", "", "#0000ff"]),
+    ("R-G-B Cycle", ["RGB Cycle", "", "R-G-B"]),
+    ("R-G-B-W Cycle", ["RGB Cycle", "", "R-G-B-All"]),
+    ("R-G-B-W-N Cycle", ["RGB Cycle", "", "R-G-B-All-None"]),
+    ("R-G-B Chase", ["RGB Chase", "", "R-G-B"]),
+    ("R-G-B-W Chase", ["RGB Chase", "", "R-G-B-All"]),
+    ("R-G-B-W-N Chase", ["RGB Chase", "", "R-G-B-All-None"]),
+])
+def test_each_pattern_in_the_testing_menu_starts_that_test(panel, web_stand_in, item, args):
+    """Main Menu > Testing: each pattern posts a Test Start of that pattern,
+    on every channel, at 500 ms, for this player only."""
+    panel.boot()
+    panel.main_menu()
+    panel.choose("Testing", lambda f: f.title == "Test", what="the Testing menu")
+    panel.move_to(item)
+    panel.keys.hold("Enter", web_stand_in.commands)
+    assert web_stand_in.commands()[:1] == [{"command": "Test Start", "args": ["500", *args],
+                                            "multisyncCommand": False, "multisyncHosts": ""}]
