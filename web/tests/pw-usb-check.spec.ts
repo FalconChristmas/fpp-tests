@@ -1,15 +1,15 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
-import { writeFile } from './pw-helpers';
+import { cleanupPipeWire, fakeSoundCards, fakeUsbDevices, writeFile } from './pw-helpers';
 import { settingInFile, setSettingInFile } from './settings-file';
 
 // The USB bandwidth check for sound cards: GET /api/pipewire/audio/usb-check
 // and the warning the audio groups page shows from it.  Full-speed USB sound
 // cards behind one single-TT hub share a 12 Mbit/s budget and cannot all
-// play at once.  The topology comes from /proc/asound and /sys, which a
-// container cannot fake, so the hub logic (UsbFindTTOwner) is run on its
-// own against a sysfs tree built for the test; the kernel-log half goes
-// through the API with a stand-in dmesg.  dmesg takes no arguments here, as
+// play at once.  The topology comes from /proc/asound and /sys: the hub logic
+// (UsbFindTTOwner) is run on its own against a sysfs tree built for the test,
+// and through the API with both sent to such trees (fakeasound.c); the
+// kernel-log half goes through the API with a stand-in dmesg.  dmesg takes no arguments here, as
 // the real one does.
 
 test.skip(!container, 'stands in dmesg and a sysfs tree inside the run-web.sh container');
@@ -93,5 +93,37 @@ test('USB bandwidth errors in the kernel log are reported, and the audio groups 
     await expect(box).toContainText('multi-TT');
   } finally {
     ['MediaBackend', 'AudioBackend'].forEach((k, i) => setSettingInFile(k, saved[i]));
+  }
+});
+
+test('the cards plugged in behind one single-TT hub are named as a conflict, those with bandwidth of their own are not', async ({ request }) => {
+  const usb = (bus: number, dev: number, speed: string, product: string, bDeviceProtocol = '00') =>
+    ({ busnum: String(bus), devnum: String(dev), speed, product, bDeviceProtocol });
+  const cards = [['A', '001/003'], ['B', '001/004'], ['C', '003/002'], ['D', '003/003'], ['E', '001/005'], ['F', '001/006'], ['Onboard', '']];
+  try {
+    cards.forEach(([, busDev], i) => busDev && writeFile(`/tmp/fpp-tests-fakeasound/card${i}/usbbus`, `${busDev}\n`));
+    fakeUsbDevices({
+      usb1: usb(1, 1, '480', 'root hub'),
+      '1-1': usb(1, 2, '480', 'USB2.0 Hub', '01'),
+      '1-1.2': usb(1, 3, '12', 'Dongle A'), '1-1.3': usb(1, 4, '12', 'Dongle B'),
+      '1-1.2:1.0': usb(1, 3, '12', 'an interface of it'),
+      // High speed: it needs no translator.
+      '1-1.4': usb(1, 5, '480', 'Interface E'),
+      '3-1': usb(3, 9, '480', 'Good Hub', '02'),
+      '3-1.1': usb(3, 2, '12', 'Dongle C'), '3-1.2': usb(3, 3, '12', 'Dongle D'),
+      // In a port of the player's own.
+      '1-2': usb(1, 6, '12', 'Dongle F'),
+    });
+    fakeSoundCards(cards.map(([id]) => ({ id })));
+    const r = await (await request.get('/api/pipewire/audio/usb-check')).json();
+    expect(r.status).toBe('warning');
+    expect(r.conflicts).toEqual([{ ttKey: '1-1', hubProduct: 'USB2.0 Hub', cards: [
+      { cardNum: 0, cardId: 'A', product: 'Dongle A', usbPath: '1-1.2' },
+      { cardNum: 1, cardId: 'B', product: 'Dongle B', usbPath: '1-1.3' }] }]);
+    expect(r.devices.map((d: any) => [d.cardId, d.usbPath, d.ttKey, d.singleTT])).toEqual([
+      ['A', '1-1.2', '1-1', true], ['B', '1-1.3', '1-1', true], ['C', '3-1.1', '3-1:1', false],
+      ['D', '3-1.2', '3-1:2', false], ['E', '1-1.4', '', false], ['F', '1-2', '', false]]);
+  } finally {
+    cleanupPipeWire();
   }
 });

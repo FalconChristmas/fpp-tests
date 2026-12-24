@@ -161,6 +161,17 @@ export function fakeDrmConnectors(connectors: DrmConnector[]) {
   preloadShim();
 }
 
+// USB devices for the PHP to find under /sys/bus/usb/devices, through the same
+// shim: each path's files (speed, busnum, ...).  Undone by cleanupPipeWire().
+const FAKE_USB = '/tmp/fpp-tests-fakeusb';
+
+export function fakeUsbDevices(devices: Record<string, Record<string, string>>) {
+  for (const [path, files] of Object.entries(devices)) {
+    for (const [name, value] of Object.entries(files)) writeFile(`${FAKE_USB}/devices/${path}/${name}`, `${value}\n`);
+  }
+  preloadShim();
+}
+
 // A stand-in for a program the PHP runs by its full path (sudo
 // /usr/bin/systemctl, $fppDir/src/fppinit), which no PATH order reaches: the
 // real one is moved aside and put back by cleanupPipeWire().  Logs like
@@ -179,7 +190,7 @@ function undoStandIns() {
   for (const path of REPLACEABLE) {
     inPlayer('sh', '-c', `[ -e '${path}.fpp-tests-real' ] && mv -f '${path}.fpp-tests-real' '${path}' || true`);
   }
-  inPlayer('sh', '-c', `rm -rf ${ASOUND} ${FAKE_DRM} /tmp/fpp-tests-aplay /tmp/fpp-tests-*.log ` +
+  inPlayer('sh', '-c', `rm -rf ${ASOUND} ${FAKE_DRM} ${FAKE_USB} /tmp/fpp-tests-aplay /tmp/fpp-tests-*.log ` +
     '/usr/local/bin/aplay /usr/local/bin/amixer /usr/local/bin/pactl /usr/local/bin/pw-cli /tmp/fpp-tests-pw-cli.txt');
   // Only a php-fpm that was started with the shim is restarted again.
   const preloaded = inPlayer('sh', '-c',

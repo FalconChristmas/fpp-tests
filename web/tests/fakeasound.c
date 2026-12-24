@@ -8,7 +8,8 @@
  *
  * Also /sys/class/drm, for the display connectors, which Docker's sysfs has
  * none of and takes no files: sent to /tmp/fpp-tests-fakedrm, but only while
- * that directory exists, so the real one is seen otherwise.
+ * that directory exists, so the real one is seen otherwise.  In the same way
+ * /sys/bus/usb goes to /tmp/fpp-tests-fakeusb.
  *
  * The calls are the ones php-fpm8.4 imports for file access: open, fopen,
  * stat, lstat, access, readlink, opendir, scandir and glob.
@@ -34,6 +35,8 @@ static const char* root(void) {
 
 #define DRM "/sys/class/drm"
 #define FAKE_DRM "/tmp/fpp-tests-fakedrm"
+#define USB "/sys/bus/usb"
+#define FAKE_USB "/tmp/fpp-tests-fakeusb"
 
 static int under(const char* path, const char* dir) {
     size_t n = strlen(dir);
@@ -42,22 +45,40 @@ static int under(const char* path, const char* dir) {
 
 static int (*real_access_fn)(const char*, int);
 
-/* `path` under /proc/asound (or /sys/class/drm while FAKE_DRM exists),
- * rewritten into `buf`; otherwise `path` itself. */
-static const char* fake(const char* path, char* buf, size_t len) {
+static int real_exists(const char* dir) {
+    if (!real_access_fn)
+        real_access_fn = (int (*)(const char*, int))dlsym(RTLD_NEXT, "access");
+    return real_access_fn(dir, F_OK) == 0;
+}
+
+/* The tree `path` is under and where it is sent, or 0 if nowhere. */
+static int sent(const char* path, const char** from, const char** to) {
     if (under(path, PROC)) {
-        snprintf(buf, len, "%s%s", root(), path + strlen(PROC));
-        return buf;
+        *from = PROC;
+        *to = root();
+        return 1;
     }
-    if (under(path, DRM)) {
-        if (!real_access_fn)
-            real_access_fn = (int (*)(const char*, int))dlsym(RTLD_NEXT, "access");
-        if (real_access_fn(FAKE_DRM, F_OK) == 0) {
-            snprintf(buf, len, "%s%s", FAKE_DRM, path + strlen(DRM));
-            return buf;
-        }
+    if (under(path, DRM) && real_exists(FAKE_DRM)) {
+        *from = DRM;
+        *to = FAKE_DRM;
+        return 1;
     }
-    return path;
+    if (under(path, USB) && real_exists(FAKE_USB)) {
+        *from = USB;
+        *to = FAKE_USB;
+        return 1;
+    }
+    return 0;
+}
+
+/* `path` rewritten into `buf` if it is under a tree that is sent elsewhere;
+ * otherwise `path` itself. */
+static const char* fake(const char* path, char* buf, size_t len) {
+    const char *from, *to;
+    if (!sent(path, &from, &to))
+        return path;
+    snprintf(buf, len, "%s%s", to, path + strlen(from));
+    return buf;
 }
 
 #define REAL(name) static __typeof__(name)* real_##name; \
@@ -122,19 +143,21 @@ int scandir(const char* path, struct dirent*** list, int (*sel)(const struct dir
 int glob(const char* pattern, int flags, int (*err)(const char*, int), glob_t* g) {
     REAL(glob);
     char buf[4096];
-    const char* p = fake(pattern, buf, sizeof(buf));
-    int rc = real_glob(p, flags, err, g);
-    if (p == pattern || rc != 0)
+    const char *from, *to;
+    if (!sent(pattern, &from, &to))
+        return real_glob(pattern, flags, err, g);
+    int rc = real_glob(fake(pattern, buf, sizeof(buf)), flags, err, g);
+    if (rc != 0)
         return rc;
-    size_t n = strlen(root());
+    size_t n = strlen(to);
     for (size_t i = g->gl_offs; i < g->gl_offs + g->gl_pathc; i++) {
         char* s = g->gl_pathv[i];
-        if (!s || strncmp(s, root(), n) != 0)
+        if (!s || strncmp(s, to, n) != 0)
             continue;
-        char* back = malloc(strlen(PROC) + strlen(s + n) + 1);
+        char* back = malloc(strlen(from) + strlen(s + n) + 1);
         if (!back)
             continue;
-        strcpy(back, PROC);
+        strcpy(back, from);
         strcat(back, s + n);
         free(s);
         g->gl_pathv[i] = back;

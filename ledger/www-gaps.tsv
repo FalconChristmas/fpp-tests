@@ -223,8 +223,8 @@ www/api/controllers/pipewire.php	PipeWireProbeFormatRate	1111	0	14	test	web/test
 www/api/controllers/pipewire.php	PipeWireBestFormatForRate	1152	0	23	test	web/tests/pipewire-helper-branches.spec.ts	with a stand-in aplay: free widen, costly widen, no S16 baseline, no S16 at all and the advertised fallback
 www/api/controllers/pipewire.php	PipeWireCardHwParams	1194	8	18	test	web/tests/pipewire-helper-branches.spec.ts	aplay HW params and a dead card; left: the /proc synthesised busy-card path, which needs an open device
 www/api/controllers/pipewire.php	GetPipeWireAudioCards	1242	1	261	todo		auto: not examined yet
-www/api/controllers/pipewire.php	UsbFindTTOwner	1685	15	15	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetUsbAudioBandwidthCheck	1721	47	64	todo		auto: not examined yet
+www/api/controllers/pipewire.php	UsbFindTTOwner	1685	15	15	test	web/tests/pw-usb-check.spec.ts	php -r against a built sysfs tree (not counted by coverage), and 2026-12-25 through the API
+www/api/controllers/pipewire.php	GetUsbAudioBandwidthCheck	1721	47	64	test	web/tests/pw-usb-check.spec.ts	2026-12-25: topology from stand-in /proc/asound and /sys/bus/usb
 www/api/controllers/pipewire.php	SetPipeWireGroupVolume	1826	3	55	test	web/tests/pw-group-volume-persist.spec.ts	live PipeWire: member by fx node and nodeTarget, clamp, mute, refusals, unknown sink; test.fail non-numeric level is 0 (FUTURE.md)
 www/api/controllers/pipewire.php	UpdatePipeWireEQRealtime	1917	3	31	todo		auto: not examined yet
 www/api/controllers/pipewire.php	UpdatePipeWireDelayRealtime	1974	3	25	todo		auto: not examined yet
