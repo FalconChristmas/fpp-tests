@@ -236,3 +236,19 @@ test('the End Channel follows a type that lowers the size', async ({ page, reque
   await expect(r.locator('input.txtSize')).toHaveValue('512');
   await expect(r.locator('span.numEndChannel')).toHaveText('512');
 });
+
+// Regression: fpp ac8120734.
+test('KiNet port 0 can be saved', async ({ page, request }) => {
+  // The box had a minimum of 1, so the browser stopped the save.
+  await put(request, config([universe(1, { type: 6 }), universe(2, { type: 1 })]));
+  await openUniverses(page, 2);
+  await row(page, 1).locator('select.universeType').selectOption('7');
+  for (const i of [0, 1]) await row(page, i).locator('input.txtUniverse').fill('0');
+  await save(page);
+  await expect.poll(async () => ((await stored(request))?.universes ?? []).map((u: any) => [u.type, u.id]), { timeout: 15_000 })
+    .toEqual([[6, 0], [7, 0]]);
+  // The control: E1.31 has no universe 0.
+  await row(page, 1).locator('select.universeType').selectOption('1');
+  await expect(row(page, 1).locator('input.txtUniverse')).toHaveValue('1');
+  await expect(row(page, 1).locator('input.txtUniverse')).toHaveAttribute('min', '1');
+});
