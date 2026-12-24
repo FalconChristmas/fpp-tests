@@ -97,6 +97,37 @@ test('Clone copies the selected universe over the rows after it, numbering each 
   ]);
 });
 
+// A row copied over another took its values, but was shown, and could be filled
+// in, as the type it had before; the address was enabled for E1.31 and ArtNet
+// port unicast only, so not for DDP, KiNet, Twinkly and ArtNet unicast.
+const DDP = universe(10, { description: 'fpp-tests DDP', type: 4, address: '192.0.2.4', startChannel: 1, channelCount: 3000 });
+async function expectDDP(page: Page, i: number) {
+  await expect(row(page, i).locator('select.universeType')).toHaveValue('4');
+  await expect(row(page, i).locator('input.txtIP')).toBeVisible();
+  await expect(row(page, i).locator('input.txtIP')).toBeEnabled();
+  await expect(row(page, i).locator('input.txtIP')).toHaveValue('192.0.2.4');
+  await expect(row(page, i).locator('input.txtUniverse')).toBeHidden();
+  expect(Number(await row(page, i).locator('input.txtSize').getAttribute('max'))).toBeGreaterThan(512);
+  await expect(row(page, i).locator('input.txtSize')).toHaveValue('3000');
+}
+
+// Regression: fpp 894e53a6c.
+test('a DDP output cloned over an E1.31 one is a DDP output, its address free to change', async ({ page, request }) => {
+  await openUniverses(page, request, [DDP, universe(50)], '1');
+  await clone(page, 0);
+  await expectDDP(page, 1);
+});
+
+// Regression: fpp 894e53a6c.
+test('Delete moves a DDP output up into an E1.31 one\'s row as a DDP output', async ({ page, request }) => {
+  await openUniverses(page, request, [universe(50), DDP], null);
+  await row(page, 0).dispatchEvent('mousedown');
+  await expect(row(page, 0)).toHaveClass(/selectedEntry/);
+  await page.locator('#btnDeleteUniverses, input[value="Delete"]:visible').first().click();
+  await expect(page.locator('#tblUniversesBody > tr')).toHaveCount(1);
+  await expectDDP(page, 0);
+});
+
 test('Clone from a row in the middle leaves the rows above it alone', async ({ page, request }) => {
   await openUniverses(page, request, [universe(50), SOURCE, universe(51), universe(52)], '1');
   await clone(page, 1);
