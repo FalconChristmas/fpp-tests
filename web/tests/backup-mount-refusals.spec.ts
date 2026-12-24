@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
-import { container, playerAddress } from './container';
+import { container, inPlayer, playerAddress } from './container';
+import { putFile } from './settings-file';
 import { mounts, removeStandIns, standInMounts, umountCalls } from './fake-mounts';
 
 // What the backup API says when it won't mount, list or unmount a drive, and
@@ -10,7 +11,22 @@ import { mounts, removeStandIns, standInMounts, umountCalls } from './fake-mount
 
 test.skip(!container, 'needs the player run-web.sh serves (FPP_TESTS_WEB_CONTAINER)');
 
-test.afterEach(() => removeStandIns());
+// A File Copy asks the remote's rsync before its drive, and no daemon runs
+// here: a stand-in that answers.
+const RSYNC = '/usr/local/bin/rsync';
+const MARK = 'fpp-tests-stand-in-rsync';
+
+function standInRsync() {
+  const real = inPlayer('sh', '-c', `test -e ${RSYNC} && ! grep -q ${MARK} ${RSYNC} && echo real || true`).trim();
+  if (real === 'real') throw new Error(`${RSYNC} is a real program in the player; not replacing it`);
+  putFile(RSYNC, `#!/bin/sh\n# ${MARK}\nexit 0\n`);
+  inPlayer('chmod', '755', RSYNC);
+}
+
+test.afterEach(() => {
+  removeStandIns();
+  inPlayer('sh', '-c', `grep -q ${MARK} ${RSYNC} 2>/dev/null && rm -f ${RSYNC}; true`);
+});
 
 test("a drive whose folders can't be listed says why, as one entry", async ({ request }) => {
   // Regression: ac5afba34.  GetAvailableBackupsOnDevice encoded
@@ -59,6 +75,7 @@ test("a File Copy to a remote drive that's mounted elsewhere reports the remote'
   // Regression: 927dfa220, the receiving end: copy_settings_to_storage.sh
   // prints the remote's Message, and a 500 has none.
   standInMounts(['/dev/sdz8 /media/fpp-tests-elsewhere']);
+  standInRsync();
   const ip = playerAddress().ip;
   const r = await request.get(`/copystorage.php?direction=TOREMOTE&storageLocation=${ip}` +
     '&remoteStorage=sdz8&path=fpp-tests-mnt&flags=Configuration&delete=no&compress=no', { timeout: 180_000 });
@@ -103,6 +120,7 @@ test("closing a finished File Copy doesn't ask the remote to unmount again", asy
   // with the drive.
   test.setTimeout(180_000);
   standInMounts([]);
+  standInRsync();
   const ip = playerAddress().ip;
   await page.route((u) => u.pathname.includes('/api/settings/'),
     (route) => route.request().method() === 'GET' ? route.continue() : route.fulfill({ json: { status: 'OK' } }));

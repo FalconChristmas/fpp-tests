@@ -30,9 +30,13 @@ set -e
 TREE=$1; LOCAL=$2; REMOTEHOME=$3; DIRECTION=$4; shift 4
 ip link set lo up
 sed -e "s#FPPHOME#$REMOTEHOME#g" -e "s#FPPUSER#fpp#g" "$TREE/etc/rsyncd.conf" > "$REMOTEHOME/rsyncd.conf"
-rsync --daemon --no-detach --address=127.0.0.1 --config="$REMOTEHOME/rsyncd.conf" &
-DAEMON=$!
-n=0; until (echo > /dev/tcp/127.0.0.1/873) 2>/dev/null; do n=$((n+1)); [ $n -lt 50 ] || exit 3; sleep 0.1; done
+DAEMON=
+if [ -n "$DENY" ]; then sed -i "s#^hosts allow.*#hosts allow = 203.0.113.0/24#" "$REMOTEHOME/rsyncd.conf"; fi
+if [ -z "$NO_RSYNCD" ]; then
+    rsync --daemon --no-detach --address=127.0.0.1 --config="$REMOTEHOME/rsyncd.conf" &
+    DAEMON=$!
+    n=0; until (echo > /dev/tcp/127.0.0.1/873) 2>/dev/null; do n=$((n+1)); [ $n -lt 50 ] || exit 3; sleep 0.1; done
+fi
 mkdir -p /home/fpp/media
 mount --bind "$LOCAL" /home/fpp/media
 if [ -n "$STORE" ]; then
@@ -54,7 +58,7 @@ cd /tmp
 set +e
 bash "$TREE/scripts/copy_settings_to_storage.sh" 127.0.0.1 "${FOLDER-fpp-test}" "$DIRECTION" "${RSTORAGE:-none}" no no "$@"
 echo "SCRIPT-RC=$?"
-kill $DAEMON ${SERVER:-}
+[ -z "$DAEMON$SERVER" ] || kill $DAEMON ${SERVER:-}
 """
 
 EEPROM = b"FPP02fpp-tests remote eeprom" + bytes(100)
@@ -148,6 +152,27 @@ def test_a_folder_name_with_spaces_and_punctuation_goes_there_and_back(players, 
     out = copy(players, "FROMREMOTE", "Configuration", env={"FOLDER": folder})
     assert "SCRIPT-RC=0" in out, out[-3000:]
     assert "fpp-tests-local" in (local / "settings").read_text()
+
+
+@pytest.mark.parametrize("direction", ["TOREMOTE", "FROMREMOTE"])
+def test_a_copy_with_a_player_whose_rsync_is_off_is_refused_at_once(players, direction):
+    # Regression: fpp 25e3e4963.
+    """Nothing was copied, so the run ends with the code copystorage.php takes
+    as that (91): with rsync's own, a restore asked for a reboot and a plugin
+    reinstall. It is said once, not for each item."""
+    out = copy(players, direction, "Configuration", "Plugins", "Playlists", env={"NO_RSYNCD": "1"})
+    assert "SCRIPT-RC=91" in out and "Nothing was copied" in out, out[-3000:]
+    assert out.count("Could not reach rsync on 127.0.0.1") == 1, out[-3000:]
+    assert "Copying Configuration" not in out, out[-3000:]
+
+
+@pytest.mark.parametrize("direction", ["TOREMOTE", "FROMREMOTE"])
+def test_a_copy_with_a_player_that_does_not_allow_this_one_is_refused_at_once(players, direction):
+    # Regression: fpp 25e3e4963.
+    """Its rsyncd.conf allows only private addresses: rsync answers, and says no."""
+    out = copy(players, direction, "Configuration", "Plugins", env={"DENY": "1"})
+    assert "SCRIPT-RC=91" in out and "Nothing was copied" in out, out[-3000:]
+    assert out.count("rsync on 127.0.0.1 refused the connection") == 1, out[-3000:]
 
 
 @pytest.mark.parametrize("direction", ["TOREMOTE", "FROMREMOTE"])

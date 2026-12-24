@@ -49,6 +49,10 @@ for (const [what, query, why] of [
 test("a copy from a remote drive that can't be mounted copies and marks nothing", async ({ request }) => {
   const ip = playerAddress().ip;
   inPlayer('sh', '-c', CLEAR);
+  // No rsync daemon here, and the copy asks for one before the drive.
+  const RSYNC = '/usr/local/bin/rsync';
+  if (inPlayer('sh', '-c', `test -e ${RSYNC} && echo real || true`).trim()) throw new Error(`${RSYNC} is a real program in the player; not replacing it`);
+  inPlayer('sh', '-c', `printf '#!/bin/sh\\nexit 0\\n' > ${RSYNC} && chmod 755 ${RSYNC}`);
   try {
     const r = await request.get(`/copystorage.php?direction=FROMREMOTE&storageLocation=${ip}` +
       '&remoteStorage=sdz9&path=fpp-tests&flags=Configuration', { timeout: 180_000 });
@@ -61,6 +65,7 @@ test("a copy from a remote drive that can't be mounted copies and marks nothing"
     expect(settings, 'rebootFlag was set').not.toMatch(/^rebootFlag\s*=\s*"1"/m);
     expect(inPlayer('sh', '-c', 'test -e /fpp_restored && echo yes || echo no').trim(), '/fpp_restored was made').toBe('no');
   } finally {
+    inPlayer('rm', '-f', RSYNC);
     inPlayer('sh', '-c', CLEAR);
   }
 });
