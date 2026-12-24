@@ -74,3 +74,22 @@ def test_the_status_page_for_each_kind_of_status(panel, fppd_stand_in, says, lin
     panel.boot()
     f = panel.wait_for(lambda f: f.text_at(17) == lines[0], what=lines[0])
     assert status_lines(f) == lines
+
+
+def test_every_address_takes_its_turn(panel, network, fppd_stand_in):
+    """The two lines at the top go round the host name and each interface's
+    address, a step every three seconds. An interface name that leaves no
+    room is dropped before its address, and a usb interface (a tethered
+    BeagleBone's, on every one the same address) isn't listed."""
+    network.add("eth7", "198.51.100.7/24")
+    network.add("longname0", "203.0.113.200/24")
+    network.add("usb0", "192.0.2.77/24")
+    panel.boot()
+    ring = [HOST[:21], "eth7:198.51.100.7", "203.0.113.200"]
+    want = {(ring[i], ring[(i + 1) % 3]) for i in range(3)}
+
+    def pairs():
+        return {(f.line(0), f.line(1)) for f in panel.frames() if f.text_at(17) == "Player: idle"}
+
+    panel.wait_until(lambda: want <= pairs(), timeout=20, what=f"{want}")
+    assert pairs() == want
