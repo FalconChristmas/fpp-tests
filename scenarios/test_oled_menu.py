@@ -74,3 +74,26 @@ def test_the_playlist_menu_starts_and_stops_playlists(panel, web_stand_in, item,
     assert f.menu() == ["-Stop Now-", "-Stop Gracefully-", "Halloween", "Xmas & Eve", "Back"]
     panel.choose(item, lambda f: not f.title and f.line(0), what="the status page")
     assert [r for r in web_stand_in if r[1] != PLAYLISTS] == ([("POST", asks, "")] if asks else [])
+
+
+@pytest.mark.parametrize("mode, now, other", [("player", "Player", "Remote"), ("remote", "Remote", "Player")])
+def test_the_fpp_mode_menu_marks_the_mode_and_sets_the_other(panel, fppd, web_stand_in, mode, now, other):
+    """Main Menu > FPP Mode marks the mode fppd is in. Back changes nothing;
+    the other mode is written to the fppMode setting and fppd restarted. A
+    remote's main menu has no Start Playlist."""
+    fppd.settings(fppMode=mode)
+    fppd.start()
+    panel.boot()
+    panel.wait_for(lambda f: f.text_at(17) == f"{now}: idle", what="fppd's status")
+    f = panel.main_menu()
+    assert ("Start Playlist" in f.menu()) == (mode == "player"), f.menu()
+    f = panel.choose("FPP Mode", lambda f: f.title == "FPPD Mode", what="the modes")
+    marked = {"Player": "Player", "Remote": "Remote", now: "*" + now}
+    assert f.menu()[:3] == [marked["Player"], marked["Remote"], "Back"]
+    panel.choose("Back", lambda f: f.title == "Main Menu", what="the main menu")
+    assert web_stand_in == []
+
+    panel.choose("FPP Mode", lambda f: f.title == "FPPD Mode", what="the modes")
+    panel.choose(other, lambda f: not f.title, what="the status page")
+    assert web_stand_in == [("PUT", "/api/settings/fppMode", other.lower()),
+                            ("POST", "/api/system/fppd/restart", "")]
