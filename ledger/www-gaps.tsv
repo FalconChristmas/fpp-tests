@@ -1045,7 +1045,7 @@ www/js/fpp.js	SavePlaylist	4048	0	8	covered		auto: every line reached
 www/js/fpp.js	updateAddGlobalPauseIndicator	4098	11	11	todo		auto: not examined yet
 www/js/fpp.js	updateMainPageGlobalPauseIndicator	4111	54	107	test	web/tests/status-page-idle-playlist-indicators.spec.ts	idle page: the picked playlist's pause and random mode, verbose off, after another playlist was stopped; the player-status branches are dead (api/player/status has neither field, FUTURE.md)
 www/js/fpp.js	updateRandomizeFromPlaylist	4142	0	12	covered		auto: every line reached
-www/js/fpp.js	RandomizePlaylistEntries	4397	14	14	todo		auto: not examined yet
+www/js/fpp.js	RandomizePlaylistEntries	4397	14	14	test	web/tests/playlist-editor-randomize.spec.ts	2026-12-24: every entry kept once and unchanged, renumbered, Lead In/Out left alone
 www/js/fpp.js	ApplyGeoIPSettings	4433	4	15	todo		auto: not examined yet
 www/js/fpp.js	SetFromGeoIP	4458	4	12	test	web/tests/geoip-local-fallback-zone-aliases.spec.ts	FAULT sets a select to a missing option and fires change (FUTURE.md)
 www/js/fpp.js	BrowserLocaleHints	4490	0	13	test	web/tests/geoip-local-fallback.spec.ts	Intl's zone and region, and the language-tag fallback of a browser without Intl.Locale
