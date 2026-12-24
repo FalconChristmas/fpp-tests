@@ -1387,7 +1387,7 @@ www/settings-output.php	(top level)	0	1	7	todo		auto: not examined yet
 www/settings-playback.php	(top level)	0	1	8	todo		auto: not examined yet
 www/settings-privacy.php	(top level)	0	1	12	test	web/tests/settings-privacy-save-failures.spec.ts	2026-11-13: failed PUT (message, no consent, re-sent next change), consent POST failure message; FAULT partial failure leaves a saved withdrawal unstamped (FUTURE.md)
 www/settings-services.php	(top level)	0	2	16	todo		auto: not examined yet
-www/settings-storage.php	(top level)	0	34	85	todo		auto: not examined yet
+www/settings-storage.php	(top level)	0	34	85	test	web/tests/settings-storage-force-unmount.spec.ts	2026-12-24: Mounted USB Device Actions: name, place, open files, Force Unmount; left: New Partition button, BTRFS on eMMC, Pi 5 USB power note
 www/settings-storage.php	PrintStorageDeviceSelect	107	2	80	todo		auto: not examined yet
 www/settings-system.php	(top level)	0	1	28	todo		auto: not examined yet
 www/settings-ui.php	(top level)	0	1	26	todo		auto: not examined yet
