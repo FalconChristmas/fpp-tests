@@ -73,6 +73,55 @@ def test_rpiws281x_strings_migrate_to_dpi(fppinit):
     assert any(c.startswith("reboot") for c in fppinit.calls()), fppinit.calls()
 
 
+def cape_strings(ports, differential=False):
+    """A cape's DPIPixels string definition with this many ports."""
+    d = {"driver": "DPIPixels", "pinoutVersion": "2.x", "outputs": [{"pin": f"P1-{n + 3}"} for n in range(ports)]}
+    if differential:
+        d["groups"] = [{"type": "differential", "start": 1, "count": ports}]
+    return d
+
+
+@pi_only
+@pytest.mark.parametrize("subtype,port,receiver,default,expect", [
+    ("OldCape", 2, 0, None, "Small"),
+    ("OldCape", 2, 0, "Large", "Large"),
+    ("OldCape", 9, 0, None, "Large"),
+    ("OldCape", 2, 1, None, "Receivers"),
+    ("OldCape", 30, 0, None, "OldCape"),
+    ("Large", 2, 0, "Small", "Large"),
+], ids=["smallest-that-fits", "the-capes-default", "needs-more-ports", "needs-smart-receivers",
+        "none-fits", "its-own-definition-is-there"])
+def test_an_sd_card_moved_to_another_cape_uses_that_capes_strings(fppinit, subtype, port, receiver, default, expect):
+    """A pixel string output whose string definition the attached cape does
+    not have is pointed, as the box boots, at one of the cape's that can
+    carry what is configured: the cape's default first, else the one with
+    the fewest ports. The strings themselves are kept. With none that fits,
+    or its own definition there, the output is left as it is.
+
+    Regression: d0e2ad815. A cape's default config is only copied into place
+    when there is none, so the old cape's name stayed in the config and no
+    outputs ran at all.
+    """
+    for name, d in (("Large", cape_strings(16)), ("Small", cape_strings(4)),
+                    ("Receivers", cape_strings(8, differential=True))):
+        fppinit.write(f"tmp/strings/{name}.json", d)
+    if default:
+        fppinit.write("tmp/defaults/config/co-pixelStrings.json",
+                      {"channelOutputs": [{"type": "DPIPixels", "subType": default}]})
+    outputs = [{"portNumber": port, "protocol": "ws2811", "differentialType": receiver,
+                "virtualStrings": [{"description": "Roof", "startChannel": 0, "pixelCount": 50}]}]
+    fppinit.write("config/co-pixelStrings.json", {"channelOutputs": [{
+        "type": "DPIPixels", "subType": subtype, "pinoutVersion": "1.x", "enabled": 1,
+        "startChannel": 1, "channelCount": 150, "outputs": outputs}]})
+    with open(os.path.join(fppinit.boot, "config.txt"), "w") as f:
+        f.write("[all]\ndtparam=audio=on\n")
+    assert_clean(fppinit.run("setupChannelOutputs"))
+    out = json.loads(fppinit.media_file("config/co-pixelStrings.json"))["channelOutputs"][0]
+    assert out["subType"] == expect, out
+    assert out["pinoutVersion"] == ("1.x" if expect == subtype else "2.x"), out
+    assert out["outputs"] == outputs, out
+
+
 @pi_only
 def test_no_dpi_output_removes_the_overlay(fppinit):
     """With no DPI output configured, a DPI overlay left in config.txt is
