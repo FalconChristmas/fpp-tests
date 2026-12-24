@@ -285,3 +285,36 @@ def test_the_display_sleeps_after_three_minutes_and_wakes(panel, network, fppd_s
     fppd_stand_in.say(**SHOW)
     panel.wait_until(awake, what="the display on for the show")
     panel.wait_until(lambda: status_lines(panel.last()) == SHOW_LINES, what="the show")
+
+
+def test_the_display_goes_off_while_its_i2c_pins_are_something_else(panel, network, fppd_stand_in, web_stand_in):
+    """fppd takes the display's I2C pins for something else by asking fppoled
+    for the display off (PinCapabilities::enableOledScreen, in the shared
+    memory "fppoled") and waiting for it to say it is. The display is blanked,
+    the cape's I2C enable pin released, and nothing more sent to the display,
+    though the Test button still works. Asked for it back, fppoled sets the
+    pin and draws the status again."""
+    if not oled.in_container():
+        pytest.skip("the I2C enable pin is a file only in the container")
+    network.add("eth7", "198.51.100.7/24")
+    panel.media.put("tmp/cape-info.json", '{"controls": {"I2CEnable": "TF-5"}}')
+    pin = "/tmp/GPIO-TF-5"
+    panel.boot(buttons=("Test", "Enter"))
+    panel.wait_for(lambda f: f.text_at(17) == "Player: idle", what="fppd's status")
+    assert os.path.exists(pin), "the I2C bus was not enabled"
+    with open("/dev/shm/fppoled", "r+b") as f, mmap.mmap(f.fileno(), 1024) as m:
+        def word(i):
+            return struct.unpack_from("I", m, 4 * i)[0]
+        assert word(1) == 1, "the display is not said to be on"
+        struct.pack_into("I", m, 8, 1)
+        panel.wait_until(lambda: word(1) == 0, what="the display said to be off")
+        assert not any(panel.last().data), "the display was left on"
+        assert not os.path.exists(pin), "the I2C bus is still enabled"
+        sent = len(panel.stream())
+        assert panel.keys.hold("Test", web_stand_in.commands), panel.log()
+        assert web_stand_in.commands()[0]["command"] == "Test Start"
+        assert len(panel.stream()) == sent, "sent to the display while it was off"
+        struct.pack_into("I", m, 8, 0)
+        panel.wait_until(lambda: word(1) == 1, what="the display said to be on")
+        panel.wait_until(lambda: panel.last().text_at(17) == "Player: idle", what="the status drawn again")
+        assert os.path.exists(pin), "the I2C bus was not enabled again"
