@@ -250,3 +250,35 @@ def test_a_youtube_input_with_sound_comes_back_after_an_error_and_its_end(fppd, 
         wait_for_bars(fppd, timeout=20)
     asked = [c[c.index("-f") + 1] for c in yt_dlp_calls(fppd)]
     assert sum("bestaudio" in f for f in asked) >= 3 and sum("bestvideo" in f for f in asked) >= 3, asked
+
+
+@pytest.mark.parametrize("when", ["starting", "retrying"])
+def test_fppd_stops_at_once_during_a_lookup(fppd, audio, when):
+    """fppd is stopped while a YouTube lookup hangs, with another input's
+    lookup still to come, or while a failed input is looked up again: it
+    exits promptly and starts no other lookup."""
+    second = source("urisrc", uri=YOUTUBE + "2")
+    second.update(id=2, name="Second", pipeWireNodeName="fpp_video_src_2_second")
+    first = os.path.join(fppd.media, "tmp", "failed-once")
+    if when == "starting":
+        env = ytdlp_stand_in(fppd, "exec sleep 100")
+        sources = [source("urisrc", uri=YOUTUBE), second]
+    else:
+        env = ytdlp_stand_in(fppd, f'if [ ! -e "{first}" ]; then touch "{first}"; exit 1; fi\nexec sleep 100')
+        sources = [source("urisrc", uri=YOUTUBE)]
+    setup(fppd, [overlay_consumer(SOURCE)], sources)
+    fppd.start(extra_env=env)
+    try:
+        fppd.wait_for(sleepers, timeout=15, what="the lookup to hang")
+        calls = len(yt_dlp_calls(fppd))
+        asked = time.monotonic()
+        rc = fppd.stop(timeout=20)
+        took = time.monotonic() - asked
+        fppd.exit_expected = True
+        assert rc == 0, f"fppd exited {rc}\n{fppd.tail()}"
+        assert took < 8, f"fppd took {took:.1f} s to stop"
+        assert len(yt_dlp_calls(fppd)) == calls, "another lookup was started"
+        assert not sleepers(), "the lookup outlived fppd"
+    finally:
+        for pid in sleepers():
+            os.kill(pid, signal.SIGKILL)
