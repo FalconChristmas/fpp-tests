@@ -56,3 +56,20 @@ test('a boot whose PipeWire config is gone gets the output and input groups back
   const second = regenerate('--force');
   expect(second.exit, second.out).toBe(0);
 });
+
+test('a boot in Simple mode takes away the input groups an Advanced setup left', () => {
+  setSettingInFile('MediaBackend', 'pipewire-simple');
+  writeFile(SIMPLE, { groups: [{ id: 1, name: 'Default', enabled: true, channels: 2, members: [DAC] }] });
+  // The Advanced setup, still saved and still loaded.
+  writeFile(`${CONFIG}/pipewire-audio-groups.json`, GROUPS);
+  writeFile(`${CONFIG}/pipewire-input-groups.json`, INPUTS);
+  writeFile(IN, '# fpp-tests left over\n');
+  writeFile(IN_CACHE, '# fpp-tests left over\n');
+  const r = regenerate('--force');
+  expect(r.exit, r.out).toBe(2);
+  expect(readFile(OUT)).toContain('fpp_group_default');
+  expect(readFile(OUT)).not.toContain('fpp_group_yard');
+  expect([exists(IN), exists(IN_CACHE)]).toEqual([false, false]);
+  // Kept for when Advanced is chosen again.
+  expect(JSON.parse(readFile(`${CONFIG}/pipewire-input-groups.json`))).toEqual(INPUTS);
+});
