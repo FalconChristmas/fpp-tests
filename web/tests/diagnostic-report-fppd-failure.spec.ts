@@ -20,10 +20,11 @@ test.skip(!container, 'needs the player run-web.sh serves (FPP_TESTS_WEB_CONTAIN
 const CRASHES = `${MEDIA}/crashes`;
 const PORT = 18326;
 const STANDIN = 18327;
+const REFUSED = '{"Status":"ERROR","Code":"build-failed"}';
 const SHIM = '/tmp/fpp-tests-fppd-refuses.so';
 
 class ApiWithFailedFppd {
-  static start(): ApiWithFailedFppd {
+  static start(reply = REFUSED): ApiWithFailedFppd {
     writeFile('/tmp/fpp-tests-fppd-refuses.c', `#define _GNU_SOURCE
 #include <dlfcn.h>
 #include <netinet/in.h>
@@ -55,7 +56,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
     def do_GET(self): self.answer(b'{"Status":"OK"}')
-    def do_POST(self): self.answer(b'{"Status":"ERROR","Code":"build-failed"}')
+    def do_POST(self): self.answer(b'${reply}')
     def log_message(self, *a): pass
 HTTPServer(('127.0.0.1', ${STANDIN}), H).serve_forever()
 `);
@@ -114,7 +115,7 @@ test.describe('a Diagnostic Report when fppd cannot build one', () => {
   });
 
   test('fppd refusing the build still leaves a full report to inspect and send', async () => {
-    // Regression: #3207.  fppd answered but its build failed; the API
+    // Regression: 922717ad2 (#3207).  fppd answered but its build failed; the API
     // used to turn that Code into an error and fail the whole request.
     test.setTimeout(600_000);
     const r = api!.call('POST', 'crashes/report');
@@ -135,5 +136,27 @@ test.describe('a Diagnostic Report when fppd cannot build one', () => {
     expect(log).toContain('POST /internal/crashReport');
     // The suite's own fppd never stopped.
     expect(inPlayer('sh', "-c", `pgrep -x fppd >/dev/null && echo yes || true`).trim()).toBe('yes');
+  });
+
+  test('fppd answering the build with something unreadable is unavailable, not stopped', async () => {
+    // Regression: e5cd9a5eb.  Only a reply that parsed counted as fppd being
+    // there, so one that was cut short or malformed was reported (and logged)
+    // as fppd not running, although it had just answered its status probe.
+    test.setTimeout(600_000);
+    api!.stop();
+    api = ApiWithFailedFppd.start('<html>not a report');
+    const logged = () => inPlayer('sh', '-c', `cat ${MEDIA}/logs/fppd.log`).split('\n');
+    const before = logged().length;
+    const r = api.call('POST', 'crashes/report');
+    expect(r, JSON.stringify(r)).toMatchObject({ Status: 'OK', Fppd: 'unavailable' });
+    expect(zipNames(`${CRASHES}/${r.File}`)).toContain('settings');
+
+    // "building locally" is said before the build, the result after it.
+    const lines = logged().slice(before - 1);
+    const building = lines.findIndex((l) => l.includes('building locally'));
+    const built = lines.findIndex((l) => l.includes(`crash report on request ${r.File}`));
+    expect(building, lines.join('\n')).toBeGreaterThanOrEqual(0);
+    expect(built, lines.join('\n')).toBeGreaterThan(building);
+    expect(lines[built]).toContain('without fppd (unavailable)');
   });
 });
