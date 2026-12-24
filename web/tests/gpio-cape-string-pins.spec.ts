@@ -61,3 +61,28 @@ test('every pin of a cape with an EEPROM chip is reserved, used or not', async (
     await expect(page.locator('body')).toContainText('2 pin(s) reserved by cape');
   });
 });
+
+test('of a virtual EEPROM only the ports with pixels are reserved, a smart receiver\'s included', async ({ page }) => {
+  const pins = await allPins(page);
+  putFile(`${STRINGS}/fpp-tests.json`, JSON.stringify({ name: 'fpp-tests', driver: 'DPIPixels',
+    outputs: [{ pin: pins[0] }, { pin: pins[1] }, { pin: pins[2] }] }));
+  // The same cape's config for a driver that is not the one in use.
+  putFile(`${STRINGS}/fpp-tests-other.json`, JSON.stringify({ name: 'fpp-tests-other', driver: 'RPIWS281X',
+    outputs: [{ pin: pins[3] }] }));
+  await withCape({ eepromLocation: '/home/fpp/media/config/cape-eeprom.bin' }, async () => {
+    const strings = (pixelCount: number) => [{ startChannel: 0, pixelCount }];
+    putFile(OUTPUTS, JSON.stringify({ channelOutputs: [{ enabled: 1, type: 'DPIPixels', subType: 'fpp-tests', outputs: [
+      { portNumber: 0, virtualStrings: strings(50) },
+      { portNumber: 1, virtualStrings: strings(0) },
+      // Nothing on the first receiver, a string on the second.
+      { portNumber: 2, virtualStrings: strings(0), virtualStringsB: strings(25) },
+    ] }] }));
+    expect(await offered(page), 'the pins in use are the first and third').toEqual(pins.filter((_, i) => i !== 0 && i !== 2));
+
+    // With the output off nothing drives the pins.
+    const off = JSON.parse(inPlayer('cat', OUTPUTS));
+    off.channelOutputs[0].enabled = 0;
+    putFile(OUTPUTS, JSON.stringify(off));
+    expect(await offered(page)).toEqual(pins);
+  });
+});
