@@ -62,7 +62,7 @@ async function openPage(page: Page, o: { applyStatus?: number; cards?: boolean }
   });
   await page.route('**/api/pipewire/audio/groups/apply', (r) => {
     live.apply++;
-    return o.applyStatus ? r.fulfill({ status: o.applyStatus, body: 'fpp-tests apply refusal' }) : r.fulfill({ json: { status: 'OK' } });
+    return o.applyStatus ? r.fulfill({ status: o.applyStatus, body: 'fpp-tests apply refusal' }) : r.fulfill({ json: { status: 'OK', message: 'fpp-tests nothing to restart' } });
   });
   await page.route('**/api/system/fppd/restart', (r) => { live.restart++; return r.fulfill({ json: { status: 'OK' } }); });
   await page.goto('/pipewire-audio.php');
@@ -77,7 +77,7 @@ async function save(page: Page) {
   const posted = page.waitForResponse((r) => r.url().endsWith('/api/pipewire/audio/groups') && r.request().method() === 'POST');
   await page.locator('button[onclick="SaveGroups()"]').first().click();
   expect((await posted).status()).toBe(200);
-  await expect(page.locator('.jGrowl-message', { hasText: 'Audio groups saved' })).toBeVisible();
+  await expect(page.locator('.jGrowl-message', { hasText: 'Audio groups saved' }).last()).toBeVisible();
 }
 
 test('a new group with an eight-channel card is saved with the card, its channels and a default map', async ({ page }) => {
@@ -197,7 +197,8 @@ test('a group with no name is not saved', async ({ page }) => {
   expect(savedGroups()[0].name).toBe('Yard');
 });
 
-test('Save & Apply asks first, then saves, applies and restarts fppd; a refused apply says so', async ({ page }) => {
+// Regression: fpp 88073100c.
+test('Save & Apply asks first, then saves and applies; a refused apply says so', async ({ page }) => {
   let live = await openPage(page);
   await page.getByRole('button', { name: 'Add Group' }).first().click();
   await page.locator('button[onclick="ApplyGroups()"]').first().click();
@@ -210,8 +211,9 @@ test('Save & Apply asks first, then saves, applies and restarts fppd; a refused 
 
   await page.locator('button[onclick="ApplyGroups()"]').first().click();
   await confirm.locator('.modal-footer button', { hasText: 'Save & Apply' }).click();
-  await expect(page.locator('.jGrowl-message', { hasText: 'Audio configuration applied and FPPD restarted successfully' })).toBeVisible({ timeout: 30_000 });
-  expect([live.apply, live.restart]).toEqual([1, 1]);
+  await expect(page.locator('.jGrowl-message', { hasText: 'fpp-tests nothing to restart' })).toBeVisible({ timeout: 30_000 });
+  // The apply restarts fppd, and the show with it: another restart ended that.
+  expect([live.apply, live.restart]).toEqual([1, 0]);
   expect(savedGroups().map((g) => g.name)).toEqual(['Audio Group 1']);
 
   live = await openPage(page, { applyStatus: 500 });
