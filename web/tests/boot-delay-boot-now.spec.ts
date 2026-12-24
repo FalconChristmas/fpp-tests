@@ -100,3 +100,25 @@ test('Boot Now is a small button, like the Fix buttons of other warnings', async
   });
   expect(Math.abs(is - small)).toBeLessThan(1);
 });
+
+// Regression: fpp 45802c808.
+test('drawing the same status again does not show the page\'s own warnings twice', async ({ page }) => {
+  for (const [status, text] of [
+    [{ bootDelayStart: now(), bootDelayDuration: '600' }, 'Boot Delay in Progress'],
+    [{ bootDelayActive: 0 }, 'FPPD Daemon is not running'],
+  ] as const) {
+    await open(page, status, { status: 200, json: { status: 'OK' } });
+    const line = page.locator('#warningsDiv li', { hasText: text });
+    await expect(line).toHaveCount(1, { timeout: 15_000 });
+    // As a click on the temperature unit does; read at once, before a new
+    // status replaces the one that was drawn.
+    const lines = await page.evaluate((t) => {
+      const w = window as any;
+      w.triggerStatusChangeFunctions();
+      w.triggerStatusChangeFunctions();
+      return [...document.querySelectorAll('#warningsDiv li')].filter((li) => li.textContent!.includes(t)).length;
+    }, text);
+    expect(lines, text).toBe(1);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
+});
