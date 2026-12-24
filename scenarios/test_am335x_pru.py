@@ -817,6 +817,10 @@ def test_a_string_output_on_one_core_leaves_the_other_cores_data_ram_alone(fppd)
     least 2400 bytes a lane): pixel data overwrote a PRU serial output's
     ring and the ring's entries showed as stray pixels (GH #3289).
 
+    A board with no licence (the CI PocketBeagle) sends 50 pixels of each
+    string.  The frame is as long, zeros past them, and those must keep out
+    of PRU0's RAM too.
+
     Device only (the fake PRU of am335x.py).
     """
     pru = FakePruss(fppd)
@@ -828,14 +832,17 @@ def test_a_string_output_on_one_core_leaves_the_other_cores_data_ram_alone(fppd)
     cfg = strings_config("BBB48String", "TestLong", [pixel_output(0, 700, 0), pixel_output(1, 700, 2100)])
     fppd.write("config/co-bbbStrings.json", cfg)
     pru.start()
+    unlicensed = any("BBB48String is licensed for 0 outputs" in w for w in warnings_of(fppd))
+    lane = 3 * (50 if unlicensed else 700)  # lit bytes in each string's lane
     fppd.command("Test Start", "1000", "RGB Single Color", "1-4200", "#FFFFFF")
 
     def command():
         return struct.unpack("<I", pru.data_ram(1, 4, 4))[0]
 
-    fppd.wait_for(lambda: pru.data_ram(1, 512, 7624).count(0xFF) == 7624 // 2, timeout=20,
+    in_pru1 = 2 * min(lane, 7624 // 4)
+    fppd.wait_for(lambda: pru.data_ram(1, 512, 7624).count(0xFF) == in_pru1, timeout=20,
                   what="the white frame in PRU1's memory")
-    fppd.wait_for(lambda: command() == 2100, timeout=20, what="a frame handed to PRU1")
+    fppd.wait_for(lambda: command() == lane, timeout=20, what="a frame handed to PRU1")
 
     untouched = pru.data_ram(0, 512, 8192 - 512)
     assert untouched == b"\xa5" * len(untouched), \
@@ -844,7 +851,7 @@ def test_a_string_output_on_one_core_leaves_the_other_cores_data_ram_alone(fppd)
     address = struct.unpack("<I", pru.data_ram(1, 0, 4))[0] - FAKE_DDR_BASE
     assert region[0] <= address < region[1], f"frame address {address:#x}, region {region}"
     frame = pru.ddr(address, 2100 * 4)
-    assert frame.count(0xFF) == 4200, "the DDR copy is not the white frame"
+    assert frame.count(0xFF) == 2 * lane, "the DDR copy is not the white frame"
     rest = frame[7624:]
     assert pru.shared_ram(0, len(rest)) == rest, \
         f"the shared RAM does not hold the frame from byte 7624: {pru.shared_ram(0, 64).hex()}"
