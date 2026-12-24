@@ -3,6 +3,8 @@ import type { APIRequestContext } from '@playwright/test';
 import { container } from './container';
 import { settleAfterApply } from './pipewire-conf';
 import { CONFIG, cleanupPipeWire, readFile, writeFile } from './pw-helpers';
+import { pw, stopPipeWire } from './pw-live';
+import { describe, graph, loadGeneratedConf, peakThrough, reaches, standInNode } from './pw-load';
 
 // What pipewire.php generates for input groups (mix buses) and output groups:
 // the channel layouts at each end of a path, and the nofail flag on every
@@ -11,7 +13,10 @@ import { CONFIG, cleanupPipeWire, readFile, writeFile } from './pw-helpers';
 
 test.skip(!container, 'reads the generated config inside the run-web.sh container');
 
-test.afterEach(cleanupPipeWire);
+test.afterEach(() => {
+  stopPipeWire();
+  cleanupPipeWire();
+});
 
 // Output groups as saved config: applying them for real needs a sound card.
 function seedOutputGroups(groups: { id: number; name: string; channels: number }[]) {
@@ -133,3 +138,54 @@ test('every object the generators create carries nofail', async ({ request }) =>
   expect(sinks[0]).toContain('support.null-audio-sink');
   expect(sinks[0], sinks[0]).toContain('flags = [ nofail ]');
 });
+
+// The loopback the conf has for a member, by its label.
+function loopbackOf(conf: string, label: string): string {
+  const at = conf.indexOf(`# Loopback: ${label}`);
+  expect(at, `no loopback for ${label}:\n${conf}`).toBeGreaterThan(-1);
+  const end = conf.indexOf('# ', at + 2);
+  return conf.slice(at, end === -1 ? undefined : end);
+}
+
+test('a VBAN receive stream is a mix bus member under the name its stream gets', async ({ request }) => {
+  // The two confs are generated apart, and PipeWire links them by name only.
+  seedOutputGroups([{ id: 1, name: 'Out', channels: 2 }]);
+  const vban = (id: number, name: string, mode: string, enabled = true) =>
+    ({ id, name, mode, enabled, ip: '192.0.2.10', port: 6980, channels: 2, rate: 48000, format: 'S16LE' });
+  const saved = await request.post('/api/pipewire/vban/instances', { data: { instances: [
+    vban(1, 'Stage Left', 'receive'), vban(2, 'Sender', 'send'), vban(3, 'Spare', 'receive', false)] } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const applied = await request.post('/api/pipewire/vban/apply', { timeout: 120_000 });
+  expect(applied.ok(), await applied.text()).toBe(true);
+  await settleAfterApply(request);
+  const node = readFile(`${CONFIG}/pipewire-vban.conf`).match(/node\.name\s*=\s*"([^"]*stage[^"]*)"/)?.[1];
+  expect(node, 'the receive stream has no node.name').toBeTruthy();
+
+  const conf = await applyInputGroups(request, [{ id: 1, name: 'Bus', enabled: true, channels: 2, outputs: [1], members: [
+    { type: 'vban_receive', name: '', instanceId: 1, volume: 40 },
+    // Nothing to hear from: a sender, one that is off, one that is gone.
+    { type: 'vban_receive', instanceId: 2 }, { type: 'vban_receive', instanceId: 3 }, { type: 'vban_receive', instanceId: 9 }] }]);
+  const loop = loopbackOf(conf, 'Stage Left (VBAN)');
+  expect(value(loop.slice(loop.indexOf('capture.props')), 'node.target')).toBe(`"${node}"`);
+  expect(value(loop, 'channelmix.volume')).toBe('0.4');
+  expect(conf.match(/libpipewire-module-loopback/g)).toHaveLength(1);
+});
+
+// A half-scale 440 Hz tone linked into every input of `source` while `sink`'s
+// monitor is recorded: the peaks of its left and right, as fractions of full
+// scale.
+function sidesFrom(source: string, sink: string): number[] {
+  const tone = '/tmp/fpp-tests-sides-tone.wav', heard = '/tmp/fpp-tests-sides.wav';
+  pw(`python3 -c "import math,struct,wave; w=wave.open('${tone}','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); ` +
+    `w.writeframes(b''.join(struct.pack('<h', int(16384*math.sin(2*math.pi*440*i/48000))) for i in range(48000*8)))"`);
+  pw(`setsid nohup pw-cat -p --target 0 -P '{ node.name=fpp_tests_tone }' ${tone} > /dev/null 2>&1 < /dev/null &`);
+  try {
+    return JSON.parse(pw(`for i in $(seq 50); do pw-link -o | grep -q '^fpp_tests_tone:' && break; sleep 0.1; done; ` +
+      `for p in $(pw-link -i | grep '^${source}:'); do pw-link fpp_tests_tone:output_MONO "$p"; done; ` +
+      `timeout -s INT 2.5 pw-record --target ${sink} -P stream.capture.sink=true --rate 48000 --channels 2 --format s16 ${heard} > /dev/null 2>&1; ` +
+      `python3 -c "import struct; d=open('${heard}','rb').read()[44:]; n=len(d)//4*2; v=struct.unpack('<%dh'%n, d[:n*2]); ` +
+      `print([max(map(abs, v[c::2]))/32768 for c in (0,1)])"`));
+  } finally {
+    pw(`pkill -x pw-cat; rm -f ${tone} ${heard}; true`);
+  }
+}
