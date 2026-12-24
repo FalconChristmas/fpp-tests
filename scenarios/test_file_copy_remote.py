@@ -40,6 +40,8 @@ if [ -z "$NO_RSYNCD" ]; then
 fi
 mkdir -p /home/fpp/media
 mount --bind "$LOCAL" /home/fpp/media
+mount -t tmpfs tmpfs /run
+rm -f /tmp/fpp-tests-posts
 if [ -n "$STORE" ]; then
     # The other player's USB device, where its mount API puts it (on a
     # private /mnt), and that API answering that it mounted it.
@@ -49,6 +51,7 @@ if [ -n "$STORE" ]; then
     python3 -c 'import http.server as h
 class R(h.BaseHTTPRequestHandler):
     def do_POST(self):
+        open("/tmp/fpp-tests-posts", "a").write(self.path + "\n")
         self.send_response(200); self.end_headers()
         self.wfile.write(b"{\"Status\": \"OK\", \"Message\": \"mounted\"}")
 h.HTTPServer(("127.0.0.1", 80), R).serve_forever()' > /dev/null 2>&1 &
@@ -57,8 +60,33 @@ h.HTTPServer(("127.0.0.1", 80), R).serve_forever()' > /dev/null 2>&1 &
 fi
 cd /tmp
 set +e
-bash "$TREE/scripts/copy_settings_to_storage.sh" 127.0.0.1 "${FOLDER-fpp-test}" "$DIRECTION" "${RSTORAGE:-none}" no no "$@"
-echo "SCRIPT-RC=$?"
+set -- 127.0.0.1 "${FOLDER-fpp-test}" "$DIRECTION" "${RSTORAGE:-none}" no "${DELETE:-no}" "$@"
+if [ -z "$KILL" ]; then
+    bash "$TREE/scripts/copy_settings_to_storage.sh" "$@"
+    echo "SCRIPT-RC=$?"
+else
+    # Once its $KILL_AT-th copy runs (a stand-in that never ends), end the
+    # script and it, as systemd does, with nothing left to read the output.
+    mkdir /run/bin
+    cat > /run/bin/rsync <<'STUB'
+#!/bin/bash
+case "$*" in *--progress*)
+    echo x >> /run/copies
+    if [ "$(wc -l < /run/copies)" = "${KILL_AT:-1}" ]; then touch /run/stuck; exec -a fpp-tests-end''less sleep 60; fi ;;
+esac
+exec /usr/bin/rsync "$@"
+STUB
+    chmod 755 /run/bin/rsync
+    PATH="/run/bin:$PATH" bash "$TREE/scripts/copy_settings_to_storage.sh" "$@" > >(exec -a fpp-tests-end''less cat) 2>&1 &
+    PID=$!
+    n=0; until [ -e /run/stuck ]; do n=$((n+1)); [ $n -lt 300 ] || break; sleep 0.1; done
+    kill -$KILL $PID
+    pkill -f '[f]pp-tests-endless'
+    wait $PID
+    echo "SCRIPT-RC=$?"
+fi
+[ ! -e /tmp/fpp-tests-posts ] || sed 's/^/ASKED /' /tmp/fpp-tests-posts
+[ ! -e /fpp_restored ] || { echo RESTORED-MARKER; rm -f /fpp_restored; }
 [ -z "$DAEMON$SERVER" ] || kill $DAEMON ${SERVER:-}
 """
 
@@ -246,8 +274,8 @@ def test_a_restore_from_remote_brings_the_cape_eeprom_back(players):
 
 
 def test_a_restore_from_remote_of_a_backup_without_an_eeprom_is_not_a_failure(players):
-    """A Restore From Remote of the EEPROM from a backup that has none (a
-    player with no cape EEPROM was backed up) copies nothing and still
+    """A Restore From Remote with the EEPROM from a backup that has none (a
+    player with no cape EEPROM was backed up) copies none and still
     reports the backup complete, as the local directions do with "nothing
     to copy" -- and leaves no EEPROM behind.
 
@@ -260,7 +288,7 @@ def test_a_restore_from_remote_of_a_backup_without_an_eeprom_is_not_a_failure(pl
     out = copy(players, "TOREMOTE", "Configuration")
     assert "SCRIPT-RC=0" in out, out[-3000:]
     assert not remote_eeprom(players).exists()
-    out = copy(players, "FROMREMOTE", "EEPROM")
+    out = copy(players, "FROMREMOTE", "Configuration", "EEPROM")
     assert "SCRIPT-RC=0" in out and "BACKUP COMPLETE" in out, out[-3000:]
     assert "BACKUP FAILED" not in out, out[-3000:]
     assert not local.exists(), out[-3000:]
@@ -475,6 +503,7 @@ def usb(players, tmp_path):
     (base / "tree" / "scripts").mkdir(parents=True)
     shutil.copy(os.path.join(os.environ["FPP_TREE"], "scripts", "copy_settings_to_storage.sh"), base / "tree" / "scripts")
     (base / "drive" / "good").mkdir(parents=True)
+    (base / "drive" / "good" / "settings").write_text("")
     (base / "drive" / "off").symlink_to("/etc")
     (base / "bin").mkdir()
 
@@ -579,6 +608,7 @@ def test_a_restore_from_a_player_with_no_rsync_module_for_its_drives_is_refused(
     try:
         os.chmod(store, 0o755)
         (store / "fpp-test").mkdir()
+        (store / "fpp-test" / "settings").write_text("")
         env = {"STORE": str(store), "RSTORAGE": "sda1"}
         out = copy(players, "FROMREMOTE", "Configuration", env={**env, "NO_DRIVES": "1"})
         assert "refused the connection" in out and "SCRIPT-RC=91" in out, out[-3000:]
@@ -586,5 +616,23 @@ def test_a_restore_from_a_player_with_no_rsync_module_for_its_drives_is_refused(
         # The control: with the module, the same restore works.
         out = copy(players, "FROMREMOTE", "Configuration", env=env)
         assert "SCRIPT-RC=0" in out, out[-3000:]
+    finally:
+        shutil.rmtree(store, ignore_errors=True)
+
+
+@pytest.mark.parametrize("direction", ["TOREMOTE", "FROMREMOTE"])
+@pytest.mark.parametrize("sig", ["TERM", "HUP"])
+def test_a_killed_copy_lets_go_of_the_other_players_drive(players, direction, sig):
+    # Regression: fpp 07f4ba973.
+    """The other player was never asked to unmount it."""
+    store = Path(tempfile.mkdtemp(prefix="fpp-tests-usb-", dir="/tmp"))
+    try:
+        os.chmod(store, 0o777)
+        (store / "fpp-test" / "config").mkdir(parents=True)
+        (store / "fpp-test" / "settings").write_text("")
+        out = copy(players, direction, "Configuration", env={"STORE": str(store), "RSTORAGE": "sda1", "KILL": sig})
+        assert "SCRIPT-RC=0" not in out, out[-3000:]
+        asked = [line.split("/")[-3:] for line in out.splitlines() if line.startswith("ASKED ")]
+        assert asked == [["mount", "sda1", "remote_filecopy"], ["unmount", "sda1", "remote_filecopy"]], out[-3000:]
     finally:
         shutil.rmtree(store, ignore_errors=True)
