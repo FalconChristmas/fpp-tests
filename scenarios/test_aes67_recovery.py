@@ -176,6 +176,15 @@ class KeepLinked:
         self.thread.join(10)
 
 
+def sending(cap, but=(), rate=900):
+    """The SSRC of the stream arriving now, `rate` packets or more of it in
+    the last second, or None; not one of `but`. A sender that is rebuilt has
+    a new one."""
+    now = time.time_ns()
+    recent = [p.ssrc for p in cap.since(now - 1_000_000_000) if p.ssrc not in but]
+    return recent[-1] if len(recent) >= rate else None
+
+
 @pytest.mark.parametrize("step", ["37", "-3600"], ids=["ahead", "back"])
 def test_a_step_of_the_ptp_clock_re_times_the_stream(fppd, audio, step):
     """The PTP hardware clock a sender is timed from steps while it runs (a
@@ -219,3 +228,39 @@ def test_a_step_of_the_ptp_clock_re_times_the_stream(fppd, audio, step):
     finally:
         ptp.cleanup()
     assert len({p.ssrc for p in pk}) == 1 and not discontinuities(pk, 48), "the stream is not whole after the step"
+
+
+@pytest.mark.parametrize("how", ["unreadable", "noopen", "unplugged"])
+def test_a_sender_whose_ptp_hardware_clock_fails_goes_on_by_the_system_clock(fppd, audio, how):
+    """The PTP interface's hardware clock can't be read, can't be opened, or
+    stops answering while the sender runs (a USB network adapter unplugged):
+    the packets go on, whole, timed by the system clock."""
+    import os
+    import shims
+    from ptp_standin import ptp_standins
+    from rtp_capture import RtpCapture, discontinuities
+    from test_aes67_wire import leads, start_sender, window
+
+    ctl = os.path.join(fppd.media, "tmp", "phc")
+    if how != "unplugged":
+        with open(ctl, "w") as f:
+            f.write("gone" if how == "unreadable" else "noopen")
+    ptp = ptp_standins(fppd)
+    try:
+        ptp.keep_name()
+        ptp.answer(port_state="LISTENING", gm_present="false")
+        with RtpCapture(PORT) as cap:
+            start_sender(fppd, audio, preload=[shims.build("fakephc.c")],
+                         env={"FAKEPHC_OFFSET_S": "0", "FAKEPHC_CTL": ctl, **ptp.env()})
+            fppd.wait_for(lambda: sending(cap), timeout=30, what="the stream")
+            if how == "unplugged":
+                assert "using PHC /dev/ptp0" in fppd.log(), "precondition: the PHC is the media clock"
+                with open(ctl, "w") as f:
+                    f.write("gone")
+            pk = window(cap, 3)
+    finally:
+        ptp.cleanup()
+    lead = leads(pk)
+    assert len(pk) > 2500 and 0 < lead[len(lead) // 2] < 50, \
+        f"{len(pk)} packets in 3 s, median lead {lead and lead[len(lead) // 2]} ms"
+    assert not discontinuities(pk, 48)
