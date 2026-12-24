@@ -1,0 +1,59 @@
+"""fppoled's status page, the one a box shows by itself: its addresses, and
+what fppd says it is doing, on each size of display.
+
+fppd is the real one where a test can bring it to the state it needs, and
+otherwise a stand-in for its /fppd/status (oled.fppd_stand_in). These run in
+run.sh's container as well as on a device.
+"""
+
+import json
+import mmap
+import os
+import socket
+import struct
+import subprocess
+
+import pytest
+
+import oled
+import shims
+import show
+from fseq import solid_frames
+from oled import fppd_stand_in, network, panel, web_stand_in  # noqa: F401 -- fixtures
+
+HOST = "Host: " + socket.gethostname()
+SHOW = dict(status="playing", sequence="Show.fseq", song="Carol.mp3", elapsed="00:12",
+            remaining="01:48", playlist="Evening")
+SHOW_LINES = ["Player: playing", "Show.fseq", "Carol.mp3", "Elapsed: 00:12", "Remaining: 01:48", "PL: Evening"]
+
+STATUS_ROWS = range(17, 64, 8)  # 128x64, one colour: under two lines and the separator
+
+
+def status_lines(f):
+    return [f.text_at(y) for y in STATUS_ROWS]
+
+
+def test_the_status_page_shows_what_is_playing(panel, fppd):
+    """While fppd plays a playlist the page names the mode, the sequence and
+    the playlist, and the time played goes up as the time left goes down.
+    After a stop it is idle again and those lines are gone."""
+    show.install(fppd, solid_frames(600, 150, 1), seq="Carols.fseq", playlist_name="Evening")
+    fppd.start()
+    panel.boot()
+    panel.wait_for(lambda f: status_lines(f) == ["Player: idle", *[""] * 5], what="an idle player")
+    fppd.command("Start Playlist", "Evening", "false", "false")
+
+    def times(f):
+        got = status_lines(f)
+        if got[:3] != ["Player: playing", "Carols.fseq", ""] or got[5] != "PL: Evening":
+            return None
+        (a, elapsed), (b, left) = (l.split(": ") for l in got[3:5])
+        assert (a, b) == ("Elapsed", "Remaining")
+        return [int(t.split(":")[0]) * 60 + int(t.split(":")[1]) for t in (elapsed, left)]
+
+    first = times(panel.wait_for(times, what="the show"))
+    assert 27 <= sum(first) <= 31, f"a 30 s sequence: {first}"
+    later = times(panel.wait_for(lambda f: times(f) and times(f)[0] >= first[0] + 2, what="the time going on"))
+    assert later[1] < first[1], (first, later)
+    fppd.command("Stop Now")
+    panel.wait_until(lambda: status_lines(panel.last()) == ["Player: idle", *[""] * 5], what="an idle player again")
