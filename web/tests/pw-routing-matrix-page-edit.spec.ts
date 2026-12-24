@@ -94,17 +94,21 @@ test('routes, mutes and video sources set on the matrix are saved for their own 
   ]);
 });
 
+// Regression: fpp 43d4b15ac.
 test('saving the matrix keeps the routes to an output group that is switched off', async ({ page }) => {
-  write(INPUT, { inputGroups: [bus(1, 'Music', { outputs: [3, 4], routing: { 4: { volume: 40, mute: false } } })] });
+  write(INPUT, { inputGroups: [bus(1, 'Music', { outputs: [3, 4, 9],
+    routing: { 4: { volume: 40, mute: false }, 9: { volume: 50, mute: false } } })] });
   write(OUTPUT, { groups: [out(3, 'Yard'), out(4, 'House', false)] });
   await openPage(page);
   await expect(page.locator('td[data-ig="1"]')).toHaveCount(1);
   await saveAndApply(page).click();
   await expect(notice(page, 'fpp-tests applied')).toBeVisible();
   expect(inputGroup(1).outputs).toContain(3);
-  test.fail(true, 'the save replaces outputs and routing with the enabled groups\' alone, so House is silent once it is back on (FUTURE.md)');
   expect(inputGroup(1).outputs).toContain(4);
   expect(inputGroup(1).routing['4']).toEqual({ volume: 40, mute: false });
+  // No group 9 any more: a new group given that number must not start with its routes.
+  expect(inputGroup(1).outputs).not.toContain(9);
+  expect(inputGroup(1).routing).not.toHaveProperty('9');
 });
 
 test.describe('failures', () => {
