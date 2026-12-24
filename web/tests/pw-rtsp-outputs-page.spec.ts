@@ -115,4 +115,18 @@ test.describe('the saved settings', () => {
     await expect.poll(() => onDisk().enabled).toBe(false);
   });
 
+  test('a Save after the settings did not load does not switch the RTSP server off', async ({ page }) => {
+    const saved = { enabled: true, port: 8600, latencyMs: 75 };
+    write(FILE, saved);
+    await page.route('**/api/pipewire/rtspoutputs', (r) => r.request().method() === 'GET'
+      ? r.fulfill({ status: 500, json: { status: 'ERROR' } }) : r.continue());
+    const asked = page.waitForResponse((r) => r.url().endsWith('/api/pipewire/rtspoutputs'));
+    await page.goto('/pipewire-rtsp-outputs.php');
+    await asked;
+    await expect(page.locator('#serverStatus')).toContainText('Server stopped');
+    test.fail(true, 'the page keeps Save on over its own defaults when the load fails (FUTURE.md)');
+    await page.locator('#saveBtn').click({ timeout: 3_000 }).catch(() => undefined);
+    await expect(page.locator('#saveResult')).not.toContainText('Saving');
+    expect(onDisk()).toEqual(saved);
+  });
 });
