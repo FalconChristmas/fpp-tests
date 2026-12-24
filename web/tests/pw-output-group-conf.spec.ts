@@ -317,6 +317,36 @@ test('a card fppinit already declares wide enough is not declared a second time'
   expect(value(adapter(conf, 'fpp_alsa_pair'), 'audio.channels')).toBe('6');
 });
 
+test('a card with every channel mapped to None is left silent, and the rest of its group plays', async ({ request }) => {
+  // Regression: issue 2620.
+  fakeSoundCards([{ id: 'A' }, { id: 'B' }]);
+  standInPwDump([wpSink(40, 'alsa_output.fpp_card0', 0), wpSink(41, 'alsa_output.fpp_card1', 1)]);
+  await applyGroups(request, [{ id: 1, name: 'Both', enabled: true, channels: 2, members: [
+    { cardId: 'A', channels: 2 },
+    { cardId: 'B', channels: 2, channelMapping: { cardChannels: ['FL', 'FR'], groupChannels: ['', ''] } }] }]);
+  loadGeneratedConf([standInNode('alsa_output.fpp_card0'), standInNode('alsa_output.fpp_card1')], ['fpp_group_both']);
+  await expectReaches([['fpp_group_both', 'alsa_output.fpp_card0']]);
+  expect(peakThrough('fpp_group_both', 'alsa_output.fpp_card0')).toBeGreaterThan(0.4);
+  expect(peakThrough('fpp_group_both', 'alsa_output.fpp_card1')).toBe(0);
+});
+
+test('a group plays on without a card that is unplugged, and PipeWire is not told to open it', async ({ request }) => {
+  // PipeWire ends fatally on an adapter for a card that is not there.
+  fakeSoundCards([{ id: 'A' }]);
+  standInPwDump([wpSink(40, 'alsa_output.fpp_card0', 0)]);
+  const conf = await applyGroups(request, [{ id: 1, name: 'Both', enabled: true, channels: 2, members: [
+    { cardId: 'A', channels: 2 },
+    { cardId: 'Gone', channels: 2, sampleRate: 48000, nodeTarget: 'fpp_alsa_gone' },
+    // Named by WirePlumber, which gives a card the same name each time.
+    { cardId: 'Usb', channels: 2, nodeTarget: 'alsa_output.usb-fpp-tests' }] }]);
+  expect(conf).not.toContain('node.name = "fpp_alsa_gone"');
+  expect(conf).not.toContain('"hw:Gone"');
+  expect(conf).toContain('Gone (device unplugged');
+  loadGeneratedConf([standInNode('alsa_output.fpp_card0'), standInNode('alsa_output.usb-fpp-tests')], ['fpp_group_both']);
+  // Plugged in again, the USB card is played to.
+  await expectReaches([['fpp_group_both', 'alsa_output.fpp_card0'], ['fpp_group_both', 'alsa_output.usb-fpp-tests']]);
+});
+
 test('a card in two groups is one adapter, with the rate and period either asks for', async ({ request }) => {
   fakeSoundCards([{ id: 'A' }]);
   standInPwDump([wpSink(40, 'alsa_output.card_a.analog-stereo', 0)]);
