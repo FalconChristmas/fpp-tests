@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import type { APIRequestContext } from '@playwright/test';
 import { container, inPlayer } from './container';
 import { settleAfterApply } from './pipewire-conf';
-import { CONFIG, cleanupPipeWire, exists, readFile, writeFile } from './pw-helpers';
+import { CONFIG, cleanupPipeWire, exists, readFile, standInAt, writeFile } from './pw-helpers';
 import { realSystemctl, standInSystemctl } from './pw-systemctl';
 import { denying, preloadDeny, unpreloadDeny } from './fakedeny';
 import { setSettingInFile, settingInFile, snapshotSettings } from './settings-file';
@@ -81,6 +81,13 @@ async function startShow(request: APIRequestContext) {
   await expect.poll(() => playing(request), { timeout: 10_000 }).toBe(`playing ${PLAYLIST}`);
 }
 
+// fppd's own restart, which keeps its PID: the container ends with that.
+async function restartFppd(request: APIRequestContext) {
+  await request.post('/api/command', { data: { command: 'Restart FPPD', args: [] } }).catch(() => {});
+  await settleAfterApply(request);
+}
+
+// Regression: fpp f433c939e.
 test('a playlist that is playing plays again after the input groups are applied', async ({ request }) => {
   await startShow(request);
   await expect.poll(() => uptime(request), { timeout: 60_000 }).toBeGreaterThan(20);
@@ -88,6 +95,105 @@ test('a playlist that is playing plays again after the input groups are applied'
   // fppd did restart, which is what the playlist had to come back from.
   expect(await uptime(request)).toBeLessThan(20);
   await expect.poll(() => playing(request), { timeout: 15_000 }).toBe(`playing ${PLAYLIST}`);
+  expect((await status(request)).repeat_mode, 'it no longer repeats').toBe(1);
+});
+
+// Regression: fpp f433c939e.
+test('a playlist that is playing plays again with outputs that take a moment to shut down', async ({ request }) => {
+  // The old fppd answers until they have, and was taken for the new one: the
+  // playlist was started before that was there, and so not at all.
+  const url = '/api/channel/output/universeOutputs';
+  const r = await request.get(url);
+  const text = r.ok() ? await r.text() : '';
+  const before = text.includes('channelOutputs') ? text : '{"channelOutputs": []}';
+  setSettingInFile('alwaysTransmit', '1');
+  await request.post(url, { data: { channelOutputs: [{ type: 'universes', enabled: 1, interface: 'eth0', startChannel: 1, channelCount: -1,
+    universes: [{ active: 1, description: '', id: 1, startChannel: 1, channelCount: 512, universeCount: 100, type: 1,
+      address: '192.0.2.9', priority: 0 }] }] } });
+  try {
+    await restartFppd(request);
+    for (let i = 0; i < 3; i++) {
+      await startShow(request);
+      await saveAndApply(request, [bus(1, `Show Bus ${i}`)]);
+      await expect.poll(() => playing(request), { timeout: 5_000, message: `apply ${i + 1}` }).toBe(`playing ${PLAYLIST}`);
+      await request.post('/api/command', { data: { command: 'Stop Now', args: [] } });
+      await expect.poll(async () => (await status(request)).status_name).toBe('idle');
+    }
+  } finally {
+    await request.post(url, { data: Buffer.from(before) });
+    await restartFppd(request);
+  }
+});
+
+// Schedules the playlist, and puts the schedule back afterwards.
+async function withSchedule(request: APIRequestContext, entry: object, body: () => Promise<void>) {
+  const before = await (await request.get('/api/schedule')).text();
+  const reload = async (data: string) => {
+    expect((await request.post('/api/schedule', { data: Buffer.from(data), headers: { 'Content-Type': 'application/json' } })).ok()).toBe(true);
+    await request.post('/api/schedule/reload');
+  };
+  const year = new Date().getFullYear();
+  try {
+    await reload(JSON.stringify([{ enabled: 1, sequence: 0, day: 7, playlist: PLAYLIST, startTime: '00:00:00', endTime: '24:00:00',
+      startDate: `${year - 1}-01-01`, endDate: `${year + 1}-12-31`, repeat: 1, stopType: 0, ...entry }]));
+    await body();
+  } finally {
+    await reload(before);
+    // fppd does not start a show again that was stopped by hand, nor for the next test.
+    await request.post('/api/command', { data: { command: 'Stop Now', args: [] } });
+    await restartFppd(request);
+  }
+}
+const scheduledShow = async (request: APIRequestContext) => {
+  const s = await status(request);
+  return `${s.scheduler.status} ${s.current_playlist?.playlist ?? ''} ${s.scheduler.currentPlaylist?.scheduledEndTime ?? ''}`;
+};
+
+// Regression: fpp f433c939e.
+test('a scheduled playlist started ahead of its time plays on after an apply', async ({ request }) => {
+  // fppd starts one again as it comes back only once its time has come.
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  await withSchedule(request, { startDate: day(2), endDate: day(4) }, async () => {
+    expect((await status(request)).status_name).toBe('idle');
+    await expect.poll(async () => {
+      await request.post('/api/command', { data: { command: 'Start Next Scheduled Item', args: [] } });
+      return scheduledShow(request);
+    }, { timeout: 20_000, intervals: [3000] }).toMatch(new RegExp(`^playing ${PLAYLIST} \\d+$`));
+    await expect.poll(() => uptime(request), { timeout: 60_000 }).toBeGreaterThan(20);
+    await saveAndApply(request, [bus(1, 'Show Bus')]);
+    await expect.poll(() => playing(request), { timeout: 15_000 }).toBe(`playing ${PLAYLIST}`);
+    // Not for ever: nothing stops it at its end now.
+    expect((await status(request)).repeat_mode).toBe(0);
+  });
+});
+
+// Regression: fpp f433c939e.
+test('a scheduled playlist plays on through a change of Media Backend that restarts nothing', async ({ request }) => {
+  setSettingInFile('MediaBackend', 'pipewire-simple');
+  writeFile(INPUT, { inputGroups: [bus(1, 'Show Bus')] });
+  // It restarts fppd only if the config changed, which here it says it did not.
+  standInAt('/opt/fpp/src/fppinit', 'exit 0\n');
+  await withSchedule(request, {}, async () => {
+    await expect.poll(() => scheduledShow(request), { timeout: 20_000 }).toMatch(new RegExp(`^playing ${PLAYLIST} \\d+$`));
+    const was = await scheduledShow(request);
+    const r = await request.put('/api/settings/MediaBackend', { data: 'pipewire', timeout: 120_000 });
+    expect(r.ok(), await r.text()).toBe(true);
+    expect(settingInFile('PipeWireSinkName')).toBe('fpp_input_show_bus');
+    expect(await scheduledShow(request)).toBe(was);
+  });
+});
+
+// Regression: fpp f433c939e.
+test('a scheduled playlist that is playing still ends as scheduled after an apply', async ({ request }) => {
+  const scheduled = () => scheduledShow(request);
+  await withSchedule(request, {}, async () => {
+    await expect.poll(scheduled, { timeout: 20_000 }).toMatch(new RegExp(`^playing ${PLAYLIST} \\d+$`));
+    const was = await scheduled();
+    await expect.poll(() => uptime(request), { timeout: 60_000 }).toBeGreaterThan(20);
+    await saveAndApply(request, [bus(1, 'Show Bus')]);
+    expect(await uptime(request)).toBeLessThan(20);
+    await expect.poll(scheduled, { timeout: 20_000 }).toBe(was);
+  });
 });
 
 test('a disabled input group is left out, and does not take the media stream from an enabled one', async ({ request }) => {
@@ -120,12 +226,40 @@ for (const how of ['the last input group is deleted', 'there is no input groups 
   });
 }
 
+// Regression: fpp f433c939e.
 test('a playlist that is playing plays again after the last input group is deleted', async ({ request }) => {
-  test.fail(true, 'the cleared path stops playback and never starts it again (FUTURE.md)');
   await saveAndApply(request, [bus(1, 'Show Bus')]);
   await startShow(request);
   await saveAndApply(request, []);
   await expect.poll(() => playing(request), { timeout: 15_000 }).toBe(`playing ${PLAYLIST}`);
+});
+
+// Regression: fpp f433c939e.
+test('a playlist that is playing plays again after the last output group is deleted', async ({ request }) => {
+  await startShow(request);
+  await expect.poll(() => uptime(request), { timeout: 60_000 }).toBeGreaterThan(20);
+  writeFile(`${CONFIG}/pipewire-audio-groups.json`, { groups: [] });
+  const r = await request.post('/api/pipewire/audio/groups/apply', { timeout: 120_000 });
+  expect((await r.json()).message).toContain('Audio groups cleared');
+  await settleAfterApply(request);
+  expect(await uptime(request), 'fppd did not restart').toBeLessThan(20);
+  await expect.poll(() => playing(request), { timeout: 15_000 }).toBe(`playing ${PLAYLIST}`);
+});
+
+// Regression: fpp f433c939e.
+test('a playlist that is playing plays again after VBAN streams are applied, and after they are deleted', async ({ request }) => {
+  const stream = { name: 'fpptests', mode: 'send', destIP: '192.0.2.5', port: 6980, enabled: true };
+  await startShow(request);
+  for (const instances of [[stream], []]) {
+    await expect.poll(() => uptime(request), { timeout: 60_000 }).toBeGreaterThan(20);
+    const saved = await request.post('/api/pipewire/vban/instances', { data: { instances } });
+    expect(saved.ok(), await saved.text()).toBe(true);
+    const r = await request.post('/api/pipewire/vban/apply', { timeout: 120_000 });
+    expect((await r.json()).message).toContain('PipeWire restarted');
+    await settleAfterApply(request);
+    expect(await uptime(request), 'fppd did not restart').toBeLessThan(20);
+    await expect.poll(() => playing(request), { timeout: 15_000 }).toBe(`playing ${PLAYLIST}`);
+  }
 });
 
 test('with the last input group deleted, fppd is not left playing to it', async ({ request }) => {
