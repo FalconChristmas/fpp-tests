@@ -32,6 +32,7 @@ ip link set lo up
 sed -e "s#FPPHOME#$REMOTEHOME#g" -e "s#FPPUSER#fpp#g" "$TREE/etc/rsyncd.conf" > "$REMOTEHOME/rsyncd.conf"
 DAEMON=
 if [ -n "$DENY" ]; then sed -i "s#^hosts allow.*#hosts allow = 203.0.113.0/24#" "$REMOTEHOME/rsyncd.conf"; fi
+if [ -n "$NO_DRIVES" ]; then sed -i "/^.remote_filecopy.$/,\$d" "$REMOTEHOME/rsyncd.conf"; fi
 if [ -z "$NO_RSYNCD" ]; then
     rsync --daemon --no-detach --address=127.0.0.1 --config="$REMOTEHOME/rsyncd.conf" &
     DAEMON=$!
@@ -532,7 +533,7 @@ def test_a_restore_from_a_remote_drive_without_the_folder_is_refused_and_the_dri
     try:
         os.chmod(store, 0o755)
         out = copy(players, "FROMREMOTE", "Configuration", env={"FOLDER": "gone", "STORE": str(store), "RSTORAGE": "sda1"})
-        assert 'There is no folder "gone"' in out and "SCRIPT-RC=91" in out, out[-3000:]
+        assert 'There is no folder "gone" that can be read on the drive sda1 of 127.0.0.1' in out and "SCRIPT-RC=91" in out, out[-3000:]
         assert out.count("Remote Host: 127.0.0.1 reported") == 2, "mounted and unmounted: " + out[-3000:]
     finally:
         shutil.rmtree(store, ignore_errors=True)
@@ -568,3 +569,22 @@ def test_a_drive_left_by_a_killed_copy_is_let_go_by_the_next(usb):
     # Regression: fpp 845c6b6fb.
     out = usb("TOUSB", "good", STALE="1")
     assert "SCRIPT-RC=0" in out and "NOT-MOUNTED" in out, out[-3000:]
+
+
+def test_a_restore_from_a_player_with_no_rsync_module_for_its_drives_is_refused(players, tmp_path):
+    # Regression: fpp 78c666886.
+    """One set up before 2023: its media folder answers, its drive does not.
+    Nothing was copied, so it ends with 91, not rsync's 5."""
+    store = Path(tempfile.mkdtemp(prefix="fpp-tests-usb-", dir="/tmp"))
+    try:
+        os.chmod(store, 0o755)
+        (store / "fpp-test").mkdir()
+        env = {"STORE": str(store), "RSTORAGE": "sda1"}
+        out = copy(players, "FROMREMOTE", "Configuration", env={**env, "NO_DRIVES": "1"})
+        assert "refused the connection" in out and "SCRIPT-RC=91" in out, out[-3000:]
+        assert out.count("Remote Host: 127.0.0.1 reported") == 2, "mounted and unmounted: " + out[-3000:]
+        # The control: with the module, the same restore works.
+        out = copy(players, "FROMREMOTE", "Configuration", env=env)
+        assert "SCRIPT-RC=0" in out, out[-3000:]
+    finally:
+        shutil.rmtree(store, ignore_errors=True)
