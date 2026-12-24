@@ -5,6 +5,7 @@ import { whenModalShown } from './dialogs';
 import { setSettingInFile, snapshotSettings } from './settings-file';
 
 // The optional Target of Volume Set and Volume Adjust, in the command editor.
+// Feature: d2688da77.
 // It picks one node of the PipeWire graph, which only the Advanced (Full
 // PipeWire) media backend lets a user set up beyond the stream slots, so in
 // Simple mode the editor leaves it out: the command is just the volume.  It still shows for a saved
