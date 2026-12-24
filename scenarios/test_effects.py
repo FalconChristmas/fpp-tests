@@ -625,3 +625,17 @@ def test_starting_an_eseq_with_no_model_range_is_refused(fppd):
     time.sleep(0.5)
     assert "norange" not in running(fppd)
     assert any("no model range" in w for w in fppd.get("/fppd/status").get("warnings", []))
+
+
+@pytest.mark.parametrize("command", ["Effect Start", "FSEQ Effect Start"])
+def test_the_background_argument_says_what_it_does(fppd, command):
+    """The Background argument of the effect commands carries help text,
+    which the command editor shows as its tooltip.
+
+    Regression: 3a1040d40. It had a label only, and nothing said that a
+    background effect keeps running underneath a playlist.
+    """
+    fppd.start()
+    described = {c["name"]: c for c in fppd.get("/commands")}[command]
+    background = {a["description"]: a for a in described["args"]}["Background"]
+    assert "underneath a playlist" in background.get("help", ""), background
