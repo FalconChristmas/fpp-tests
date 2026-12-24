@@ -196,7 +196,6 @@ test('a playlist that cannot be read is not written over with only the added fil
 });
 
 test('a playlist the player did not save is not called updated', async ({ page, request }) => {
-  test.fail(true, 'BulkAddPlaylist() looks for the error in the answer, but Post() returns {} for one, so it says "Playlist updated" (FUTURE.md)');
   await setLevel(request, '1');
   const dialog = await openBulkAdd(page, [`${PAIR}.mp3`]);
   await page.route((u) => u.pathname === `/api/playlist/${PLAYLIST}`, (route) => route.request().method() === 'POST'
@@ -214,4 +213,7 @@ test('a playlist the player did not save is not called updated', async ({ page, 
   const asked: string[] = await page.evaluate(() => (window as any).__fppTestsAsked);
   expect(asked.length).toBeGreaterThan(0);
   expect(asked).not.toContain('Playlist updated');
+  // Still there, with the files, to try again.
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('#bulkAddList tr')).toHaveCount(1);
 });
