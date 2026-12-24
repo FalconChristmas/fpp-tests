@@ -37,9 +37,11 @@ test('DNS servers and a gateway that are not addresses are refused by the API, a
     for (const bad of ['192.0.2.999', 'dns.example.com', '192.0.2.1"\nDNS2="198.51.100.1', '2001:db8::1', ' ']) {
       for (const data of [{ DNS1: bad, DNS2: '' }, { DNS1: '192.0.2.54', DNS2: bad }]) {
         const r = await request.post('/api/network/dns', { data });
+        expect(r.status(), JSON.stringify(data)).toBe(400);
         expect((await r.json()).status, JSON.stringify(data)).toBe('ERROR: invalid DNS address');
       }
       const r = await request.post('/api/network/gateway', { data: { GATEWAY: bad } });
+      expect(r.status(), JSON.stringify(bad)).toBe(400);
       expect(await r.json(), JSON.stringify(bad)).toEqual({ status: 'ERROR', message: 'Invalid gateway address' });
     }
     expect(readFile(DNS)).toBe(OLD_DNS);
@@ -94,7 +96,6 @@ for (const [what, file, old, field, value, said] of SAVES) {
   });
 
   test(`a new ${what} the player could not write is not said to be saved`, async ({ page }) => {
-    test.fail(true, 'the API answers 200 and the page takes any 200 as saved (FUTURE.md)');
     await kept(async () => {
       await open(page);
       await denying({ write: [file] }, async () => {
