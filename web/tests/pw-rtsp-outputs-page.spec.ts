@@ -53,6 +53,24 @@ test('an fppd with no RTSP endpoint is not reported as unreachable', async ({ pa
   await expect(page.locator('#serverStatus')).toContainText('Server running on port 8556');
 });
 
+test('each stream is listed with the address to open and what sound it has', async ({ page }) => {
+  test.skip(!container, 'sets the backend inside the run-web.sh container');
+  await open(page, { active: true, port: 8556, mounts: [
+    { name: 'Wall', mountPoint: '/wall', audioEnabled: true, audioWaitingForSource: false },
+    { name: 'Porch', mountPoint: '/porch', audioEnabled: true, audioWaitingForSource: true, note: 'fpp-tests: <i>waiting</i> for the mix' },
+    { name: 'Sign <b>1</b>', mountPoint: '/sign', audioEnabled: false }] });
+  const host = new URL(page.url()).hostname;
+  // The port fppd serves on, not the 8554 that is saved.
+  await expect(page.locator('#mountList tbody tr')).toHaveText([
+    new RegExp(`Wall\\s*rtsp://${host}:8556/wall\\s*Included`), new RegExp(`Porch\\s*rtsp://${host}:8556/porch\\s*Waiting for source`),
+    new RegExp(`Sign <b>1</b>\\s*rtsp://${host}:8556/sign\\s*Video only`)]);
+  await expect(page.locator('#statusNotes .alert')).toHaveText([/Porch: fpp-tests: <i>waiting<\/i> for the mix/]);
+
+  await page.unrouteAll();
+  await open(page, { active: true, port: 8556, mounts: [] });
+  await expect(page.locator('#mountList')).toContainText('No RTSP streams yet');
+});
+
 test('Save & Apply says what happened', async ({ page }) => {
   test.skip(!container, 'sets the backend inside the run-web.sh container');
   await open(page, { active: true, port: 8554, mounts: [] });
