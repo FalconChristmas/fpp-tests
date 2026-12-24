@@ -131,4 +131,15 @@ test.describe('failures', () => {
     await expect(unsaved(page)).toBeVisible();
   });
 
+  for (const [what, path] of [['save', '/api/pipewire/video/routing'], ['apply', VIDEO_APPLY]]) {
+    test(`a video routing ${what} that fails is not reported as applied`, async ({ page }) => {
+      await openPage(page, { [path]: refused });
+      await videoRoute(page, 1, 'fpp_video_src_7_cam').check();
+      await saveAndApply(page).click();
+      await expect(page.locator('.jGrowl-message').first()).toBeVisible();
+      test.fail(true, 'SaveVideoRouting() goes on the same way from its error handlers, so the page says applied (FUTURE.md)');
+      const said = await page.locator('.jGrowl-message').allTextContents();
+      expect(said.join(' ')).toMatch(/fail|refusal|could not|not saved/i);
+    });
+  }
 });
