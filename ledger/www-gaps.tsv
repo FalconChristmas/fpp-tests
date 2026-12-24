@@ -242,7 +242,7 @@ www/api/controllers/pipewire.php	SetInputGroupMemberVolume	2874	2	67	test	web/te
 www/api/controllers/pipewire.php	SaveStreamSlotVolume	3009	1	9	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SetStreamSlotVolume	3049	4	24	todo		auto: not examined yet
 www/api/controllers/pipewire.php	PipeWireEntityStates	3154	2	60	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SetPipeWireAudioMeters	3259	13	13	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SetPipeWireAudioMeters	3259	13	13	test	web/tests/pw-meters.spec.ts	2026-12-25: against the real fppd; left: fppd not answering
 www/api/controllers/pipewire.php	GetPipeWireAudioPreview	3288	10	57	todo		auto: not examined yet
 www/api/controllers/pipewire.php	PipeWirePreviewKill	3434	2	8	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GetPipeWireVolumeTargets	3458	1	43	todo		auto: not examined yet
