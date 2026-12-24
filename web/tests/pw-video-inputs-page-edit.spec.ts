@@ -33,7 +33,8 @@ test.afterEach(async ({ request }) => {
   }
   KEYS.forEach((k, i) => setSettingInFile(k, keys[i]));
   // After an Apply, fppd is put back on the player's own sources.
-  if (reapply) await request.post('/api/pipewire/video/input-sources/apply', { data: {} });
+  // Tried again if Apache was just closing the idle connection this would use.
+  if (reapply) await request.post('/api/pipewire/video/input-sources/apply', { data: {}, maxRetries: 2 });
   reapply = false;
 });
 
@@ -189,4 +190,78 @@ test('Save & Apply writes the config fppd reads, without the sources that cannot
   const list = Array.isArray(gen) ? gen : (gen.sources ?? gen.videoInputSources);
   expect(list.map((x: any) => x.name)).toEqual(['Video Source 1']);
   expect(list[0]).toMatchObject({ type: 'videotestsrc', enabled: false, pipeWireNodeName: 'fpp_video_src_1_video_source_1' });
+});
+
+// What GET .../v4l2-devices reports for two cameras: a webcam set for the
+// wrong mains, and one with no exposure controls.
+const CAMERAS = [
+  { device: '/dev/video0', name: 'fpp-tests Webcam', powerLineFrequency: 2, hasExposureControls: true,
+    modes: [{ width: 1280, height: 720 }, { width: 1280, height: 720 }, { width: 640, height: 480 }] },
+  { device: '/dev/video2', name: 'fpp-tests Grabber', powerLineFrequency: null, hasExposureControls: false, modes: [] },
+];
+const cameras = (page: Page, list: object[] = CAMERAS) =>
+  page.route('**/api/pipewire/video/input-sources/v4l2-devices', (r) => r.fulfill({ json: { devices: list } }));
+
+test("a camera's anti-flicker, exposure and frame rate choices reach the config fppd reads", async ({ page }) => {
+  await cameras(page);
+  await openPage(page);
+  await page.locator('#pipewireStatus button', { hasText: 'Add Source' }).click();
+  // Off: there is no camera here for fppd to open.
+  await card(page).locator('input[onchange^="ToggleSourceEnabled"]').uncheck();
+  await typeSelect(page).selectOption('v4l2src');
+  await expect(card(page).locator('select[onchange*="\'device\'"]')).toHaveValue('/dev/video0');
+  await expect(card(page)).toContainText('Camera currently reports 60 Hz');
+  await expect(card(page)).toContainText('320x240 is not a native mode for this camera (FPP will scale). Native sizes: 1280x720, 640x480');
+
+  await card(page).locator('select[onchange*="\'powerLineFrequency\'"]').selectOption('1');
+  const shutter = card(page).locator('input[onchange^="UpdateShutterMs"]');
+  await expect(shutter).toBeHidden();
+  await card(page).locator('select[onchange^="UpdateExposureMode"]').selectOption('manual');
+  await expect(shutter).toBeVisible();
+  // 60 Hz mains: V4L2 counts exposure in tenths of a millisecond.
+  await shutter.fill('8.33');
+  await shutter.press('Tab');
+  await card(page).locator('select[onchange*="\'dynamicFramerate\'"]').selectOption('0');
+
+  reapply = true;
+  await saved200(page, () => page.locator('#pipewireStatus button', { hasText: 'Save & Apply' }).click());
+  await expect(page.locator('.jGrowl-message', { hasText: 'Video input sources applied' })).toBeVisible();
+  const camera = { type: 'v4l2src', device: '/dev/video0', powerLineFrequency: 1, exposureMode: 'manual', exposureTime100us: 83, dynamicFramerate: 0 };
+  expect(savedSources()[0]).toMatchObject(camera);
+  const gen = JSON.parse(readFile(GEN));
+  expect((Array.isArray(gen) ? gen : (gen.sources ?? gen.videoInputSources))[0]).toMatchObject(camera);
+
+  // Reloaded, it is shown as saved.
+  await openPage(page);
+  await expect(card(page).locator('select[onchange*="\'powerLineFrequency\'"]')).toHaveValue('1');
+  await expect(shutter).toHaveValue('8.3');
+
+  // Another type of source takes none of it along.
+  await typeSelect(page).selectOption('videotestsrc');
+  await saved200(page, () => saveButton(page).click());
+  for (const gone of ['device', 'powerLineFrequency', 'exposureMode', 'exposureTime100us', 'dynamicFramerate']) {
+    expect(savedSources()[0]).not.toHaveProperty(gone);
+  }
+});
+
+test('a camera is offered only the controls it has, and one not plugged in can be typed', async ({ page }) => {
+  writeFile(FILE, { videoInputSources: [{ id: 1, name: 'Grab', enabled: false, type: 'v4l2src', device: '/dev/video2', width: 320, height: 240, framerate: 10 }] });
+  await cameras(page);
+  await openPage(page);
+  await expect(card(page).locator('select[onchange*="\'device\'"]')).toHaveValue('/dev/video2');
+  await expect(card(page).locator('select[onchange*="\'powerLineFrequency\'"]')).toBeVisible();
+  await expect(card(page).locator('select[onchange^="UpdateExposureMode"], select[onchange*="\'dynamicFramerate\'"]')).toHaveCount(0);
+  await expect(card(page)).not.toContainText('Camera currently reports');
+  await expect(card(page)).not.toContainText('native mode');
+
+  await page.unroute('**/api/pipewire/video/input-sources/v4l2-devices');
+  await cameras(page, []);
+  await openPage(page);
+  const device = card(page).locator('input[onchange*="\'device\'"]');
+  await expect(device).toHaveValue('/dev/video2');
+  await expect(card(page)).toContainText('no capture devices detected');
+  await device.fill('/dev/video4');
+  await device.press('Tab');
+  await saved200(page, () => saveButton(page).click());
+  expect(savedSources()[0]).toMatchObject({ type: 'v4l2src', device: '/dev/video4' });
 });
