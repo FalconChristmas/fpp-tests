@@ -1069,7 +1069,7 @@ www/js/fpp.js	OpenE131IP	5007	35	35	todo		auto: not examined yet
 www/js/fpp.js	go	5030	8	8	todo		auto: not examined yet
 www/js/fpp.js	ViewReleaseNotes	5055	1	26	todo		auto: not examined yet
 www/js/fpp.js	VersionUpgradeDone	5086	3	3	todo		auto: not examined yet
-www/js/fpp.js	UpgradeFPPVersion	5089	14	62	todo		auto: not examined yet
+www/js/fpp.js	UpgradeFPPVersion	5089	14	62	test	web/tests/upgrade-version-ref.spec.ts	2026-12-24: refused while an OS upgrade runs; left: the Mac's dialog buttons and the Reboot button
 www/js/fpp.js	ChangeGitBranch	5165	30	47	todo		auto: not examined yet
 www/js/fpp.js	RebuildFPPSource	5214	3	3	todo		auto: not examined yet
 www/js/fpp.js	SetUniverseCount	5275	9	108	todo		auto: not examined yet
