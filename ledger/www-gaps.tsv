@@ -24,8 +24,8 @@ scripts/generateEEPROM	GetOptions	235	2	11	skip		CLI (scripts/generateEEPROM), n
 scripts/generateEEPROM	UsageJSON	272	0	17	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 scripts/generateEEPROM	Usage	291	1	53	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 scripts/handle_boot_actions	(top level)	0	6	25	todo		auto: not examined yet
-scripts/handle_boot_actions	HandleSettings	15	10	35	todo		auto: not examined yet
-scripts/handle_boot_actions	HandleExpandFS	62	8	8	todo		auto: not examined yet
+scripts/handle_boot_actions	HandleSettings	15	10	35	test	scenarios/test_boot_actions.py	2026-12-24: password off when the setting is gone, screensaver, NTP server, services, broker; a scenario, which web coverage does not count; left: Force HDMI, Kiosk, BBB HDMI, OS password
+scripts/handle_boot_actions	HandleExpandFS	62	8	8	skip		2026-12-24: grows the real partition, then /sbin/reboot -f
 scripts/handle_boot_actions	RunSettings	91	1	5	todo		auto: not examined yet
 scripts/media_report.php	(top level)	0	3	278	test	web/tests/media-report-video-images.spec.ts	videos, images, cover art, unreadable files, rates above/below configured, --summary, --budget, missing folder, bad option. Left: line 1, the non-CLI die, SCRIPT_NAME already set
 scripts/media_report.php	audioRates	118	0	11	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
@@ -53,9 +53,9 @@ scripts/plugin_update_check.php	PluginSweepOne	94	1	19	todo		auto: not examined 
 scripts/regenerate_pipewire_groups	(top level)	0	44	108	todo		auto: not examined yet
 scripts/regenerate_pipewire_groups	json	61	1	1	todo		auto: not examined yet
 scripts/upgradeCapeFirmware	(top level)	0	124	171	skip		covered by scenarios/test_cape_identity.py (run outside the web coverage)
-scripts/upgradeCapeFirmware	find_eeprom_offsets	25	14	17	todo		auto: not examined yet
-scripts/upgradeCapeFirmware	mintCapeSerial	70	1	1	todo		auto: not examined yet
-scripts/upgradeCapeFirmware	blankCapeChecksum	79	17	17	todo		auto: not examined yet
+scripts/upgradeCapeFirmware	find_eeprom_offsets	25	14	17	test	scenarios/test_cape_identity.py	2026-12-24: the signature carried across an in-place upgrade; a scenario, which web coverage does not count
+scripts/upgradeCapeFirmware	mintCapeSerial	70	1	1	test	scenarios/test_cape_identity.py	2026-12-24: a blank EEPROM gets a serial of its own; a scenario, which web coverage does not count
+scripts/upgradeCapeFirmware	blankCapeChecksum	79	17	17	test	scenarios/test_cape_identity.py	2026-12-24: the image's cs record blanked in place; a scenario, which web coverage does not count
 www/CSP_regeneration_script.php	(top level)	0	1	7	todo		auto: not examined yet
 www/about.php	(inline script)	0	76	1019	test	web/tests/git-origin-log-escaped.spec.ts	partly done 2026-11-13: pending Git changes dialog (buildGitLogTableHtml, GetGitOriginLog) (git-origin-log-escaped.spec.ts); test.fail author/msg written as HTML (FUTURE.md). Left: OS image download (1314-1331), release notes fallbacks (1340-1432), in-progress refusals (1056, 1091, 1253)
 www/about.php	(top level)	0	10	93	todo		auto: not examined yet
@@ -1403,8 +1403,8 @@ www/testing.php	(top level)	0	8	82	todo		auto: not examined yet
 www/troubleshooting.php	(inline script)	0	129	622	todo		auto: not examined yet
 www/troubleshootingHelper.php	(top level)	0	5	43	todo		auto: not examined yet
 www/troubleshootingText.php	(top level)	0	13	67	todo		auto: not examined yet
-www/universeentry.php	(top level)	0	1	2	todo		auto: not examined yet
-www/universeentry.php	__construct	13	10	10	todo		auto: not examined yet
+www/universeentry.php	(top level)	0	1	2	skip		2026-12-24: only the class line; both pages that include it are tested
+www/universeentry.php	__construct	13	10	10	skip		2026-12-24: dead: channelinputs.php and channeloutputs.php include the file, but nothing makes a UniverseEntry
 www/upgradeCapeFirmware.php	(top level)	0	8	77	todo		auto: not examined yet
 www/upgradeCapeFirmware.php	capeFirmwareUrlIsPublic	17	8	73	test	cape-firmware-url-guard.spec.ts	every refusal rule, public accepted; test.fail NAT64/6to4
 www/upgradeCapeFirmware.php	capeFirmwareResolveUrl	141	3	18	todo		auto: not examined yet
