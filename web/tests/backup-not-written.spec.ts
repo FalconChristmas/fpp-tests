@@ -25,6 +25,12 @@ test('a settings backup that could not be written is reported as failed', async 
     failed = await make(request);
   } finally {
     inPlayer('sh', '-c', `rm ${DIR} && mv ${ASIDE} ${DIR}`);
+    // PHP remembers for two minutes where the link led, and the specs after
+    // this one could make no backup: start it afresh.
+    inPlayer('sh', '-c',
+      'm=$(cat /run/php/php8.4-fpm.pid 2>/dev/null); [ -n "$m" ] && kill -QUIT "$m"; ' +
+      'for i in $(seq 50); do pgrep -x php-fpm8.4 > /dev/null || break; sleep 0.1; done; php-fpm8.4 -R && ' +
+      'for i in $(seq 50); do [ -S /run/php/php8.4-fpm.sock ] && break; sleep 0.1; done');
   }
   expect(failed.body.success, JSON.stringify(failed)).toBe(false);
   expect(names()).toEqual(before);
