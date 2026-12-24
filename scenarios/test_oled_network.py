@@ -138,3 +138,20 @@ def test_an_address_typed_in_on_the_box_is_saved(static, line, title, was, file,
     assert changed != before[file]
     before[file] = changed
     assert {n: config(n) for n in before} == before
+
+
+def test_back_steps_out_of_an_address_without_saving_it(static):
+    """On the edit page Up goes from 9 to 0 and Down from 0 to 9, Enter and
+    Back step over the dots, and Back on the first digit leaves without
+    saving."""
+    static.choose("IP:192.0.2.40", lambda f: f.title == "IP Address", what="the address to edit")
+    static.press("Down", lambda f: digits(f) == "092.000.002.040", what="1 to 0")
+    static.press("Down", lambda f: digits(f) == "992.000.002.040", what="0 to 9")
+    static.press("Up", lambda f: digits(f) == "092.000.002.040", what="9 to 0")
+    for at in (1, 2, 4):
+        static.press("Enter", lambda f: cursor(f) == at, what=f"the cursor at {at}")
+    for at in (2, 1, 0):
+        static.press("Back", lambda f: cursor(f) == at, what=f"the cursor at {at}")
+    f = static.press("Back", lambda f: f.title == "eth0", what="the Network page")
+    assert "IP:192.0.2.40" in f.menu()
+    assert (config("interface.eth0"), config("dns")) == (STATIC, DNS)
