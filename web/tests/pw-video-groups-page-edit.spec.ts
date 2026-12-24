@@ -1,0 +1,98 @@
+import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
+import { container } from './container';
+import { usesPipewirePage } from './pw-config-files';
+
+// The Video Output Groups page's editor (pipewire-video.php).  Save is real:
+// the receiving end is pipewire-video-groups.json, whose way to the displays
+// is in pw-video-apply.spec.ts.  The displays and overlay models to pick from
+// are the test's, and so is the apply's answer.
+
+test.skip(!container, 'saves the groups inside the run-web.sh container');
+
+const FILE = 'pipewire-video-groups.json';
+const { write, read } = usesPipewirePage(FILE);
+const groups = (): any[] => read(FILE)?.videoOutputGroups ?? [];
+
+async function openPage(page: Page, count: number, applyStatus = 200) {
+  const applies: string[] = [];
+  await page.route('**/api/pipewire/video/connectors', (r) => r.fulfill({ json: {
+    connectors: ['HDMI-A-1', 'HDMI-A-2'].map((connector) => ({ connector, connected: true, width: 1920, height: 1080 })),
+    overlayModels: [{ name: 'Matrix', width: 64, height: 32 }, { name: 'Tree', width: 20, height: 50 }],
+  } }));
+  await page.route('**/api/pipewire/video/input-sources', (r) => r.fulfill({ json: {
+    videoInputSources: [{ id: 7, name: 'Cam', enabled: true, pipeWireNodeName: 'fpp_video_src_7_cam' }] } }));
+  await page.route('**/api/pipewire/video/groups/apply', (r) => {
+    applies.push(r.request().method());
+    return r.fulfill(applyStatus === 200
+      ? { json: { status: 'OK', message: 'fpp-tests applied' } }
+      : { status: applyStatus, json: { status: 'ERROR', message: 'fpp-tests apply refusal' } });
+  });
+  await page.goto('/pipewire-video.php');
+  await expect(page.locator('#pipewireStatus button[onclick="AddGroup()"]')).toBeEnabled({ timeout: 15_000 });
+  await expect(cards(page)).toHaveCount(count);
+  return applies;
+}
+
+const cards = (page: Page) => page.locator('.group-card');
+const member = (page: Page, g: number, m: number) => cards(page).nth(g).locator(`tr[data-member="${m}"]`);
+const typeOf = (page: Page, g: number, m: number) => member(page, g, m).locator('select[onchange^="UpdateMemberType"]');
+const field = (page: Page, g: number, m: number, name: string) => member(page, g, m).locator(`[onchange*="'${name}'"]`);
+const addMember = (page: Page, g: number) => cards(page).nth(g).locator('button[onclick^="AddMember"]').click();
+const notice = (page: Page, text: string) => page.locator('.jGrowl-message', { hasText: text });
+const toolbar = (page: Page, fn: string) => page.locator(`#bottomToolbar button[onclick="${fn}()"]`);
+async function type(page: Page, g: number, m: number, name: string, value: string) {
+  await field(page, g, m, name).fill(value);
+  await field(page, g, m, name).press('Tab');
+}
+async function save(page: Page) {
+  await toolbar(page, 'SaveGroups').click();
+  await expect(notice(page, 'Video output groups saved')).toBeVisible();
+}
+
+test('a video group with a display, an overlay, an RTP and an RTSP output is saved as edited', async ({ page }) => {
+  const old = { id: 3, name: 'Old', enabled: true, members: [{ type: 'hdmi', connector: 'HDMI-A-2', scaling: 'fill', region: 'left' }] };
+  write(FILE, { videoOutputGroups: [old] });
+  await openPage(page, 1);
+  await page.locator('#pipewireStatus button[onclick="AddGroup()"]').click();
+  await expect(cards(page)).toHaveCount(2);
+  await cards(page).nth(1).locator('.group-name-input').fill('Front Wall');
+  await cards(page).nth(1).locator('.group-name-input').press('Tab');
+
+  for (let i = 0; i < 5; i++) await addMember(page, 1);
+  // Each display is offered once: the second Add takes the free one.
+  await expect(field(page, 1, 0, 'connector')).toHaveValue('HDMI-A-1');
+  await expect(field(page, 1, 1, 'connector')).toHaveValue('HDMI-A-2');
+  await field(page, 1, 0, 'region').selectOption('custom');
+  await type(page, 1, 0, 'cropX', '25');
+  await type(page, 1, 0, 'cropWidth', '50');
+  await field(page, 1, 1, 'scaling').selectOption('stretch');
+  await typeOf(page, 1, 2).selectOption('overlay');
+  await field(page, 1, 2, 'overlayModel').selectOption('Tree');
+  await typeOf(page, 1, 3).selectOption('rtp');
+  await type(page, 1, 3, 'address', '192.0.2.10');
+  await type(page, 1, 3, 'port', '5010');
+  await field(page, 1, 3, 'encoding').selectOption('mjpeg');
+  await typeOf(page, 1, 4).selectOption('rtsp');
+  await type(page, 1, 4, 'mountPoint', '/wall');
+  await type(page, 1, 4, 'width', '640');
+  await field(page, 1, 4, 'audioEnabled').check();
+  await expect(page.locator('#unsavedChangesBanner')).toBeVisible();
+
+  await save(page);
+  await expect(page.locator('#unsavedChangesBanner')).toHaveCount(0);
+  expect(groups()[0]).toEqual(old);
+  expect(groups()[1]).toEqual({ id: 4, name: 'Front Wall', enabled: true, pipeWireNodeName: 'fpp_video_group_4_front_wall', members: [
+    { type: 'hdmi', connector: 'HDMI-A-1', scaling: 'fit', region: 'custom', cropX: 25, cropWidth: 50 },
+    { type: 'hdmi', connector: 'HDMI-A-2', scaling: 'stretch', region: 'full' },
+    // Nothing of the display it was added as is left in the others.
+    { type: 'overlay', overlayModel: 'Tree' },
+    { type: 'rtp', address: '192.0.2.10', port: 5010, encoding: 'mjpeg' },
+    { type: 'rtsp', mountPoint: '/wall', width: 640, audioEnabled: true },
+  ] });
+
+  await openPage(page, 2);
+  await expect(field(page, 1, 2, 'overlayModel')).toHaveValue('Tree');
+  await expect(field(page, 1, 3, 'address')).toHaveValue('192.0.2.10');
+  await expect(field(page, 1, 4, 'mountPoint')).toHaveValue('/wall');
+});
