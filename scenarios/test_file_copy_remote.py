@@ -52,7 +52,7 @@ h.HTTPServer(("127.0.0.1", 80), R).serve_forever()' > /dev/null 2>&1 &
 fi
 cd /tmp
 set +e
-bash "$TREE/scripts/copy_settings_to_storage.sh" 127.0.0.1 fpp-test "$DIRECTION" "${RSTORAGE:-none}" no no "$@"
+bash "$TREE/scripts/copy_settings_to_storage.sh" 127.0.0.1 "${FOLDER-fpp-test}" "$DIRECTION" "${RSTORAGE:-none}" no no "$@"
 echo "SCRIPT-RC=$?"
 kill $DAEMON ${SERVER:-}
 """
@@ -122,6 +122,16 @@ def test_a_backup_to_remote_puts_the_cape_eeprom_in_the_backups_config_folder(pl
     eeprom = remote_eeprom(players)
     assert eeprom.is_file(), f"no {eeprom}:\n{out[-3000:]}"
     assert eeprom.read_bytes() == EEPROM
+
+
+def test_a_backup_to_remote_with_the_path_slash_goes_into_the_backups_folder_itself(players):
+    # Regression: fpp c59d0f7cc.
+    """The Backup page sends "/" for an empty path. With no folder to make on
+    the other player the script asked rsync for a file called "*", and said
+    the backup failed when everything had been copied."""
+    out = copy(players, "TOREMOTE", "Configuration", env={"FOLDER": "/"})
+    assert "SCRIPT-RC=0" in out and "BACKUP COMPLETE" in out, out[-3000:]
+    assert (players[1] / "media" / "backups" / "settings").is_file(), out[-3000:]
 
 
 def test_a_backup_to_the_other_players_usb_device_lands_on_it(players):
