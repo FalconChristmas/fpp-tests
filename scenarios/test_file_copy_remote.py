@@ -405,8 +405,9 @@ def test_stage_is_refused_anywhere_but_a_stage_folder(players, stage):
     """The script runs as root and empties its stage first, so it takes only
     a tmp/filecopy-stage-<id> folder: anything else is refused, and the
     folder it names is left alone (701370118)."""
-    local, _ = players
+    local, remote = players
     write(local / "config" / "keep", "kept")
+    (remote / "media" / "backups" / "fpp-test").mkdir(parents=True, exist_ok=True)
     out = copy(players, "FROMREMOTE", "Stage:" + stage)
     assert "Invalid stage folder" in out and "SCRIPT-RC=0" not in out, out[-3000:]
     assert (local / "config" / "keep").read_text() == "kept"
@@ -435,46 +436,90 @@ mount -t tmpfs tmpfs /tmp
 export DRIVE PATH="$BIN:$PATH"
 cd /
 set +e
-bash "$TREE/scripts/copy_settings_to_storage.sh" sdz9 "$FOLDER" "$DIRECTION" none no no Configuration
+bash "$TREE/scripts/copy_settings_to_storage.sh" sdz9 "$FOLDER" "$DIRECTION" none no no Configuration &
+PID=$!
+if [ -n "$KILL" ]; then
+    # Once its rsync (a stand-in that never ends) runs, end the script.
+    n=0; until [ -e /tmp/rsync-runs ]; do n=$((n+1)); [ $n -lt 100 ] || break; sleep 0.1; done
+    mountpoint -q /tmp/smnt && echo WAS-MOUNTED
+    kill -$KILL $PID
+fi
+wait $PID
 echo "SCRIPT-RC=$?"
 mountpoint -q /tmp/smnt && echo STILL-MOUNTED || echo NOT-MOUNTED
+pkill -f fpp-tests-endless || true
 """
 
 
-@pytest.mark.parametrize("direction", ["TOUSB", "FROMUSB"])
-def test_a_usb_folder_that_leads_off_the_drive_is_refused_and_the_drive_let_go(players, tmp_path, direction):
-    # Regression: fpp feaa4d318.
-    """A folder that is a link to somewhere off the USB drive is refused, and
-    the drive the script mounted for it is unmounted again.
-
-    The drive is a folder, bound to /tmp/smnt by a mount in the script's PATH."""
-    drive, bindir = tmp_path / "drive", tmp_path / "bin"
-    bindir.mkdir()
-    (drive / "good").mkdir(parents=True)
-    (drive / "off").symlink_to("/etc")
-    mount = bindir / "mount"
-    mount.write_text('#!/bin/bash\nexec /bin/mount --bind "$DRIVE" /tmp/smnt\n')
-    mount.chmod(0o755)
-
-    def run(folder):
-        r = subprocess.run(["unshare", "--mount", "--propagation", "private", "bash", "-c", RUN_USB, "bash",
-                            str(tree), str(players[0]), str(drive2), str(bin2), direction, folder],
-                           capture_output=True, text=True, timeout=120)
-        return r.stdout + r.stderr
-
+@pytest.fixture
+def usb(players, tmp_path):
+    """run(direction, folder, kill=""): a File Copy with a "USB drive", a
+    folder bound to /tmp/smnt by a mount in the script's PATH, holding
+    good/ and off, a link that leads off it."""
     # Not under /tmp, which the run covers.
     base = Path(tempfile.mkdtemp(prefix="fpp-tests-usb-", dir="/var/tmp"))
+    (base / "tree" / "scripts").mkdir(parents=True)
+    shutil.copy(os.path.join(os.environ["FPP_TREE"], "scripts", "copy_settings_to_storage.sh"), base / "tree" / "scripts")
+    (base / "drive" / "good").mkdir(parents=True)
+    (base / "drive" / "off").symlink_to("/etc")
+    (base / "bin").mkdir()
+
+    def tool(name, text):
+        (base / "bin" / name).write_text("#!/bin/bash\n" + text)
+        (base / "bin" / name).chmod(0o755)
+    tool("mount", 'exec /bin/mount --bind "$DRIVE" /tmp/smnt\n')
+
+    def run(direction, folder, kill=""):
+        if kill:
+            tool("rsync", "touch /tmp/rsync-runs; exec -a fpp-tests-endless sleep 60\n")
+        r = subprocess.run(["unshare", "--mount", "--propagation", "private", "bash", "-c", RUN_USB, "bash",
+                            str(base / "tree"), str(players[0]), str(base / "drive"), str(base / "bin"), direction, folder],
+                           capture_output=True, text=True, timeout=120, env=dict(os.environ, KILL=kill))
+        return r.stdout + r.stderr
     try:
-        tree = base / "tree"
-        (tree / "scripts").mkdir(parents=True)
-        shutil.copy(os.path.join(os.environ["FPP_TREE"], "scripts", "copy_settings_to_storage.sh"), tree / "scripts")
-        drive2 = Path(shutil.copytree(drive, base / "drive", symlinks=True))
-        bin2 = Path(shutil.copytree(bindir, base / "bin"))
-        out = run("off")
-        assert "path: off" in out and "SCRIPT-RC=0" not in out, out[-3000:]
-        assert "NOT-MOUNTED" in out, out[-3000:]
-        # The control: a folder on the drive is copied to or from.
-        out = run("good")
-        assert "SCRIPT-RC=0" in out and "NOT-MOUNTED" in out, out[-3000:]
+        yield run
     finally:
         shutil.rmtree(base, ignore_errors=True)
+
+
+@pytest.mark.parametrize("direction", ["TOUSB", "FROMUSB"])
+def test_a_usb_folder_that_leads_off_the_drive_is_refused_and_the_drive_let_go(usb, direction):
+    # Regression: fpp 8010b9db9.
+    # Regression: fpp feaa4d318.
+    """A folder that is a link to somewhere off the USB drive is refused, and
+    the drive the script mounted for it is unmounted again."""
+    out = usb(direction, "off")
+    assert "path: off" in out and "SCRIPT-RC=0" not in out, out[-3000:]
+    assert "NOT-MOUNTED" in out, out[-3000:]
+    # The control: a folder on the drive is copied to or from.
+    out = usb(direction, "good")
+    assert "SCRIPT-RC=0" in out and "NOT-MOUNTED" in out, out[-3000:]
+
+
+def test_a_restore_from_a_usb_folder_that_is_not_there_is_refused(usb):
+    # Regression: fpp 8010b9db9.
+    out = usb("FROMUSB", "gone")
+    assert 'There is no folder "gone"' in out and "SCRIPT-RC=91" in out, out[-3000:]
+    assert "NOT-MOUNTED" in out, out[-3000:]
+
+
+@pytest.mark.parametrize("direction", ["FROMREMOTE", "FROMLOCAL"])
+def test_a_restore_from_a_folder_that_is_not_there_is_refused(players, direction):
+    # Regression: fpp 8010b9db9.
+    """Nothing was copied, so it ends with the code copystorage.php takes as
+    that (91). rsync's own, 23, is a restore that got partway too, and asked
+    for a reboot and a plugin reinstall."""
+    out = copy(players, direction, "Configuration", "Plugins", env={"FOLDER": "gone"})
+    assert 'There is no folder "gone"' in out and "SCRIPT-RC=91" in out, out[-3000:]
+
+
+def test_a_restore_from_a_remote_drive_without_the_folder_is_refused_and_the_drive_let_go(players, tmp_path):
+    # Regression: fpp 8010b9db9.
+    store = Path(tempfile.mkdtemp(prefix="fpp-tests-usb-", dir="/tmp"))
+    try:
+        os.chmod(store, 0o755)
+        out = copy(players, "FROMREMOTE", "Configuration", env={"FOLDER": "gone", "STORE": str(store), "RSTORAGE": "sda1"})
+        assert 'There is no folder "gone"' in out and "SCRIPT-RC=91" in out, out[-3000:]
+        assert out.count("Remote Host: 127.0.0.1 reported") == 2, "mounted and unmounted: " + out[-3000:]
+    finally:
+        shutil.rmtree(store, ignore_errors=True)

@@ -34,6 +34,8 @@ for a in "$@"; do
   esac
 done
 if [ $dd -gt 1 ]; then echo "rsync: link_stat \\"--\\" failed: No such file or directory" >&2; exit 23; fi
+# The folder is there: it is the copy that fails.
+case "$*" in *--list-only*) echo "drwxr-xr-x ."; exit 0 ;; esac
 [ -e ${FAIL} ] && exit 23
 exit 0
 `;
