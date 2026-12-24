@@ -45,5 +45,11 @@ if ! make "$@" > build.log 2>&1; then
     exit 1
 fi
 if [ -n "$coverage" ]; then
+    # A compile whose .gcno never came back builds and runs all the same, and
+    # only the report comes out empty (the panel test box's, every night since
+    # it joined). Say here what lost them; coverage-report.sh then fails.
+    if [ -z "$(find . -path ./external -prune -o -name '*.gcno' -print -quit)" ]; then
+        "$(dirname "$0")/gcno-probe.sh" || true
+    fi
     gcc -shared -fPIC -O2 -o ../gcov-exit.so "$(dirname "$0")/gcov-exit.c"
 fi

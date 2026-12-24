@@ -340,8 +340,10 @@ jobs:
             sudo cp -a "gcov$PWD/fpp/." fpp/
           fi
           python3 -m venv /tmp/gcovr-$$ && /tmp/gcovr-$$/bin/pip install -q gcovr==7.2
-          sudo env "PATH=/tmp/gcovr-$$/bin:$PATH" sh scripts/coverage-report.sh "$PWD/fpp" "$PWD/artifacts/coverage" || true
+          sudo env "PATH=/tmp/gcovr-$$/bin:$PATH" sh scripts/coverage-report.sh "$PWD/fpp" "$PWD/artifacts/coverage" || status=$?
           rm -rf /tmp/gcovr-$$
+          # an empty report fails the job, rather than pass for a night's counts
+          exit "${status:-0}"
 
       # run-local.sh and the report ran as root, so their files are root's.
       - name: Make the artifacts readable

@@ -39,6 +39,8 @@ python3 - "$OUT" <<'PY'
 import json, sys, os
 out = sys.argv[1]
 data = json.load(open(os.path.join(out, "coverage.json")))
+if not data["files"]:
+    sys.exit("no coverage: gcovr found no .gcno or .gcda of fpp's own in the tree")
 rows, funcs = [], []
 for f in data["files"]:
     lines = [l for l in f["lines"] if not l.get("gcovr/noncode")]
