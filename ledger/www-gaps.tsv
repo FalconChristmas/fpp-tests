@@ -1084,7 +1084,7 @@ www/js/fpp.js	disableTestModeIfActive	6234	2	29	todo		auto: not examined yet
 www/js/fpp.js	validateEmail	6266	5	5	todo		auto: not examined yet
 www/js/fpp.js	validateUniverseData	6272	17	64	test	web/tests/universe-output-limits.spec.ts; web/tests/kinet-port-range.spec.ts	2026-12-24: universe, size, priority, sync universe and KiNet port past their limits; left: a start channel out of range
 www/js/fpp.js	validateNumber	6377	9	17	test	web/tests/universe-output-limits.spec.ts	2026-12-24: refused, emptied and outlined; left: text that is no number
-www/js/fpp.js	StartNextScheduledItemNow	6395	3	11	todo		auto: not examined yet
+www/js/fpp.js	StartNextScheduledItemNow	6395	3	11	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
 www/js/fpp.js	ExtendSchedule	6407	0	10	test	web/tests/extend-schedule-popup.spec.ts	via ExtendSchedulePopup
 www/js/fpp.js	ExtendSchedulePopup	6418	0	22	test	web/tests/extend-schedule-popup.spec.ts	2026-11-13: seconds sent, range refusals, cancel; FAULT non-number sent as [null] (FUTURE.md)
 www/js/fpp.js	GetPlaylistArray	6445	2	19	todo		auto: not examined yet
@@ -1103,9 +1103,9 @@ www/js/fpp.js	parseStatus	7260	26	299	test	web/tests/status-paused-playlist.spec
 www/js/fpp.js	ResetMultiSyncStats	7691	5	5	todo		auto: not examined yet
 www/js/fpp.js	ResetUniverseBytesReceived	7703	12	12	todo		auto: not examined yet
 www/js/fpp.js	GetUniverseBytesReceived	7716	0	92	test	web/tests/status-page-bridge-stats-table.spec.ts	rows, the Suppressed column, the split into two and three tables, tables emptied, the refusal and failure messages; 100 universes in one table is a test.fail() (FUTURE.md)
-www/js/fpp.js	StopGracefully	7838	1	5	todo		auto: not examined yet
-www/js/fpp.js	StopGracefullyAfterLoop	7844	1	5	todo		auto: not examined yet
-www/js/fpp.js	ToggleSequencePause	7856	1	9	todo		auto: not examined yet
+www/js/fpp.js	StopGracefully	7838	1	5	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	StopGracefullyAfterLoop	7844	1	5	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	ToggleSequencePause	7856	1	9	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
 www/js/fpp.js	SingleStepSequence	7866	10	10	test	web/tests/sequence-step-method.spec.ts	2026-11-13: FAULT step is GET-only, missed by 77efc7561 (FUTURE.md); togglePause control
 www/js/fpp.js	SetSetting	7933	10	67	test	web/tests/setting-save-failed.spec.ts	2026-12-24: a failed save is said, changes nothing on the page and lets the next one through; left: the restart and reboot flags' own save failing
 www/js/fpp.js	SetPluginSetting	8030	16	47	test	web/tests/plugin-setting-save.spec.ts	2026-12-24: the restart and reboot flags are raised before the callback, a failed save is reported and raises none; left: the Enabled toast
@@ -1115,17 +1115,17 @@ www/js/fpp.js	SkipBootDelay	8275	11	11	todo		auto: not examined yet
 www/js/fpp.js	RestartFPPD	8287	0	52	test	web/tests/restart-fppd-quick-request.spec.ts web/tests/restart-fppd-lost-answer.spec.ts	quick and full requests; no answer to the restart: the rebooting notice once, waiting while fppd is down, success and the flag cleared once it runs, the error after the last try
 www/js/fpp.js	zeroPad	8358	4	4	todo		auto: not examined yet
 www/js/fpp.js	ControlFPPD	8363	1	20	todo		auto: not examined yet
-www/js/fpp.js	PlayPlaylist	8516	4	17	todo		auto: not examined yet
+www/js/fpp.js	PlayPlaylist	8516	4	17	test	web/tests/player-control-failures.spec.ts	2026-12-24: a start that failed is reported; left: the toast for no playlist, which the File Manager never asks for
 www/js/fpp.js	StartPlaylistNow	8537	4	22	test	web/tests/status-start-at-entry.spec.ts	row picked after a lead-in and entry 110 of 120: fppd starts at that entry
 www/js/fpp.js	StopEffect	8565	2	14	todo		auto: not examined yet
 www/js/fpp.js	GetRunningEffects	8584	12	56	todo		auto: not examined yet
 www/js/fpp.js	GetRunningOverlayEffects	8643	7	59	todo		auto: not examined yet
 www/js/fpp.js	RebootFPP	8749	6	25	todo		auto: not examined yet
-www/js/fpp.js	ShutdownFPP	8811	5	18	todo		auto: not examined yet
+www/js/fpp.js	ShutdownFPP	8811	5	18	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
 www/js/fpp.js	UpgradePlaylist	8831	0	113	test	playlist-upgrade-old-entries.spec.ts	branch compInfo/branchType, dynamic data, mqtt, volume, Overlay Model Text conversions saved; AutoEnable bug test.fail
 www/js/fpp.js	PopulatePlaylistDetails	9008	6	117	todo		auto: not examined yet
 www/js/fpp.js	PopulatePlaylistDetailsEntries	9151	2	24	todo		auto: not examined yet
-www/js/fpp.js	SetVolume	9180	1	25	todo		auto: not examined yet
+www/js/fpp.js	SetVolume	9180	1	25	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
 www/js/fpp.js	SetFPPDmode	9222	1	10	todo		auto: not examined yet
 www/js/fpp.js	GetFPPDmodeLocal	9259	4	9	todo		auto: not examined yet
 www/js/fpp.js	GetFPPDmode	9270	3	28	todo		auto: not examined yet
