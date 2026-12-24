@@ -78,3 +78,12 @@ def test_choosing_the_type_switches_between_dhcp_and_static(panel, network, tmp_
 
     panel.press("Enter", lambda f: f.selected() == "Type: DHCP", what="DHCP")
     assert config("interface.eth0") == "INTERFACE=eth0\nPROTO=dhcp\n"
+
+
+def test_a_network_without_a_gateway_shows_none(panel, network):
+    """On DHCP with no default route the gateway's line is empty.
+
+    Regression: 69942a995. The gateway was whatever had been on the stack."""
+    network.add("eth0", "198.51.100.7/24")
+    panel.boot()
+    assert network_page(panel).menu()[:4] == ["Type: DHCP", "IP:198.51.100.7", "NM:255.255.255.0", "GW:"]
