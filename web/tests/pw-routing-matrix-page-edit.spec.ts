@@ -166,4 +166,15 @@ test.describe('EQ', () => {
     expect(bands(1), "the other group's EQ").toEqual([60]);
   });
 
+  test('changing the EQ keeps the routes ticked but not saved yet', async ({ page }) => {
+    write(INPUT, { inputGroups: [bus(1, 'Music')] });
+    write(OUTPUT, { groups: [out(3, 'Yard')] });
+    await openPage(page);
+    await route(page, 1, 3).check();
+    await expect(route(page, 1, 3)).toBeChecked();
+    await page.locator('#eqEnable_1').check();
+    await expect(page.locator('#eqBands_1 .eq-band')).toHaveCount(3);
+    test.fail(true, 'each EQ change reloads the whole matrix over the unsaved routes (FUTURE.md)');
+    await expect(route(page, 1, 3)).toBeChecked({ timeout: 2_000 });
+  });
 });
