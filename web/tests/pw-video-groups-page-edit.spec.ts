@@ -124,3 +124,30 @@ test("a video group's source and stream slots are saved as picked", async ({ pag
   await save(page);
   expect(groups()[0]).not.toHaveProperty('streamSlots');
 });
+
+test('removing a video output or group takes the one picked, and the last group can go too', async ({ page }) => {
+  const g = (id: number, name: string) => ({ id, name, enabled: true, members: ['A', 'B', 'C'].map((m) => ({ type: 'rtsp', mountPoint: `/${name}${m}` })) });
+  write(FILE, { videoOutputGroups: [g(1, 'One'), g(2, 'Two'), g(3, 'Three')] });
+  await openPage(page, 3);
+  await member(page, 2, 1).locator('button[onclick^="RemoveMember"]').click();
+  await expect(cards(page).nth(2).locator('tr[data-member]')).toHaveCount(2);
+  const del = (n: number) => cards(page).nth(n).locator('button[onclick^="DeleteGroup"]');
+  page.once('dialog', (d) => d.dismiss());
+  await del(1).click();
+  await expect(cards(page)).toHaveCount(3);
+  page.once('dialog', (d) => d.accept());
+  await del(1).click();
+  await expect(cards(page)).toHaveCount(2);
+  await save(page);
+  expect(groups().map((x) => [x.name, x.members.map((m: any) => m.mountPoint)])).toEqual([
+    ['One', ['/OneA', '/OneB', '/OneC']], ['Three', ['/ThreeA', '/ThreeC']]]);
+
+  await openPage(page, 2);
+  for (const left of [1, 0]) {
+    page.once('dialog', (d) => d.accept());
+    await del(0).click();
+    await expect(cards(page)).toHaveCount(left);
+  }
+  await save(page);
+  expect(groups()).toEqual([]);
+});
