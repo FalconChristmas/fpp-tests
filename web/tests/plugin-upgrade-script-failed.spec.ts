@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import { container, docker } from './container';
 import { PluginRepo, PLUGINS, exists, history, pluginInfo, privacyRecord, restoreState, saveState, sh } from './plugin-repo';
+import { setSettingInFile, settingInFile, snapshotSettings } from './settings-file';
 
 // An update whose code landed but whose own upgrade script failed says so,
 // rather than blaming git.  Fixed in fpp 0e37a62ff ("fix(plugins): say which
@@ -147,6 +148,42 @@ test('an update that newly depends on another plugin names it, and does not inst
     expect(head(), out).toBe(v2);
   } finally {
     sh(`rm -rf ${PLUGINS}/${HAVE}`);
+    repo.remove();
+    restoreState([NAME]);
+  }
+});
+
+test('an update fppd cannot load asks for an FPPD restart', async ({ request }) => {
+  // fppd runs v1; v2 says it is a compiled plugin and has no library, as one
+  // whose build failed.  The files are updated and fppd runs neither version.
+  const files = (v: string, kind: string) => ({
+    'pluginInfo.json': pluginInfo(NAME),
+    'version.txt': `${v}\n`,
+    'callbacks.sh': { content: `#!/bin/sh\ncase "$1" in --list) echo ${kind} ;; esac\nexit 0\n`, mode: '755' },
+  });
+  saveState();
+  const restoreSettings = snapshotSettings();
+  const repo = new PluginRepo(NAME);
+  try {
+    repo.commit(files('1', 'playlist'), 'v1');
+    expect((await (await request.post('/api/plugin', { data: repo.body(), timeout: 120_000 })).json()).Status).toBe('OK');
+    setSettingInFile('restartFlag', '0');
+
+    // The control: a version fppd can load is swapped in with no restart.
+    repo.commit(files('2', 'playlist'), 'v2');
+    const swapped = await (await request.post(`/api/plugin/${NAME}/upgrade`, { timeout: 120_000 })).json();
+    expect(swapped).toEqual({ restartRequired: false, Status: 'OK', Message: '' });
+    expect(settingInFile('restartFlag')).toBe('0');
+
+    const v3 = repo.commit(files('3', 'c++'), 'v3');
+    const out = await streamedUpgrade(request);
+    expect(out).toMatch(new RegExp(`FPPD could not swap in the updated ${NAME} \\(.*did not load.*\\)\\. Restart FPPD to finish the update\\.`));
+    expect(head()).toBe(v3);
+    // What every page's "FPPD restart required" banner is drawn from.
+    expect(settingInFile('restartFlag'), out).toBe('1');
+  } finally {
+    await request.post(`/api/fppd/plugin/${NAME}/unload`);
+    restoreSettings();
     repo.remove();
     restoreState([NAME]);
   }

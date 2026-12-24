@@ -394,7 +394,7 @@ www/api/controllers/plugin.php	PluginCachedIconData	2251	2	11	todo		auto: not ex
 www/api/controllers/plugin.php	PluginServeIcon	2293	5	36	todo		auto: not examined yet
 www/api/controllers/plugin.php	FPPDPluginLifecycle	2386	2	10	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginSharedLibraryFingerprint	2418	3	8	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginReloadAfterUpgrade	2442	5	11	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginReloadAfterUpgrade	2442	5	11	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: an update fppd cannot load raises the restart flag; left: fppd not running
 www/api/controllers/plugin.php	UninstallPlugin	2459	9	65	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginFetchLock	2647	11	23	todo		auto: not examined yet
 www/api/controllers/plugin.php	CheckForPluginUpdates	2710	11	54	todo		auto: not examined yet
