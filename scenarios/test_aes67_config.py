@@ -514,3 +514,49 @@ def test_unknown_addresses_under_the_stream_apis_are_not_found(fppd):
         with pytest.raises(urllib.error.HTTPError) as e:
             fppd.get(path)
         assert e.value.code == 404 and "unknown endpoint" in e.value.body, (path, e.value.code, e.value.body)
+
+
+@pytest.mark.parametrize("missing", ["opus", "rtp"])
+def test_a_missing_plugin_stops_only_the_streams_that_need_it(fppd, audio, missing):
+    """An install without one of the GStreamer plugins the network streams
+    are made of: without "opus" the Opus RTP streams are listed as not
+    running while the AES67 receiver beside them runs; without "rtp" none
+    of either kind runs. The show's sound plays all the same."""
+    import glob
+    from audio import write_tone_wav
+    from test_audio_backends import tone_level
+    core = glob.glob("/usr/lib/*/gstreamer-1.0/libgstcoreelements.so")
+    if not core:
+        pytest.skip("GStreamer's system plugin directory was not found")
+    system, farm = os.path.dirname(core[0]), os.path.join(fppd.media, "tmp", "gst-plugins")
+    os.makedirs(farm)
+    for name in os.listdir(system):
+        if name.endswith(".so") and name != f"libgst{missing}.so":
+            os.symlink(os.path.join(system, name), os.path.join(farm, name))
+    write_tone_wav(os.path.join(fppd.media, "music", "Song.wav"), 30, freq=1000)
+    # A sender only where it can't be built: one that can waits 30 s for a feed.
+    write_config(fppd, instances=[send(2, "arx", mode="receive", port=5006)] +
+                 ([send(1, "atx")] if missing == "rtp" else []))
+    fppd.write("config/pipewire-opus-rtp-instances.json", {"requireGroupSource": False, "instances": [
+        {"id": i, "name": n, "mode": m, "enabled": True, "destIP": "127.0.0.1", "port": 5010 + i}
+        for i, (n, m) in enumerate([("otx", "send"), ("orx", "receive")])]})
+    fppd.settings(MediaBackend="pipewire")
+    fppd.start(timeout=90, extra_env={"GST_PLUGIN_SYSTEM_PATH_1_0": farm,
+                                      "GST_REGISTRY_1_0": os.path.join(fppd.media, "tmp", "gst-registry.bin")})
+    applied(fppd, 1)
+    applied(fppd, 1, "OpusRTPManager: Applied config")
+
+    def running(path):
+        return {p["name"] for p in fppd.get(path)["pipelines"] if p["running"]}
+    if missing == "opus":
+        fppd.wait_for(lambda: "arx" in running("/aes67/status"), timeout=20, what="the AES67 receiver")
+    else:
+        assert not running("/aes67/status"), running("/aes67/status")
+    assert not running("/opusrtp/status"), running("/opusrtp/status")
+    fppd.command("Play Media", "Song.wav", "1", "0", "1")
+
+    def heard():
+        rec = audio.record()
+        time.sleep(1)
+        return tone_level(rec.stop()[-24000:], 1000) > 0.3
+    fppd.wait_for(heard, timeout=20, what="the song")
