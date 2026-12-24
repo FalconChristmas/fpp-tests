@@ -306,3 +306,31 @@ test('each width of source is offered the maps that fit its group, and the one p
   await save(page);
   expect(savedGroups()[1].members[0]).not.toHaveProperty('channelMapping');
 });
+
+test('a member removed and an output unticked are gone from what is saved', async ({ page }) => {
+  writeFile(FILE, { inputGroups: [{ id: 1, name: 'Stage', enabled: true, channels: 2, outputs: [3], members: [
+    { type: 'capture', cardId: 'hw:7', nodeName: MIC.name, name: 'Mic', volume: 100, mute: false },
+    { type: 'fppd_stream', sourceId: 'fppd_stream_1', name: 'Media', volume: 100, mute: false }] }] });
+  await openPage(page);
+  await member(page).locator('button[onclick^="RemoveMember"]').click();
+  await group(page).locator('.output-routing input').uncheck();
+  await save(page);
+  expect(savedGroups()[0].members.map((m: any) => m.name)).toEqual(['Media']);
+  expect(savedGroups()[0].outputs).toEqual([]);
+});
+
+test('a microphone plugged in is offered without a reload, and unsaved edits stay', async ({ page }) => {
+  await page.clock.install();
+  await openPage(page);
+  await page.locator('button[onclick="AddInputGroup()"]').first().click();
+  await group(page).locator('.ig-name-input').fill('Stage');
+  await group(page).locator('.ig-name-input').press('Tab');
+  await group(page).locator('button[onclick^="AddMember"]').click();
+  const devices = member(page, 0, 1).locator('select[onchange^="SelectCaptureDevice"] option');
+  await expect(devices).toHaveCount(3);
+  await page.route('**/api/pipewire/audio/sources', (r) => r.fulfill({ json: [MIC, LINE, { ...MIC, cardId: 'hw:9', name: 'alsa_input.new', description: 'New Mic', nick: 'New Mic' }] }));
+  await page.clock.runFor(10_500);
+  await expect(devices).toHaveCount(4);
+  await expect(devices.last()).toContainText('New Mic');
+  await expect(group(page).locator('.ig-name-input')).toHaveValue('Stage');
+});
