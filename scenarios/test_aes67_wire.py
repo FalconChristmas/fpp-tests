@@ -538,6 +538,50 @@ def test_out_of_range_stream_settings_are_put_right(fppd, audio):
     assert not discontinuities(pk, 48)
 
 
+@pytest.mark.parametrize("tuning", [
+    pytest.param({"splitClockDomains": False, "rateMatch": True}, id="one-clock"),
+    pytest.param({"sourcePacing": True, "sourcePtpGroup": True, "sourceAsync": True}, id="source-pacing"),
+])
+def test_the_song_is_whole_on_the_wire_with_each_tuning(fppd, audio, tuning):
+    """With the sender's timing settings turned from their defaults -- the
+    whole pipeline on the PTP clock, evened out by rate matching; the sound
+    taken on PTP's schedule -- a song playing is in its packets: the tone,
+    at its level, at 48 kHz, in packets that follow on and are timed a
+    little ahead of when they go. PipeWire is asked for PTP's schedule in
+    pieces of one packet only when that is set."""
+    import json
+    import os
+    import subprocess
+    from audio import write_tone_wav
+    from test_audio_backends import tone_level
+    write_tone_wav(os.path.join(fppd.media, "music", "Tone.wav"), 60, freq=1000, amplitude=0.5)
+    with RtpCapture(5004) as cap:
+        start_sender(fppd, audio, **tuning)
+        fppd.command("Play Media", "Tone.wav", "1", "0", "1")
+
+        def left():
+            data = b"".join(p.payload for p in cap.since(time.time_ns() - 1_000_000_000))
+            return [int.from_bytes(data[i:i + 3], "big", signed=True) / (1 << 23) for i in range(0, len(data) - 5, 6)]
+        fppd.wait_for(lambda: tone_level(left(), 1000) > 0.3, timeout=20, interval=0.5, what="the tone in the packets")
+        pk = window(cap, 3)
+    dump = json.loads(subprocess.run(["pw-dump"], env=audio.env, capture_output=True, text=True, check=True).stdout)
+    node = next(p for p in ((o.get("info") or {}).get("props") or {} for o in dump)
+                if p.get("node.name") == NODE)
+    asked = (node.get("node.latency"), node.get("node.group"), str(node.get("node.async", False)).lower())
+    if tuning.get("sourcePtpGroup"):
+        assert asked == ("48/48000", "pipewire.ptp0", "true"), asked
+    else:
+        assert asked[0] != "48/48000" and asked[1] != "pipewire.ptp0", asked
+    samples = [int.from_bytes(p.payload[i:i + 3], "big", signed=True) / (1 << 23)
+               for p in pk for i in range(0, len(p.payload), 6)]
+    assert 0.45 < tone_level(samples, 1000) < 0.55, f"the tone is at {tone_level(samples, 1000):.2f} of 0.5"
+    assert 2800 <= len(pk) <= 3200, f"{len(pk)} packets in 3 s"
+    seqs = [(b.seq - a.seq) & 0xFFFF for a, b in zip(pk, pk[1:])]
+    assert set(seqs) == {1}, "packets missing"
+    lead = pct(leads(pk), 0.5)
+    assert 0 < lead < 100, f"packets arrive {lead:.0f} ms ahead of their own time"
+
+
 def test_a_sender_is_whole_again_after_pipewire_stalls(fppd, audio):
     """PipeWire stands still for 1.5 s under a running sender (a sound card
     that hangs). Soon after, the same stream -- not a rebuilt one -- is whole
