@@ -76,3 +76,20 @@ test('a remote with both off gets neither', async ({ page }) => {
   await page.waitForFunction((ip) => !!(window as any).systemStatusCache?.[ip], REMOTE);
   await expect(row.locator('.channel-io-icons')).toHaveCount(0);
 });
+
+// Regression: fpp dfb15307a.
+test("a remote's channel ranges multiply by the universe count only for a type that has one", async ({ page }) => {
+  // DDP (4) with a count left from an older FPP, and E1.31 (1) with a real one.
+  const row = (type: number) => ({ active: 1, description: `type ${type}`, type, address: '192.0.2.5', startChannel: 1, channelCount: 512, universeCount: 8 });
+  await remoteRow(page, { channelInputsEnabled: true, channelOutputsEnabled: true });
+  const html = await page.evaluate((universes) => [
+    (window as any).buildOutputTooltipHtml({ channelOutputs: [{ universes }] }),
+    (window as any).buildInputTooltipHtml({ channelInputs: [{ universes }] }),
+  ], [row(4), row(1)]);
+  const cells = (h: string) => page.evaluate((t) => {
+    const d = document.createElement('div'); d.innerHTML = t;
+    return [...d.querySelectorAll('tr')].slice(1).map((r) => [...r.children].map((c) => c.textContent));
+  }, h);
+  expect((await cells(html[0])).map((r) => r[3])).toEqual(['1-512', '1-4096']);
+  expect((await cells(html[1])).map((r) => r.slice(2))).toEqual([['512', '1'], ['4096', '8']]);
+});

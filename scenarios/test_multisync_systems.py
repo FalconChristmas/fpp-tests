@@ -180,6 +180,27 @@ def test_backfilled_ranges_are_zero_based(fppd):
     assert s["channelRanges"] == "0-1019", s
 
 
+def test_backfilled_ranges_count_every_universe_of_a_row(fppd):
+    # Regression: fpp dfb15307a.
+    """An E1.31 row of 8 x 512 counted as 512 channels.  A DDP row is
+    channelCount channels, whatever count an older FPP left in it, and a row
+    that runs past the last channel is one fppd does not send."""
+    def row(host, type_id, start, count, universes):
+        return {"active": 1, "description": "", "id": 1, "startChannel": start, "type": type_id,
+                "address": host, "priority": 0, "monitor": 0, "deDuplicate": 0,
+                "channelCount": count, "universeCount": universes}
+    fppd.write("config/co-universes.json", {"channelOutputs": [{
+        "type": "universes", "enabled": 1, "startChannel": 1, "channelCount": -1,
+        "universes": [row("10.20.30.46", 1, 1, 512, 8), row("10.20.30.46", 3, 10001, 100, 2),
+                      row("10.20.30.46", 1, 8388001, 512, 8), row("10.20.30.47", 4, 1, 900, 8)]}]})
+    fppd.start()
+    want = {"10.20.30.46": "0-4095,10000-10199", "10.20.30.47": "0-899"}
+    for address in want:
+        send(ping_packet(address, "esps", version=3, type_id=0xC3, ranges=""))
+    got = {address: wait_listed(fppd, address)["channelRanges"] for address in want}
+    assert got == want
+
+
 def test_wrong_typed_output_universes_do_not_stop_startup(fppd):
     """The ranges above, and the HTTP discovery list, are read from
     co-universes.json at startup. A universe whose fields have the wrong

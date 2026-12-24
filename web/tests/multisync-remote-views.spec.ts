@@ -124,7 +124,8 @@ test('hovering a remote\'s channel-output icon shows its active outputs', async 
     const pop = page.locator('.channel-io-popover');
     await expect(pop).toContainText('fpp-tests-hover-out', { timeout: 10_000 });
     await expect(pop).toContainText('DDP');
-    await expect(pop).toContainText('1-1020');
+    // DDP has no universe count: the 2 in the config is an older FPP's leftover.
+    await expect(pop).toContainText('1-510');
     await expect(pop).not.toContainText('fpp-tests-inactive');
   } finally {
     const verdict = peer.stop();
