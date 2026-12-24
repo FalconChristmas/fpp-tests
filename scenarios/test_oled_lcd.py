@@ -85,3 +85,17 @@ def test_the_menu_on_an_lcd_marks_the_selected_item(panel, fppd_stand_in, web_st
         press(panel, lcd, "Down", title, "FPP Mode", "Network", "<Tethering>")
         tethering = "==== Tethering ====="
         press(panel, lcd, "Enter", tethering, "< Automatic>", "*On", " Off")
+
+
+@pytest.mark.parametrize("display", [11, 13], ids=["low-lights", "high-lights"])
+def test_an_lcd_goes_dark_after_three_minutes(panel, network, fppd_stand_in, char_lcd, display):
+    """Untouched for three minutes the LCD and its backlight go off, whichever
+    level lights it, and a button brings both back with the status."""
+    network.add("eth7", "198.51.100.7/24")
+    lcd = char_lcd(display)
+    preload, env = oled.fast_clock(20)
+    boot(panel, lcd, display, preload=preload, extra_env=env)
+    panel.wait_until(lambda: lcd.on() == (True, True), what="the LCD on")
+    panel.wait_until(lambda: lcd.on() == (False, False), timeout=20, what="the LCD off")
+    assert panel.keys.hold("Down", lambda: lcd.on() == (True, True)), panel.log()
+    panel.wait_until(lambda: lcd.rows()[1] == "Player: idle", what="the status")
