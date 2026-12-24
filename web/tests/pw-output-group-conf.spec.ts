@@ -2,7 +2,7 @@ import { test, expect as hardExpect } from './fixtures';
 import type { APIRequestContext } from '@playwright/test';
 import { container, inPlayer } from './container';
 import { stopPipeWire } from './pw-live';
-import { channels, describe, graph, loadGeneratedConf, props, reaches, standInNode } from './pw-load';
+import { channels, describe, graph, loadGeneratedConf, peakThrough, props, reaches, standInNode } from './pw-load';
 import { settleAfterApply } from './pipewire-conf';
 import {
   CONFIG, cleanupPipeWire, fakeSoundCards, hwParams, readFile, sinkNode, standInAplay,
@@ -262,4 +262,43 @@ test('an AES67 send instance is a member like a card', async ({ request }) => {
   } finally {
     inPlayer('rm', '-f', `${CONFIG}/pipewire-aes67-instances.json`);
   }
+});
+
+// The adapters fppinit declares at boot (95-fpp-alsa-sink.conf), as it writes
+// them: name, headroom and channels are what the Apply reads or changes.
+const BOOT_CONF = '/etc/pipewire/pipewire.conf.d/95-fpp-alsa-sink.conf';
+function bootConf(cards: { id: string; headroom: number; channels?: number }[], shared: string) {
+  const norm = (id: string) => id.toLowerCase();
+  writeFile(BOOT_CONF, `# cards: ${cards.map((c) => norm(c.id)).join(' ')}\n# usb shared-group cards:${shared}\ncontext.objects = [\n` +
+    cards.map((c) => `  { factory = adapter\n    args = {\n      factory.name = api.alsa.pcm.sink\n` +
+      `      node.name = "fpp_alsa_${norm(c.id)}"\n      node.description = "${c.id}"\n      media.class = "Audio/Sink"\n` +
+      `      api.alsa.path = "hw:${c.id}"\n      api.alsa.period-size = 1024\n      api.alsa.headroom = ${c.headroom}\n` +
+      `      audio.format = "S16LE"\n      audio.rate = 48000\n      audio.channels = ${c.channels ?? 2}\n` +
+      `      audio.position = [ ${['FL', 'FR', 'FC', 'LFE', 'RL', 'RR'].slice(0, c.channels ?? 2).join(' ')} ]\n    }\n    flags = [ nofail ]\n  }\n`).join('') + ']\n');
+}
+
+test("a USB card's boot adapter gets the headroom its group now calls for", async ({ request }) => {
+  // Feature: 1ce4f6432.  The headroom a USB card needs depends on whether it
+  // shares a group, and the conf with its adapter is only written at boot:
+  // left alone, a card that joined another in a group would crackle until the
+  // next reboot.  256 marks an onboard card, which is never touched.
+  fakeSoundCards([{ id: 'S3' }, { id: 'Headphones' }, { id: 'Dongle' }]);
+  standInPwDump([wpSink(40, 'fpp_alsa_s3', 0), wpSink(41, 'fpp_alsa_headphones', 1), wpSink(42, 'fpp_alsa_dongle', 2)]);
+  bootConf([{ id: 'S3', headroom: 1024 }, { id: 'Headphones', headroom: 256 }, { id: 'Dongle', headroom: 4096 }], ' dongle');
+  const headrooms = () => Object.fromEntries([...readFile(BOOT_CONF)
+    .matchAll(/node\.name = "(\w+)"[\s\S]*?api\.alsa\.headroom = (\d+)/g)].map((m) => [m[1], m[2]]));
+  const shared = () => readFile(BOOT_CONF).match(/^# usb shared-group cards:.*$/m)?.[0];
+  const two = { channels: 2 };
+
+  await applyGroups(request, [{ id: 1, name: 'Both', enabled: true, channels: 2,
+    members: [{ cardId: 'S3', ...two }, { cardId: 'Headphones', ...two }] },
+  // Switched off, it shares nothing.
+  { id: 2, name: 'Off', enabled: false, channels: 2, members: [{ cardId: 'Dongle', ...two }, { cardId: 'Headphones', ...two }] }]);
+  expect(headrooms()).toEqual({ fpp_alsa_s3: '4096', fpp_alsa_headphones: '256', fpp_alsa_dongle: '1024' });
+  // What fppinit compares at the next boot, to keep the conf rather than probe again.
+  expect(shared()).toBe('# usb shared-group cards: s3');
+
+  await applyGroups(request, [{ id: 1, name: 'Both', enabled: true, channels: 2, members: [{ cardId: 'S3', ...two }] }]);
+  expect(headrooms()).toEqual({ fpp_alsa_s3: '1024', fpp_alsa_headphones: '256', fpp_alsa_dongle: '1024' });
+  expect(shared()).toBe('# usb shared-group cards:');
 });

@@ -264,7 +264,7 @@ www/api/controllers/pipewire.php	ResolvePipeWireNodeChannels	4823	2	2	todo		auto
 www/api/controllers/pipewire.php	ResolveAlsaCaptureNodeName	4832	6	24	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GeneratePipeWireInputGroupsConfig	4917	35	414	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GroupsAreDummyOnly	5572	3	16	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SyncBootAdapterUsbHeadroom	5621	19	40	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SyncBootAdapterUsbHeadroom	5621	19	40	test	web/tests/pw-output-group-conf.spec.ts	2026-12-25
 www/api/controllers/pipewire.php	SyncBootGraphClock	5712	2	38	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GeneratePipeWireGroupsConfig	5767	45	576	todo		auto: not examined yet
 www/api/controllers/pipewire.php	RestorePipeWireGroupVolumes	6877	1	32	todo		auto: not examined yet
