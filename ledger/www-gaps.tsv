@@ -433,7 +433,7 @@ www/api/controllers/plugin.php	PluginReleaseNotesFromGitHub	4555	1	48	todo		auto
 www/api/controllers/plugin.php	PluginReleaseNotesGitLog	4642	2	13	test	web/tests/plugin-release-notes-page.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginScriptEnv	4714	1	8	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginRunScriptBounded	4741	4	54	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginReleaseNotesFromScript	4825	4	22	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginReleaseNotesFromScript	4825	4	22	test	web/tests/plugin-release-notes-page.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	FetchPluginInfoProxy	4885	3	26	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginUpdateVerdict	4953	5	29	test	web/tests/plugin-update-answers.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginPinnedVerdict	5016	1	11	todo		auto: not examined yet

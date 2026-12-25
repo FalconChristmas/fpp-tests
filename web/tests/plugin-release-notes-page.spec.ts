@@ -80,3 +80,43 @@ test('the notes of a plugin list the commits an update would bring, then those i
   await closeNotes(page);
   await expect(details).toBeHidden();
 });
+
+test("a plugin's own notes are shown as plain text, and a script that fails says how", async ({ page, request, baseURL }) => {
+  const name = NAMES[1];
+  const dir = `${PLUGINS}/${name}`;
+  const script = (body: string, mode = '755') => writeFile(`${dir}/scripts/fpp_releasenotes.sh`, `#!/bin/sh\n${body}\n`, mode);
+  writeFile(`${dir}/pluginInfo.json`, JSON.stringify({
+    name, repoName: name, description: 'fpp-tests plugin', releaseNotesStyle: 'script',
+    versions: [{ minFPPVersion: '0', maxFPPVersion: '0', branch: 'master' }],
+  }));
+  script('echo "New: <b>stars</b>"; echo "  second line"');
+  await openInstalled(page, baseURL!, [name]);
+  const body = notes(page).locator('.modal-body');
+
+  await openNotes(page, name);
+  await expect(body.locator('pre.release-notes-body')).toHaveText('New: <b>stars</b>\n  second line', { useInnerText: true });
+  await expect(body).not.toContainText('Only the first 64 KB are shown.');
+  await closeNotes(page);
+
+  script('head -c 70000 /dev/zero | tr "\\000" a');
+  await openNotes(page, name);
+  await expect(body).toContainText('Only the first 64 KB are shown.');
+  await closeNotes(page);
+
+  script(':');
+  await openNotes(page, name);
+  await expect(body).toHaveText('The plugin did not return any release notes.');
+  await closeNotes(page);
+
+  for (const [text, mode, why] of [
+    ['echo partial; exit 3', '755', "The plugin's release notes script failed (exit code 3)"],
+    ['echo never', '644', "The plugin's scripts/fpp_releasenotes.sh is not executable"],
+  ]) {
+    script(text, mode);
+    const r = await request.get(`/api/plugin/${name}/releaseNotes`);
+    expect([r.status(), await r.json()]).toEqual([502, { Status: 'Error', Message: why }]);
+    await openNotes(page, name);
+    await expect(body.locator('.fpp-alert--warning')).toHaveText(why);
+    await closeNotes(page);
+  }
+});
