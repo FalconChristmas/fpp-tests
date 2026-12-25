@@ -1,0 +1,93 @@
+import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
+import { container, docker } from './container';
+import { MEDIA, PLUGINS, PluginRepo, clonePlugin, runUpdateCheck, sh, writeFile } from './plugin-backfill';
+import { restoreState, saveState } from './plugin-repo';
+import { button, growl, knows, openDetail, openInstalled } from './plugin-page-flow';
+
+// What an update check says when the answer is not simply "an update" or
+// "none": nothing new, no answer, an answer that is old, an update that was
+// known before the repository went away.  In the plugin's details, on the
+// Updates tab and in GET /api/plugin/updateStatus.  (Offline players, and
+// naming what could not be checked: plugin-update-offline.spec.ts,
+// plugin-updates.spec.ts.)
+
+test.skip(!container, 'installs plugins from repositories inside the run-web.sh container');
+test.describe.configure({ timeout: 180_000 });
+
+const STATE = `${MEDIA}/cache/plugin_updates.json`;
+
+const repos: PluginRepo[] = [];
+function installed(name: string): PluginRepo {
+  const r = new PluginRepo(name);
+  repos.push(r);
+  r.init();
+  clonePlugin(r);
+  return r;
+}
+
+test.beforeEach(() => saveState());
+test.afterEach(() => {
+  const names = repos.map((r) => r.name);
+  for (const r of repos.splice(0)) {
+    r.remove();
+    sh(`rm -rf ${r.src}.git.gone`);
+  }
+  restoreState(names);
+});
+
+// The state file as a check that ended a minute ago left it: no other is due
+// for an hour, so what the page shows is $plugins (each checked $at, in
+// seconds since 1970).
+function checkedBefore(plugins: Record<string, { updates: boolean | null; at: number; error?: string }>) {
+  const now = Math.floor(Date.now() / 1000);
+  writeFile(STATE, JSON.stringify({
+    version: 1,
+    sweep: { startedAt: now - 70, finishedAt: now - 60, retryAt: now + 3600, retryAfter: 10800, result: 'ok', message: '',
+      lastResult: 'ok', lastMessage: '', trigger: 'background', done: 0, total: 0, forceRequested: false },
+    plugins: Object.fromEntries(Object.entries(plugins).map(([n, p]) =>
+      [n, { updates: p.updates, checkedAt: p.at, recordedAt: p.at, error: p.error ?? '', source: 'sweep' }])),
+  }));
+}
+const DAY = 86_400;
+const nowSecs = () => Math.floor(Date.now() / 1000);
+const line = (page: Page) => page.locator('#pluginUpdateStatusLine');
+const status = async (request: any) => (await request.get('/api/plugin/updateStatus')).json();
+
+test("a plugin's own Check for Update says there is none, or why it cannot tell", async ({ page, baseURL }) => {
+  const none = installed('fpp-tests-ans-none');
+  const loose = installed('fpp-tests-ans-loose');
+  const gone = installed('fpp-tests-ans-gone');
+  // Fetched, but on no branch: git has nothing to compare it with.
+  sh(`git -c safe.directory='*' -C ${loose.dir} checkout -q --detach`);
+  sh(`mv ${gone.src}.git ${gone.src}.git.gone`);
+  runUpdateCheck(); // so that no background check is due and greys the button
+  await openInstalled(page, baseURL!, [none.name, loose.name, gone.name]);
+  const check = page.locator('#pluginDetailCheckBtn');
+
+  let dialog = await openDetail(page, none.name);
+  await check.click();
+  await expect(growl(page, `No updates available for ${none.name}`)).toBeVisible({ timeout: 60_000 });
+  await expect(check).toBeEnabled();
+  await expect(check).toHaveText('Check for Update');
+  await button(dialog, 'Close').click();
+  await expect(dialog).toBeHidden();
+
+  dialog = await openDetail(page, loose.name);
+  await check.click();
+  await expect(growl(page, `Could not check ${loose.name}: not on a branch (detached HEAD)`)).toBeVisible({ timeout: 60_000 });
+  await expect(growl(page, `No updates available for ${loose.name}`)).toHaveCount(0);
+  await expect(check).toBeEnabled();
+  await button(dialog, 'Close').click();
+  await expect(dialog).toBeHidden();
+
+  dialog = await openDetail(page, gone.name);
+  const said = new Promise<string>((resolve) => {
+    page.once('dialog', async (d) => { resolve(d.message()); await d.accept(); });
+  });
+  await check.click();
+  expect(await said).toBe(`ERROR: Could not check ${gone.name}: the repository could not be found; ` +
+    'it may have moved, been renamed, or been made private');
+  await expect(check).toBeEnabled();
+  await expect(button(dialog, 'Update')).toHaveCount(0);
+});

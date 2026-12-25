@@ -35,10 +35,6 @@ export async function installAccepted(request: any, repo: PluginRepo, privacy?: 
   repo.init(all, files);
   const r = await installPlugin(request, repo.info({ ...all, privacyAccepted: privacy ?? null }));
   expect(r.Status, JSON.stringify(r)).toBe('OK');
-  // An update check drops its answer for a plugin when the recorded one is as
-  // new, and the install records "no update" stamped with its second: a check
-  // in that same second would leave the install's answer standing.
-  await new Promise((res) => setTimeout(res, 1_100));
   return repo.installedHead();
 }
 

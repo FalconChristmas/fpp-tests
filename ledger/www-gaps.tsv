@@ -399,7 +399,7 @@ www/api/controllers/plugin.php	PluginSharedLibraryFingerprint	2418	3	8	todo		aut
 www/api/controllers/plugin.php	PluginReloadAfterUpgrade	2442	1	11	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: an update fppd cannot load raises the restart flag; left: fppd not running
 www/api/controllers/plugin.php	UninstallPlugin	2459	9	65	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginFetchLock	2647	3	23	todo		auto: not examined yet
-www/api/controllers/plugin.php	CheckForPluginUpdates	2710	11	54	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
+www/api/controllers/plugin.php	CheckForPluginUpdates	2710	11	54	test	web/tests/plugin-reinstall-moved.spec.ts web/tests/plugin-update-answers.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginFetchFailureReason	2825	0	24	test	web/tests/plugin-fetch-verdict.spec.ts	each failure git can report: a timeout (rv 124 and 137, naming the timeout), credentials, a missing repo, an unreachable host, a ref lock, and git's first line or a bare 'git fetch failed' for anything else
 www/api/controllers/plugin.php	PluginUpdateCheckSrcURL	2871	5	22	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginFetchReinstallTargetByURL	2909	1	8	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
@@ -1350,7 +1350,7 @@ www/plugin.php	(inline script)	0	43	201	todo		auto: not examined yet
 www/plugin.php	(top level)	0	12	126	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: js/ and css/ of a plugin linked into its page; left: If-Modified-Since, an icon by iconURL only, plugin.php as the main page
 www/plugin.php	pluginRealPath	16	0	21	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: dot files, other characters, NUL, links out to a sibling, empty paths, arrays; as file= and page=
 www/pluginconfig.php	(top level)	0	1	17	todo		auto: not examined yet
-www/plugins.php	(inline script)	0	348	2024	todo	web/tests/plugin-page-install-privacy.spec.ts web/tests/plugin-reinstall-privacy-review.spec.ts web/tests/plugin-update-all-privacy.spec.ts web/tests/plugin-install-dependency-review.spec.ts	partly done 2026-11-13 (the install review), 2026-12-25 (the specs named since: dependency, Update All and reinstall reviews, update answers, details, release notes); counts not refreshed since
+www/plugins.php	(inline script)	0	348	2024	todo	web/tests/plugin-page-install-privacy.spec.ts web/tests/plugin-reinstall-privacy-review.spec.ts web/tests/plugin-update-all-privacy.spec.ts web/tests/plugin-install-dependency-review.spec.ts web/tests/plugin-update-answers.spec.ts	partly done 2026-11-13 (the install review), 2026-12-25 (the specs named since: dependency, Update All and reinstall reviews, update answers, details, release notes); counts not refreshed since
 www/plugins.php	(top level)	0	1	23	todo		auto: not examined yet
 www/privacyConsent.inc	(top level)	0	1	4	todo		auto: not examined yet
 www/privacyConsent.inc	RecordPrivacyConsent	108	3	19	todo		auto: not examined yet
