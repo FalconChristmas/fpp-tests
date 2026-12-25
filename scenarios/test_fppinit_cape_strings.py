@@ -279,3 +279,21 @@ def test_one_damaged_definition_does_not_hide_the_cape_s_good_one(box):
     box.save(mine)
     box.boot()
     assert box.outputs() == [dict(mine, subType="NewCape", pinoutVersion="2.x")], box.text()
+
+
+@pytest.mark.parametrize("content", [
+    "", '{"channelOutputs": [{"type": "', "[]", "{}", '{"channelOutputs": {"a": 1}}',
+    '{"channelOutputs": [5, "x", null, [], {}, {"type": 7, "enabled": 1}, {"type": "%s", "enabled": "yes"}]}',
+], ids=["empty", "cut-short", "a-list", "no-outputs", "outputs-not-a-list", "entries-of-the-wrong-type"])
+def test_a_damaged_string_config_is_not_rewritten(box, content):
+    """An empty, cut short or wrongly shaped string config, booted with a
+    cape attached: fppinit goes on with the boot and leaves the file as it
+    found it, for the user to restore or repair.
+
+    Regression: d0e2ad815.
+    """
+    box.cape(NewCape=definition(box.driver, 16))
+    content = content.replace("%s", box.driver)
+    box.sb.write(box.config, content)
+    box.boot()
+    assert box.text() == content, box.text()
