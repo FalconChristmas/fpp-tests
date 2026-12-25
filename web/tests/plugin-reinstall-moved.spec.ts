@@ -80,3 +80,24 @@ test("Reinstall moves a plugin to the branch it has for this FPP, after showing 
   expect(repo.installedHead(), log).toBe(next);
   expect(privacyRecord(repo.name)?.privacy).toEqual(blockB);
 });
+
+test('a plugin whose repository has moved is brought back from its new address by Reinstall', async ({ page, baseURL }) => {
+  const repo = newRepo('fpp-tests-mov-moved');
+  const now = `https://github.com/fpp-tests/${repo.name}.git`;
+  mapURL(now, repo);
+  repo.init({ srcURL: now });
+  clonePlugin(repo);
+  sh(`git -C ${repo.dir} remote set-url origin /tmp/fpp-tests-mov-gone.git; echo stray > ${repo.dir}/fpp-tests-stray.txt`);
+  list = new ListedPlugins({ [repo.name]: repo.info({ srcURL: now }) });
+  list.start();
+
+  await openInstalled(page, baseURL!, [repo.name]);
+  await button(await openDetail(page, repo.name), 'Reinstall').click();
+  await button(page.locator('#reinstallPluginDialog'), 'Reinstall').click();
+  await expect(growl(page, `${repo.name}: the installed copy can no longer fetch from where it was cloned. ` +
+    'Update cannot run; use Reinstall to clone it afresh.')).toBeVisible({ timeout: 60_000 });
+  const log = await progressDone(page);
+  expect(repo.installed(), log).toBe(true);
+  expect(exists(`${repo.dir}/fpp-tests-stray.txt`)).toBe(false);
+  expect(sh(`git -c safe.directory='*' -C ${repo.dir} config --get remote.origin.url`).trim()).toBe(now);
+});

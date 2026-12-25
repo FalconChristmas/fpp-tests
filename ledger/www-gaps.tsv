@@ -370,7 +370,7 @@ www/api/controllers/plugin.php	PluginSrcURLIsListed	433	2	7	todo		auto: not exam
 www/api/controllers/plugin.php	GetPluginRepoRecords	462	1	13	todo		auto: not examined yet
 www/api/controllers/plugin.php	SetPluginRepoRecords	483	1	11	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginUnverifiedLock	517	3	11	todo		auto: not examined yet
-www/api/controllers/plugin.php	RecordPluginInstallSource	562	6	21	todo		auto: not examined yet
+www/api/controllers/plugin.php	RecordPluginInstallSource	562	6	21	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginAptFiles	649	1	9	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginPackageSnapshot	687	1	8	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginPackageChanges	705	7	40	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
@@ -401,8 +401,8 @@ www/api/controllers/plugin.php	UninstallPlugin	2459	9	65	test	web/tests/plugin-o
 www/api/controllers/plugin.php	PluginFetchLock	2647	3	23	todo		auto: not examined yet
 www/api/controllers/plugin.php	CheckForPluginUpdates	2710	11	54	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginFetchFailureReason	2825	0	24	test	web/tests/plugin-fetch-verdict.spec.ts	each failure git can report: a timeout (rv 124 and 137, naming the timeout), credentials, a missing repo, an unreachable host, a ref lock, and git's first line or a bare 'git fetch failed' for anything else
-www/api/controllers/plugin.php	PluginUpdateCheckSrcURL	2871	5	22	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginFetchReinstallTargetByURL	2909	1	8	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginUpdateCheckSrcURL	2871	5	22	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
+www/api/controllers/plugin.php	PluginFetchReinstallTargetByURL	2909	1	8	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	UndeclaredPackageClaims	2992	1	5	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	ReleaseUndeclaredPackageClaims	3008	2	4	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	ReconcilePluginDependencies	3028	1	18	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: plugins the new version depends on and are not installed are named, not installed; left: a plugin with no readable dependencies block
