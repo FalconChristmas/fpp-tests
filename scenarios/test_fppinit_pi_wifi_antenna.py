@@ -29,8 +29,9 @@ def test_the_external_antenna_setting_writes_one_block_on_a_compute_module(fppin
     a module's U.FL socket could only be chosen by editing config.txt."""
     config_txt(fppinit, CONFIG)
     fppinit.settings(WifiAntenna="external")
-    # The control: without the parameter (this board's own device tree),
-    # config.txt is not touched.
+    # The control: without the parameter (a compute module's own device tree
+    # has it), config.txt is not touched.
+    fppinit.fake_path(OVERRIDES, {"audio": ""})
     fppinit.run("setupWifiAntenna")
     assert config_txt(fppinit) == CONFIG, config_txt(fppinit)
 
