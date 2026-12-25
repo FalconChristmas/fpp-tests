@@ -637,7 +637,7 @@ www/common.php	IsValidSettingValue	737	0	30	test	web/tests/common-value-checks.s
 www/common.php	IsValidEmailList	783	0	6	test	web/tests/common-value-checks.spec.ts	blank list, plain list, pipe and :include: refused
 www/common.php	WriteSettingToFile	843	4	34	test	web/tests/settings-file-ownership-repair.spec.ts	counts not refreshed since
 www/common.php	WriteFileAtomic	917	3	23	test	web/tests/plugin-settings-file.spec.ts	missing directory, rename onto a directory, mode kept. Left: a short fwrite (needs a full disk)
-www/common.php	OpenExclusiveLock	966	13	26	todo		auto: not examined yet
+www/common.php	OpenExclusiveLock	966	13	26	test	web/tests/exclusive-lock-unwritable.spec.ts	counts not refreshed since
 www/common.php	ResolveAlsaCardIdToNumber	1024	0	9	covered		auto: every line reached
 www/common.php	SetAudioOutput	1116	11	33	todo		auto: not examined yet
 www/common.php	NormalizeAudioOutputToCardId	1183	0	14	covered		auto: every line reached
