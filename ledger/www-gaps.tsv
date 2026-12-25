@@ -622,7 +622,7 @@ www/common.php	IsSimplePipeWireBackend	160	1	6	todo		auto: not examined yet
 www/common.php	MissingSetupSettings	192	1	14	todo		auto: not examined yet
 www/common.php	ReadSettingFromFile	247	0	21	test	web/tests/plugin-settings-file.spec.ts	empty plugin file and a missing one
 www/common.php	custom_parse_ini_file	295	0	15	test	web/tests/plugin-settings-file.spec.ts	; and # comments, stray lines, quoted value with =
-www/common.php	RepairConfigFileOwnership	345	8	10	todo		auto: not examined yet
+www/common.php	RepairConfigFileOwnership	345	8	10	test	web/tests/settings-file-ownership-repair.spec.ts	counts not refreshed since
 www/common.php	JsonForScript	389	1	4	todo		auto: not examined yet
 www/common.php	IsRemotePeerHost	414	0	15	test	web/tests/common-value-checks.spec.ts	empty/null, localhost names, loopback literal; a resolving name via the container host name
 www/common.php	RemotePeerPinnedAddresses	458	0	7	test	web/tests/common-value-checks.spec.ts	a name judged on first use (the container host name)
@@ -635,7 +635,7 @@ www/common.php	RemotePlayerAction	618	3	22	todo		auto: not examined yet
 www/common.php	RemotePlayerActionError	653	1	10	todo		auto: not examined yet
 www/common.php	IsValidSettingValue	737	0	30	test	web/tests/common-value-checks.spec.ts	InstalledCape, screensaverTimeout, TetherInterface, email cases and a CR
 www/common.php	IsValidEmailList	783	0	6	test	web/tests/common-value-checks.spec.ts	blank list, plain list, pipe and :include: refused
-www/common.php	WriteSettingToFile	843	4	34	todo		auto: not examined yet
+www/common.php	WriteSettingToFile	843	4	34	test	web/tests/settings-file-ownership-repair.spec.ts	counts not refreshed since
 www/common.php	WriteFileAtomic	917	3	23	test	web/tests/plugin-settings-file.spec.ts	missing directory, rename onto a directory, mode kept. Left: a short fwrite (needs a full disk)
 www/common.php	OpenExclusiveLock	966	13	26	todo		auto: not examined yet
 www/common.php	ResolveAlsaCardIdToNumber	1024	0	9	covered		auto: every line reached
