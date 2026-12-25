@@ -185,10 +185,16 @@ class Fppoled:
         after = [shims.build("noinherit.c", libs=())] if runtime else []
         env["LD_PRELOAD"] = " ".join([*runtime, *([shims.build("fakessd1306.c")] if ssd1306 else []),
                                       *preload, *after])
-        # (the allocator option is for libfaketime: see fppd.py's start())
+        # (the allocator option is for libfaketime, whose setup and the
+        # sanitizer's allocator otherwise wait on each other and fppoled hangs
+        # before it draws anything: see fppd.py's start())
         env["ASAN_OPTIONS"] = ("detect_leaks=0:verify_asan_link_order=0:"
                                "allocator_release_to_os_interval_ms=-1:"
                                f"log_path={self.workdir}/oled-asan")
+        supp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sanitizers", "tsan.supp")
+        env["TSAN_OPTIONS"] = ("allocator_release_to_os_interval_ms=-1:"
+                               f"log_path={self.workdir}/oled-tsan:"
+                               f"suppressions={os.path.normpath(supp)}")
         if extra_env:
             env.update(extra_env)
         self.started = time.monotonic()
@@ -270,7 +276,7 @@ class Fppoled:
 
     def sanitizer_reports(self):
         return [open(os.path.join(self.workdir, n), errors="replace").read()
-                for n in sorted(os.listdir(self.workdir)) if n.startswith("oled-asan.")]
+                for n in sorted(os.listdir(self.workdir)) if n.startswith(("oled-asan.", "oled-tsan."))]
 
 
 def decode_stream(ops):
