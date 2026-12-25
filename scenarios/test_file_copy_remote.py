@@ -41,6 +41,13 @@ fi
 mkdir -p /home/fpp/media
 mount --bind "$LOCAL" /home/fpp/media
 mount -t tmpfs tmpfs /run
+# scripts/common takes the media directory from this file if there is one, and
+# a scenario that ran fppd before leaves its own, gone by now: the settings
+# the script then sets went nowhere.
+if [ -e "$TREE/www/media_root.txt" ]; then
+    echo /home/fpp/media > /run/media_root.txt
+    mount --bind /run/media_root.txt "$TREE/www/media_root.txt"
+fi
 rm -f /tmp/fpp-tests-posts
 if [ -n "$STORE" ]; then
     # The other player's USB device, where its mount API puts it (on a
