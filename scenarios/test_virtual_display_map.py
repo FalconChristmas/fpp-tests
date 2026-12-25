@@ -184,3 +184,17 @@ def test_the_background_image_is_behind_the_lights(fppd, background, percent):
         set_channels(fppd, light)
         wait_screen(fppd, fb, lambda x, y: light if (x, y) == (10, H - 1 - 5) else photo(x, y),
                     f"the photo with the light {light} on it")
+
+
+def test_a_square_preview_is_centred_on_a_wide_display(fppd, background):
+    """A 16x16 layout on a 64x32 display: the lights are twice as far apart
+    and in the middle, on top of the same part of the photo, with nothing at
+    the sides."""
+    fb = start_on_fb(fppd, "16,16", ["0,0,0,3,RGB", "15,15,3,3,RGB"],
+                     backgroundFilename=background(32, 32, ramp), backgroundBrightness=100)
+
+    def photo(x, y):
+        return ramp(x - 16, y) if 16 <= x < 48 else (0, 0, 0)
+    set_channels(fppd, [255, 1, 2, 3, 255, 4])
+    lights = {(16, 31): (255, 1, 2), (46, 1): (3, 255, 4)}
+    wait_screen(fppd, fb, lambda x, y: lights.get((x, y)) or photo(x, y), "the lights over the photo")
