@@ -1149,8 +1149,8 @@ www/js/fpp.js	RenameFile	10136	0	20	covered		auto: every line reached
 www/js/fpp.js	DownloadFiles	10163	9	14	todo		auto: not examined yet
 www/js/fpp.js	FileURLPath	10192	0	7	covered		auto: every line reached
 www/js/fpp.js	ViewImage	10200	0	12	covered		auto: every line reached
-www/js/fpp.js	TailFollowFile	10239	25	75	todo		auto: not examined yet
-www/js/fpp.js	startTailFollowStream	10325	19	38	todo		auto: not examined yet
+www/js/fpp.js	TailFollowFile	10239	25	75	test	web/tests/tail-follow-stop-start.spec.ts	counts not refreshed since
+www/js/fpp.js	startTailFollowStream	10325	19	38	test	web/tests/tail-follow-stop-start.spec.ts	counts not refreshed since
 www/js/fpp.js	ViewFileImpl	10375	1	38	todo		auto: not examined yet
 www/js/fpp.js	DeleteFile	10427	8	36	test	web/tests/filemanager-delete-refused.spec.ts	2026-12-24: a refused delete names the file and the reason, and keeps the row; left: the row taken out on a page without the file manager, and an OK-status answer that is not OK, which the API no longer gives
 www/js/fpp.js	UploadAndDeleteCrashReports	10500	1	10	todo		auto: not examined yet
