@@ -251,3 +251,16 @@ def test_a_viewer_hanging_up_with_frames_unread_is_not_an_error(fppd):
     time.sleep(1.5)
     failed = [l for l in fppd.log().splitlines() if "Read failed for 3D socket" in l]
     assert not failed, f"{len(failed)} error lines for viewers that hung up: {failed[:3]}"
+
+
+def test_a_pixel_off_the_flat_preview_does_not_shift_the_ones_after_it(fppd):
+    """A pixel outside the map's flat preview (one with no layout position,
+    or behind the yard) keeps its place in the 3D display's numbering: the
+    page knows each pixel by its line in the map, and dropping one moved the
+    colours of all that follow it onto their neighbours."""
+    display(fppd, [(0, 0, 0, 0), (-2147483648, -2147483648, 0, 3), (5000, 2, 0, 6), (3, 0, 0, 9)])
+    fppd.start()
+    wait_listening(fppd)
+    fppd.request("PUT", "/overlays/range/10-12", {"Value": 200})
+    want = {colour(200): {3}}
+    fppd.wait_for(lambda: want in frames(1), timeout=20, what=f"only the last pixel lit, {want}")
