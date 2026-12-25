@@ -149,6 +149,20 @@ def test_the_users_and_plugins_scripts_run_once_at_each_step(fppinit, action, ve
     assert ran == sorted([f"UserCallbackHook.sh {verb}", f"{verb}.sh"]), ran
 
 
+def test_a_boot_script_on_the_sd_card_runs_before_the_files_beside_it_are_copied(fppinit):
+    """fpp_boot.sh in the boot partition is run at every boot, and before the
+    fpp directory next to it is copied into the media directory, so it can
+    prepare what is copied."""
+    boot_write(fppinit, "fpp/config/prepared.json", "{}")
+    boot_write(fppinit, "fpp_boot.sh", "echo ran >> /boot/firmware/count\n"
+               "echo late > /boot/firmware/fpp/config/late.json\n")
+    start(fppinit)
+    assert fppinit.boot_file("count") == "ran\n"
+    assert fppinit.media_file("config/late.json") == "late\n", "the files were copied before the script ran"
+    start(fppinit)
+    assert fppinit.boot_file("count") == "ran\nran\n"
+
+
 def test_post_network_sets_the_time_zone_again_once_the_network_is_up(fppinit):
     """fppinit postNetwork re-applies the TimeZone setting, since the
     attempt at the start of boot may not have worked.
