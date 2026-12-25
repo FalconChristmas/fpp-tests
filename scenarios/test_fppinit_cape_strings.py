@@ -297,3 +297,20 @@ def test_a_damaged_string_config_is_not_rewritten(box, content):
     box.sb.write(box.config, content)
     box.boot()
     assert box.text() == content, box.text()
+
+
+def test_damaged_port_entries_are_kept_when_the_config_moves(box):
+    """Entries in the port list that make no sense (not an object, no string
+    list, a pixel count that is text) don't stop the rest from moving to the
+    new cape, and are still in the file afterwards.
+
+    Regression: d0e2ad815.
+    """
+    odd = [5, {"portNumber": "x", "virtualStrings": [{"pixelCount": 9}]},
+           {"portNumber": 40, "virtualStrings": {"a": 1}},
+           {"portNumber": 41, "virtualStrings": [3, {"pixelCount": "many"}], "differentialType": "x"}]
+    box.cape(NewCape=dict(definition(box.driver, 8), groups=[4, {"type": 5}, {"type": "differential", "start": "x"}]))
+    mine = strings(box.driver, "OldCape", port(2), *odd)
+    box.save(mine)
+    box.boot()
+    assert box.outputs() == [dict(mine, subType="NewCape", pinoutVersion="2.x")], box.text()
