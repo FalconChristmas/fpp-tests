@@ -1,0 +1,97 @@
+"""A display that is unplugged, swapped or switched on while the show runs,
+and cards that refuse what fppd asks of them: what is on the display then.
+
+Runs anywhere, Docker included: the display is the fake card of fakedrm.c,
+whose framebuffers fakedrm.picture() reads back, and the hotplug events are
+real uevents on the test's own network namespace. test_kms_hotplug.py does
+the plain unplug and replug on a real Raspberry Pi.
+"""
+import re
+
+import fakedrm
+from test_fbdev import image, raw
+
+W, H = 64, 32
+HDMI = fakedrm.CONNECTOR
+
+
+def fb_model(name="Screen", device=HDMI, **extra):
+    return dict({"Name": name, "Type": "FB", "Width": W, "Height": H, "Device": device}, **extra)
+
+
+def start(fppd, models=None, env=None, **kw):
+    """fppd with an FB model on the fake display, whose picture can be read."""
+    fppd.write("config/model-overlays.json", {"autoCreate": False, "models": models or [fb_model()]})
+    fppd.settings(DisableFakeNetworkBridges="1", LogLevel_ChannelOut="info")
+    preload, card = env or fakedrm.start_env(fppd, **kw)
+    fppd.start(preload=preload, extra_env=fakedrm.with_screen(card))
+
+
+def send(fppd, img, model="Screen"):
+    fppd.request("PUT", f"/overlays/model/{model}/data?autoEnable=true&stopEffect=false", raw(img))
+
+
+def picture_of(seed):
+    """A W x H image like no other seed's, every pixel lit."""
+    return [[(r | 4, g | 2, (b + seed * 40) & 0xFF | 1) for r, g, b in row] for row in image(W, H)]
+
+
+def shows(fppd, img, mode=None, connector=HDMI):
+    """Whether `img` fills the display, running `mode` (w, h, Hz) if given."""
+    p = fakedrm.picture(fppd, connector)
+    return p is not None and (mode is None or p.mode == mode) and p.grid(W, H) == img
+
+
+def wait_shows(fppd, img, what, mode=None, connector=HDMI, timeout=30):
+    try:
+        fppd.wait_for(lambda: shows(fppd, img, mode, connector), timeout=timeout, what=what)
+    except TimeoutError as e:
+        p = fakedrm.picture(fppd, connector)
+        raise AssertionError(f"{e}\nmode {p and p.mode}, top row {p and p.grid(W, H)[0][:4]}, wanted {img[0][:4]}\n"
+                             f"--- fake card:\n{fakedrm.log(fppd)[-2000:]}\n{fppd.tail()}") from None
+
+
+def draw(fppd, seed, what, **kw):
+    img = picture_of(seed)
+    send(fppd, img, kw.pop("model", "Screen"))
+    wait_shows(fppd, img, what, **kw)
+    return img
+
+
+def no_display_warnings(fppd):
+    return [w["message"] for w in fppd.get("/fppd/status").get("warningInfo", []) if w.get("id") == 71]
+
+
+def wait_warned(fppd, connector=HDMI, timeout=30):
+    fppd.wait_for(lambda: any(connector in m and "no display detected" in m for m in no_display_warnings(fppd)),
+                  timeout=timeout, what=f"the warning that nothing is on {connector}")
+
+
+def wait_not_warned(fppd, timeout=30):
+    fppd.wait_for(lambda: not no_display_warnings(fppd), timeout=timeout, what="the warning to come down")
+
+
+def modesets(fppd):
+    """The card's CRTC changes so far, in order ("off", or the mode)."""
+    return [m.group(1) for m in re.finditer(r"^crtc (?:\d+ )?(off|\d+x\d+@\d+)", fakedrm.log(fppd), re.M)]
+
+
+def test_a_display_unplugged_and_plugged_back_shows_the_same_picture(fppd):
+    """The projector's cable is pulled in the middle of a show and put back:
+    while it is out, fppd warns and goes on drawing; when it is back, the
+    display is switched off and on again so that it locks on to the signal,
+    has the picture drawn meanwhile, and the warning is gone."""
+    start(fppd)
+    draw(fppd, 1, "the first picture")
+    fakedrm.plug(fppd, "disconnected")
+    fakedrm.uevent(HDMI)
+    wait_warned(fppd)
+    img = draw(fppd, 2, "the picture sent with nothing plugged in")
+    before = len(modesets(fppd))
+    fakedrm.plug(fppd)
+    fakedrm.uevent(HDMI)
+    wait_not_warned(fppd)
+    fppd.wait_for(lambda: len(modesets(fppd)) >= before + 2, timeout=30, what="the returning display's modeset")
+    assert modesets(fppd)[before:] == ["off", "1920x1080@60"]
+    wait_shows(fppd, img, "the picture on the returned display", mode=(1920, 1080, 60))
+    draw(fppd, 3, "a new picture on the returned display")

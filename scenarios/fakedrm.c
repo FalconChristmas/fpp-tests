@@ -71,6 +71,29 @@
  * as the kernel's does; FAKEDRM_LOG gets "refuse flip <crtc>: EBUSY".
  *   FAKEDRM_LOG_FLIPS     "1": FAKEDRM_LOG gets "flip <crtc>" for every page
  *                         flip queued, too
+ *   FAKEDRM_SCREEN        "1": what is on the screen can be read back.
+ *                         $FAKEDRM_DIR/screen has a "crtc <id> <on> <w> <h>
+ *                         <hz>" line for each CRTC and a "plane <id> <crtc>
+ *                         <dumb handle> <fourcc> <pitch> <crtc x y w h> <src x
+ *                         y w h>" line for each plane showing something, and
+ *                         a dumb buffer's memory is $FAKEDRM_DIR/dumb-<handle>
+ *                         (see fakedrm.py's picture())
+ *
+ * Two things a scenario changes while fppd runs, both files read on use:
+ *
+ * $FAKEDRM_DIR/state/<connector> is what is plugged in there; without one, the
+ * display described above.  Words, any of: "disconnected" (no modes, no EDID),
+ * "noedid" (connected with modes but no EDID, as vc4.force_hotplug leaves an
+ * empty connector), "modes=1280x800,1280x720" (what the display offers, the
+ * first preferred), "nopreferred", and "forced=1280x720" (that mode comes from
+ * video= on the kernel command line).
+ *
+ * $FAKEDRM_DIR/faults/<name>, while it exists, makes the card misbehave:
+ * "refuse-flips" (every page flip fails with EBUSY), "lose-events" (flips land,
+ * their events never come), "keep-planes" (a primary plane can't be taken off,
+ * EINVAL), "no-rgb888" (no framebuffers of 24 bits, EINVAL), and "dumb-limit"
+ * (creating a dumb buffer fails with ENOMEM once as many exist as the number
+ * in the file).
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -138,6 +161,7 @@ static const uint32_t FORMATS[] = {
 
 typedef struct {
     uint32_t id, w, h, format;
+    uint32_t handle, pitch;
     int owner;  // the fd it was added on: closing that fd removes it
 } Fb;
 
@@ -154,6 +178,7 @@ typedef struct {
 #define MAXFILES 64
 #define MAXFBS 256
 #define MAXEVENTS 64
+#define MAXMODES 4
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
@@ -257,6 +282,20 @@ static int dsi(void) {
     return c && !strcmp(c, "DSI-1");
 }
 
+// The mode of a display a scenario plugs in, by its size.
+static drmModeModeInfo known_mode(int w, int h, uint32_t type) {
+    if (w == 1280 && h == 800) {
+        return mode(1280, 800, 83500, 1352, 1480, 1680, 803, 809, 831, type);
+    }
+    if (w == 1280 && h == 720) {
+        return mode(1280, 720, 74250, 1390, 1430, 1650, 725, 730, 750, type);
+    }
+    if (w == 1024 && h == 768) {
+        return mode(1024, 768, 65000, 1048, 1184, 1344, 771, 777, 806, type);
+    }
+    return mode(1920, 1080, 148500, 2008, 2052, 2200, 1084, 1089, 1125, type);
+}
+
 // The connector's modes, the preferred first; returns how many.
 static int modes(const Head* h, drmModeModeInfo out[2]) {
     if (h->second) {
@@ -338,6 +377,37 @@ static void logf_(const char* fmt, ...) {
     va_end(ap);
     fputc('\n', f);
     fclose(f);
+}
+
+// Whether $FAKEDRM_DIR/faults/<name> exists, and the number in it.
+static int fault(const char* name, int* value) {
+    const char* dir = getenv("FAKEDRM_DIR");
+    if (!dir) {
+        return 0;
+    }
+    char path[4096];
+    snprintf(path, sizeof(path), "%s/faults/%s", dir, name);
+    REAL(access);
+    if (real_access(path, F_OK) != 0) {
+        return 0;
+    }
+    if (value) {
+        *value = 0;
+        REAL(fopen);
+        FILE* f = real_fopen(path, "r");
+        if (f) {
+            if (fscanf(f, "%d", value) != 1) {
+                *value = 0;
+            }
+            fclose(f);
+        }
+    }
+    return 1;
+}
+
+static int screen_wanted(void) {
+    const char* e = getenv("FAKEDRM_SCREEN");
+    return e && *e == '1' && getenv("FAKEDRM_DIR");
 }
 
 static uint64_t now_us(void) {
@@ -633,6 +703,36 @@ static const char* fourcc(uint32_t f, char out[5]) {
     return out;
 }
 
+// $FAKEDRM_DIR/screen, replaced whole at every change.  Caller holds mu.
+static void screen_locked(void) {
+    if (!screen_wanted()) {
+        return;
+    }
+    char path[4096], tmp[4200], f[5];
+    snprintf(path, sizeof(path), "%s/screen", getenv("FAKEDRM_DIR"));
+    snprintf(tmp, sizeof(tmp), "%s.new", path);
+    REAL(fopen);
+    FILE* out = real_fopen(tmp, "w");
+    if (!out) {
+        return;
+    }
+    for (int i = 0; i < nheads; i++) {
+        fprintf(out, "crtc %u %d %d %d %d\n", heads[i].crtc, heads[i].active, heads[i].mode.hdisplay,
+                heads[i].mode.vdisplay, heads[i].mode.vrefresh);
+    }
+    for (int i = 0; i < NPLANES; i++) {
+        const Plane* p = &planes[i];
+        const Fb* fb = p->fb ? fb_locked(p->fb) : NULL;
+        if (fb) {
+            fprintf(out, "plane %u %u %u %s %u %d %d %u %u %u %u %u %u\n", p->id, p->crtc, fb->handle,
+                    fourcc(fb->format, f), fb->pitch, p->cx, p->cy, p->cw, p->ch,
+                    p->sx >> 16, p->sy >> 16, p->sw >> 16, p->sh >> 16);
+        }
+    }
+    fclose(out);
+    rename(tmp, path);
+}
+
 static void disable_plane_locked(Plane* p, const char* why) {
     if (p->crtc || p->fb) {
         logf_("disable %u (%s)", p->id, why);
@@ -650,6 +750,7 @@ static void remove_fb_locked(Fb* fb, const char* why) {
         }
     }
     memset(fb, 0, sizeof(*fb));
+    screen_locked();
 }
 
 int drmModeSetPlane(int fd, uint32_t plane_id, uint32_t crtc_id, uint32_t fb_id, uint32_t flags,
@@ -664,7 +765,14 @@ int drmModeSetPlane(int fd, uint32_t plane_id, uint32_t crtc_id, uint32_t fb_id,
         return -1;
     }
     if (!fb_id) {
+        if (p->type == DRM_PLANE_TYPE_PRIMARY && fault("keep-planes", NULL)) {
+            logf_("refuse %u off: EINVAL", plane_id);
+            pthread_mutex_unlock(&mu);
+            errno = EINVAL;
+            return -1;
+        }
         disable_plane_locked(p, "fb 0");
+        screen_locked();
         pthread_mutex_unlock(&mu);
         return 0;
     }
@@ -704,6 +812,7 @@ int drmModeSetPlane(int fd, uint32_t plane_id, uint32_t crtc_id, uint32_t fb_id,
         logf_("plane %u %s %ux%u+%d+%d src %ux%u hvs %llu", plane_id, fourcc(fb->format, f),
               crtc_w, crtc_h, crtc_x, crtc_y, src_w >> 16, src_h >> 16, (unsigned long long)hvs);
     }
+    screen_locked();
     pthread_mutex_unlock(&mu);
     return 0;
 }
@@ -732,6 +841,7 @@ int drmModeSetCrtc(int fd, uint32_t crtc_id, uint32_t fb_id, uint32_t x, uint32_
         } else {
             logf_("crtc %u off", crtc_id);
         }
+        screen_locked();
         pthread_mutex_unlock(&mu);
         return 0;
     }
@@ -771,6 +881,7 @@ int drmModeSetCrtc(int fd, uint32_t crtc_id, uint32_t fb_id, uint32_t x, uint32_
         return -1;
     }
     *primary = next;
+    screen_locked();
     // "crtc WxH@R" stays the first head's line, as scenarios read it.
     if (head_index(h) == 0) {
         logf_("crtc %dx%d@%d primary fb %u", m->hdisplay, m->vdisplay, m->vrefresh, fb_id);
@@ -858,18 +969,19 @@ int drmModePageFlip(int fd, uint32_t crtc_id, uint32_t fb_id, uint32_t flags, vo
         errno = EINVAL;
         return -1;
     }
-    if (h->flip_pending) {
+    if (h->flip_pending || fault("refuse-flips", NULL)) {
         logf_("refuse flip %u: EBUSY", crtc_id);
         pthread_mutex_unlock(&mu);
         errno = EBUSY;
         return -1;
     }
     primary->fb = fb_id;
+    screen_locked();
     const char* logflips = getenv("FAKEDRM_LOG_FLIPS");
     if (logflips && *logflips == '1') {
         logf_("flip %u", crtc_id);
     }
-    if (flags & DRM_MODE_PAGE_FLIP_EVENT) {
+    if ((flags & DRM_MODE_PAGE_FLIP_EVENT) && !fault("lose-events", NULL)) {
         h->flip_pending = 1;
         queue_locked(fd, 1, data, h, NULL);
     }
@@ -951,7 +1063,15 @@ int drmIoctl(int fd, unsigned long request, void* arg) {
         struct drm_mode_create_dumb* c = arg;
         c->pitch = ((c->width * ((c->bpp + 7) / 8)) + 63) & ~63u;
         c->size = (uint64_t)c->pitch * c->height;
+        int limit;
+        int limited = fault("dumb-limit", &limit);
         pthread_mutex_lock(&mu);
+        if (limited && ndumbs >= limit) {
+            logf_("refuse dumb %ux%u: ENOMEM, %d exist", c->width, c->height, ndumbs);
+            pthread_mutex_unlock(&mu);
+            errno = ENOMEM;
+            return -1;
+        }
         c->handle = ++next_handle;
         if (ndumbs < MAXDUMBS) {
             dumbs[ndumbs].handle = c->handle;
@@ -972,6 +1092,11 @@ int drmIoctl(int fd, unsigned long request, void* arg) {
             }
         }
         pthread_mutex_unlock(&mu);
+        if (found && screen_wanted()) {
+            char path[4096];
+            snprintf(path, sizeof(path), "%s/dumb-%u", getenv("FAKEDRM_DIR"), d->handle);
+            unlink(path);  // whoever has it mapped keeps the memory
+        }
         const char* log = getenv("FAKEDRM_LOG_DUMBS");
         if (!found && log && !strcmp(log, "1")) {
             logf_("destroy dumb %u: not on fd %d", d->handle, fd);
@@ -1004,9 +1129,34 @@ int ioctl(int fd, unsigned long request, ...) {
     return real_ioctl(fd, request, arg);
 }
 
+// The file a dumb buffer's memory is in, if a scenario reads the screen: its
+// mapping offset is its handle (DRM_IOCTL_MODE_MAP_DUMB).
+static int dumb_file(size_t len, off64_t off) {
+    if (!screen_wanted()) {
+        return -1;
+    }
+    char path[4096];
+    snprintf(path, sizeof(path), "%s/dumb-%u", getenv("FAKEDRM_DIR"), (unsigned)(off >> 12));
+    REAL(open);
+    int f = real_open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+    if (f >= 0 && ftruncate(f, (off_t)len) != 0) {
+        REAL(close);
+        real_close(f);
+        f = -1;
+    }
+    return f;
+}
+
 void* mmap(void* addr, size_t len, int prot, int flags, int fd, off_t off) {
     REAL(mmap);
     if (is_ours(fd)) {
+        int f = dumb_file(len, off);
+        if (f >= 0) {
+            void* m = real_mmap(addr, len, prot, MAP_SHARED, f, 0);
+            REAL(close);
+            real_close(f);
+            return m;
+        }
         // A dumb buffer: memory nothing else reads.
         return real_mmap(addr, len, prot, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     }
@@ -1016,6 +1166,13 @@ void* mmap(void* addr, size_t len, int prot, int flags, int fd, off_t off) {
 void* mmap64(void* addr, size_t len, int prot, int flags, int fd, off64_t off) {
     REAL(mmap64);
     if (is_ours(fd)) {
+        int f = dumb_file(len, off);
+        if (f >= 0) {
+            void* m = real_mmap64(addr, len, prot, MAP_SHARED, f, 0);
+            REAL(close);
+            real_close(f);
+            return m;
+        }
         return real_mmap64(addr, len, prot, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     }
     return real_mmap64(addr, len, prot, flags, fd, off);
@@ -1023,10 +1180,12 @@ void* mmap64(void* addr, size_t len, int prot, int flags, int fd, off64_t off) {
 
 int drmModeAddFB2(int fd, uint32_t w, uint32_t h, uint32_t format, const uint32_t handles[4],
                   const uint32_t pitches[4], const uint32_t offsets[4], uint32_t* id, uint32_t flags) {
-    (void)handles;
-    (void)pitches;
     (void)offsets;
     (void)flags;
+    if (format == DRM_FORMAT_RGB888 && fault("no-rgb888", NULL)) {
+        errno = EINVAL;
+        return -1;
+    }
     pthread_mutex_lock(&mu);
     if (!is_ours_locked(fd)) {
         pthread_mutex_unlock(&mu);
@@ -1035,7 +1194,7 @@ int drmModeAddFB2(int fd, uint32_t w, uint32_t h, uint32_t format, const uint32_
     }
     for (int i = 0; i < MAXFBS; i++) {
         if (!fbs[i].id) {
-            fbs[i] = (Fb){ next_fb++, w, h, format, fd };
+            fbs[i] = (Fb){ next_fb++, w, h, format, handles[0], pitches[0], fd };
             *id = fbs[i].id;
             pthread_mutex_unlock(&mu);
             return 0;
@@ -1177,6 +1336,56 @@ drmModeResPtr drmModeGetResources(int fd) {
     return r;
 }
 
+// What $FAKEDRM_DIR/state/<connector> says is plugged in, if it exists.
+static void plugged(const Head* h, drmModeConnectorPtr c) {
+    const char* dir = getenv("FAKEDRM_DIR");
+    if (!dir) {
+        return;
+    }
+    char path[4096], word[256];
+    const char* type = c->connector_type == DRM_MODE_CONNECTOR_DPI   ? "DPI"
+                       : c->connector_type == DRM_MODE_CONNECTOR_DSI ? "DSI"
+                                                                     : "HDMI-A";
+    snprintf(path, sizeof(path), "%s/state/%s-%u", dir, type, h->type_id);
+    REAL(fopen);
+    FILE* f = real_fopen(path, "r");
+    if (!f) {
+        return;
+    }
+    while (fscanf(f, "%255s", word) == 1) {
+        if (!strcmp(word, "disconnected")) {
+            c->connection = DRM_MODE_DISCONNECTED;
+            c->count_modes = 0;
+            c->prop_values[0] = 0;
+        } else if (!strcmp(word, "noedid")) {
+            c->prop_values[0] = 0;
+        } else if (!strncmp(word, "modes=", 6)) {
+            c->count_modes = 0;
+            char* save = NULL;
+            for (char* m = strtok_r(word + 6, ",", &save); m && c->count_modes < MAXMODES;
+                 m = strtok_r(NULL, ",", &save)) {
+                int mw = 0, mh = 0;
+                sscanf(m, "%dx%d", &mw, &mh);
+                c->modes[c->count_modes] = known_mode(mw, mh, c->count_modes ? 0 : DRM_MODE_TYPE_PREFERRED);
+                c->count_modes++;
+            }
+        } else if (!strcmp(word, "nopreferred")) {
+            for (int i = 0; i < c->count_modes; i++) {
+                c->modes[i].type &= ~(uint32_t)DRM_MODE_TYPE_PREFERRED;
+            }
+        } else if (!strncmp(word, "forced=", 7)) {
+            int mw = 0, mh = 0;
+            sscanf(word + 7, "%dx%d", &mw, &mh);
+            for (int i = 0; i < c->count_modes; i++) {
+                if (c->modes[i].hdisplay == mw && c->modes[i].vdisplay == mh) {
+                    c->modes[i].type |= DRM_MODE_TYPE_USERDEF;
+                }
+            }
+        }
+    }
+    fclose(f);
+}
+
 static drmModeConnectorPtr connector(int fd, uint32_t id) {
     const Head* h = head_of_conn(id);
     if (!is_ours(fd) || !h) {
@@ -1198,7 +1407,7 @@ static drmModeConnectorPtr connector(int fd, uint32_t id) {
         sscanf(mm, "%ux%u", &c->mmWidth, &c->mmHeight);
     }
     c->subpixel = DRM_MODE_SUBPIXEL_UNKNOWN;
-    c->modes = malloc(2 * sizeof(drmModeModeInfo));
+    c->modes = malloc(MAXMODES * sizeof(drmModeModeInfo));
     c->count_modes = modes(h, c->modes);
     c->count_props = 1;
     c->props = malloc(sizeof(uint32_t));
@@ -1208,6 +1417,7 @@ static drmModeConnectorPtr connector(int fd, uint32_t id) {
     c->count_encoders = 1;
     c->encoders = malloc(sizeof(uint32_t));
     c->encoders[0] = h->enc;
+    plugged(h, c);
     return c;
 }
 

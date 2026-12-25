@@ -8,6 +8,7 @@ limit with ENOSPC, as a Pi 0-3 does.
 """
 
 import os
+import socket
 import subprocess
 
 import pytest
@@ -119,3 +120,126 @@ def flip_refusals(fppd):
 def dsi_env(fppd):
     """panel_env() with an 800x480 DSI touchscreen on DSI-1."""
     return panel_env(fppd, "DSI-1", "800x480")
+
+
+# --- changing the display while fppd runs, and reading the picture back --------
+
+CONNECTOR_IDS = {"HDMI-A-1": 35, "HDMI-A-2": 45}
+CRTCS = {"HDMI-A-1": 97, "HDMI-A-2": 131}
+
+
+def with_screen(env):
+    """`env` (from start_env() and the others) with the picture on the fake
+    display readable: see picture()."""
+    env["FAKEDRM_SCREEN"] = "1"
+    return env
+
+
+def _file(fppd, kind, name):
+    d = os.path.join(fppd.media, "tmp", "fakedrm", kind)
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, name)
+
+
+def _replace(path, text):
+    with open(path + ".new", "w") as f:
+        f.write(text)
+    os.rename(path + ".new", path)
+
+
+def plug(fppd, state="", connector=CONNECTOR):
+    """What is plugged in on `connector` from now on, in fakedrm.c's words:
+    "disconnected", "modes=1280x800,1280x720", ... ("": the usual display).
+    Sends no event: see uevent()."""
+    _replace(_file(fppd, "state", connector), state + "\n")
+    sysfs = os.path.join(fppd.media, "tmp", "fakedrm", "sys", "class", "drm", f"card0-{connector}", "status")
+    _replace(sysfs, ("disconnected" if "disconnected" in state.split() else "connected") + "\n")
+
+
+def fault(fppd, name, value=""):
+    """Make the card misbehave (fakedrm.c's faults) until mend()."""
+    _replace(_file(fppd, "faults", name), f"{value}\n")
+
+
+def mend(fppd, name):
+    os.remove(_file(fppd, "faults", name))
+
+
+def uevent(connector=None, hotplug=True, subsystem="drm"):
+    """The kernel's uevent for a display change on card0, on the network
+    namespace's real uevent socket. connector: the one it names (an HPD
+    interrupt's event does), or None for a card-wide event."""
+    words = ["change@/devices/platform/gpu/drm/card0", "ACTION=change",
+             "DEVPATH=/devices/platform/gpu/drm/card0", f"SUBSYSTEM={subsystem}"]
+    if hotplug:
+        words.append("HOTPLUG=1")
+    if connector:
+        words.append(f"CONNECTOR={CONNECTOR_IDS[connector]}")
+    words += ["DEVNAME=dri/card0", "DEVTYPE=drm_minor", "SEQNUM=1"]
+    with socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM, 15) as s:  # NETLINK_KOBJECT_UEVENT
+        try:
+            s.sendto(b"".join(w.encode() + b"\0" for w in words), (0, 1))
+        except PermissionError:
+            pytest.skip("sending a uevent needs CAP_NET_ADMIN")
+
+
+class Picture:
+    """What a CRTC scans out: its mode, and the colour at any point of it
+    ("video" where a frame of fakekms.c's is, which has nothing in it)."""
+
+    BYTES = {"RG24": 3, "XR24": 4, "AR24": 4}  # B, G, R(, X) in memory
+
+    def __init__(self, root, mode, planes):
+        self.mode = mode
+        self.layers = []  # bottom first
+        for p in planes:
+            if not p["pitch"]:
+                self.layers.append((p, None))
+                continue
+            with open(os.path.join(root, f"dumb-{p['handle']}"), "rb") as f:
+                self.layers.append((p, f.read()))
+
+    def at(self, x, y):
+        for p, data in reversed(self.layers):
+            cx, cy, cw, ch = p["crtc"]
+            sx, sy, sw, sh = p["src"]
+            if cx <= x < cx + cw and cy <= y < cy + ch:
+                if data is None:
+                    return "video"
+                bpp = self.BYTES[p["format"]]
+                off = (sy + (y - cy) * sh // ch) * p["pitch"] + (sx + (x - cx) * sw // cw) * bpp
+                return data[off + 2], data[off + 1], data[off]
+        return 0, 0, 0
+
+    def grid(self, w, h):
+        """The colour at the middle of each cell of a w x h grid over the
+        whole display: rows of (r, g, b)."""
+        mw, mh = self.mode[:2]
+        return [[self.at((2 * x + 1) * mw // (2 * w), (2 * y + 1) * mh // (2 * h)) for x in range(w)]
+                for y in range(h)]
+
+
+def picture(fppd, connector=CONNECTOR):
+    """The Picture on `connector`'s display (started with with_screen()), or
+    None while its CRTC is off."""
+    root = os.path.join(fppd.media, "tmp", "fakedrm")
+    mode, planes = None, []
+    for _ in range(20):
+        try:
+            with open(os.path.join(root, "screen")) as f:
+                lines = [line.split() for line in f]
+        except FileNotFoundError:
+            return None
+        mode, planes = None, []
+        for w in lines:
+            if w[0] == "crtc" and int(w[1]) == CRTCS[connector]:
+                mode = tuple(int(v) for v in w[3:6]) if w[2] == "1" else None
+            elif w[0] == "plane" and int(w[2]) == CRTCS[connector]:
+                n = [int(v) for v in w[5:]]
+                planes.append({"id": int(w[1]), "handle": int(w[3]), "format": w[4], "pitch": n[0],
+                               "crtc": n[1:5], "src": n[5:9]})
+        try:
+            return Picture(root, mode, planes) if mode else None
+        except FileNotFoundError:
+            continue  # a buffer destroyed since: the screen has changed
+    raise AssertionError(f"the screen shows a buffer that is gone: {planes}")

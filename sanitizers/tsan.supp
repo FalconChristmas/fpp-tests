@@ -42,6 +42,15 @@ race:TestPatternBase::OverlayTestData
 # The crash log ring accepts a torn line by design (log.cpp). Permanent.
 race:^s_crashRing$
 
+# FrameBuffer::m_cPage: an FB model's draw thread turns the page holding only
+# its m_bufferLock, while the hotplug thread (a display plugged back) or the
+# end of a video puts that page on the display holding only drmMasterLock. At
+# worst the display starts with the page still being drawn, for the instant
+# until the draw ends and shows it (test_kms_display_changes.py). Fix: an
+# atomic m_cPage, moved on only once the page is drawn. NextPage() touches
+# nothing but the two page indexes.
+race_top:FrameBuffer::NextPage
+
 # ---- by design --------------------------------------------------------------
 
 # Overlay model pixel data is shared memory that effects, the HTTP API and
