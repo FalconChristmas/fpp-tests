@@ -272,3 +272,24 @@ def test_a_card_that_keeps_its_plane_goes_black_under_a_video(fppd, audio):
         assert not any(page), f"run {run}: the model's picture is still up under the video"
         fppd.command("Stop All Media")
         wait_shows(fppd, img, f"run {run}: the model's picture after the video")
+
+
+def test_a_display_plugged_back_during_a_video_is_left_to_the_video(fppd, audio):
+    """The display goes and comes back while a video plays on it: fppd takes
+    its warning down and leaves the display to the video, with no modeset
+    under it, and the model's picture is back after it."""
+    start(fppd, env=video_setup(fppd))
+    img = draw(fppd, 1, "the model's picture")
+    play_video(fppd)
+    before = modesets(fppd)
+    fakedrm.plug(fppd, "disconnected")
+    fakedrm.uevent(HDMI)
+    wait_warned(fppd)
+    fakedrm.plug(fppd)
+    fakedrm.uevent(HDMI)
+    wait_not_warned(fppd)
+    fppd.wait_for(lambda: "media owns the connector" in fppd.log(), timeout=30, what="fppd to stand aside")
+    assert modesets(fppd) == before, "the display was restarted under the video"
+    assert fakedrm.picture(fppd).at(960, 540) == "video"
+    fppd.command("Stop All Media")
+    wait_shows(fppd, img, "the model's picture after the video")
