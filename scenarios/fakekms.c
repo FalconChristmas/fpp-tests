@@ -53,6 +53,8 @@ struct _GstFakeKms {
     gint connector_id;
     gint plane_id;
     gint fd;
+    guint32 crtc;  // the display it draws on and its mode, once known
+    gint mode_w, mode_h;
     gchar* driver_name;
     gchar* bus_id;
     gboolean restore_crtc;
@@ -193,6 +195,7 @@ static gboolean gst_fake_kms_start(GstBaseSink* sink) {
         return FALSE;
     }
     self->frames = 0;
+    self->crtc = 0;
     record(self, "start");
     // a real kmssink without skip-vsync reads page-flip events off its fd
     record(self, self->skip_vsync ? "skipvsync" : "waitvsync");
@@ -227,18 +230,24 @@ static gboolean gst_fake_kms_set_caps(GstBaseSink* sink, GstCaps* caps) {
 
 // The real sink's drmModeSetPlane(): the frame fitted to the mode keeping its
 // shape, or where the driver refused that, at its own size in the middle.
+// Which mode, it asks once, as the real sink does when it starts: a display
+// unplugged later changes nothing here.
 static gboolean show_frame(GstFakeKms* self) {
-    drmModeConnectorPtr conn = drmModeGetConnector(self->fd, (uint32_t)self->connector_id);
-    if (!conn || !conn->count_modes || !conn->encoder_id) {
-        if (conn) drmModeFreeConnector(conn);
-        errno = ENODEV;
-        return FALSE;
+    if (!self->crtc) {
+        drmModeConnectorPtr conn = drmModeGetConnector(self->fd, (uint32_t)self->connector_id);
+        if (!conn || !conn->count_modes || !conn->encoder_id) {
+            if (conn) drmModeFreeConnector(conn);
+            errno = ENODEV;
+            return FALSE;
+        }
+        self->mode_w = conn->modes[0].hdisplay, self->mode_h = conn->modes[0].vdisplay;
+        drmModeEncoderPtr enc = drmModeGetEncoder(self->fd, conn->encoder_id);
+        drmModeFreeConnector(conn);
+        self->crtc = enc ? enc->crtc_id : 0;
+        if (enc) drmModeFreeEncoder(enc);
     }
-    gint dw = conn->modes[0].hdisplay, dh = conn->modes[0].vdisplay;
-    drmModeEncoderPtr enc = drmModeGetEncoder(self->fd, conn->encoder_id);
-    drmModeFreeConnector(conn);
-    guint32 crtc = enc ? enc->crtc_id : 0;
-    if (enc) drmModeFreeEncoder(enc);
+    gint dw = self->mode_w, dh = self->mode_h;
+    guint32 crtc = self->crtc;
     if (!self->fb_id) {
         guint32 handles[4] = { 1, 1, 1, 0 }, pitches[4] = { 0 }, offsets[4] = { 0 };
         if (drmModeAddFB2(self->fd, self->width, self->height, self->format, handles, pitches, offsets,

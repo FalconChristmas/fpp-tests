@@ -6,12 +6,15 @@ whose framebuffers fakedrm.picture() reads back, and the hotplug events are
 real uevents on the test's own network namespace. test_kms_hotplug.py does
 the plain unplug and replug on a real Raspberry Pi.
 """
+
+import os
 import re
 
 import pytest
 
 import fakedrm
 from test_fbdev import image, raw
+from test_video import make_video
 
 W, H = 64, 32
 HDMI = fakedrm.CONNECTOR
@@ -238,3 +241,34 @@ def test_a_display_whose_flip_events_stop_coming_still_gets_each_picture(fppd):
         draw(fppd, seed, f"picture {seed} with no flip events")
     fakedrm.mend(fppd, "lose-events")
     draw(fppd, 5, "a picture with the events back")
+
+
+def play_video(fppd):
+    """A video over the model on the HDMI port, until stopped."""
+    fppd.command("Play Media", "Clip.mkv", "1", "0", "1", HDMI)
+    fppd.wait_for(lambda: (p := fakedrm.picture(fppd)) and p.at(p.mode[0] // 2, p.mode[1] // 2) == "video",
+                  timeout=30, what="the video on the display")
+
+
+def video_setup(fppd, **env_more):
+    make_video(os.path.join(fppd.media, "videos", "Clip.mkv"), seconds=60, audio=False)
+    preload, env = fakedrm.start_env(fppd)
+    env.update(FAKEDRM_LOAD_TRACKER="0", **env_more)
+    return preload, env
+
+
+def test_a_card_that_keeps_its_plane_goes_black_under_a_video(fppd, audio):
+    """A driver that won't take the plane off a lit display: the model's
+    picture is blacked out under a video instead, so it is not seen round
+    the video's edges, and is back when the video ends. Twice, since the
+    black page is made once and kept."""
+    start(fppd, env=video_setup(fppd))
+    fakedrm.fault(fppd, "keep-planes")
+    for run in (1, 2):
+        img = draw(fppd, run, f"run {run}: the model's picture")
+        play_video(fppd)
+        plane, page = fakedrm.picture(fppd).layers[0]
+        assert plane["crtc"] == [0, 0, 1920, 1080] and page is not None, plane
+        assert not any(page), f"run {run}: the model's picture is still up under the video"
+        fppd.command("Stop All Media")
+        wait_shows(fppd, img, f"run {run}: the model's picture after the video")
