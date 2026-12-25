@@ -1023,13 +1023,13 @@ www/js/fpp.js	HideAllToolTips	2437	2	11	todo		auto: not examined yet
 www/js/fpp.js	ShowTableWrapper	2576	5	17	todo		auto: not examined yet
 www/js/fpp.js	ShowPlaylistDetails	2601	5	5	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	HidePlaylistDetails	2607	5	5	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	PlaylistEntryTypeToString	2623	8	36	todo		auto: not examined yet
+www/js/fpp.js	PlaylistEntryTypeToString	2623	8	36	skip		the event, mqtt, plugin and volume cases are never reached: GetPlaylistRowHTML has thrown on such a type by then
 www/js/fpp.js	psiDetailsForEntrySimpleBranch	2718	10	24	test	web/tests/playlist-branch-rows.spec.ts	the row with simple details
 www/js/fpp.js	psiDetailsForEntrySimple	2748	11	62	todo		auto: not examined yet
 www/js/fpp.js	psiDetailsForEntry	2824	12	82	todo		auto: not examined yet
 www/js/fpp.js	psiDetailsBranchDestination	2924	13	34	test	web/tests/playlist-branch-rows.spec.ts	offset and index destinations, both ways
 www/js/fpp.js	psiDetailsForEntryBranch	2962	20	51	test	web/tests/playlist-branch-rows.spec.ts	the test and both destinations, shown and kept by Save
-www/js/fpp.js	psiExtraMediaBadge	3059	7	36	todo		auto: not examined yet
+www/js/fpp.js	psiExtraMediaBadge	3059	7	36	test	web/tests/status-page-entry-details.spec.ts	counts not refreshed since
 www/js/fpp.js	GetPlaylistRowHTML	3103	9	102	todo		auto: not examined yet
 www/js/fpp.js	BranchItemToString	3232	17	17	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	PlaylistTypeChanged	3251	2	54	todo		auto: not examined yet
