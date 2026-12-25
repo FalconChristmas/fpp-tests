@@ -537,3 +537,28 @@ def test_a_static_address_comes_up_with_its_dns_gateway_and_metric(fppinit):
     other = networkd_file(fppinit, "eth1")
     assert [x for x in other["Network"] if x.startswith(("DNS=", "Address=", "DHCP="))] == [*dns, "DHCP=yes"], other
     assert "Route" not in other, other
+
+
+def test_a_gateway_saved_on_an_interface_becomes_the_players_gateway(fppinit):
+    """A config from before the gateway was one setting for the player has
+    GATEWAY in the interface's file. The boot moves it to config/gateway,
+    keeps every other line of the interface's file, and routes through it;
+    the next boot changes neither file. A gateway set for the player is not
+    replaced by an interface's.
+
+    Without it an upgraded player with a static address has no way out of
+    its own subnet."""
+    with_config_dirs(fppinit)
+    keep = interface_file(INTERFACE="eth0", PROTO="static", ADDRESS="192.168.40.7")
+    rest = interface_file(NETMASK="255.255.255.0", DHCPSERVER="0")
+    fppinit.write("config/interface.eth0", keep + 'GATEWAY="192.168.40.1"\n' + rest)
+    for _ in range(2):
+        assert_clean(run(fppinit, "setupNetwork", net=True))
+        assert fppinit.media_file("config/gateway") == 'GATEWAY="192.168.40.1"\n'
+        assert fppinit.media_file("config/interface.eth0") == keep + rest
+        assert networkd_file(fppinit)["Route"] == ["Gateway=192.168.40.1"]
+
+    fppinit.write("config/interface.eth0", keep + 'GATEWAY="192.168.40.99"\n' + rest)
+    assert_clean(run(fppinit, "setupNetwork", net=True))
+    assert fppinit.media_file("config/gateway") == 'GATEWAY="192.168.40.1"\n'
+    assert networkd_file(fppinit)["Route"] == ["Gateway=192.168.40.1"]
