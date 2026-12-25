@@ -147,3 +147,42 @@ test("a Diagnostic Report's plugin history is the last 100 events, with no addre
     expect(bad).toContain('exit 1');
   });
 });
+
+test('the leftovers report names the settings, data and packages of plugins that are gone, and no others', async () => {
+  const here = 'fpp-tests-left-here';
+  const gone = 'fpp-tests-left-gone';
+  const packages = `${CONFIG}/userpackages.json`;
+  const orphaned = [`${CONFIG}/plugin.${gone}`, `${MEDIA}/plugindata/${gone}-data.json`];
+  const owned = [`${CONFIG}/plugin.${here}`, `${CONFIG}/plugin.${here}.json`, `${MEDIA}/plugindata/${here}-log`, `${MEDIA}/plugindata/${here}_db`];
+  await keepingFile(packages, async () => {
+    try {
+      putPlugin(here);
+      for (const f of [...orphaned, ...owned]) writeFile(f, 'fpp-tests\n');
+      sh(`touch -d '2025-03-04 12:00' ${orphaned.join(' ')}`);
+      writeFile(packages, JSON.stringify([
+        'fpp-tests-by-user',
+        { package: 'bash', requestedBy: [gone] },
+        { package: 'fpp-tests-nopkg', requestedBy: [gone, here, 'user'], preinstalled: true },
+        { package: 'fpp-tests-kept', requestedBy: [here] },
+      ]));
+      const out = report('--leftovers');
+      const rows = rowsOf(out);
+      expect(out).toContain('Settings and data on this player for plugins that are not installed:');
+      expect(rows).toContainEqual([`config/plugin.${gone}`, 'changed 4 Mar 2025']);
+      expect(rows).toContainEqual([`plugindata/${gone}-data.json`, 'changed 4 Mar 2025']);
+      expect(out, 'the settings or data of an installed plugin are listed').not.toContain(here);
+      expect(out).toContain('System packages still claimed for plugins that are not installed (FPP does not remove these):');
+      expect(rows).toContainEqual([gone, 'bash, fpp-tests-nopkg (not installed) (was already installed)']);
+      expect(out).not.toContain('fpp-tests-kept');
+      expect(out).not.toContain('fpp-tests-by-user');
+
+      // Installed again, everything is somebody's.
+      putPlugin(gone);
+      const after = report('--leftovers');
+      expect(after).not.toContain(gone);
+      expect(after).toContain('No system packages are still claimed by plugins that are not installed.');
+    } finally {
+      sh(`rm -rf ${PLUGINS}/${here} ${PLUGINS}/${gone} ${[...orphaned, ...owned].join(' ')}`);
+    }
+  });
+});
