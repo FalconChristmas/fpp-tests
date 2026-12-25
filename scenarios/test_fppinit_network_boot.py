@@ -36,9 +36,13 @@ def run(sb, action, *args, net=False, timeout=300):
 
 def with_config_dirs(sb):
     """The directories setupNetwork writes into, which the container image
-    may not have (fppinit writes the files, it doesn't make the dirs)."""
+    may not have (fppinit writes the files, it doesn't make the dirs), and
+    none of the files a configured machine's own fppinit wrote there: each
+    run would find them no longer wanted, a change of the network config."""
     for d in ("/etc/wpa_supplicant", "/etc/systemd/network", "/etc/hostapd"):
         sb.root_file(d + "/.fpp-test", "")
+    sb.clear("/etc/systemd/network/10-*.network", "/etc/wpa_supplicant/wpa_supplicant-wl*.conf",
+             "/etc/hostapd/hostapd.conf")
 
 
 def test_a_dhcp_server_interface_keeps_its_leases_for_eight_hours(fppinit):
