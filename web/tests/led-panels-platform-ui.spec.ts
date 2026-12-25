@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { container, inPlayer } from './container';
+import { whenModalShown } from './dialogs';
 
 // The LED Panel Matrices tab on a BeagleBone panel cape (BBShiftPanel), or a
 // Pi.  The page draws its controls from the platform config.php works out:
@@ -37,10 +38,10 @@ function writeOutputs(matrices: object[]) {
 }
 const saved = (request: APIRequestContext) => request.get('/api/configfile/channeloutputs.json').then((r) => r.json());
 
-function putCape() {
+function putCape(controls: object = {}) {
   inPlayer('sh', '-c', 'mkdir -p "$(dirname "$2")" && printf "%s" "$1" > "$2"', 'sh',
     JSON.stringify({ name: 'FppTestsPanels', longName: 'fpp-tests panel cape', driver: 'BBShiftPanel',
-      defaults: { LEDPanelsConnection: 'BBShiftPanel' }, controls: {}, outputs: Array.from({ length: 8 }, () => ({})) }), CAPE);
+      defaults: { LEDPanelsConnection: 'BBShiftPanel' }, controls, outputs: Array.from({ length: 8 }, () => ({})) }), CAPE);
 }
 
 // A PocketBeagle2: config.php reads the board from /proc/device-tree/model.
@@ -341,4 +342,123 @@ test('on a Pi, the Panel Row Address Type picks how the panel rows are addressed
   await panelSave(page).click();
   await expect.poll(async () => (await saved(request)).channelOutputs[0].panelRowAddressType, { timeout: 15_000 }).toBe(3);
   expect(pageErrors).toEqual([]);
+});
+
+test('Vendor Panel Properties fills in how the panel is wired, and Save writes that', async ({ page, request }) => {
+  // The settings a wrong value of which scrambles the picture: scan order,
+  // interleave, row addressing, and for a panel that scans its full height
+  // the data layout.
+  const INDEX = 'https://raw.githubusercontent.com/FalconChristmas/fpp-data/refs/heads/master/panels/fpp-panels.json';
+  const VENDOR = 'https://raw.githubusercontent.com/FalconChristmas/fpp-data/refs/heads/master/panels/fpp-tests-vendor.json';
+  await page.route(INDEX, (r) => r.fulfill({ json: { vendors: { 'fpp-tests vendor': { url: VENDOR } } } }));
+  await page.route(VENDOR, (r) => r.fulfill({ json: [
+    { name: 'fpp-tests other connection', settings: { RGBMatrix: { panelType: 2 } } },
+    { name: 'fpp-tests outdoor', settings: { BBShiftPanel: { panelWidth: 32, panelHeight: 16, panelScan: 4, panelOutputOrder: true,
+      panelOutputBlankRow: true, panelInterleave: '16', panelAddressing: 2 } } },
+    { name: 'fpp-tests full height', settings: { BBShiftPanel: { panelWidth: 64, panelHeight: 64, panelScan: 64, panelOutputOrder: false,
+      panelDataLayout: 2, panelAddressing: 0 } } },
+  ] }));
+  putCape({ sel4: { pin: 'P2-01' } }); // five address lines, for 64 rows
+  await becomePocketBeagle2(request);
+  writeOutputs([matrix(1, 1, [32, 16, 8], 3, { gamma: '1.8' })]);
+  await openPanels(page);
+  const pick = async (name: string, scan: number) => {
+    await whenModalShown(page, () => page.locator('#panelMatrix1 .vendorPanelSettingsBtn').click());
+    const dialog = page.locator('#PanelSelectDialog');
+    await dialog.locator('.selectVendor').selectOption({ label: 'fpp-tests vendor' });
+    // A panel with nothing for this cape is not offered.
+    await expect(dialog.locator('.selectPanel option')).toHaveText(['fpp-tests outdoor', 'fpp-tests full height']);
+    await dialog.locator('.selectPanel').selectOption(name);
+    await dialog.getByRole('button', { name: 'Select' }).click();
+    await panelSave(page).click();
+    await expect.poll(async () => (await saved(request)).channelOutputs[0].panelScan, { timeout: 15_000 }).toBe(scan);
+    await expect(dialog).toBeHidden();
+    return (await saved(request)).channelOutputs[0];
+  };
+  const kept = { gamma: '1.8', colorOrder: 'RGB', subType: 'BBShiftPanel', panels: [{ outputNumber: 3 }] };
+  expect(await pick('fpp-tests outdoor', 4)).toMatchObject({ ...kept, ledPanelsSize: '32x16x4', panelOutputOrder: true,
+    panelOutputBlankRow: true, panelInterleave: '16', panelDataLayout: 0, panelRowAddressType: 2 });
+  await expect(page.locator('#panelMatrix1 .LEDPanelDataLayout')).toBeHidden();
+  expect(await pick('fpp-tests full height', 64)).toMatchObject({ ...kept, ledPanelsSize: '64x64x64', panelOutputOrder: false,
+    panelDataLayout: 2, panelRowAddressType: 0 });
+  await expect(page.locator('#panelMatrix1 .LEDPanelDataLayout')).toBeVisible();
+});
+
+for (const [board, driver, subType] of [
+  ['Raspberry Pi', '', 'RGBMatrix'],
+  ['BeagleBone Black', 'BBBMatrix', 'BBBMatrix'],
+  ['BeagleBone Black', '', 'LEDscapeMatrix'],
+] as const) {
+  test(`a ${board} drives one ${subType} matrix: it is added beside a ColorLight one, and not offered twice`, async ({ page, request }) => {
+    inPlayer('sh', '-c', `printf '%s' '${board}' > ${PLATFORM}`);
+    if (board !== 'Raspberry Pi') {
+      inPlayer('sh', '-c', 'mkdir -p "$(dirname "$2")" && printf "%s" "$1" > "$2"', 'sh', JSON.stringify({ name: 'FppTestsPanels',
+        longName: 'fpp-tests cape', ...(driver ? { driver } : {}), defaults: { LEDPanelsConnection: subType }, controls: {},
+        outputs: Array.from({ length: 8 }, () => ({})) }), CAPE);
+    }
+    writeOutputs([matrix(1, 1, [32, 16, 8], 5, { subType: 'ColorLight5a75', interface: 'eth0', gamma: '1.7', brightness: 100 })]);
+    await openPanels(page);
+    const dialog = page.locator('#AddPanelMatrixDialog');
+    const add = page.locator('[onclick="AddPanelMatrixDialog();"]:not(.Zebra_Pin_Clone *)');
+    await whenModalShown(page, () => add.click());
+    await expect(dialog.locator('#LEDPanelsConnectionSelect')).toHaveValue(subType);
+    await dialog.locator('#AddPanelButton').click();
+    await expect.poll(async () => (await saved(request)).channelOutputs.map((m: any) => [Number(m.panelMatrixID), m.subType]), { timeout: 15_000 })
+      .toEqual([[1, 'ColorLight5a75'], [2, subType]]);
+    const [first, second] = (await saved(request)).channelOutputs;
+    expect(first).toMatchObject({ gamma: '1.7', interface: 'eth0', panels: [{ outputNumber: 5 }] });
+    expect(second.panels.map((p: any) => `${p.outputNumber}/${p.panelNumber}`).sort()).toEqual(['0/0', '0/1', '1/0', '1/1']);
+    expect(second.enabled).toBe(1);
+
+    await expect(page.locator('#panelMatrix2')).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await whenModalShown(page, () => add.click());
+    const option = dialog.locator(`#LEDPanelsConnectionSelect option[value="${subType}"]`);
+    await expect(option).toBeDisabled();
+    await expect(option).toHaveText(/\(max number reached\)$/);
+    await expect(dialog.locator('#LEDPanelsConnectionSelect')).toHaveValue('ColorLight5a75');
+  });
+}
+
+test('a matrix saved when FM6363C was a row addressing opens as that panel type, and Save writes it so', async ({ page, request }) => {
+  putCape();
+  await becomePocketBeagle2(request);
+  writeOutputs([matrix(1, 1, [64, 32, 16], 0, { panelRowAddressType: 51 })]);
+  await openPanels(page);
+  await expect(page.locator('#panelMatrix1 .LEDPanelsType')).toHaveValue('3');
+  await page.locator('#panelMatrix1 .LEDPanelsColorOrder').selectOption('BGR');
+  await panelSave(page).click();
+  await expect.poll(async () => (await saved(request)).channelOutputs[0].colorOrder, { timeout: 15_000 }).toBe('BGR');
+  expect((await saved(request)).channelOutputs[0]).toMatchObject({ panelType: 3, panelRowAddressType: 0 });
+});
+
+test('a sixth matrix is refused, and the five there are stay as they were', async ({ page, request }) => {
+  // The page has tabs for five: four on the cape, here, and one of ColorLight's four.
+  putCape();
+  await becomePocketBeagle2(request);
+  writeOutputs([0, 1, 2, 3, 4].map((n) => matrix(n + 1, 1 + n * 1536, [32, 16, 8], n, n < 4 ? {} : { subType: 'ColorLight5a75', interface: 'eth0' })));
+  await openPanels(page);
+  const before = await saved(request);
+  const said: string[] = [];
+  page.on('dialog', (d) => said.push(d.message()));
+  await whenModalShown(page, () => page.locator('[onclick="AddPanelMatrixDialog();"]:not(.Zebra_Pin_Clone *)').click());
+  await expect(page.locator('#AddPanelMatrixDialog #LEDPanelsConnectionSelect option[value="BBShiftPanel"]')).toBeDisabled();
+  await expect(page.locator('#AddPanelMatrixDialog #LEDPanelsConnectionSelect')).toHaveValue('ColorLight5a75');
+  await page.locator('#AddPanelMatrixDialog #AddPanelButton').click();
+  await expect.poll(() => said).toEqual([expect.stringMatching(/^Maximum number of panel matrices reached/)]);
+  await expect(page.locator('#panelMatrix6')).toHaveCount(0);
+  expect(await saved(request)).toEqual(before);
+});
+
+test('a panel Save the player does not take says so, and the changes still count as unsaved', async ({ page, request }) => {
+  putCape();
+  writeOutputs([matrix(1, 1, [64, 32, 16])]);
+  await openPanels(page);
+  await page.route('**/api/configfile/channeloutputs.json', (r) => r.request().method() === 'POST' ? r.fulfill({ status: 500, body: '' }) : r.fallback());
+  await page.locator('#panelMatrix1 .LEDPanelsColorOrder').selectOption('GRB');
+  await expect(saveWarning(page)).toBeVisible();
+  await panelSave(page).click();
+  await expect(page.locator('.modal.show')).toContainText('Save Failed');
+  await expect(saveWarning(page)).toBeVisible();
+  expect((await saved(request)).channelOutputs[0].colorOrder).toBe('RGB');
 });
