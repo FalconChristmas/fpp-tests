@@ -46,3 +46,17 @@ def test_a_beaglebone_gets_fpps_bootloader_once(fppinit, old):
     assert ("installer" in fppinit.calls()) is old, fppinit.calls()
     assert ('rebootFlag = "1"' in fppinit.media_file("settings")) is old, fppinit.media_file("settings")
     assert 'volume = "63"' in fppinit.media_file("settings")
+
+
+@pytest.mark.parametrize("setting,register", [("0", "0x00"), ("1", "0x38"), (None, None)], ids=["off", "on", "unset"])
+def test_a_beaglebones_power_led_follows_its_setting(fppinit, setting, register):
+    """The power LED is switched through the board's power chip (0x24), which
+    takes each write to register 0x13 only right after its password. With no
+    setting it is left as it is, and no bootloader is installed on a
+    PocketBeagle, which has no eMMC."""
+    beaglebone(fppinit)
+    fppinit.write("settings", f'BBBLedPWR = "{setting}"\n' if setting else "")
+    assert_clean(fppinit.run("configureBBB"))
+    led = [c for c in fppinit.calls() if c.startswith("i2cset") and " 9 5" not in c]
+    assert led == (["i2cset -f -y 0 0x24 0x0b 0x6e", f"i2cset -f -y 0 0x24 0x13 {register}"] * 2 if setting else []), led
+    assert "installer" not in fppinit.calls(), fppinit.calls()
