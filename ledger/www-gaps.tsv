@@ -1000,11 +1000,11 @@ www/js/fpp.js	KeyBindingsIsTypingTarget	1449	2	9	todo		auto: not examined yet
 www/js/fpp.js	KeyBindingsRunBinding	1466	2	12	todo		auto: not examined yet
 www/js/fpp.js	KeyBindingsHandleEvent	1480	4	29	todo		auto: not examined yet
 www/js/fpp.js	versionToNumber	1668	4	23	todo		auto: not examined yet
-www/js/fpp.js	ValidatePassword	1742	6	10	todo		auto: not examined yet
+www/js/fpp.js	ValidatePassword	1742	6	10	test	web/tests/os-password-confirm.spec.ts	counts not refreshed since
 www/js/fpp.js	CheckPassword	1755	4	13	todo		auto: not examined yet
 www/js/fpp.js	CheckPasswordVerify	1770	0	13	covered		auto: every line reached
-www/js/fpp.js	CheckOSPassword	1807	3	12	todo		auto: not examined yet
-www/js/fpp.js	CheckOSPasswordVerify	1824	3	12	todo		auto: not examined yet
+www/js/fpp.js	CheckOSPassword	1807	3	12	test	web/tests/os-password-confirm.spec.ts	counts not refreshed since
+www/js/fpp.js	CheckOSPasswordVerify	1824	3	12	test	web/tests/os-password-confirm.spec.ts	counts not refreshed since
 www/js/fpp.js	RegexCheckData	1841	4	17	todo		auto: not examined yet
 www/js/fpp.js	CompareFPPVersions	1862	1	12	todo		auto: not examined yet
 www/js/fpp.js	Convert24HToUIFormat	1878	0	36	covered		auto: every line reached
