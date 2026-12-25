@@ -9,10 +9,11 @@ A running fpp-pipewire is told to the stub systemctl by service().
 """
 
 import os
+import re
 
 from fppinit import fppinit  # noqa: F401 -- the fixture
 from test_audio_boot_cards import fake_boards
-from test_fppinit_audio_cards import CARRIED, RULES, SINKS, set_setting
+from test_fppinit_audio_cards import CARRIED, GROUPS, RULES, SINKS, set_setting
 from test_fppinit_boot_misc import USB_CARD
 
 CARRY = CARRIED + ("/etc/pipewire/pipewire.conf.d/96-fpp-input-groups.conf",)
@@ -104,3 +105,34 @@ def test_a_second_boot_with_an_unchanged_pipewire_config_restarts_nothing_and_ru
     set_setting(fppinit, PipeWirePassiveSinks="0")  # the cached conf no longer says what the setting does
     out = boot(fppinit, maps)
     assert "regenerate_pipewire_groups" in php_calls(fppinit), f"a changed config was not regenerated:\n{out[-2500:]}"
+
+
+def adapter(sb, name):
+    """The arguments of one adapter in 95-fpp-alsa-sink.conf, as {key: value}."""
+    text = sb.written(SINKS) or ""
+    for block in text.split("{ factory = adapter")[1:]:
+        args = dict(re.findall(r"^\s*([\w.]+) = (.+?)\s*$", block, re.M))
+        if args.get("node.name") == f'"{name}"':
+            return {k: v.strip('"') for k, v in args.items()}
+    raise AssertionError(f"no {name} adapter in:\n{text}")
+
+
+def test_a_card_pipewire_is_playing_on_keeps_its_format_and_channels(fppinit):
+    """setupAudio runs with the card already open (PipeWire holds it, so a
+    probe gets "resource busy"): the adapter is written for the format and
+    channel count the card is running at, from /proc/asound, and not for
+    16-bit stereo or not at all.
+
+    A cape or USB card that was probed at 32 bits and eight channels would
+    otherwise lose its other six, or its sound, each time audio is set up
+    again on a running player."""
+    maps = usb_box(fppinit)
+    fppinit.stub_output("aplay", "hw:Device", "aplay: main:850: audio open error: Device or resource busy\n")
+    sub = os.path.join(fppinit.state, "asound", "card0", "pcm0p", "sub0")
+    os.makedirs(sub)
+    with open(os.path.join(sub, "hw_params"), "w") as f:
+        f.write("access: MMAP_INTERLEAVED\nformat: S32_LE\nsubformat: STD\nchannels: 8\n"
+                "rate: 48000 (48000/1)\nperiod_size: 1024\nbuffer_size: 32768\n")
+    out = boot(fppinit, maps)
+    sink = adapter(fppinit, "fpp_alsa_device")
+    assert (sink["audio.format"], sink["audio.channels"]) == ("S32LE", "8"), f"{sink}\n{out[-2000:]}"
