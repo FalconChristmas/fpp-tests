@@ -208,3 +208,14 @@ def test_a_wide_photo_is_centred(fppd, background):
     def photo(x, y):
         return ramp(x, y - H // 4) if H // 4 <= y < H * 3 // 4 else (0, 0, 0)
     wait_screen(fppd, fb, lambda x, y: (0, 0, 0) if (x, y) == (0, H - 1) else photo(x, y), "the photo in the middle")
+
+
+def test_a_background_outside_the_images_folder_is_not_read(fppd, background):
+    """A background file name with a path in it is refused, and the display
+    works without one."""
+    name = background(W, H, ramp)
+    fb = start_on_fb(fppd, f"{W},{H}", ["10,5,0,3,RGB"], backgroundFilename="../images/" + name)
+    set_channels(fppd, [255, 128, 1])
+    wait_screen(fppd, fb, lambda x, y: (255, 128, 1) if (x, y) == (10, H - 1 - 5) else (0, 0, 0),
+                "the light on a black screen")
+    assert "Invalid background filename" in fppd.log()
