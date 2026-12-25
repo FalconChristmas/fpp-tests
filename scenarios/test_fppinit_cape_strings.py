@@ -314,3 +314,21 @@ def test_damaged_port_entries_are_kept_when_the_config_moves(box):
     box.save(mine)
     box.boot()
     assert box.outputs() == [dict(mine, subType="NewCape", pinoutVersion="2.x")], box.text()
+
+
+def test_a_definition_that_fpp_ships_needs_no_cape_of_that_name(box):
+    """A config for a definition in FPP's own folder for the board
+    (/opt/fpp/capes/<board>/strings) keeps it, whatever the attached cape
+    has; without that file it moves to the cape's.
+
+    Regression: d0e2ad815.
+    """
+    box.cape(NewCape=definition(box.driver, 16))
+    mine = strings(box.driver, "Shipped", port(0), port(5))
+    before = box.save(mine)
+    box.sb.tree_dir("/opt/fpp/capes", {f"{box.board}/strings/Shipped.json": definition(box.driver, 8)})
+    box.boot()
+    assert box.text() == before, box.text()
+    box.sb.tree_dir("/opt/fpp/capes", {f"{box.board}/strings/Another.json": definition(box.driver, 8)})
+    box.boot()
+    assert box.outputs() == [dict(mine, subType="NewCape", pinoutVersion="2.x")], box.text()
