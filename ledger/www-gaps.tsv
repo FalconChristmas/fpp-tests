@@ -1230,7 +1230,7 @@ www/js/fpp.js	SubCommandChanged	13849	2	24	test	web/tests/command-args-editable.
 www/js/fpp.js	valFunc	13949	32	148	test	web/tests/command-args-editable.spec.ts	PrintArgsInputsForEditable (fpp-osc's printer). Left: the time and date branches (no fppd command has those types) and the children bullet (children is never filled: dead)
 www/js/fpp.js	subCommandInitFunc	13998	0	6	test	web/tests/command-args-editable.spec.ts	the editable printer's subcommand select
 www/js/fpp.js	InitArgHelpTooltips	14135	4	16	todo		auto: not examined yet
-www/js/fpp.js	PrintArgInputs	14152	70	715	todo	web/tests/command-editor-subcommand.spec.ts	the subcommand select, range and colour args are tested now. Left: Adjustable checkboxes (configAdjustable is true only for playlist entry types' own args, which have none: plugin-only), date and time args (no command has them), onChange without children, the playlistEntryCommandOptions children hook
+www/js/fpp.js	PrintArgInputs	14152	70	715	skip	web/tests/command-editor-subcommand.spec.ts web/tests/command-time-date-args.spec.ts	the subcommand select, range, colour, time and date args are tested. Left: Adjustable checkboxes (no arg that is adjustable has configAdjustable), onChange without children, the playlistEntryCommandOptions children hook
 www/js/fpp.js	addItem	14744	0	0	gone		auto: no longer in the tree
 www/js/fpp.js	SyncMultistringChecks	14922	8	31	todo		auto: not examined yet
 www/js/fpp.js	ReloadContentList	14973	2	53	todo		auto: not examined yet
