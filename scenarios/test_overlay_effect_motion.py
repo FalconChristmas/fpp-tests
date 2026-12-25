@@ -9,7 +9,7 @@ import pytest
 
 from ddp import DdpReceiver
 from test_overlays import effect, fill, matrix, put, raw_data, setup, submodel, wait_output
-from test_text_effect import H, W, ink_box, start, text
+from test_text_effect import H, W, ink_box, settled, start, text
 
 RED, BLUE = (255, 0, 0), (0, 0, 255)
 
@@ -164,3 +164,34 @@ def test_an_effect_on_all_models_runs_on_each(fppd):
     effect(fppd, "--All Models--", "Bars", time="60000")
     fppd.wait_for(lambda: {m["Name"]: bool(m.get("effectRunning")) for m in fppd.get("/overlays/models")}
                   == {"A": True, "B": True, "Part": True}, what="the effect on each model")
+
+
+def test_text_sent_over_http_looks_as_the_effect_does(fppd):
+    """PUT .../text with a colour mode draws what the Text effect does with
+    the same settings, those left out in the middle at their defaults; and
+    with AutoEnable a scrolling message has the model on until it is over,
+    as the old Text command, which names no Auto Enable, has it."""
+    font = start(fppd)
+    text(fppd, font, mode="Gradient Horizontal", colors=(RED, BLUE, (0, 255, 0)))
+    want = settled(fppd, "the effect's text")
+    assert len({p for row in want for p in row}) > 5, "the effect drew no gradient"
+    fppd.command("Overlay Model Clear", "M")
+    fppd.wait_for(lambda: not any(raw_data()), what="the model to be cleared")
+    body = {"Message": "HHHH", "Color": "#FF0000", "Font": font, "FontSize": 14, "AntiAlias": False,
+            "Position": "Center", "PixelsPerSecond": 10}
+    # Color2 is left out: its default is blue.
+    put(fppd, "model/M/text", dict(body, ColorMode="Gradient Horizontal", NumColors="3", Color3="#00FF00"))
+    assert settled(fppd, "the text sent over HTTP") == want
+
+    def on():
+        m = fppd.get("/overlays/model/M")
+        return bool(m["isActive"]), bool(m.get("effectRunning"))
+    for send in (lambda: put(fppd, "model/M/text", dict(body, Position="Right to Left", PixelsPerSecond=60,
+                                                        AutoEnable=True)),
+                 lambda: fppd.command("Overlay Model Text", "M", "#FF0000", font, "14", "false",
+                                      "Right to Left", "60", "HHHH")):
+        fppd.command("Overlay Model State", "M", "Disabled")
+        fppd.wait_for(lambda: on() == (False, False), what="the model to be off")
+        send()
+        fppd.wait_for(lambda: on() == (True, True) and any(raw_data()), what="the message to scroll")
+        fppd.wait_for(lambda: on() == (False, False), timeout=20, what="the model to be off after the message")
