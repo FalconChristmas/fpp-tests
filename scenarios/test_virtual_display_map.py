@@ -269,3 +269,27 @@ def test_a_display_with_no_model_says_so(fppd, output):
     fppd.write("config/virtualdisplaymap", f"{W},{H}\n10,5,0,3,RGB\n")
     fppd.start()
     fppd.wait_for(lambda: warned(fppd, "empty Pixel Overlay Model name"), timeout=15, what="the warning")
+
+
+def test_a_display_lets_go_of_a_model_that_changes_size(fppd):
+    """The model a Virtual Display draws on is made smaller while it runs:
+    the display lets go of it instead of drawing past its end, and the lights
+    go on."""
+    fb = FakeFb(fppd, width=W, height=H, bpp=32)
+    model = {"Name": "Screen", "Type": "FB", "Width": W, "Height": H, "Device": "fb1", "PixelSize": 1}
+    fppd.write("config/model-overlays.json", {"autoCreate": False, "models": [model]})
+    fppd.write("config/co-other.json", fb_display(device="", model="Screen"))
+    fppd.write("config/virtualdisplaymap", f"{W},{H}\n60,2,0,3,RGB\n")
+    fppd.write("config/co-universes.json", ddp_output(30))
+    fppd.settings(DisableFakeNetworkBridges="1")
+    with DdpReceiver(30) as rx:
+        fb.start()
+        set_channels(fppd, [A, B, C])
+        wait_screen(fppd, fb, lambda x, y: (A, B, C) if (x, y) == (60, H - 1 - 2) else (0, 0, 0), "the light")
+        fppd.post("/models", {"autoCreate": False, "models": [dict(model, Width=W // 2, Height=H // 2)]})
+        fppd.wait_for(lambda: "changed shape; detaching" in fppd.log(), timeout=15, what="the display to let go")
+        set_channels(fppd, [C, A, B])
+        fppd.wait_for(lambda: rx.last() and rx.last()[:3] == bytes([C, A, B]), timeout=15, what="the lights")
+        since = time.monotonic()
+        rx.wait_frames(20, timeout=15, since=since)
+        assert rx.count(since) >= 20, "the lights stopped"
