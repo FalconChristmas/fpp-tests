@@ -41,3 +41,19 @@ def test_a_picture_is_blended_as_asked(fppd, blend, over):
             return over(base(x, y), new.get((x, y), (0, 0, 0)))
         return base(x, y)
     assert raw_data() == picture(want)
+
+
+@pytest.mark.parametrize("at", [(-2, -1), (4, 2), (-2, 2), (4, -1)])
+def test_a_picture_sliding_off_any_corner_is_clipped(fppd, at):
+    """A picture posted half off the model, over each corner: what is on the
+    model is drawn in place, the rest is not wrapped round to anywhere, and
+    the answer says it was clipped."""
+    start(fppd)
+    put(fppd, "model/M/data", picture(base))
+    r = put(fppd, f"model/M/data?x={at[0]}&y={at[1]}&w=4&h=3", picture(lambda x, y: (100 + x, 150 + y, 9), 4, 3))
+    assert r["Clipped"] is True
+
+    def want(x, y):
+        sx, sy = x - at[0], y - at[1]
+        return (100 + sx, 150 + sy, 9) if 0 <= sx < 4 and 0 <= sy < 3 else base(x, y)
+    assert raw_data() == picture(want)
