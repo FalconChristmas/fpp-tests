@@ -9,7 +9,7 @@ import urllib.error
 import pytest
 
 from ddp import DdpReceiver
-from test_overlays import matrix, put, raw_data, rgb_png, setup, wait_output
+from test_overlays import effect, matrix, put, raw_data, rgb_png, setup, wait_output
 
 W, H = 6, 4
 
@@ -160,3 +160,22 @@ def test_a_picture_that_makes_no_sense_changes_nothing(fppd):
             wrong.append((args, "changed the picture"))
             put(fppd, "model/M/data", good)
     assert not wrong, wrong
+
+
+def test_a_picture_ends_the_effect_running_on_its_model(fppd):
+    """A picture put on a model takes it over from the effect running there,
+    and stays; with stopEffect=false the effect keeps the model."""
+    start(fppd)
+    put(fppd, "model/M/state", {"State": 1})
+
+    def running():
+        return fppd.get("/overlays/model/M").get("effectRunning")
+    effect(fppd, "M", "Bars", time="60000", iterations="30")
+    fppd.wait_for(running, what="the effect to start")
+    good = picture(base)
+    put(fppd, "model/M/data?stopEffect=false", good)
+    fppd.wait_for(lambda: raw_data() != good, what="the effect to draw over the picture")
+    assert running(), "stopEffect=false stopped the effect"
+    put(fppd, "model/M/data", good)
+    fppd.wait_for(lambda: not running(), what="the effect to end")
+    assert raw_data() == good, "the effect drew over the picture"
