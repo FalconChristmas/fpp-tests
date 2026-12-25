@@ -59,13 +59,18 @@ if grep -qi beagle /proc/device-tree/model 2>/dev/null; then
     mem=$(awk '/^MemTotal/ { print $2 }' /proc/meminfo)
     cores=$(nproc)
     if [ -n "$coverage" ] && [ "$cores" -gt 1 ] && ! nocc_keeps_gcno; then
-        # In a ccache namespace of its own: ccache doesn't count the prefix as
-        # part of a compile, so it would hand back nocc's results, which have
-        # no .gcno. Set empty, CCACHE_PREFIX also overrides a ccache.conf's.
+        # fpp's setup.mk compiles through nocc whenever NOCC_SERVERS or
+        # NOCC_DISCOVER_MDNS is set, whatever CCACHE says. And a cache of its
+        # own: ccache doesn't count the prefix as part of a compile, so the
+        # usual one would hand back nocc's results, which have no .gcno (and
+        # the panel test box's can't be written to by the runner). That leaves
+        # the user's ccache.conf out, so the sloppiness a precompiled header
+        # needs is set here; empty, CCACHE_PREFIX overrides a system one's.
         jobs=$(local_jobs "$mem" "$cores")
         echo "::warning::nocc loses the .gcno files here: compiling on the board itself, -j$jobs (slow until ccache has it)"
-        unset NOCC_GO_EXECUTABLE
+        unset NOCC_SERVERS NOCC_DISCOVER_MDNS NOCC_GO_EXECUTABLE
         export CCACHE_PREFIX= CCACHE_NAMESPACE=coverage-local
+        export CCACHE_DIR="$HOME/.ccache-coverage-local" CCACHE_SLOPPINESS=pch_defines,time_macros
         set -- -j"$jobs" "$@"
     else
         set -- DISTRIBUTED_COMPILE=1 -j"$([ "$mem" -gt 700000 ] && echo 5 || echo 3)" "$@"
