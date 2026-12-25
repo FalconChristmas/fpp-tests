@@ -425,7 +425,7 @@ www/api/controllers/plugin.php	GetPluginPopularity	4052	12	30	test	web/tests/plu
 www/api/controllers/plugin.php	GitHubStatsSearchPage	4126	11	27	todo		auto: not examined yet
 www/api/controllers/plugin.php	GitHubStatsSearchAll	4173	2	28	test	web/tests/plugin-online-counts.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginGitHubStatsFetchChunk	4218	13	31	test	web/tests/plugin-online-counts.spec.ts	counts not refreshed since
-www/api/controllers/plugin.php	GetPluginGitHubStats	4288	4	44	todo		auto: not examined yet
+www/api/controllers/plugin.php	GetPluginGitHubStats	4288	4	44	test	web/tests/plugin-online-counts.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginOfferedReleaseNotesStyle	4431	0	6	test	web/tests/plugin-helper-branches.spec.ts	script present and missing, gitRelease with and without a repo, and an unknown style
 www/api/controllers/plugin.php	GetPluginReleaseNotes	4491	1	15	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginReleaseNotesGitHubGet	4517	2	23	todo		auto: not examined yet

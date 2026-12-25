@@ -100,3 +100,15 @@ test('counts past the first hundred are read page by page, and a refusal part wa
   fake.routes({ [search([limited])]: { json: { total_count: 1, items: [item(limited)] } } });
   expect(await stats(request, [limited])).toEqual({ [limited]: { openIssues: 1, openPRs: 0 } });
 });
+
+test('counts six hours old are fetched again', async ({ request }) => {
+  const repo = 'fpp-tests/cnt-old';
+  const now = Math.floor(Date.now() / 1000);
+  const kept = (hours: number) => writeFile(GITHUB, JSON.stringify({ [repo]: { openIssues: 9, openPRs: 9, ts: now - hours * 3600 } }), '666');
+  fake.routes({ [search([repo])]: { json: { total_count: 1, items: [item(repo)] } } });
+  kept(5);
+  expect(await stats(request, [repo])).toEqual({ [repo]: { openIssues: 9, openPRs: 9 } });
+  expect(fake.requests()).toEqual([]);
+  kept(7);
+  expect(await stats(request, [repo])).toEqual({ [repo]: { openIssues: 1, openPRs: 0 } });
+});
