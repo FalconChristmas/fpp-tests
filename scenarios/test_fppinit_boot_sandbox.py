@@ -163,6 +163,18 @@ def test_a_boot_script_on_the_sd_card_runs_before_the_files_beside_it_are_copied
     assert fppinit.boot_file("count") == "ran\nran\n"
 
 
+def test_boot_brings_the_cross_origin_api_file_in_step_with_its_setting(fppinit):
+    """Apache sends /api's cross-origin headers while config/api-cross-origin
+    exists. A boot with AllowCrossOriginAPI on (a restored settings file)
+    makes it, and one with the setting off or gone removes it: a player
+    whose settings say no is not left open to other sites' pages."""
+    for settings, there in (('AllowCrossOriginAPI = "1"\n', True), ('AllowCrossOriginAPI = "0"\n', False),
+                            ('AllowCrossOriginAPI = "1"\n', True), ("", False)):
+        fppinit.write("settings", settings)
+        start(fppinit)
+        assert fppinit.media_exists("config/api-cross-origin") is there, settings
+
+
 def test_post_network_sets_the_time_zone_again_once_the_network_is_up(fppinit):
     """fppinit postNetwork re-applies the TimeZone setting, since the
     attempt at the start of boot may not have worked.
