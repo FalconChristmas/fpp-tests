@@ -117,3 +117,32 @@ def test_a_button_with_a_timed_lockout_ignores_presses_until_it_ends(fppd, butto
     pressed(fppd, 2, "a press after the lockout to run its command")
     # That press starts a lockout of its own, so its release is ignored too.
     assert counted(fppd, RELEASES) == 0
+
+
+def test_a_button_that_starts_a_playlist_is_ignored_until_the_player_is_idle(fppd, button):
+    """reEnableMode player_idle: presses while the playlist the button started
+    is playing do nothing, however long it plays, and the button works again
+    once the player is idle."""
+    fppd.write("playlists/Show.json", {
+        "name": "Show", "repeat": 0, "loopCount": 0, "leadIn": [], "leadOut": [],
+        "mainPlaylist": [{"type": "pause", "enabled": 1, "playOnce": 0, "duration": 6}]})
+
+    def playing():
+        return fppd.get("/fppd/status").get("status_name") == "playing"
+
+    button(reEnableMode="player_idle", rising=[
+        count(PRESSES), {"command": "Start Playlist", "args": ["Show", "false", "false"]}])
+    press()
+    fppd.wait_for(playing, what="the button's playlist to play")
+    ignored = 0
+    # Past the 2 s a button that starts nothing is locked for.
+    for _ in range(5):
+        press()
+        ignored += playing()
+        time.sleep(0.3)
+    assert ignored >= 4, "the playlist ended too soon to say anything"
+    assert counted(fppd) == 1, "a press during the playlist ran the button's commands"
+    fppd.wait_for(lambda: not playing(), timeout=15, what="the playlist to end")
+    time.sleep(1.5)  # the player is looked at every half second
+    press()
+    pressed(fppd, 2, "the button to work once the player is idle")
