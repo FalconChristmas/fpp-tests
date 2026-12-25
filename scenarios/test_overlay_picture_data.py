@@ -90,3 +90,25 @@ def test_a_picture_put_in_the_overlay_buffer_reaches_the_lights(fppd, as_image):
         wait_output(fppd, rx, lambda f: f[:len(data)] == data, "the picture on the wire")
         fppd.command("Overlay Model Clear", "M")
         wait_output(fppd, rx, lambda f: not any(f), "the model to be dark")
+
+
+@pytest.mark.parametrize("scale, want", [
+    # A 2x4 picture, red over blue. Fill: scaled three times, 6x12, and its middle kept.
+    ("fill", [[(255, 0, 0)] * W] * 2 + [[(0, 0, 255)] * W] * 2),
+    ("stretch", [[(255, 0, 0)] * W] * 2 + [[(0, 0, 255)] * W] * 2),
+    ("none", [[(0, 0, 0)] * 2 + [c] * 2 + [(0, 0, 0)] * 2 for c in [(255, 0, 0)] * 2 + [(0, 0, 255)] * 2]),
+])
+def test_an_image_is_scaled_as_asked(fppd, scale, want):
+    """An image of another shape than the model: "fill" covers the model and
+    cuts off what is over, "stretch" fits all of it, "none" leaves it its
+    size in the middle. It is known for an image by itself, with no fmt."""
+    start(fppd)
+    put(fppd, f"model/M/data?scale={scale}", rgb_png(2, 4, [255, 0, 0] * 4 + [0, 0, 255] * 4))
+    raw = raw_data()
+    got = [[tuple(raw[(y * W + x) * 3:][:3]) for x in range(W)] for y in range(H)]
+    # Scaling blurs the row on each side of the edge between the colours.
+    rows = range(H) if scale == "none" else (0, H - 1)
+    for y in rows:
+        assert all(max(abs(a - b) for a, b in zip(g, w)) <= 60 for g, w in zip(got[y], want[y])), \
+            f"row {y}: {got[y]}, not {want[y]}"
+    assert got[1][3][0] > got[1][3][2] and got[2][3][2] > got[2][3][0], f"the edge is not in the middle: {got}"
