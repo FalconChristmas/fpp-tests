@@ -688,7 +688,7 @@ www/common.php	network_list_interfaces_array	4423	3	11	todo		auto: not examined 
 www/common.php	DefaultOutputInterface	4453	1	12	todo		auto: not examined yet
 www/common.php	network_interface_is_hardware	4489	1	4	todo		auto: not examined yet
 www/common.php	ConfigPathIsCredential	4526	0	13	test	web/tests/common-value-checks.spec.ts	dotfiles at any depth, top-level interface.*, outside paths and a non-string
-www/common.php	network_list_interfaces_obj	4551	19	55	todo		auto: not examined yet
+www/common.php	network_list_interfaces_obj	4551	19	55	test	web/tests/macos-network-state.spec.ts	called on its own, for a Mac
 www/common.php	SanitizeDownloadFilename	4704	0	5	test	web/tests/common-value-checks.spec.ts	"..", empty, CR/LF and quotes, single quote kept
 www/common.php	is_valid_domain_name	4714	3	3	todo		auto: not examined yet
 www/common.php	getSystemUUID	4803	2	15	todo		auto: not examined yet
