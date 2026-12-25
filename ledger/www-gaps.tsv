@@ -487,7 +487,7 @@ www/api/controllers/sequence.php	FSeqOrEseqDirectory	409	1	5	test	web/tests/sequ
 www/api/controllers/settings.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/settings.php	GetSetting	41	3	35	todo		auto: not examined yet
 www/api/controllers/settings.php	PutSetting	122	11	142	test	web/tests/settings-put-applies.spec.ts	EnableRouting into sysctl.conf (one line, rest kept, nothing but 0 or 1), skipApply, EnableTethering's default name and key, refused names; the 'scheduling' branch is dead (fppd has no EnableScheduling command; DisableScheduler is the setting); left: storageDevice on a Beagle, the no-curl backup fallback, Simple PipeWire re-apply
-www/api/controllers/settings.php	ResetFanThermalTrips	433	4	4	todo		auto: not examined yet
+www/api/controllers/settings.php	ResetFanThermalTrips	433	4	4	test	web/tests/settings-fan-trip-temperatures.spec.ts	counts not refreshed since
 www/api/controllers/settings.php	UpdateJSONValueSetting	513	2	16	todo		auto: not examined yet
 www/api/controllers/stats.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/stats.php	stats_generate	10	2	11	test	web/tests/stats-helper-branches.spec.ts	a full payload written to a temp file runs every collector
@@ -649,8 +649,8 @@ www/common.php	LoadPluginSettingInfos	1344	1	11	todo		auto: not examined yet
 www/common.php	filterForPlatformControls	1370	7	7	todo		auto: not examined yet
 www/common.php	LoadTroubleShootingCommands	1406	1	9	todo		auto: not examined yet
 www/common.php	ParseBooleanValue	1482	1	1	todo		auto: not examined yet
-www/common.php	GetFanThermalZones	1524	38	41	todo		auto: not examined yet
-www/common.php	PrintFanThermalSettings	1594	48	51	skip		renders only from /sys/class/thermal fan-bound trip points; container has none and sysfs is read-only
+www/common.php	GetFanThermalZones	1524	38	41	test	web/tests/settings-fan-trip-temperatures.spec.ts	on the shim's fake thermal zones
+www/common.php	PrintFanThermalSettings	1594	48	51	test	web/tests/settings-fan-trip-temperatures.spec.ts	on the shim's fake thermal zones
 www/common.php	ShouldPrintSetting	1659	5	60	todo		auto: not examined yet
 www/common.php	PrintSetting	1756	9	172	todo		auto: not examined yet
 www/common.php	PrintPluginSettingGroup	2012	2	2	todo		auto: not examined yet
