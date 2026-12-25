@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { container, inPlayer } from './container';
+import { modalSettled } from './dialogs';
 import { BACKUPS, exists, putFile } from './settings-file';
 
 // The Backup page's two lists of the settings backups the player keeps:
@@ -83,6 +84,9 @@ test('a delete the player refuses, or does not answer, is an error and the backu
 
   await row.locator('button.deleteConfigButton').click();
   await expect(dialog).toContainText(`Error deleting file "${ONE}": Error`);
+  // The header × does nothing while the dialog is still fading in (FPP bug,
+  // kept by dialog-close-during-fade.spec.ts).
+  await modalSettled(page, 'dialogOKPopup');
   await dialog.getByRole('button', { name: /close/i }).first().click();
   await expect(dialog).toBeHidden();
 
