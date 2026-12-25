@@ -1,6 +1,8 @@
 """Serial channel outputs, written into a pty and decoded."""
 
 import os
+import shutil
+import subprocess
 import termios
 import time
 
@@ -524,3 +526,229 @@ def test_lor_enhanced_unit_without_a_start_channel_is_dropped(fppd, start):
         assert 2 not in lor_enhanced_state(pty.messages()), "the unit with no start channel was sent"
         warned = [w for w in fppd.get("/fppd/warnings") if "LOR unit 2" in str(w)]
         assert warned, "no warning names unit 2"
+
+
+class Adapter:
+    """A USB serial adapter that can be pulled out and put back: a device
+    name in /dev whose pty goes away, taking the open port with it, as a
+    removed adapter's tty does."""
+
+    def __init__(self, name):
+        self.device = name
+        self.path = "/dev/" + name
+        self.pty = None
+        self.plug()
+
+    def plug(self):
+        self.pty = PtyReader()
+        os.symlink("/dev/" + self.pty.device, self.path)
+
+    def unplug(self):
+        os.unlink(self.path)
+        self.pty.close()
+        self.pty = None
+
+    def bytes(self):
+        with self.pty.lock:
+            return bytes(self.pty.data)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        if self.pty:
+            self.unplug()
+
+
+def wait_for_disconnected(fppd, shown):
+    fppd.wait_for(lambda: ("disconnected" in str(fppd.get("/fppd/warnings"))) == shown, timeout=10,
+                  what=f"the disconnected warning to be {'up' if shown else 'down'}")
+
+
+RECONNECTING = {
+    # DMX-Pro frames its slots, so the values are found by their packet header
+    "DMX-Pro": ({"type": "DMX-Pro", "channelCount": 16}, lambda v: bytes([0x7E, 6, 17, 0, 0]) + bytes([v] * 4)),
+    "GenericSerial": ({"type": "GenericSerial", "channelCount": 16, "speed": 115200, "header": "HH", "footer": "FF"},
+                      lambda v: b"HH" + bytes([v] * 4)),
+    "Renard": ({"type": "Renard", "channelCount": 16, "renardspeed": 57600, "renardparm": "8N1"},
+               lambda v: bytes([v] * 4)),
+}
+
+
+@pytest.mark.fpp11
+@pytest.mark.parametrize("output", RECONNECTING)
+def test_an_adapter_that_was_unplugged_is_used_again(fppd, output):
+    """A serial output's adapter drops off the bus and comes back. A warning
+    (38) says so while it is away, the output's data flows again without
+    anything being reloaded, at the port settings it had, and the warning
+    comes down.
+
+    The dead port was written to for ever, in silence, and the fixtures
+    stayed as they were until the outputs were reloaded.
+
+    Regression: 96012405d."""
+    config, frame = RECONNECTING[output]
+    with Adapter("ttyFPPT0") as usb:
+        fppd.write("config/co-other.json", {"channelOutputs": [
+            {"enabled": 1, "startChannel": 1, "device": usb.device, **config}]})
+        fppd.start()
+        set_range(fppd, 1, 4, 0x42)
+        fppd.wait_for(lambda: frame(0x42) in usb.bytes(), what="the values on the port")
+        speed = termios.tcgetattr(usb.pty.slave)[4:6]
+        for value in (0x51, 0x63):  # twice: it has to work again after working once
+            usb.unplug()
+            wait_for_disconnected(fppd, True)
+            set_range(fppd, 1, 4, value)
+            time.sleep(1.5)  # it keeps trying
+            usb.plug()
+            fppd.wait_for(lambda: frame(value) in usb.bytes(), timeout=10,
+                          what="the new values on the port after the replug")
+            assert termios.tcgetattr(usb.pty.slave)[4:6] == speed
+            wait_for_disconnected(fppd, False)
+
+
+@pytest.mark.fpp11
+def test_an_adapter_unplugged_while_idle_is_noticed(fppd):
+    """Nothing is playing and no output sends: the adapter's loss is still
+    reported, and turning the output off takes the warning down.
+
+    Regression: 96012405d."""
+    with Adapter("ttyFPPT0") as usb:
+        config = {"channelOutputs": [{"type": "Renard", "enabled": 1, "startChannel": 1, "channelCount": 16,
+                                      "device": usb.device, "renardspeed": 57600, "renardparm": "8N1"}]}
+        fppd.write("config/co-other.json", config)
+        fppd.start()
+        usb.unplug()
+        wait_for_disconnected(fppd, True)
+        config["channelOutputs"][0]["enabled"] = 0
+        fppd.write("config/co-other.json", config)
+        wait_for_disconnected(fppd, False)
+
+
+@pytest.mark.fpp11
+def test_two_adapters_unplugged_together_keep_their_own_data(fppd):
+    """A hub drops both adapters and only the second comes back: it gets its
+    own output's data, and the first output keeps waiting for its adapter.
+
+    Regression: 96012405d."""
+    with Adapter("ttyFPPT0") as a, Adapter("ttyFPPT1") as b:
+        fppd.write("config/co-other.json", {"channelOutputs": [
+            {"type": "GenericSerial", "enabled": 1, "startChannel": start, "channelCount": 4, "device": dev,
+             "speed": 115200, "header": "HH", "footer": "FF"} for start, dev in ((1, a.device), (5, b.device))]})
+        fppd.start()
+        set_range(fppd, 1, 4, 0x41)
+        set_range(fppd, 5, 8, 0x42)
+        fppd.wait_for(lambda: b"HHAAAAFF" in a.bytes() and b"HHBBBBFF" in b.bytes(), what="data on both ports")
+        a.unplug()
+        b.unplug()
+        wait_for_disconnected(fppd, True)
+        b.plug()
+        fppd.wait_for(lambda: b"HHBBBBFF" in b.bytes(), timeout=10, what="the second output's data")
+        assert b"HHAAAAFF" not in b.bytes()
+        warnings = str(fppd.get("/fppd/warnings"))
+        assert a.device in warnings and b.device not in warnings, warnings
+        a.plug()
+        fppd.wait_for(lambda: b"HHAAAAFF" in a.bytes(), timeout=10, what="the first output's data")
+        wait_for_disconnected(fppd, False)
+
+
+@pytest.mark.fpp11
+def test_ch340_relays_are_set_again_after_a_replug(fppd):
+    """USB powers the relay board, so its relays are all off when it comes
+    back. The output only sends changes, and has to send every relay.
+
+    Regression: 96012405d."""
+    with Adapter("ttyFPPT0") as usb:
+        fppd.write("config/co-other.json", {"channelOutputs": [
+            {"type": "USBRelay", "subType": "CH340", "enabled": 1, "startChannel": 1, "channelCount": 4,
+             "device": usb.device}]})
+        fppd.start()
+        set_range(fppd, 1, 2, 255)
+        on = [(1, 1), (2, 1), (3, 0), (4, 0)]
+        fppd.wait_for(lambda: dict(ch340_commands(usb.bytes())) == dict(on), what="the relays set")
+        usb.unplug()
+        wait_for_disconnected(fppd, True)
+        usb.plug()
+        fppd.wait_for(lambda: dict(ch340_commands(usb.bytes())) == dict(on), timeout=10,
+                      what="every relay set again after the replug")
+
+
+class NamedPorts:
+    """ttyUSB adapters with the sysfs entries that say which USB socket each
+    is in: /sys/class/tty is a tmpfs, and /dev/ttyUSBn a bind mount of a
+    pty, so that the name isn't a link the way /dev/serial/by-id is."""
+
+    def __init__(self, tmp):
+        self.tmp = str(tmp)
+        self.ptys = {}
+
+    def __enter__(self):
+        r = subprocess.run(["mount", "-t", "tmpfs", "tmpfs", "/sys/class/tty"], capture_output=True, text=True)
+        if r.returncode:
+            pytest.skip(f"cannot mount over /sys/class/tty: {r.stderr.strip()}")
+        return self
+
+    def plug(self, name, socket):
+        pty = self.ptys[name] = PtyReader()
+        open(f"/dev/{name}", "x").close()
+        subprocess.run(["mount", "--bind", f"/dev/{pty.device}", f"/dev/{name}"], check=True)
+        where = f"{self.tmp}/usb1/{socket}/{socket}:1.0/{name}"
+        os.makedirs(where, exist_ok=True)
+        os.makedirs(f"/sys/class/tty/{name}")
+        os.symlink(where, f"/sys/class/tty/{name}/device")
+
+    def unplug(self, name):
+        shutil.rmtree(f"/sys/class/tty/{name}")
+        subprocess.run(["umount", "-l", f"/dev/{name}"], check=True)
+        os.unlink(f"/dev/{name}")
+        self.ptys.pop(name).close()
+
+    def bytes(self, name):
+        with self.ptys[name].lock:
+            return bytes(self.ptys[name].data)
+
+    def __exit__(self, *exc):
+        for name in list(self.ptys):
+            self.unplug(name)
+        subprocess.run(["umount", "/sys/class/tty"])
+
+
+@pytest.mark.fpp11
+def test_adapters_that_come_back_under_each_others_names(fppd, tmp_path):
+    """A hub drops two adapters, and they are numbered the other way round
+    when they return. Each output finds its own adapter by the USB socket it
+    is in, also while only the other one is back; one moved to a free socket
+    is taken by its name.
+
+    Regression: 96012405d."""
+    if os.path.exists("/dev/ttyUSB0") or os.path.exists("/dev/ttyUSB1"):
+        pytest.skip("real USB serial adapters are plugged in")
+    first, second = b"HHAAAAFF", b"HHBBBBFF"
+    with NamedPorts(tmp_path) as usb:
+        usb.plug("ttyUSB0", "1-1")
+        usb.plug("ttyUSB1", "1-2")
+        fppd.write("config/co-other.json", {"channelOutputs": [
+            {"type": "GenericSerial", "enabled": 1, "startChannel": start, "channelCount": 4, "device": dev,
+             "speed": 115200, "header": "HH", "footer": "FF"} for start, dev in ((1, "ttyUSB0"), (5, "ttyUSB1"))]})
+        fppd.start()
+        set_range(fppd, 1, 4, 0x41)
+        set_range(fppd, 5, 8, 0x42)
+        fppd.wait_for(lambda: first in usb.bytes("ttyUSB0") and second in usb.bytes("ttyUSB1"), what="data on both")
+        usb.unplug("ttyUSB0")
+        usb.unplug("ttyUSB1")
+        wait_for_disconnected(fppd, True)
+
+        usb.plug("ttyUSB0", "1-2")  # the second output's adapter, under the first one's name
+        fppd.wait_for(lambda: second in usb.bytes("ttyUSB0"), timeout=10, what="the second output's data")
+        time.sleep(2.5)
+        assert first not in usb.bytes("ttyUSB0"), "the first output took the second one's adapter"
+        usb.plug("ttyUSB1", "1-1")
+        fppd.wait_for(lambda: first in usb.bytes("ttyUSB1"), timeout=10, what="the first output's data")
+        assert second not in usb.bytes("ttyUSB1")
+        wait_for_disconnected(fppd, False)
+
+        usb.unplug("ttyUSB1")
+        wait_for_disconnected(fppd, True)
+        usb.unplug("ttyUSB0")
+        usb.plug("ttyUSB0", "1-3")  # moved to another socket
+        fppd.wait_for(lambda: first in usb.bytes("ttyUSB0"), timeout=10, what="the moved adapter to be used")

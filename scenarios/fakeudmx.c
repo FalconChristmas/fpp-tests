@@ -16,6 +16,12 @@
  *                  Transfers are logged when their data changes, and the
  *                  first 20 of each device anyway.
  *
+ *   FAKE_UDMX_FILE a file holding the dongles in the same form, read at each
+ *                  use instead of FAKE_UDMX: a dongle taken out of it has
+ *                  been unplugged.  Handles to it answer
+ *                  LIBUSB_ERROR_NO_DEVICE from then on, also once it is back,
+ *                  as after a real unplug.
+ *
  * Device memory is freed when its last reference goes, as in libusb, so a
  * device kept past libusb_free_device_list() without libusb_ref_device() is
  * a use after free.
@@ -37,6 +43,7 @@ struct libusb_device {
     char path[32];
     unsigned char last[600];
     int lastlen, xfers;
+    int gone;
 };
 
 struct libusb_device_handle {
@@ -64,6 +71,27 @@ static void logline(const char* fmt, ...) {
     fclose(f);
 }
 
+static void dongles(char* buf, size_t len) {
+    const char* path = getenv("FAKE_UDMX_FILE");
+    const char* spec = getenv("FAKE_UDMX");
+    snprintf(buf, len, "%s", spec ? spec : "");
+    FILE* f = path ? fopen(path, "r") : NULL;
+    if (f) {
+        size_t n = fread(buf, 1, len - 1, f);
+        buf[n] = 0;
+        buf[strcspn(buf, "\n")] = 0;
+        fclose(f);
+    }
+}
+
+static int plugged(const struct libusb_device* d) {
+    char buf[512], want[40];
+    buf[0] = ',';
+    dongles(buf + 1, sizeof(buf) - 1);
+    snprintf(want, sizeof(want), ",%s=", d->path);
+    return strstr(buf, want) != NULL;
+}
+
 int libusb_init(libusb_context** ctx) {
     static int dummy;
     if (ctx) {
@@ -78,9 +106,8 @@ void libusb_exit(libusb_context* ctx) {
 
 ssize_t libusb_get_device_list(libusb_context* ctx, libusb_device*** list) {
     (void)ctx;
-    const char* spec = getenv("FAKE_UDMX");
     char buf[512];
-    snprintf(buf, sizeof(buf), "%s", spec ? spec : "");
+    dongles(buf, sizeof(buf));
     libusb_device** out = calloc(17, sizeof(*out));
     int n = 0;
     char* save = NULL;
@@ -197,6 +224,10 @@ int libusb_control_transfer(libusb_device_handle* h, uint8_t type, uint8_t reque
         return LIBUSB_ERROR_NO_DEVICE;
     }
     libusb_device* d = h->dev;
+    if (d->gone || !plugged(d)) {
+        d->gone = 1;
+        return LIBUSB_ERROR_NO_DEVICE;
+    }
     int n = length < sizeof(d->last) ? length : (int)sizeof(d->last);
     if (d->xfers++ < 20 || n != d->lastlen || memcmp(d->last, data, n)) {
         char hex[2 * sizeof(d->last) + 1];

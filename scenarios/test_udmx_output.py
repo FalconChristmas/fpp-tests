@@ -145,3 +145,69 @@ def test_a_dongle_is_found_by_its_sysfs_serial_without_opening_it(fppd):
                       what="the held value in a transfer to 9-8")
         assert not [c for c in calls(log) if c[0] == "serial"], calls(log)[:10]
         assert [c for c in calls(log) if c[0] == "open"] == [["open", "9-8"]], calls(log)[:10]
+
+
+@pytest.mark.fpp11
+@pytest.mark.parametrize("device", [None, "9-8"], ids=["first-found", "by-path"])
+def test_a_dongle_that_was_unplugged_is_driven_again(fppd, device):
+    """The dongle is unplugged while its output runs, then plugged back in.
+    A warning (28) says it is disconnected, the output opens it again by
+    itself and sends the current values, and the warning comes down. With two
+    dongles, it is the same one that is driven afterwards.
+
+    The errors of the control transfers were ignored: nothing was said, and
+    the fixtures stayed dead until the outputs were reloaded.
+
+    Regression: 96012405d."""
+    mine, other = ("9-7", "9-8") if device is None else ("9-8", "9-7")
+    both = f"{mine}=AAA,{other}=BBB"
+    spec = os.path.join(fppd.media, "tmp", "dongles")
+    os.makedirs(os.path.dirname(spec), exist_ok=True)
+    plug = lambda text: (open(spec + ".new", "w").write(text), os.rename(spec + ".new", spec))
+    plug(both)
+    os.environ["FAKE_UDMX_FILE"] = spec
+    try:
+        log = start(fppd, {}, udmx(16, device))
+    finally:
+        del os.environ["FAKE_UDMX_FILE"]
+    hold(fppd, 1, 4, 42)
+    fppd.wait_for(lambda: any(42 in x[3] for x in xfers(log, mine)), timeout=10,
+                  what="the held values in a transfer")
+
+    # the other one stays in: the output must not move over to it
+    plug(f"{other}=BBB")
+    wait_for_warnings(fppd, [(28, "disconnected")])
+    hold(fppd, 1, 4, 77)
+    before = len(calls(log))
+    plug(both)
+    fppd.wait_for(lambda: any(77 in x[3] for x in xfers(log, mine)), timeout=10,
+                  what="the new values in a transfer after the replug")
+    assert not xfers(log, other), "the output drove the other dongle"
+    assert ["open", mine] in calls(log)[before:]
+    fppd.wait_for(lambda: "disconnected" not in str(fppd.get("/fppd/warnings")), timeout=10,
+                  what="the warning to come down")
+
+
+@pytest.mark.fpp11
+def test_a_dongle_moved_to_another_socket_is_found_there(fppd):
+    """With no dongle chosen in the config, one that is pulled out and
+    plugged in elsewhere is the one that wasn't there before.
+
+    Regression: 96012405d."""
+    spec = os.path.join(fppd.media, "tmp", "dongles")
+    os.makedirs(os.path.dirname(spec), exist_ok=True)
+    plug = lambda text: (open(spec + ".new", "w").write(text), os.rename(spec + ".new", spec))
+    plug("9-7=AAA,9-8=BBB")
+    os.environ["FAKE_UDMX_FILE"] = spec
+    try:
+        log = start(fppd, {}, udmx(16))
+    finally:
+        del os.environ["FAKE_UDMX_FILE"]
+    hold(fppd, 1, 4, 42)
+    fppd.wait_for(lambda: xfers(log, "9-7"), timeout=10, what="a transfer")
+    plug("9-8=BBB")
+    wait_for_warnings(fppd, [(28, "disconnected")])
+    plug("9-8=BBB,9-9=AAA")
+    fppd.wait_for(lambda: any(42 in x[3] for x in xfers(log, "9-9")), timeout=10,
+                  what="the values at the new socket")
+    assert not xfers(log, "9-8"), "the output drove the other dongle"
