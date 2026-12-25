@@ -3,7 +3,9 @@ are blended, clipped, converted and scaled, what a bad request answers, and
 the picture a model is saved as."""
 
 import pytest
-from test_overlays import matrix, put, raw_data, setup
+
+from ddp import DdpReceiver
+from test_overlays import matrix, put, raw_data, rgb_png, setup, wait_output
 
 W, H = 6, 4
 
@@ -72,3 +74,19 @@ def test_a_picture_in_another_pixel_format_is_converted(fppd, fmt, cpn, pixel, s
     start(fppd, cpn)
     put(fppd, f"model/M/data?fmt={fmt}", bytes(pixel) * (W * H))
     assert raw_data() == bytes(shown) * (W * H)
+
+
+@pytest.mark.parametrize("as_image", [False, True], ids=["pixels", "image"])
+def test_a_picture_put_in_the_overlay_buffer_reaches_the_lights(fppd, as_image):
+    """target=overlay writes the buffer other programs draw in, and the
+    picture there reaches the model's lights, until the model is cleared."""
+    start(fppd)
+    data = picture(base)
+    with DdpReceiver(150) as rx:
+        put(fppd, "model/M/state", {"State": 1})
+        r = put(fppd, "model/M/data?target=overlay" + ("&fmt=image&scale=none" if as_image else ""),
+                rgb_png(W, H, data) if as_image else data)
+        assert r["Target"] == "overlay"
+        wait_output(fppd, rx, lambda f: f[:len(data)] == data, "the picture on the wire")
+        fppd.command("Overlay Model Clear", "M")
+        wait_output(fppd, rx, lambda f: not any(f), "the model to be dark")
