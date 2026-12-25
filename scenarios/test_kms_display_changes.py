@@ -179,3 +179,14 @@ def test_a_second_output_on_a_connector_leaves_the_first_ones_picture(fppd):
     send(fppd, picture_of(2), "Two")
     send(fppd, img, "One")
     wait_shows(fppd, img, "the first model's picture again")
+
+
+def test_a_card_without_24_bit_framebuffers_shows_the_picture_in_32(fppd):
+    """A display driver that takes no 24-bit framebuffers: the output uses
+    32-bit ones, with every colour in its place."""
+    preload, env = fakedrm.start_env(fppd)
+    fakedrm.fault(fppd, "no-rgb888")
+    start(fppd, env=(preload, env))
+    draw(fppd, 1, "the picture")
+    draw(fppd, 2, "the next picture")
+    assert [p["format"] for p, _ in fakedrm.picture(fppd).layers] == ["XR24"]
