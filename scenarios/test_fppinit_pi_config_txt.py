@@ -103,3 +103,27 @@ def test_an_older_fpps_dpi_overlay_line_is_replaced_where_it_is(fppinit):
         assert_clean(fppinit.run("setupChannelOutputs"))
         assert config_txt(fppinit) == "[all]\n" + line + "gpu_mem=64\n", config_txt(fppinit)
         assert bool(reboots(fppinit)) is reboot, fppinit.calls()
+
+
+@pytest.mark.parametrize("before,after", [
+    ("#dtoverlay=vc4-kms-v3d,cma-256\ndtoverlay=vc4-kms-v3d,cma-320\n",
+     "#dtoverlay=vc4-kms-v3d,cma-256\ndtoverlay=vc4-kms-v3d,cma-128\n"),
+    ("gpu_mem=64\ndtoverlay=vc4-kms-v3d,cma-256,noaudio", "gpu_mem=64\ndtoverlay=vc4-kms-v3d,cma-128,noaudio"),
+    ("dtoverlay=vc4-kms-v3d,cma-64\n", None),
+    ("dtoverlay=vc4-kms-v3d,cma-size=402653184\n", None),
+    ("dtoverlay=vc4-kms-v3d\n", None),
+    ("#dtoverlay=vc4-kms-v3d,cma-256\n", None),
+    ("gpu_mem=64\n", None),
+], ids=["a-comment-before-it", "last-line-with-options", "smaller", "in-bytes", "none", "commented-out", "no-overlay"])
+def test_a_512mb_boards_cma_line_is_capped_and_nothing_else_is(fppinit, before, after):
+    """On a board with about 512MB the active vc4-kms-v3d line is cut to
+    cma-128, with its other options kept; a comment, a smaller pool, one
+    given in bytes and an overlay without one are the user's own and stay,
+    with no reboot.
+
+    Regression: 5c834077d."""
+    config_txt(fppinit, before)
+    fppinit.fake_path("/proc/meminfo", "MemTotal:         427000 kB\nMemFree:          200000 kB\n")
+    assert_clean(fppinit.run("setupChannelOutputs"))
+    assert config_txt(fppinit) == (after or before), config_txt(fppinit)
+    assert bool(reboots(fppinit)) is bool(after), fppinit.calls()
