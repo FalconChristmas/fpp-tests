@@ -170,3 +170,29 @@ def test_a_smart_receiver_needs_a_differential_port(box, number, fits):
         assert box.outputs() == [dict(mine, subType="NewCape", pinoutVersion="2.x")], box.text()
     else:
         assert box.text() == before, box.text()
+
+
+@pytest.mark.parametrize("name,version,cape,expect", [
+    ("F8-B", "2.x", {"F8-B-v2": "2.x"}, None),
+    ("F8-B", "3.x", {"F8-B-v3": "3.x"}, None),
+    ("F8-B", "1.x", {"F8-B-v2": "2.x"}, ("F8-B", "2.x")),
+    ("OldCape", "1.x", {"F16-B-v3": "1.x"}, ("F16-B", "3.x")),
+    ("OldCape", "2.x", {"Plain": None}, ("Plain", "1.x")),
+    ("OldCape", "3.x", {"Plain": "2.x"}, ("Plain", "2.x")),
+], ids=["v2-is-there", "v3-is-there", "only-v2-now", "to-a-v3", "to-one-with-no-version", "to-a-plain-2.x"])
+def test_a_beaglebone_definition_is_named_with_its_pinout_version(bbb, name, version, cape, expect):
+    """BBB48String finds "F8-B-v2.json" from the name F8-B and pinout version
+    2.x. A config that finds its definition so is left alone; one pointed at
+    such a file gets the name without the suffix and the version to match,
+    or the driver would look for "F8-B-v2-v2" or the version 1 pins.
+
+    Regression: d0e2ad815.
+    """
+    bbb.cape(**{n: definition("BBB48String", 8, v) for n, v in cape.items()})
+    mine = strings("BBB48String", name, port(0), port(3), pinoutVersion=version)
+    before = bbb.save(mine)
+    bbb.boot()
+    if expect is None:
+        assert bbb.text() == before, bbb.text()
+    else:
+        assert bbb.outputs() == [dict(mine, subType=expect[0], pinoutVersion=expect[1])], bbb.text()
