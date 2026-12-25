@@ -8,7 +8,7 @@ import urllib.error
 import pytest
 
 from ddp import DdpReceiver
-from test_overlays import effect, fill, matrix, put, raw_data, setup, wait_output
+from test_overlays import effect, fill, matrix, put, raw_data, setup, submodel, wait_output
 from test_text_effect import H, W, ink_box, start, text
 
 RED, BLUE = (255, 0, 0), (0, 0, 255)
@@ -153,3 +153,14 @@ def test_a_command_naming_a_missing_model_changes_none(fppd):
         model = fppd.get("/overlays/model/M")
         assert model["isActive"] == 1 and not model.get("effectRunning"), (name, args)
         assert raw_data() == bytes([1, 2, 3] * 50), (name, args)
+
+
+def test_an_effect_on_all_models_runs_on_each(fppd):
+    """"--All Models--" runs an effect on every model there is, a submodel
+    among them."""
+    setup(fppd, [matrix("A", width=5, height=2), matrix("B", start=31, width=5, height=2),
+                 submodel("Part", "B", 1, 0, 2, 1)])
+    fppd.start()
+    effect(fppd, "--All Models--", "Bars", time="60000")
+    fppd.wait_for(lambda: {m["Name"]: bool(m.get("effectRunning")) for m in fppd.get("/overlays/models")}
+                  == {"A": True, "B": True, "Part": True}, what="the effect on each model")
