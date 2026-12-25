@@ -8,6 +8,7 @@ import pytest
 
 from ddp import DdpReceiver
 from test_overlays import effect, matrix, setup, wait_output
+from test_text_effect import H, W, ink_box, start, text
 
 RED, BLUE = (255, 0, 0), (0, 0, 255)
 
@@ -45,3 +46,31 @@ def test_bars_move_the_way_they_are_told(fppd, direction):
     steps = [sign * (b - a) % size for a, b in zip(edges, edges[1:])]
     assert all(s <= size // 2 for s in steps), f"the bars went back: {edges}"
     assert size - 2 <= sum(steps) <= size + 1, f"the bars went {sum(steps)} of {size} lines: {edges}"
+
+
+@pytest.mark.parametrize("direction", ["Left to Right", "Top to Bottom", "Bottom to Top"])
+def test_text_scrolls_the_way_it_is_told(fppd, direction):
+    """Text scrolling in each direction comes in at the edge it starts from,
+    moves only that way, and is gone past the other edge at the end."""
+    font = start(fppd)
+    with DdpReceiver(W * H * 3) as rx:
+        since = time.monotonic()
+        text(fppd, font, "HI", colors=((255, 255, 255),), position=direction, scroll="25")
+        fppd.wait_for(lambda: any(any(f) for _, f in rx.snapshot(since)) and not any(rx.last()),
+                      timeout=30, what="the text to cross the model")
+        frames = [f for _, f in rx.snapshot(since) if any(f)]
+    boxes = [ink_box([[max(f[(y * W + x) * 3:][:3]) for x in range(W)] for y in range(H)]) for f in frames]
+    assert len(boxes) >= 8, boxes
+    across = direction == "Left to Right"
+    # Along the way it goes: its leading edge while coming in, its trailing one after.
+    lead, trail = {"Left to Right": (2, 0), "Top to Bottom": (3, 1), "Bottom to Top": (1, 3)}[direction]
+    sign = -1 if direction == "Bottom to Top" else 1
+    last = (W if across else H) - 1
+    first_edge, last_edge = (last, 0) if sign < 0 else (0, last)
+    out = next(i for i, b in enumerate(boxes) if b[lead] == last_edge)  # it starts to leave
+    for way in ([sign * b[lead] for b in boxes[:out]], [sign * b[trail] for b in boxes[out:]]):
+        assert way == sorted(way), f"the text went back: {boxes}"
+    assert abs(boxes[0][lead] - first_edge) <= 3, f"it did not come in at the edge: {boxes[:3]}"
+    assert abs(boxes[-1][trail] - last_edge) <= 3, f"it did not leave at the other edge: {boxes[-3:]}"
+    still = {(b[1], b[3]) if across else (b[0], b[2]) for b in boxes[len(boxes) // 3:len(boxes) // 2]}
+    assert len(still) == 1, f"the text moved the other way too: {still}"
