@@ -57,3 +57,18 @@ def test_a_picture_sliding_off_any_corner_is_clipped(fppd, at):
         sx, sy = x - at[0], y - at[1]
         return (100 + sx, 150 + sy, 9) if 0 <= sx < 4 and 0 <= sy < 3 else base(x, y)
     assert raw_data() == picture(want)
+
+
+@pytest.mark.parametrize("fmt, cpn, pixel, shown", [
+    ("mono", 3, (70,), (70, 70, 70)),
+    ("grey", 4, (70,), (70, 70, 70, 0)),
+    ("rgbw", 3, (10, 20, 250, 30), (40, 50, 255)),
+    ("rgb", 4, (10, 20, 30), (10, 20, 30, 0)),
+])
+def test_a_picture_in_another_pixel_format_is_converted(fppd, fmt, cpn, pixel, shown):
+    """A greyscale picture is grey on the model; one with white on lights with
+    no white has the white added to the colour, no channel wrapping past
+    255; and one with no white leaves an RGBW model's white off."""
+    start(fppd, cpn)
+    put(fppd, f"model/M/data?fmt={fmt}", bytes(pixel) * (W * H))
+    assert raw_data() == bytes(shown) * (W * H)
