@@ -147,6 +147,20 @@ def test_package_replay_after_reflash_installs_only_what_the_user_asked_for(fppi
     assert not [c for c in fppinit.calls() if "fpp-tests=1" in c or "Bad" in c], fppinit.calls()
 
 
+def test_package_replay_takes_a_named_architecture_and_no_malformed_one(fppinit):
+    """A package recorded with its architecture ("fpptest-tool:arm64") is
+    reinstalled as recorded. One with an empty or malformed architecture is
+    left out, with the rest of the list still installed: the name goes to a
+    root apt-get.
+
+    Related: 4f62c876f."""
+    r, installs = replay(fppinit, ["fpptest-tool:arm64", "fpptest-a:", "fpptest-b:ARM64", "fpptest-c:x;y",
+                                   "fpptest-last"])
+    assert_clean(r)
+    assert [c.split()[-1] for c in installs] == ["fpptest-tool:arm64", "fpptest-last"], installs
+    assert "Skipping 3 invalid package name(s)" in r.stdout + fppinit.media_file("logs/fppd.log"), r.stdout[-2000:]
+
+
 def test_a_corrupt_package_list_does_not_take_down_boot(fppinit):
     """A package list nested deeper than the JSON parser's limit is treated
     as nothing to install: fppinit carries on and exits 0. (fppinit has no
