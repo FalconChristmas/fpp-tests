@@ -85,3 +85,16 @@ def test_each_damaged_model_is_left_out_alone(fppd):
         fill(fppd, "Last", [4, 5, 6])
         wait_output(fppd, rx, lambda f: f[:6] == bytes([1, 2, 3] * 2) and f[30:36] == bytes([4, 5, 6] * 2),
                     "both good models on the wire")
+
+
+def test_numbers_written_as_text_are_read(fppd):
+    """A model saved with its numbers in quotes, and with blank or true for
+    some, is the model the numbers describe."""
+    setup(fppd, [dict(matrix("M", width=5, height=2), StartChannel="31", ChannelCount="30", StringCount="2",
+                      ChannelCountPerNode="", StrandsPerString=True)])
+    with DdpReceiver(150) as rx:
+        fppd.start()
+        model = fppd.get("/overlays/model/M")
+        assert (model["width"], model["height"]) == (5, 2), model
+        fill(fppd, "M", [1, 2, 3])
+        wait_output(fppd, rx, lambda f: f == bytes(30) + bytes([1, 2, 3] * 10) + bytes(90), "the model's channels")
