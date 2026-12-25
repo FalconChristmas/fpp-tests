@@ -46,3 +46,14 @@ test('Open finds the page of a plugin however its menu is written, by the menu i
     if (want) expect(await (await request.get(`/${r.url}&nopage=1`)).text(), n).toContain(`fpp-tests main of ${n}`);
   }
 });
+
+test("a plugin's main page is its plugin.php, and one without says there is none", async ({ request }) => {
+  putPlugin('fpp-tests-own-main', { 'plugin.php': '<p>fpp-tests <?php echo 40 + 2; ?></p>\n' });
+  putPlugin('fpp-tests-own-nomain', {});
+  const main = await request.get('/plugin.php?plugin=fpp-tests-own-main&nopage=1');
+  expect(main.status()).toBe(200);
+  expect(await main.text()).toContain('<p>fpp-tests 42</p>');
+  const none = await request.get('/plugin.php?plugin=fpp-tests-own-nomain&nopage=1');
+  expect(none.status()).toBe(404);
+  expect(await none.text()).toContain('Plugin invalid, no main page exists');
+});
