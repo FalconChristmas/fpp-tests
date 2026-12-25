@@ -87,3 +87,32 @@ async function answers(request: APIRequestContext, path: string): Promise<[numbe
   const r = await request.get(path);
   return [r.status(), await r.text()];
 }
+
+test("a plugin's api.php may reuse FPP's function names in a class, a namespace or text", async ({ request }) => {
+  const inClass = 'fpp-tests-own-class';
+  const inSpace = 'fpp-tests-own-space';
+  putPlugin(inClass, { 'api.php': `<?php
+// function GetTime() is FPP's.
+class FppTestsOwnClock {
+    public $text = 'function GetTime() {}';
+    function GetTime() { if (true) { return 'class clock'; } }
+    function &before() { return $this->text; }
+}
+$fppTestsOwn = function () { return FppTestsOwnClock::class; };
+${hello(inClass, 'fpp-tests class plugin')}` });
+  putPlugin(inSpace, { 'api.php': `<?php
+namespace FppTestsOwn {
+    function GetTime() { return 'namespace clock'; }
+}
+namespace {
+${hello(inSpace, 'fpp-tests namespace plugin')}}
+` });
+  for (const [name, says] of [[inClass, 'fpp-tests class plugin'], [inSpace, 'fpp-tests namespace plugin']]) {
+    const [status, text] = await answers(request, `/api/plugin/${name}/hello`);
+    expect(status, `${name}: ${text.slice(0, 300)}`).toBe(200);
+    expect(text).toContain(says);
+    // An endpoint with nothing to call is left out, and costs no other.
+    expect((await answers(request, `/api/plugin/${name}/nocallback`))[0], name).toBe(404);
+  }
+  expect(JSON.parse((await answers(request, '/api/time'))[1]).time).toBeTruthy();
+});

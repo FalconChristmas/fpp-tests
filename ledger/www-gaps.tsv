@@ -453,9 +453,9 @@ www/api/controllers/plugin.php	GetPluginPageUrl	5667	1	4	todo		auto: not examine
 www/api/controllers/plugin.php	_PluginGetBestPageUrl	5698	1	18	todo		auto: not examined yet
 www/api/controllers/plugin.php	_PluginScanMenuPagesRaw	5755	2	24	todo		auto: not examined yet
 www/api/controllers/plugin.php	_PluginExtractPageFromRaw	5851	14	36	test	web/tests/plugin-own-files.spec.ts	counts not refreshed since
-www/api/controllers/plugin.php	PluginApiDeclaredFunctions	5951	14	50	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginApiDeclaredFunctions	5951	14	50	test	web/tests/plugin-own-files.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginApiFunctionConflicts	6045	1	7	todo		auto: not examined yet
-www/api/controllers/plugin.php	collectPluginEndpoints	6074	2	43	todo		auto: not examined yet
+www/api/controllers/plugin.php	collectPluginEndpoints	6074	2	43	test	web/tests/plugin-own-files.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	addPluginEndpoints	6161	0	14	test	web/tests/plugin-php-api.spec.ts	2026-12-24: POST, PUT and DELETE endpoints are each served for their own method only, and one with no function is left out
 www/api/controllers/pluginHeaders.php	(top level)	0	1	3	todo		auto: not examined yet
 www/api/controllers/pluginHeaders.php	GetPluginHeaderIndicators	26	3	44	todo		auto: not examined yet
