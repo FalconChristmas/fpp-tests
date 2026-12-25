@@ -5,6 +5,7 @@ mode it does not know.
 """
 
 import os
+import urllib.error
 
 from multisync import ping_packet
 from test_command_socket import send as command
@@ -70,7 +71,15 @@ def test_a_quick_restart_keeps_the_log_levels(fppd):
         command("restart", reply=False)
         fppd.wait_for(lambda: fppd.log().count(LOOP_LINE) >= 2, timeout=60, interval=0.25,
                       what="the restarted fppd to reach its main loop")
-        assert fppd.get("/fppd/log")["log"]["Schedule"] == "debug"
+
+        def levels():
+            # The API's listener comes up on a thread of its own, on a busy
+            # host after that line.
+            try:
+                return fppd.get("/fppd/log")["log"]
+            except (urllib.error.URLError, ConnectionError):
+                return None
+        assert fppd.wait_for(levels, what="the restarted fppd's API to answer")["Schedule"] == "debug"
 
 
 def test_unknown_mode_is_named_unknown(fppd):
