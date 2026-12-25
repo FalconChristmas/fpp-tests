@@ -119,3 +119,68 @@ def test_each_pixel_of_the_preview_has_its_own_colour_order(fppd, order):
         set_channels(fppd, [160], start=3)  # the first pixel's blue
         assert colours([next_message(client)]) == {location(0, 10, 100): code((A, B, 160))}
     assert "invalid color '#GG0000'" in fppd.log()
+
+
+@pytest.fixture
+def background():
+    """A function writing a w x h image of pixels(x, y) where the displays
+    look for theirs, and returning its name."""
+    made = []
+
+    def write(w, h, pixel):
+        folder = "/home/fpp/media/images"  # LoadBackgroundImage()'s fixed one
+        os.makedirs(folder, exist_ok=True)
+        name = f"fpp-tests-bg-{os.getpid()}-{time.monotonic_ns()}.ppm"
+        made.append(os.path.join(folder, name))
+        with open(made[-1], "wb") as f:
+            f.write(b"P6\n%d %d\n255\n" % (w, h) + bytes(v for y in range(h) for x in range(w) for v in pixel(x, y)))
+        return name
+    yield write
+    for path in made:
+        os.remove(path)
+
+
+def ramp(x, y):
+    return x * 3 + 10, y * 7 + 10, 200
+
+
+def start_on_fb(fppd, header, points=("0,0,0,3,RGB",), **output):
+    fb = FakeFb(fppd, width=W, height=H, bpp=32)
+    co = fb_display()
+    co["channelOutputs"][0].update(output)
+    fppd.write("config/co-other.json", co)
+    fppd.write("config/virtualdisplaymap", "\n".join([header, *points]) + "\n")
+    fppd.settings(DisableFakeNetworkBridges="1")
+    fb.start()
+    return fb
+
+
+def wait_screen(fppd, fb, want, what):
+    """Wait until every pixel of the device is what want(x, y) says."""
+    def wrong():
+        if fb.mode() is None:
+            return ["no mode set"]
+        px = fb.pixels()
+        return [(x, y, px[y][x], want(x, y)) for y in range(H) for x in range(W) if px[y][x] != want(x, y)]
+    try:
+        fppd.wait_for(lambda: not wrong(), timeout=15, what=what)
+    except TimeoutError as e:
+        bad = wrong()
+        raise AssertionError(f"{e}: {len(bad)} pixels wrong, (x, y, is, should be): {bad[:6]}\n{fppd.tail()}") from None
+
+
+@pytest.mark.parametrize("percent", [None, 100, 20])
+def test_the_background_image_is_behind_the_lights(fppd, background, percent):
+    """A Virtual Display with a photo of the house behind it: the photo is on
+    the screen at the brightness set (half, if none is), before anything
+    plays, and the light in front of it is seen, on or off."""
+    extra = {} if percent is None else {"backgroundBrightness": percent}
+    fb = start_on_fb(fppd, f"{W},{H}", ["10,5,0,3,RGB"], backgroundFilename=background(W, H, ramp), **extra)
+    level = (percent or 50) / 100.0
+
+    def photo(x, y):
+        return tuple(int(v * level) for v in ramp(x, y))
+    for light in ((0, 0, 0), (255, 128, 1)):
+        set_channels(fppd, light)
+        wait_screen(fppd, fb, lambda x, y: light if (x, y) == (10, H - 1 - 5) else photo(x, y),
+                    f"the photo with the light {light} on it")
