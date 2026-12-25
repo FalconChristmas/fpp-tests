@@ -507,9 +507,14 @@ chroot "$R" setpriv --bounding-set -sys_module,-sys_boot,-sys_time,-sys_rawio \\
 rc=$?
 # This shell is PID 1 here, and its exit kills whatever is left in the
 # namespace -- including fppinit's log writer (teeOutput), still draining.
-# Give the stragglers up to 5 s to finish.
+# Give the stragglers up to 5 s to finish. Counted with a glob: an ls and
+# a grep are processes here too, and made every run take the 5 s.
 n=0
-while [ $n -lt 100 ] && [ "$(ls /proc | grep -c '^[0-9]')" -gt 2 ]; do sleep 0.05; n=$((n + 1)); done
+while [ $n -lt 100 ]; do
+    set -- /proc/[0-9]*
+    [ $# -gt 1 ] || break
+    sleep 0.05; n=$((n + 1))
+done
 exit $rc
 """
         probe = subprocess.run(["unshare", "--mount", "--pid", "--fork", "true"],
