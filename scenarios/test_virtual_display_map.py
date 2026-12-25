@@ -258,3 +258,14 @@ def test_a_display_saved_by_an_old_version_still_draws(fppd):
     x0, y0 = 10, H - 1 - 5
     dot = {(x0 + dx, y0 + dy) for dx in range(-2, 2) for dy in range(-2, 2) if dx * dx + dy * dy <= 4}
     wait_screen(fppd, fb, lambda x, y: (255, 128, 1) if (x, y) in dot else (0, 0, 0), "the light, four pixels wide")
+
+
+@pytest.mark.parametrize("output", [{}, {"device": "", "width": W, "height": H}], ids=["nothing", "no-device"])
+def test_a_display_with_no_model_says_so(fppd, output):
+    """A Virtual Display with neither a model nor a device to make one on is
+    left out with a warning that says what is missing."""
+    fppd.write("config/co-other.json", {"channelOutputs": [dict(
+        {"enabled": 1, "type": "VirtualDisplay", "startChannel": 1, "channelCount": 3}, **output)]})
+    fppd.write("config/virtualdisplaymap", f"{W},{H}\n10,5,0,3,RGB\n")
+    fppd.start()
+    fppd.wait_for(lambda: warned(fppd, "empty Pixel Overlay Model name"), timeout=15, what="the warning")
