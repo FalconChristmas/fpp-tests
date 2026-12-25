@@ -152,3 +152,21 @@ def test_a_cape_that_cannot_carry_the_strings_leaves_the_config_alone(box, why):
         out = box.boot()
         assert box.text() == before, box.text()
         assert f"No string definition for {box.driver} output 'OldCape'" in out and NONE_FIT in out, out[-3000:]
+
+
+@pytest.mark.parametrize("number,fits", [(3, False), (4, True), (7, True), (8, False)])
+def test_a_smart_receiver_needs_a_differential_port(box, number, fits):
+    """On a cape whose ports 5 to 8 are differential, a smart receiver on
+    one of those (numbered 4 to 7 in the config) moves to the cape, and one
+    on the port before or after does not, with no pixels set on it yet.
+
+    Regression: d0e2ad815.
+    """
+    box.cape(NewCape=definition(box.driver, 16, receivers=(5, 4)))
+    mine = strings(box.driver, "OldCape", port(0), port(number, pixels=0, receiver=2))
+    before = box.save(mine)
+    box.boot()
+    if fits:
+        assert box.outputs() == [dict(mine, subType="NewCape", pinoutVersion="2.x")], box.text()
+    else:
+        assert box.text() == before, box.text()
