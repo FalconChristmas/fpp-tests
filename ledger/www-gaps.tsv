@@ -1079,9 +1079,9 @@ www/js/fpp.js	SetUniverseCount	5275	3	111	test	web/tests/universe-count.spec.ts	
 www/js/fpp.js	IPOutputTypeChanged	5402	0	74	covered		auto: every line reached
 www/js/fpp.js	CloneUniverses	5931	0	54	test	web/tests/e131-universe-clone.spec.ts	rows overwritten and renumbered, saved, from the middle, not a number / 0 / cancelled, refused when too many; one too many and no row selected are test.fail() (FUTURE.md)
 www/js/fpp.js	CloneUniverse	5991	0	12	test	web/tests/e131-universe-clone.spec.ts	the prompt, answered and cancelled
-www/js/fpp.js	UpdateSendingModeOptions	6004	8	20	todo		auto: not examined yet
+www/js/fpp.js	UpdateSendingModeOptions	6004	8	20	test	web/tests/e131-sending-mode.spec.ts	a saved mode carried to the paced one like it and back
 www/js/fpp.js	CalculatePacingMaxFPS	6027	0	79	covered		auto: every line reached
-www/js/fpp.js	PacingRateChanged	6120	4	4	todo		auto: not examined yet
+www/js/fpp.js	PacingRateChanged	6120	4	4	test	web/tests/e131-sending-mode.spec.ts	counts not refreshed since
 www/js/fpp.js	postUniverseJSON	6125	0	94	test	web/tests/universe-output-save.spec.ts	2026-12-24: one output's own pacing rate, 0 included, and a save that fails is reported
 www/js/fpp.js	disableTestModeIfActive	6240	2	29	todo		auto: not examined yet
 www/js/fpp.js	validateEmail	6272	5	5	todo		auto: not examined yet
