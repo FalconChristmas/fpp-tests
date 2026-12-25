@@ -109,7 +109,8 @@ Every run also writes `artifacts/junit.xml`, one entry per test.
 
 The suite runs nightly in CI against fpp master: once under ASan, once under TSan, and once in
 the coverage build. It can also be started by hand from the Actions tab, for any fpp ref and
-flavor. Each run's page in the Actions tab carries a summary: the test counts, any failures,
+flavor; flavor `nightly` is everything the nightly runs, on the dashboard too when it is fpp
+master and the whole suite. Each run's page in the Actions tab carries a summary: the test counts, any failures,
 the slowest scenarios and, for the coverage build, coverage by source directory and the files
 with the most unreached lines. The nightly run also publishes the
 [dashboard](https://falconchristmas.github.io/fpp-tests/): pass counts and coverage for every

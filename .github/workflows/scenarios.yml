@@ -10,9 +10,12 @@ on:
         description: fpp branch, tag or commit to test
         default: master
       flavor:
-        description: Build flavor
+        # nightly: all the scheduled run does (ASan, TSan and coverage, the
+        # web UI and its coverage, the boards), and like it on the dashboard
+        # when it is fpp master's and the whole suite.
+        description: Build flavor (nightly = everything the nightly runs, dashboard included)
         type: choice
-        options: [asan, tsan, coverage, debug, optimized]
+        options: [asan, tsan, coverage, debug, optimized, nightly]
         default: asan
       pytest_args:
         description: Extra pytest arguments (e.g. -k presets)
@@ -95,7 +98,7 @@ jobs:
         # (TSan, with the known races in sanitizers/tsan.supp), and measures
         # what the scenarios reach (coverage: -O0, no sanitizer). Everything
         # else runs the one flavor it asked for.
-        flavor: ${{ fromJSON(github.event_name == 'schedule' && '["asan","tsan","coverage"]' || format('["{0}"]', github.event.inputs.flavor || 'asan')) }}
+        flavor: ${{ fromJSON((github.event_name == 'schedule' || github.event.inputs.flavor == 'nightly') && '["asan","tsan","coverage"]' || format('["{0}"]', github.event.inputs.flavor || 'asan')) }}
         # A dispatch with its own pytest arguments may name files, so it runs
         # whole, in one job.
         shard: ${{ fromJSON(github.event.inputs.pytest_args != '' && github.event.inputs.pytest_args != null && '[1]' || '[1,2,3,4,5,6,7,8]') }}
@@ -216,7 +219,7 @@ jobs:
   # runner carries its device's label.
   device:
     needs: ref
-    if: github.event_name == 'schedule' || github.event.inputs.device == 'true'
+    if: github.event_name == 'schedule' || github.event.inputs.flavor == 'nightly' || github.event.inputs.device == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -412,7 +415,7 @@ jobs:
   # Self-hosted, as the device job.
   am335x:
     needs: ref
-    if: github.event_name == 'schedule' || github.event.inputs.device == 'true'
+    if: github.event_name == 'schedule' || github.event.inputs.flavor == 'nightly' || github.event.inputs.device == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -491,7 +494,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: ${{ fromJSON(github.event_name == 'schedule' && '["asan","tsan","coverage"]' || format('["{0}"]', github.event.inputs.flavor || 'asan')) }}
+        flavor: ${{ fromJSON((github.event_name == 'schedule' || github.event.inputs.flavor == 'nightly') && '["asan","tsan","coverage"]' || format('["{0}"]', github.event.inputs.flavor || 'asan')) }}
     env:
       FLAVOR: ${{ matrix.flavor }}
       SHARDS: ${{ (github.event.inputs.pytest_args != '' && github.event.inputs.pytest_args != null) && '1' || '8' }}
@@ -596,7 +599,7 @@ jobs:
         shard: ${{ fromJSON(github.event.inputs.playwright_args != '' && github.event.inputs.playwright_args != null && '[1]' || '[1,2,3,4]') }}
     env:
       FPP_REF: ${{ needs.ref.outputs.sha }}
-      FLAVOR: ${{ github.event.inputs.flavor != '' && github.event.inputs.flavor != 'coverage' && github.event.inputs.flavor || 'asan' }}
+      FLAVOR: ${{ github.event.inputs.flavor != '' && github.event.inputs.flavor != 'coverage' && github.event.inputs.flavor != 'nightly' && github.event.inputs.flavor || 'asan' }}
       SHARD: ${{ matrix.shard }}
       SHARDS: ${{ (github.event.inputs.playwright_args != '' && github.event.inputs.playwright_args != null) && '1' || '4' }}
     steps:
@@ -736,7 +739,7 @@ jobs:
   # whenever the dashboard is published: the nightly, and a coverage dispatch.
   web-coverage:
     needs: ref
-    if: github.event_name == 'schedule' || (github.event.inputs.flavor == 'coverage' && github.event.inputs.suites != 'scenarios')
+    if: github.event_name == 'schedule' || ((github.event.inputs.flavor == 'coverage' || github.event.inputs.flavor == 'nightly') && github.event.inputs.suites != 'scenarios')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -891,7 +894,7 @@ jobs:
   # so only a run with a coverage build publishes by hand.
   publish:
     needs: [results, web-results, web-coverage-results, am335x]
-    if: always() && !cancelled() && (github.event_name == 'schedule' || (github.event.inputs.publish == 'true' && github.event.inputs.fpp_ref == 'master' && github.event.inputs.flavor == 'coverage'))
+    if: always() && !cancelled() && (github.event_name == 'schedule' || (github.event.inputs.publish == 'true' && github.event.inputs.fpp_ref == 'master' && github.event.inputs.flavor == 'coverage') || (github.event.inputs.flavor == 'nightly' && github.event.inputs.fpp_ref == 'master' && github.event.inputs.suites == 'all' && github.event.inputs.pytest_args == '' && github.event.inputs.playwright_args == ''))
     runs-on: ubuntu-24.04
     permissions:
       contents: read
