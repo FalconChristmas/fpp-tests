@@ -136,3 +136,26 @@ def test_a_card_pipewire_is_playing_on_keeps_its_format_and_channels(fppinit):
     out = boot(fppinit, maps)
     sink = adapter(fppinit, "fpp_alsa_device")
     assert (sink["audio.format"], sink["audio.channels"]) == ("S32LE", "8"), f"{sink}\n{out[-2000:]}"
+
+
+def test_a_usb_card_gets_every_playback_channel_and_its_microphone(fppinit):
+    """A USB interface whose probe answers for its stereo mode only, with a
+    six-channel playback mode and an eight-channel capture one in
+    /proc/asound/card0/stream0: the output gets six channels. Its input gets
+    a source of its own, with the fewest channels the card captures."""
+    maps = usb_box(fppinit)
+    os.makedirs(os.path.join(fppinit.state, "asound", "card0"))
+    with open(os.path.join(fppinit.state, "asound", "card0", "stream0"), "w") as f:
+        f.write("USB Audio Device at usb-1 : USB Audio\n\nPlayback:\n  Status: Stop\n"
+                "  Interface 1\n    Altset 1\n    Format: S16_LE\n    Channels: 2\n"
+                "  Interface 1\n    Altset 2\n    Format: S16_LE\n    Channels: 6\n\n"
+                "Capture:\n  Status: Stop\n  Interface 2\n    Altset 1\n    Format: S16_LE\n    Channels: 8\n")
+    fppinit.stub_output("arecord", "-l", "**** List of CAPTURE Hardware Devices ****\n"
+                        "card 0: Device [USB Audio Device], device 0: USB Audio [USB Audio]\n")
+    fppinit.stub_output("arecord", "hw:Device", 'HW Params of device "hw:Device":\n--------------------\n'
+                        "FORMAT:  S16_LE\nCHANNELS: [1 8]\nRATE: [8000 48000]\n--------------------\n")
+    out = boot(fppinit, maps)
+    assert adapter(fppinit, "fpp_alsa_device")["audio.channels"] == "6", out[-2000:]
+    source = adapter(fppinit, "fpp_alsain_device")
+    assert (source["media.class"], source["audio.channels"]) == ("Audio/Source", "1"), source
+    assert source["api.alsa.path"] == "hw:Device", source
