@@ -382,10 +382,10 @@ www/api/controllers/plugin.php	PluginTryQuickListFetch	949	7	19	todo		auto: not 
 www/api/controllers/plugin.php	PluginWarmListDetached	990	1	9	todo		auto: not examined yet
 www/api/controllers/plugin.php	ResolveUnverifiedPlugins	1014	4	25	todo		auto: not examined yet
 www/api/controllers/plugin.php	CleanupPartialPluginInstall	1128	3	6	todo		auto: not examined yet
-www/api/controllers/plugin.php	InstallPlugin	1320	7	49	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: a second install of the same plugin is refused, streamed or not; left: a body with no repoName, re-accepting a disclosure, a refused dependency plugin
+www/api/controllers/plugin.php	InstallPlugin	1320	7	49	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-install-dependency-review.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	InstallPluginFromInfo	1413	21	168	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: a failed install script is said and recorded; left: a dependency loop or chain too deep, packages or pip on a platform without them, credentials that are not set
 www/api/controllers/plugin.php	ResolveLocalDependencies	1768	3	60	todo		auto: not examined yet
-www/api/controllers/plugin.php	ResolveDependencyPlugins	1905	1	41	todo		auto: not examined yet
+www/api/controllers/plugin.php	ResolveDependencyPlugins	1905	1	41	test	web/tests/plugin-install-dependency-review.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	SelectPluginVersion	2004	0	5	test	web/tests/plugin-helper-branches.spec.ts	branch and sha selected, and no versions entry
 www/api/controllers/plugin.php	SelectPluginVersionEntry	2031	1	27	todo		auto: not examined yet
 www/api/controllers/plugin.php	MergePluginDependencies	2085	0	15	test	web/tests/plugin-helper-branches.spec.ts	top-level and per-version blocks concatenated; none means null
@@ -1350,7 +1350,7 @@ www/plugin.php	(inline script)	0	43	201	todo		auto: not examined yet
 www/plugin.php	(top level)	0	12	126	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: js/ and css/ of a plugin linked into its page; left: If-Modified-Since, an icon by iconURL only, plugin.php as the main page
 www/plugin.php	pluginRealPath	16	0	21	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: dot files, other characters, NUL, links out to a sibling, empty paths, arrays; as file= and page=
 www/pluginconfig.php	(top level)	0	1	17	todo		auto: not examined yet
-www/plugins.php	(inline script)	0	348	2024	todo	web/tests/plugin-page-install-privacy.spec.ts web/tests/plugin-reinstall-privacy-review.spec.ts web/tests/plugin-update-all-privacy.spec.ts	partly done 2026-11-13 (the install review), 2026-12-25 (the specs named since: dependency, Update All and reinstall reviews, update answers, details, release notes); counts not refreshed since
+www/plugins.php	(inline script)	0	348	2024	todo	web/tests/plugin-page-install-privacy.spec.ts web/tests/plugin-reinstall-privacy-review.spec.ts web/tests/plugin-update-all-privacy.spec.ts web/tests/plugin-install-dependency-review.spec.ts	partly done 2026-11-13 (the install review), 2026-12-25 (the specs named since: dependency, Update All and reinstall reviews, update answers, details, release notes); counts not refreshed since
 www/plugins.php	(top level)	0	1	23	todo		auto: not examined yet
 www/privacyConsent.inc	(top level)	0	1	4	todo		auto: not examined yet
 www/privacyConsent.inc	RecordPrivacyConsent	108	3	19	todo		auto: not examined yet
