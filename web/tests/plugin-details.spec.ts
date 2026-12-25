@@ -113,3 +113,35 @@ test('a plugin loaded from a URL is said to be for developers and not scanned; a
   await expect(dialog).not.toContainText('Installing a plugin from a URL');
   await expect(dialog).not.toContainText('not scanned');
 });
+
+test("the details link a plugin's home, source and bug tracker, and name the FPP versions it is for", async ({ page, baseURL }) => {
+  const versions = [
+    { minFPPVersion: '5.0', maxFPPVersion: '5.999', branch: 'v5' },
+    { minFPPVersion: '10.0', maxFPPVersion: '0', branch: 'master' },
+    { minFPPVersion: '0', maxFPPVersion: '4.9', branch: 'old', platforms: ['Raspberry Pi', 'BeagleBone Black', 'BeagleBone 64', 'fpp-tests-box'] },
+  ];
+  const onGitHub = plugin('fpp-tests-det-github', versions, { homeURL: 'https://github.com/fpp-tests/fpp-tests-det-github' });
+  const elsewhere = plugin('fpp-tests-det-home', versions, {
+    homeURL: 'https://home.fpp-tests.invalid/', bugURL: 'https://bugs.fpp-tests.invalid/new',
+  });
+  const unsafe = plugin('fpp-tests-det-unsafe', versions, { homeURL: 'javascript:alert(1)', bugURL: 'javascript:alert(2)' });
+  setSettingInFile('uiLevel', '3');
+  await openInstalled(page, baseURL!, [], [onGitHub, elsewhere, unsafe]);
+  await knows(page, [onGitHub.repoName, elsewhere.repoName, unsafe.repoName]);
+  const author = ['fpp-tests', 'https://github.com/fpp-tests'];
+  for (const [p, links] of [
+    // The repository is its home page: one link, not two.
+    [onGitHub, [author, ['GitHub', onGitHub.homeURL]]],
+    [elsewhere, [author, ['Home page', elsewhere.homeURL], ['Source', elsewhere.srcURL], ['Report a bug', elsewhere.bugURL]]],
+    [unsafe, [author, ['Source', unsafe.srcURL]]],
+  ] as [any, string[][]][]) {
+    const dialog = await openDetail(page, p.repoName);
+    await expect(dialog.locator('.modal-title')).toContainText(p.name);
+    const row = dialog.locator('.modal-body .column-gap-3').first();
+    const shown = await row.locator('a').evaluateAll((all) => all.map((a) => [(a.textContent || '').trim(), a.getAttribute('href')]));
+    expect(shown, p.name).toEqual(links);
+    await expect(dialog.locator('.pluginDetailFooterInfo b')).toHaveText('v5.0 - v5.999, > v10.0, < v4.9 Pi/BBB/BB64/fpp-tests-box');
+    await button(dialog, 'Close').click();
+    await expect(dialog).toBeHidden();
+  }
+});
