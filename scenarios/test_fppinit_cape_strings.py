@@ -225,3 +225,25 @@ def test_a_pi_config_finds_its_definition_the_way_the_driver_does(pi, name, cape
         assert pi.text() == before, pi.text()
     else:
         assert pi.outputs() == [dict(mine, subType=expect, pinoutVersion="2.x")], pi.text()
+
+
+def test_each_string_output_of_a_config_is_judged_on_its_own(box):
+    """A config with several outputs, booted on another cape: the one the
+    cape can carry moves, and the ones that are switched off, need more
+    ports, have their definition, or are for a driver with no definitions
+    stay exactly as they were, in their order.
+
+    Regression: d0e2ad815.
+    """
+    box.cape(NewCape=definition(box.driver, 8), Kept=definition(box.driver, 4))
+    outputs = [strings(box.driver, "OldCape", port(0), enabled=0),
+               strings(box.driver, "OldCape", port(12)),
+               strings(box.driver, "Kept", port(1), pinoutVersion="1.x"),
+               strings(box.driver, "OldCape", port(5), port(6)),
+               strings("BBBSerial", "OldCape", port(0)),
+               {"type": "Other", "enabled": 1, "mine": [1, 2, {"a": None}]}]
+    expect = copy.deepcopy(outputs)
+    expect[3].update(subType="NewCape", pinoutVersion="2.x")
+    box.save(*outputs)
+    box.boot()
+    assert box.outputs() == expect, box.text()
