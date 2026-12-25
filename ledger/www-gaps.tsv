@@ -1153,8 +1153,8 @@ www/js/fpp.js	TailFollowFile	10239	25	75	test	web/tests/tail-follow-stop-start.s
 www/js/fpp.js	startTailFollowStream	10325	19	38	test	web/tests/tail-follow-stop-start.spec.ts	counts not refreshed since
 www/js/fpp.js	ViewFileImpl	10375	1	38	todo		auto: not examined yet
 www/js/fpp.js	DeleteFile	10427	8	36	test	web/tests/filemanager-delete-refused.spec.ts	2026-12-24: a refused delete names the file and the reason, and keeps the row; left: the row taken out on a page without the file manager, and an OK-status answer that is not OK, which the API no longer gives
-www/js/fpp.js	UploadAndDeleteCrashReports	10500	1	10	todo		auto: not examined yet
-www/js/fpp.js	ShowCrashUploadDialog	10514	19	141	todo	crash-upload-dialog.spec.ts crash-upload-delivery.spec.ts	Yes/No paths and recipients tested; left: manual-report wording variants, popover placement
+www/js/fpp.js	UploadAndDeleteCrashReports	10500	1	10	test	web/tests/crash-upload-dialog-wording.spec.ts	counts not refreshed since
+www/js/fpp.js	ShowCrashUploadDialog	10514	19	141	test	crash-upload-dialog.spec.ts crash-upload-delivery.spec.ts web/tests/crash-upload-dialog-wording.spec.ts	left: the popover shrunk to fit
 www/js/fpp.js	UploadCrashReportsSequentially	10680	0	38	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
 www/js/fpp.js	next	10692	0	3	covered		auto: every line reached
 www/js/fpp.js	UploadCrashReportViaBrowser	10748	2	51	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
