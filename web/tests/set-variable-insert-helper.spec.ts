@@ -81,7 +81,8 @@ test('the arrow puts the variable at the end, once, and with no name typed chang
 });
 
 test('a variable inserted into a formula leaves a formula fppd can work out', async ({ page }) => {
-  // In "=..." a variable is written as its bare name; %%name%% is for text.
+  // In "=..." a variable is written as its bare name; %%name%% is for text, and
+  // was what went in, leaving a formula fppd refuses.
   const { expr, helper } = await openDialog(page);
   const icon = page.locator('#tblCommandEditor .expressionValidIcon i');
   await expr.fill(`=${SOURCE}+1`);
@@ -91,7 +92,22 @@ test('a variable inserted into a formula leaves a formula fppd can work out', as
   await expr.press('ArrowRight');
   await helper.pressSequentially(SOURCE);
   await helper.press('Tab');
-  await expect(expr).toHaveValue(new RegExp(SOURCE));
-  test.fail(true, 'the name goes in as %%name%%, which is not valid in a formula (FPP bug: RenderVarInsertHelper)');
   await expect(expr).toHaveValue(`=${SOURCE}+1`);
+  await expect(icon).toHaveClass(/fa-check/);
+  // The arrow button inserts at the end.
+  await expr.fill('=1+');
+  await helper.pressSequentially(SOURCE);
+  await page.locator('#tblCommandEditor .varInsertArrow').click();
+  await expect(expr).toHaveValue(`=1+${SOURCE}`);
+});
+
+test('a variable inserted into text that starts with a sum in it is still wrapped', async ({ page, request }) => {
+  // "==...==" is a sum inside text, so the rest is text, not a formula.
+  const { expr, helper, arrow } = await openDialog(page);
+  await expr.fill('==1+1== and ');
+  await helper.pressSequentially(SOURCE);
+  await arrow.click();
+  await expect(expr).toHaveValue(`==1+1== and %%${SOURCE}%%`);
+  await run(page);
+  await expect.poll(() => variable(request, RESULT), { timeout: 10_000 }).toBe('2 and 21');
 });

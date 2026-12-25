@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { modalSettled } from './dialogs';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { container, inPlayer } from './container';
 
@@ -308,7 +309,7 @@ test.describe('a picker opened from an If\'s Then Run list', () => {
   // The Run FPP Command dialog as an If, with the picker for its Then Run
   // list open on top, fully shown.
   async function openPicker(page: Page, request: APIRequestContext) {
-    await put(request, INSTANT, { command: 'If', args: [JSON.stringify(TRUE), '[]', 'Sequential', '', 'Sequential'] });
+    await put(request, INSTANT, { command: 'If', args: [JSON.stringify(TRUE), JSON.stringify([{ command: 'Stop Now', args: [] }]), 'Sequential', '', 'Sequential'] });
     const dialog = await openDialog(page);
     await expect(dialog.locator('#editorCommand')).toHaveValue('If');
     await dialog.locator('#tblCommandEditor input[value="+ Add Command"]').first().click();
@@ -321,34 +322,40 @@ test.describe('a picker opened from an If\'s Then Run list', () => {
     return dialog;
   }
 
-  // The If's editor is back, as the Run FPP Command dialog.
+  // The If's editor is back, as the Run FPP Command dialog, with its command.
   async function expectIfBack(page: Page) {
     const dialog = page.locator('#commandEditorPopup');
     await expect(dialog.locator('#editorCommand')).toHaveValue('If', { timeout: 15_000 });
     await expect(dialog.locator('#btnSaveEditorCommand')).toHaveValue('Run and Close');
+    await expect(dialog.locator('#tblCommandEditor_arg_2_container .cmdListLabel')).toHaveText(['Stop Now']);
   }
 
   test('cancelled, it gives the If\'s editor back', async ({ page, request }) => {
-    // The control for the two tests below.
+    // The control for the tests below.
     const dialog = await openPicker(page, request);
     await dialog.locator('#btnCancelCommandEditor').click();
     await expectIfBack(page);
   });
 
   for (const [how, close] of [
-    ['Esc', (page: Page) => page.keyboard.press('Escape')],
+    // Pressed in the picker: a dialog hears Esc only with the focus in it.
+    ['Esc', (page: Page) => page.locator('#commandEditorPopup #editorCommand').press('Escape')],
     ['its ×', (page: Page) => page.locator('#commandEditorPopup .modal-header .btn-close, #commandEditorPopup .modal-header [data-bs-dismiss="modal"]').first().click()],
+    ['a click outside it', (page: Page) => page.locator('#commandEditorPopup').click({ position: { x: 5, y: 5 } })],
   ] as const) {
     test(`closed with ${how}, it gives the If's editor back as Cancel does`, async ({ page, request }) => {
-      // FPP bug (~/FUTURE.md "#3209 follow-ups", "closing the picker with ×,
-      // Esc or a click outside it skips CommandEditorCancel"): fppDialog's
-      // close is data-bs-dismiss and Esc is not turned off, so the picker
-      // just closes; the If's editor never comes back, and the reopen it had
-      // saved (commandListPendingOuterReopen) is left set for the next pick.
-      test.fail(true, `closing the picker with ${how} skips CommandEditorCancel (FPP bug)`);
+      // Only Save and Cancel gave the If's editor back: closed any other way,
+      // the picker went and took the If being edited with it.
       await openPicker(page, request);
       await close(page);
       await expectIfBack(page);
+      // And only once: the If's own Cancel closes the dialog for good.
+      const dialog = page.locator('#commandEditorPopup');
+      await modalSettled(page, 'commandEditorPopup');
+      await dialog.locator('#btnCancelCommandEditor').click();
+      await expect(dialog).toBeHidden();
+      // An editor to come back to is reopened as the dialog goes, in the same event.
+      expect(await page.evaluate(() => (window as any).bootstrap.Modal.getInstance(document.getElementById('commandEditorPopup'))._isShown)).toBe(false);
     });
   }
 });

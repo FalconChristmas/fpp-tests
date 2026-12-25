@@ -79,17 +79,30 @@ test('each file of a hand-written extraMedia list is named with its slot', async
 });
 
 test.describe('a playlist from an older FPP', () => {
-  test.use({ allowPageErrors: true }); // the bug below is an uncaught TypeError
-
-  test('with an MQTT entry still has its entries listed when it is picked', async ({ page, request }) => {
+  // MQTT and Volume entries became FPP Commands, and their types are gone.  The
+  // editor converts them; the status page threw on one and listed nothing.
+  for (const [mode, setting, box] of [['simple', '0', '.psiDataSimple'], ['verbose', '1', '.psiData']] as const)
+  test(`with entry types FPP no longer has still has its entries listed when it is picked, with ${mode} details`, async ({ page, request }) => {
+    await request.put('/api/settings/verbosePlaylistItemDetails', { data: setting });
     await store(request, OTHER, [pause(5)]);
-    await store(request, NAME, [pause(5), { type: 'mqtt', enabled: 1, playOnce: 0, topic: 'fpp-tests/door', message: 'open' }, pause(6)]);
+    await store(request, NAME, [pause(5), { type: 'mqtt', enabled: 1, playOnce: 0, topic: 'fpp-tests/<b>door', message: 'open' },
+      { type: 'volume', enabled: 1, playOnce: 0, volume: 0 }, { type: 'fppTests<i>Kind', enabled: 1, playOnce: 0, what: 'thing' }, pause(6)]);
     await page.goto('/index.php');
     // The control: today's entries are listed.
     await pick(page, OTHER);
     await expect(rows(page)).toHaveCount(1);
     await pick(page, NAME);
-    test.fail(true, 'GetPlaylistRowHTML throws on an entry type FPP no longer has, so nothing is listed (FPP bug)');
-    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page)).toHaveCount(5);
+    const said = rows(page).locator(box);
+    await expect(rows(page).nth(1).locator('.psiHeader')).toContainText('MQTT:*');
+    await expect(said.nth(1)).toContainText('fpp-tests/<b>door');
+    await expect(said.nth(1)).toContainText('open');
+    await expect(rows(page).nth(2).locator('.psiHeader')).toContainText('Volume:*');
+    await expect(said.nth(2)).toContainText('0');
+    // Only the two the editor converts are marked as such.
+    await expect(rows(page).nth(3).locator('.psiHeader')).toContainText('fppTests<i>Kind:');
+    await expect(rows(page).nth(3).locator('.psiHeader')).not.toContainText('*');
+    await expect(said.nth(3)).toContainText('thing');
+    await expect(page.locator('#deprecationWarning')).toBeVisible();
   });
 });

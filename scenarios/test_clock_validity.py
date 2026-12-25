@@ -177,3 +177,32 @@ def test_clock_banner_for_an_entry_whose_playlist_is_missing(fppd):
     fppd.write("config/schedule.json", [entry(playlist="NotYetCreated")])
     start_before_release(fppd)
     fppd.wait_for(lambda: CLOCK_WARNING in warnings(fppd), timeout=15, what="the clock banner")
+
+
+def test_a_playlist_ending_on_a_wrong_clock_does_not_start_the_schedule(fppd):
+    """Booted before the newest release, with an enabled entry covering now
+    held by the clock gate: a playlist started by hand (the FPPD_STARTED
+    preset of a box with no RTC) plays, and when it ends, or is stopped, the
+    entry still does not start.
+
+    Regression: the main loop asked the scheduler what should be playing
+    whenever a playlist ended, whatever the clock said, so the entry the gate
+    was holding started then."""
+    install(fppd, latest_release(fppd), "11:00:00", "13:00:00")
+    fppd.write("playlists/Short.json", {
+        "name": "Short", "repeat": 0, "loopCount": 0, "leadIn": [], "leadOut": [],
+        "mainPlaylist": [{"type": "pause", "enabled": 1, "playOnce": 0, "duration": 3}]})
+    start_before_release(fppd)
+    assert not playing(fppd), "playing before anything was started, so this proves nothing"
+
+    def current():
+        return fppd.get("/fppd/status")["current_playlist"]["playlist"]
+
+    for stop in (False, True):
+        fppd.command("Start Playlist", "Short", "false", "false")
+        fppd.wait_for(lambda: current() == "Short", timeout=15, interval=0.1, what="the playlist started by hand")
+        if stop:
+            fppd.command("Stop Now")
+        fppd.wait_for(lambda: current() != "Short", timeout=20, interval=0.1, what="that playlist to end")
+        time.sleep(3)
+        assert not playing(fppd), f"{current()} was started on a wrong clock (stopped by hand: {stop})\n{fppd.tail()}"

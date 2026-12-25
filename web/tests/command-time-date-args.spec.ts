@@ -47,11 +47,8 @@ async function withPluginCommand(page: Page) {
   return sent;
 }
 
-// The time picker is a script only some pages load, and this one does not
-// (the last test); with it in, the dialog is as it is on those pages.
-async function openDialog(page: Page, picker = true) {
-  await page.goto('/index.php');
-  if (picker) await page.addScriptTag({ url: '/js/jquery.timepicker.js' });
+async function openDialog(page: Page, url = '/index.php') {
+  await page.goto(url);
   await page.locator('button', { hasText: 'Run FPP Command' }).click();
   await expect(page.locator('#commandEditorPopup #editorCommand')).toHaveValue(COMMAND, { timeout: 15_000 });
   const arg = (name: string) => page.locator(`#tblCommandEditor .arg_${name}`);
@@ -86,10 +83,18 @@ test('a time and date saved with the command are shown again, and sent unchanged
   expect(sent[0]).toMatchObject({ command: COMMAND, args: ['06:05:04', `${YEAR}-02-28`, 'again'] });
 });
 
-test('a time argument works on the status page as it stands', async ({ page, request }) => {
-  await withPluginCommand(page);
-  await put(request, INSTANT, { command: COMMAND, args: ['06:05:04', `${YEAR}-02-28`, 'again'] });
-  const arg = await openDialog(page, false);
-  test.fail(true, 'index.php does not load jquery.timepicker.js, so the dialog stops at a time argument and shows no saved values (FUTURE.md)');
-  await expect(arg('at')).toHaveValue('06:05:04');
-});
+// The dialog is on every page, but only some include the time picker: on the
+// others it stopped at the time argument and showed no saved values.
+for (const url of ['/index.php', '/gpio.php', '/scheduler.php', '/playlists.php', '/settings.php']) {
+  test(`a time argument has its picker and its saved value on ${url}`, async ({ page, request }) => {
+    await withPluginCommand(page);
+    await put(request, INSTANT, { command: COMMAND, args: ['06:05:04', `${YEAR}-02-28`, 'again'] });
+    const arg = await openDialog(page, url);
+    await expect(arg('at')).toHaveClass(/ui-timepicker-input/);
+    await expect(arg('at')).toHaveValue('06:05:04');
+    await arg('at').click();
+    await page.locator('.ui-timepicker-wrapper:visible li', { hasText: '07:30:00' }).first().click();
+    await expect(arg('at')).toHaveValue('07:30:00');
+    await expect(arg('text')).toHaveValue('again');
+  });
+}

@@ -100,10 +100,14 @@ test('a move into Music that fails says why and keeps the upload in upload/', as
   // A directory where the song would go: the rename over it fails.
   inPlayer('mkdir', '-p', SONG);
   await openAudio(page);
-  await upload(page, NEW);
+  const status = await upload(page, NEW);
   const dialog = page.locator('#dialogOKPopup');
   await expect(dialog).toBeVisible({ timeout: 30_000 });
   await expect(dialog).toContainText('File Move Error');
   await expect(dialog).toContainText("Couldn't move music file");
   expect(shaOf(UPLOADED), 'the uploaded file was lost').toBe(sha(NEW));
+  // The item said "Upload complete" even so, all there was to see once the
+  // dialog was closed.
+  await expect(status).toHaveText('Not moved');
+  await expect(page.locator('.filepond--item').filter({ hasText: NAME })).toHaveAttribute('data-filepond-item-state', 'processing-error');
 });

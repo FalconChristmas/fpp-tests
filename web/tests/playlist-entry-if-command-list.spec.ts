@@ -203,12 +203,9 @@ test('a second pick into a nested If\'s list keeps the first', async ({ page }) 
 });
 
 test('a second pick into a nested If\'s list keeps the first, even when the picker was set to If on the way', async ({ page }) => {
-  // FPP bug (~/FUTURE.md "#3209 follow-ups", "a nested If wipes the outer
-  // list's earlier rows"): every command editor uses tblCommandEditor_arg_N
-  // ids, so the second picker drawing an If (even only browsing to it) resets
-  // commandListState['tblCommandEditor_arg_2'], the nested If's own list, and
-  // the pick then lands in the emptied list: Stop Now is gone.
-  test.fail(true, 'browsing the picker to If empties the nested If\'s list (FPP bug)');
+  // Every command editor uses tblCommandEditor_arg_N ids, so the second picker
+  // drawing an If (even only browsing to it) reset the nested If's own list,
+  // and the pick landed in the emptied one: Stop Now was gone.
   const dialog = await nestedIfWithStopNow(page);
   await dialog.locator('#tblCommandEditor input[value="+ Add Command"]').first().click();
   await pickPlain(page, 'Stop Gracefully', 'If');
@@ -216,13 +213,30 @@ test('a second pick into a nested If\'s list keeps the first, even when the pick
   await expect(dialog.locator('#tblCommandEditor_arg_2_container .cmdListLabel')).toHaveText(['Stop Now', /^Stop Gracefully/], { timeout: 5_000 });
 });
 
+// Two clicks before the picker has gone.
+const saveTwice = (page: Page) => page.evaluate(() => {
+  const save = document.getElementById('btnSaveEditorCommand')!;
+  save.click();
+  save.click();
+});
+
+test('a double click on the picker\'s Add Command adds the command once', async ({ page }) => {
+  const dialog = await nestedIfWithStopNow(page);
+  await dialog.locator('#tblCommandEditor input[value="+ Add Command"]').first().click();
+  await expect(dialog.locator('#btnSaveEditorCommand')).toHaveValue('Add Command', { timeout: 15_000 });
+  await dialog.locator('#editorCommand').selectOption('Stop Gracefully');
+  await saveTwice(page);
+  await expect(dialog.locator('#editorCommand')).toHaveValue('If', { timeout: 15_000 });
+  await expect(dialog.locator('#tblCommandEditor_arg_2_container .cmdListLabel')).toHaveText(['Stop Now', /^Stop Gracefully/]);
+  // And into the list drawn in the entry dialog.
+  await saveTwice(page);
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#playlistEntryCommandOptions_arg_2_container .cmdListLabel')).toHaveCount(1);
+});
+
 test('an If two levels down takes its pick, and each picker comes back in turn', async ({ page }) => {
-  // FPP bug (~/FUTURE.md "#3209 follow-ups", "commandListPendingOuterReopen is
-  // a single slot, not a stack"): the pick into the inner If's list saves the
-  // inner picker to reopen over the one saved for the outer If, so after the
-  // inner If is added, the outer If's picker never comes back and the inner
-  // If is dropped.  One level down (the test above) works.
-  test.fail(true, 'a second level of If overwrites the saved reopen (FPP bug)');
+  // Only one editor was kept to come back to: the inner If's took the place of
+  // the outer If's, whose picker never came back, and the inner If was dropped.
   await openEditor(page);
   const entry = await newIfEntry(page);
   await entry.locator('#playlistEntryCommandOptions input[value="+ Add Command"]').first().click();
@@ -246,7 +260,7 @@ test('an If two levels down takes its pick, and each picker comes back in turn',
   await expect(dialog.locator('#tblCommandEditor_arg_2_container .cmdListLabel')).toHaveText([/^If: .*Stop Now/], { timeout: 5_000 });
   await dialog.locator('#btnSaveEditorCommand').click();
   await expect(dialog).toBeHidden();
-  await expect(entry.locator('#playlistEntryCommandOptions_arg_2_container .cmdListLabel')).toHaveText(/^If: .*If: .*Stop Now/);
+  await expect(entry.locator('#playlistEntryCommandOptions_arg_2_container .cmdListLabel')).toHaveText(/^If: .*"If".*Stop Now/);
 });
 
 test('the commands of a list are moved up and down, and saved in that order', async ({ page, request }) => {
