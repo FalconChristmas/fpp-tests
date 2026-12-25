@@ -101,3 +101,30 @@ test('a plugin whose repository has moved is brought back from its new address b
   expect(exists(`${repo.dir}/fpp-tests-stray.txt`)).toBe(false);
   expect(sh(`git -c safe.directory='*' -C ${repo.dir} config --get remote.origin.url`).trim()).toBe(now);
 });
+
+test("the disclosure of a plugin whose repository has no pluginInfo.json is the plugin list's", async ({ request }) => {
+  const repo = newRepo('fpp-tests-mov-listed');
+  repo.init();
+  repo.commit('no info', { 'pluginInfo.json': null, README: 'fpp-tests\n' });
+  const listed = repo.info({ privacy: blockA });
+  list = new ListedPlugins({ [repo.name]: listed });
+  list.start();
+  const infoURL = `http://127.0.0.1:8781/fpp-tests-info/${repo.name}.json`;
+  const r = await installPlugin(request, { ...listed, infoURL, privacyAccepted: blockA });
+  expect(r.Status, JSON.stringify(r)).toBe('OK');
+  const status = async () => (await request.get(`/api/plugin/${repo.name}/privacy`)).json();
+  expect(await status()).toMatchObject({ changed: false, pending: blockA, source: 'listing' });
+
+  // The list's copy changes; the player keeps the one it has for an hour.
+  list.stop();
+  sh(`rm -f /tmp/cache_plugin_info_${repo.name}.cache*`);
+  list = new ListedPlugins({ [repo.name]: repo.info({ privacy: blockB }) });
+  list.start();
+  expect(await status()).toMatchObject({ changed: true, accepted: blockA, pending: blockB, source: 'listing' });
+
+  // The plugin no longer listed: the installed copy is all there is to go by.
+  list.stop();
+  list = new ListedPlugins({ 'fpp-tests-mov-another': {} });
+  list.start();
+  expect(await status()).toMatchObject({ changed: false, pending: blockA, source: 'installed' });
+});
