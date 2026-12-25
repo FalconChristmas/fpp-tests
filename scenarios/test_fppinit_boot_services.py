@@ -46,9 +46,12 @@ def test_zram_swap_is_started_when_zram_is_not_swapping(fppinit):
 
 
 def ssh_dir(sb, *names):
+    """/etc/ssh with these host key files and those of the test's earlier
+    calls, and not the machine's own."""
     sb.root_file("/etc/ssh/.fpp-test", "")  # fppinit lists the directory; the image may not have it
     for n in names:
         sb.root_file(f"/etc/ssh/{n}", "key\n")
+    sb.clear("/etc/ssh/ssh_host_*")
 
 
 def keygen_calls(sb):

@@ -36,6 +36,7 @@ machine's.
 import concurrent.futures
 import contextlib
 import fcntl
+import glob
 import json
 import os
 import shlex
@@ -310,6 +311,15 @@ class FppinitSandbox:
             assert content is not None, f"{path}: the tree's files can't be removed"
             assert os.path.isfile(self._tree_path(path)), f"{path}: only a file the tree has can be replaced"
         self.root_files[path] = content
+
+    def clear(self, *patterns):
+        """Each later run starts without the machine's own files matching
+        these glob patterns: the sandbox is an overlay of its /, so what a
+        configured player's /etc holds is otherwise there too. A file the
+        scenario has planted stays."""
+        for path in (p for pattern in patterns for p in glob.glob(pattern)):
+            assert not self._in_tree(path), path
+            self.root_files.setdefault(path, None)
 
     def tree_dir(self, path, files):
         """For each later run, {relative path: content} in place of a
