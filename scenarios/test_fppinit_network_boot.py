@@ -495,3 +495,45 @@ def test_the_time_is_set_once_the_network_has_an_address(fppinit):
     assert "doing a quick SNTP set from 10.99.0.2" in out, out[-3000:]
     err = fppinit.media_file("tmp/responder.err") if fppinit.media_exists("tmp/responder.err") else ""
     assert fppinit.media_exists("tmp/sntp-query"), f"the time server was never asked (responder: {err!r}):\n{out[-1500:]}"
+
+
+def networkd_file(sb, name="eth0"):
+    """10-<name>.network as {section: [lines]}."""
+    text = sb.written(f"/etc/systemd/network/10-{name}.network")
+    assert text is not None, f"no network file for {name}"
+    sections, lines = {}, None
+    for line in text.splitlines():
+        if line.startswith("["):
+            assert line not in sections, f"two {line} sections:\n{text}"
+            lines = sections[line.strip("[]")] = []
+        elif line:
+            lines.append(line)
+    return sections
+
+
+def test_a_static_address_comes_up_with_its_dns_gateway_and_metric(fppinit):
+    """A player with a static address, two DNS servers, a gateway and a
+    route metric gets all of them in the networkd file written at boot; a
+    second, DHCP, interface gets the DNS servers and no route to that
+    gateway.
+
+    No other scenario reads a static interface's route or DNS: a line lost
+    here is a player that can't be reached, or can't reach anything, after
+    its next boot."""
+    with_config_dirs(fppinit)
+    fppinit.write("config/dns", 'DNS1="192.168.40.53"\nDNS2="9.9.9.9"\n')
+    fppinit.write("config/gateway", 'GATEWAY="192.168.40.254"\n')
+    fppinit.write("config/interface.eth0",
+                  interface_file(INTERFACE="eth0", PROTO="static", ADDRESS="192.168.40.7",
+                                 NETMASK="255.255.252.0", ROUTEMETRIC="200"))
+    fppinit.write("config/interface.eth1", interface_file(INTERFACE="eth1", PROTO="dhcp"))
+    assert_clean(run(fppinit, "setupNetwork", net=True))
+    dns = ["DNS=192.168.40.53", "DNS=9.9.9.9"]
+    net = networkd_file(fppinit)
+    assert net["Match"] == ["Name=eth0", "Type=ether"], net
+    assert [x for x in net["Network"] if x.startswith("DNS=")] == dns, net
+    assert [x for x in net["Network"] if x.startswith(("Address=", "DHCP="))] == ["Address=192.168.40.7/22"], net
+    assert net["Route"] == ["Gateway=192.168.40.254", "Metric=200"], net
+    other = networkd_file(fppinit, "eth1")
+    assert [x for x in other["Network"] if x.startswith(("DNS=", "Address=", "DHCP="))] == [*dns, "DHCP=yes"], other
+    assert "Route" not in other, other
