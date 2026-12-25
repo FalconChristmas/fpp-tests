@@ -344,6 +344,14 @@ called_from_lib:libmpg123.so.0
 # grown on the streaming thread, freed by the pipeline teardown
 # (FPP-GstReaper) under GStreamer's stream lock.
 called_from_lib:libgstisomp4.so
+# tsdemux and the MPEG-TS section library under it (test_video_input_sources.py's
+# multicast stream): a section is copied on the streaming thread and posted in
+# a bus message, which VideoInputManager's run thread pops and frees; and the
+# streams' own data is freed by StopSource()'s teardown thread once setting the
+# pipeline to NULL has stopped the streaming thread. The bus's and the pads'
+# locks are GLib's, unseen.
+called_from_lib:libgstmpegtsdemux.so
+called_from_lib:libgstmpegts-1.0.so
 # The overlay member's appsink callback reads the state pointer it was given
 # through gst_app_sink_set_callbacks(), whose lock is inside libgstapp and so
 # ignored above: TSan loses that hand-off and reports the read against the
