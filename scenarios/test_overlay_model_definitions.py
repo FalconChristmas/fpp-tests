@@ -57,3 +57,31 @@ def test_a_sparse_custom_model_too_big_for_its_layers_keeps_the_first(fppd):
         fill(fppd, "M", [1, 2, 3])
         wait_output(fppd, rx, lambda f: f[:9] == bytes([9, 8, 7] * 2 + [0] * 3) and f[60:66] == bytes([1, 2, 3] * 2),
                     "the first layer's nodes and the other model")
+
+
+def test_each_damaged_model_is_left_out_alone(fppd):
+    """A models file with one definition of each damaged kind: each is left
+    out with the reason in the log, and the good models on either side of
+    them work."""
+    damaged = {
+        "TooHigh": (matrix("TooHigh", start=5000000000), "a numeric field is not a number"),
+        "ListCount": (dict(matrix("ListCount"), ChannelCount=[1]), "a numeric field is not a number"),
+        "ManyPerNode": (matrix("ManyPerNode", cpn=33), "ChannelCountPerNode 33 is out of range"),
+        "NoPerNode": (dict(matrix("NoPerNode"), ChannelCountPerNode=-3), "ChannelCountPerNode -3 is out of range"),
+        "NoSize": ({"Name": "NoSize", "Type": "FB", "Width": 0, "Height": 0, "Device": "fb1"}, "size 0x0"),
+        "HugeSize": ({"Name": "HugeSize", "Type": "FB", "Width": 65536, "Height": 65536, "Device": "fb1"},
+                     "size 65536x65536"),
+        "ListData": (custom("ListData", [[1, 0, 0]], 9), "custom model data is not text"),
+    }
+    setup(fppd, [matrix("First", start=1, width=2, height=1), dict(matrix("NumberType"), Type=4), *(d for d, _ in damaged.values()),
+                 {"Type": "Sub"}, matrix("Last", start=31, width=2, height=1)])
+    with DdpReceiver(150) as rx:
+        fppd.start()
+        assert sorted(names(fppd)) == ["First", "Last"]
+        log = fppd.log()
+        unsaid = [n for n, (_, why) in damaged.items() if f"'{n}' is not usable: {why}" not in log]
+        assert not unsaid, f"no reason logged for {unsaid}:\n{fppd.tail()}"
+        fill(fppd, "First", [1, 2, 3])
+        fill(fppd, "Last", [4, 5, 6])
+        wait_output(fppd, rx, lambda f: f[:6] == bytes([1, 2, 3] * 2) and f[30:36] == bytes([4, 5, 6] * 2),
+                    "both good models on the wire")
