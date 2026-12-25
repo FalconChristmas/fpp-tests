@@ -8,6 +8,8 @@ the plain unplug and replug on a real Raspberry Pi.
 """
 import re
 
+import pytest
+
 import fakedrm
 from test_fbdev import image, raw
 
@@ -95,3 +97,22 @@ def test_a_display_unplugged_and_plugged_back_shows_the_same_picture(fppd):
     assert modesets(fppd)[before:] == ["off", "1920x1080@60"]
     wait_shows(fppd, img, "the picture on the returned display", mode=(1920, 1080, 60))
     draw(fppd, 3, "a new picture on the returned display")
+
+
+@pytest.mark.parametrize("state, mode", [
+    ("modes=1280x800,1280x720", (1280, 800, 60)),
+    ("modes=1024x768 nopreferred", (1024, 768, 60)),
+    ("modes=1920x1080,1280x720 forced=1280x720", (1280, 720, 60)),
+], ids=["its-preferred-mode", "no-preferred-mode", "the-mode-forced-at-boot"])
+def test_another_display_plugged_in_gets_the_picture_in_its_own_mode(fppd, state, mode):
+    """The 1080p display is swapped for another one, seen as one event (the
+    cable was out for less than the second fppd waits for things to settle):
+    fppd changes to the mode the new one wants, which is the one forced with
+    Force HDMI Resolution if there is one, and the picture fills it."""
+    start(fppd)
+    img = draw(fppd, 1, "the picture on the first display", mode=(1920, 1080, 60))
+    fakedrm.plug(fppd, state)
+    fakedrm.uevent(HDMI)
+    wait_shows(fppd, img, "the picture on the second display", mode=mode)
+    draw(fppd, 2, "a new picture on the second display", mode=mode)
+    assert not no_display_warnings(fppd)
