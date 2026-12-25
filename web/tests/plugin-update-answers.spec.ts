@@ -168,3 +168,18 @@ test('the Plugins page says so when the player cannot tell or cannot start an up
   await expect(failed).toHaveCount(2);
   await expect(page.locator('#updateAllPluginsDialog')).toHaveCount(0);
 });
+
+test('with no plugins installed the buttons for all of them say so', async ({ page, baseURL }) => {
+  await openInstalled(page, baseURL!, []);
+  // The player may have some; the page is told it has none.
+  await page.route(/\/api\/plugin$/, (route) => route.fulfill({ json: [] }));
+  await page.reload();
+  await page.waitForFunction(() => (window as any).installedPlugins?.length === 0);
+  await page.locator('#pluginTopTabs .nav-link[data-top-tab="installed"]').click();
+  let n = 0;
+  for (const id of ['checkAllUpdatesBtn', 'reinstallAllBtn', 'uninstallAllBtn']) {
+    await page.locator(`#${id}`).click();
+    await expect(growl(page, 'No plugins installed'), id).toHaveCount(++n);
+  }
+  await expect(page.locator('#reinstallAllPluginsDialog, #uninstallAllPluginsDialog')).toHaveCount(0);
+});
