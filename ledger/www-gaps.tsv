@@ -397,7 +397,7 @@ www/api/controllers/plugin.php	PluginServeIcon	2293	5	36	todo		auto: not examine
 www/api/controllers/plugin.php	FPPDPluginLifecycle	2386	2	10	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginSharedLibraryFingerprint	2418	3	8	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginReloadAfterUpgrade	2442	1	11	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: an update fppd cannot load raises the restart flag; left: fppd not running
-www/api/controllers/plugin.php	UninstallPlugin	2459	9	65	todo		auto: not examined yet
+www/api/controllers/plugin.php	UninstallPlugin	2459	9	65	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginFetchLock	2647	3	23	todo		auto: not examined yet
 www/api/controllers/plugin.php	CheckForPluginUpdates	2710	11	54	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginFetchFailureReason	2825	0	24	test	web/tests/plugin-fetch-verdict.spec.ts	each failure git can report: a timeout (rv 124 and 137, naming the timeout), credentials, a missing repo, an unreachable host, a ref lock, and git's first line or a bare 'git fetch failed' for anything else
