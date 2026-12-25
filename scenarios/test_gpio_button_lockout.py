@@ -208,3 +208,27 @@ def test_a_button_led_stays_on_for_the_time_asked(fppd, button):
     lit = [s for s in states if s[0]]
     assert len(lit) == 1 and 1.3 < lit[0][2] < 2.0, f"LED states {states}"
     assert not states[-1][0], f"the LED stayed on: {states}"
+
+
+def test_a_pulsing_button_led_is_steady_while_pressed_and_pulses_again(fppd, button):
+    """ledIdleMode pulse, 200 ms: the LED blinks at rest, is lit without a
+    break while the button is down, and blinks again after."""
+    button(ledPin="TF-7", ledActiveHigh=True, ledIdleMode="pulse", ledPulseRateMs=200,
+           ledTriggerMode="follow_input")
+
+    def assert_pulsing(when):
+        with watched_led() as states:
+            time.sleep(2)
+        whole = states[1:-1]
+        assert len(whole) >= 5 and all(0.1 < s[2] < 0.4 for s in whole), f"not pulsing {when}: {states}"
+
+    assert_pulsing("at rest")
+    down()
+    pressed(fppd, 1, "the press to be seen")
+    time.sleep(0.3)
+    with watched_led() as states:
+        time.sleep(1)
+    assert [s[0] for s in states] == [True], f"not steady with the button down: {states}"
+    up()
+    time.sleep(0.3)
+    assert_pulsing("after the press")
