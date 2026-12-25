@@ -6,8 +6,11 @@
 # the .gcno back and where the object would write its .gcda (another machine's
 # directory there means the counts miss the tree too).
 #
-# Its files stay in gcno-probe.*/ in the tree, which the next checkout cleans.
+# Its files are in gcno-probe.*/ in the tree, and go when it is done: left
+# there, the .gcno of the g++ alone is counted as fpp's own, and the merged
+# report fails on a source file it can't find.
 dir=$(mktemp -d "$PWD/gcno-probe.XXXXXX") || exit 1
+trap 'rm -rf "$dir"' EXIT
 
 gcda() {
     found=$(strings -a "$1" 2>/dev/null | grep -m1 '\.gcda$')
