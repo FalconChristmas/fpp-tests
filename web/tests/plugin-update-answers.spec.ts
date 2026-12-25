@@ -204,3 +204,32 @@ test('a check that finds another one holding the plugin gives up after a while a
     sh(`rm -f ${lock}`);
   }
 });
+
+test('a plugin that is no git checkout is judged by its own update check alone', async ({ request }) => {
+  const NAME = 'fpp-tests-ans-archive';
+  const dir = `${PLUGINS}/${NAME}`;
+  const says = (script: string) => writeFile(`${dir}/scripts/fpp_update_check.sh`, `#!/bin/sh\n${script}\n`, '755');
+  const noGit = 'not a git checkout (installed from an archive?)';
+  const verdict = async () => {
+    runUpdateCheck();
+    const s = await status(request);
+    return [s.plugins.includes(NAME), s.unchecked.includes(NAME), s.errors[NAME] ?? ''];
+  };
+  try {
+    writeFile(`${dir}/pluginInfo.json`, JSON.stringify({ name: NAME, repoName: NAME, versions: [] }));
+    expect(await verdict()).toEqual([false, true, noGit]);
+    says('exit 0');
+    expect(await verdict()).toEqual([false, true, `${noGit}; the plugin's own update check gave no answer (it printed nothing)`]);
+    says('echo cannot connect');
+    expect(await verdict()).toEqual([false, true,
+      `${noGit}; the plugin's own update check gave no answer (its last line was "cannot connect", not 1 or 0)`]);
+    says('echo 1; exit 3');
+    expect(await verdict()).toEqual([false, true, `${noGit}; the plugin's own update check did not run either (it exited 3)`]);
+    says('echo 0');
+    expect(await verdict()).toEqual([false, false, '']);
+    says('echo looking; echo 1');
+    expect(await verdict()).toEqual([true, false, '']);
+  } finally {
+    sh(`rm -rf ${dir}`);
+  }
+});

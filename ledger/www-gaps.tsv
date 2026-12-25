@@ -435,7 +435,7 @@ www/api/controllers/plugin.php	PluginScriptEnv	4714	1	8	todo		auto: not examined
 www/api/controllers/plugin.php	PluginRunScriptBounded	4741	4	54	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginReleaseNotesFromScript	4825	4	22	todo		auto: not examined yet
 www/api/controllers/plugin.php	FetchPluginInfoProxy	4885	3	26	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginUpdateVerdict	4953	5	29	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginUpdateVerdict	4953	5	29	test	web/tests/plugin-update-answers.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginPinnedVerdict	5016	1	11	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginGitUpdateVerdict	5058	1	19	test	web/tests/plugin-fetch-verdict.spec.ts	local checkouts with a hand-set origin/master: no .git, detached HEAD, never fetched, behind and up to date; left: git log failing, and a pinned versions[] entry (PluginPinnedVerdict)
 www/api/controllers/plugin.php	PluginUpdateStateRead	5130	3	12	todo		auto: not examined yet
