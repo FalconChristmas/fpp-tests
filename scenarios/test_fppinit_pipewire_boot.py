@@ -10,6 +10,7 @@ A running fpp-pipewire is told to the stub systemctl by service().
 
 import os
 import re
+import stat
 
 from fppinit import fppinit  # noqa: F401 -- the fixture
 from test_audio_boot_cards import fake_boards
@@ -32,6 +33,8 @@ def usb_box(sb):
     sb.stub_output("pactl", "list", "1\tfpp_alsa_device\tPipeWire\ts16le 2ch 44100Hz\tSUSPENDED\n")
     set_setting(sb, AudioOutput="Device", MediaBackend="pipewire-simple")
     sb.root_file("/.dockerenv", None)
+    # What a configured machine's own boots wrote is not this box's.
+    sb.clear("/etc/pipewire/pipewire.conf.d/9[4-7]-fpp-*.conf", RULES)
     return maps
 
 
@@ -46,13 +49,19 @@ def boot(sb, maps):
 
 def carry(sb):
     """Plant every file the last run left under /etc/pipewire and
-    /etc/wireplumber (configs, the linking hook) for the next run."""
+    /etc/wireplumber (configs, the linking hook) for the next run, which
+    also starts without those the last one deleted."""
     for top in ("etc/pipewire", "etc/wireplumber", "usr/share/wireplumber"):
         for root, _, files in os.walk(os.path.join(sb.upper, top)):
             for f in files:
                 path = os.path.join(root, f)
+                dest = "/" + os.path.relpath(path, sb.upper)
+                if stat.S_ISCHR(os.lstat(path).st_mode):
+                    # the overlay's mark for a file that the run deleted
+                    sb.root_file(dest, None)
+                    continue
                 with open(path, errors="replace") as fh:
-                    sb.root_file("/" + os.path.relpath(path, sb.upper), fh.read())
+                    sb.root_file(dest, fh.read())
 
 
 def test_a_card_with_a_static_adapter_is_suppressed_in_wireplumbers_monitor(fppinit):
