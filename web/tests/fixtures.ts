@@ -8,28 +8,54 @@ import { HOW_TO_SILENCE, multiSyncSendsTo, turnMultiSyncOff } from './real-netwo
 
 // Chrome here runs on the host, beside the containers. A container or Docker
 // network coming or going can make it drop requests in flight, and the page
-// then "loads" without fpp.js or bootstrap, so the test times out on something
-// unrelated. Only this error is retried: a page whose script is really missing
-// still fails.
+// then "loads" without fpp.js or bootstrap, or with a save it makes on load
+// lost, so the test fails on something unrelated. Only this error is retried:
+// a page whose script is really missing still fails.
+//
+// What the page threw while loading reaches the test's listeners when the load
+// is kept, so a test's own list of page errors has none from a load thrown away.
 export const NETWORK_CHANGED = 'net::ERR_NETWORK_CHANGED';
 const GOTO_ATTEMPTS = 4;
 
 export function retryGotoOnNetworkChange(page: Page, errorText = NETWORK_CHANGED) {
+  let held: (() => void)[] | null = null;
+  const wrappers = new Map<unknown, (e: Error) => void>();
+  const on = page.on.bind(page) as (event: string, listener: any) => Page;
+  const off = page.off.bind(page) as (event: string, listener: any) => Page;
+  (page as any).on = (event: string, listener: any) => {
+    if (event !== 'pageerror') return on(event, listener);
+    const wrapper = (e: Error) => { if (held) held.push(() => listener(e)); else listener(e); };
+    wrappers.set(listener, wrapper);
+    return on(event, wrapper);
+  };
+  (page as any).off = (event: string, listener: any) =>
+    off(event, event === 'pageerror' ? wrappers.get(listener) ?? listener : listener);
+
   const goto = page.goto.bind(page);
   page.goto = async (url, options) => {
     for (let attempt = 1; ; attempt++) {
       let dropped = false;
       const onFailed = (r: Request) => {
-        if (r.failure()?.errorText === errorText && ['document', 'script', 'stylesheet'].includes(r.resourceType())) dropped = true;
+        if (r.failure()?.errorText === errorText) dropped = true;
       };
+      held = [];
+      let again = false;
       page.on('requestfailed', onFailed);
       try {
         const response = await goto(url, options);
-        if (!dropped || attempt >= GOTO_ATTEMPTS) return response;
+        again = dropped && attempt < GOTO_ATTEMPTS;
+        if (!again) return response;
       } catch (e) {
-        if (!String(e).includes(errorText) || attempt >= GOTO_ATTEMPTS) throw e;
+        again = String(e).includes(errorText) && attempt < GOTO_ATTEMPTS;
+        if (!again) throw e;
       } finally {
         page.off('requestfailed', onFailed);
+        // Off the lost page first: it can still throw, and that is not the
+        // next load's either.
+        if (again) await goto('about:blank').catch(() => {});
+        const thrown = held;
+        held = null;
+        if (!again) thrown.forEach((deliver) => deliver());
       }
     }
   };
