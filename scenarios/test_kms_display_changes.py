@@ -211,3 +211,17 @@ def test_a_display_with_no_memory_left_does_not_take_the_next_one_with_it(fppd, 
     fppd.post("/models", {"autoCreate": False, "models": [first, fb_model("Again")]})
     draw(fppd, 4, "the second display's picture once there is memory", model="Again")
     draw(fppd, 5, "the first display's last picture", model="Two", connector="HDMI-A-2")
+
+
+def test_a_display_whose_flips_are_refused_still_gets_each_picture(fppd):
+    """The driver refuses every page flip for a while: each picture is put
+    on the display with a plane commit instead, and flips are used again
+    when they work."""
+    start(fppd)
+    draw(fppd, 1, "the first picture")
+    fakedrm.fault(fppd, "refuse-flips")
+    for seed in (2, 3, 4):
+        draw(fppd, seed, f"picture {seed} with flips refused")
+    assert fakedrm.flip_refusals(fppd), "no flip was refused, so this tested nothing"
+    fakedrm.mend(fppd, "refuse-flips")
+    draw(fppd, 5, "a picture with flips working again")
