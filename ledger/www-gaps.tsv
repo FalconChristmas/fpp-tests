@@ -403,8 +403,8 @@ www/api/controllers/plugin.php	CheckForPluginUpdates	2710	11	54	todo		auto: not 
 www/api/controllers/plugin.php	PluginFetchFailureReason	2825	0	24	test	web/tests/plugin-fetch-verdict.spec.ts	each failure git can report: a timeout (rv 124 and 137, naming the timeout), credentials, a missing repo, an unreachable host, a ref lock, and git's first line or a bare 'git fetch failed' for anything else
 www/api/controllers/plugin.php	PluginUpdateCheckSrcURL	2871	5	22	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginFetchReinstallTargetByURL	2909	1	8	todo		auto: not examined yet
-www/api/controllers/plugin.php	UndeclaredPackageClaims	2992	1	5	todo		auto: not examined yet
-www/api/controllers/plugin.php	ReleaseUndeclaredPackageClaims	3008	2	4	todo		auto: not examined yet
+www/api/controllers/plugin.php	UndeclaredPackageClaims	2992	1	5	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
+www/api/controllers/plugin.php	ReleaseUndeclaredPackageClaims	3008	2	4	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	ReconcilePluginDependencies	3028	1	18	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: plugins the new version depends on and are not installed are named, not installed; left: a plugin with no readable dependencies block
 www/api/controllers/plugin.php	UpgradePlugin	3062	3	115	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginRecordUpgradedPrivacy	3283	4	14	todo		auto: not examined yet

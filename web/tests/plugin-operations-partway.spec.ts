@@ -121,3 +121,26 @@ test('an update git cannot apply leaves the plugin at its version, and does not 
     sh(`rm -f ${ran}`);
   }
 });
+
+test('an update that no longer declares a package releases it', async ({ request }) => {
+  const repo = newRepo('fpp-tests-part-drop');
+  installFakeApt({ available: ['fpp-tests-pkg-ok', 'fpp-tests-pkg-kept'] });
+  try {
+    const deps = (...packages: string[]) => ({ dependencies: { packages } });
+    repo.init(deps('fpp-tests-pkg-ok', 'fpp-tests-pkg-kept'));
+    expect((await installPlugin(request, repo.info())).Status).toBe('OK');
+    expect(claimed(repo.name).sort()).toEqual(['fpp-tests-pkg-kept', 'fpp-tests-pkg-ok']);
+
+    repo.setInfo(deps('fpp-tests-pkg-kept'), 'v2');
+    const out = await streamed(request.post(`/api/plugin/${repo.name}/upgrade?stream=true`, { timeout: 180_000 }));
+    expect(out).toContain(`No longer declared by '${repo.name}': fpp-tests-pkg-ok.`);
+    expect(claimed(repo.name)).toEqual(['fpp-tests-pkg-kept']);
+    const left = Object.keys(fakeAptState().installed);
+    expect(left).toContain('fpp-tests-pkg-kept');
+    expect(left).not.toContain('fpp-tests-pkg-ok');
+    expect(historyOf(repo.name).pop()?.fppPackages).toEqual({ removed: ['fpp-tests-pkg-ok:all'] });
+  } finally {
+    removeFakeApt();
+    sh(`rm -f ${USERPACKAGES}`);
+  }
+});
