@@ -1146,7 +1146,7 @@ www/js/fpp.js	PlayFileInBrowser	9952	5	55	todo		auto: not examined yet
 www/js/fpp.js	FileCopyRenameError	10106	1	7	todo		auto: not examined yet
 www/js/fpp.js	CopyFile	10114	0	20	covered		auto: every line reached
 www/js/fpp.js	RenameFile	10136	0	20	covered		auto: every line reached
-www/js/fpp.js	DownloadFiles	10163	9	14	todo		auto: not examined yet
+www/js/fpp.js	DownloadFiles	10163	9	14	test	web/tests/filemanager-download-several.spec.ts	counts not refreshed since
 www/js/fpp.js	FileURLPath	10192	0	7	covered		auto: every line reached
 www/js/fpp.js	ViewImage	10200	0	12	covered		auto: every line reached
 www/js/fpp.js	TailFollowFile	10239	25	75	test	web/tests/tail-follow-stop-start.spec.ts	counts not refreshed since
