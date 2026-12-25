@@ -81,3 +81,62 @@ test("a restore of All from a player with no virtual EEPROM keeps this player's"
     expect(JSON.parse(body).Message, 'the EEPROM is reported as restored').not.toHaveProperty('virtualEEPROM');
   });
 });
+
+test('a player with no virtual EEPROM leaves it out of its backup', async ({ request }) => {
+  // Regression: eff22e2b3.  The backup used to carry a blank entry for the missing file, which an FPP
+  // without f72599b9d restores as an empty EEPROM.
+  await keepingEeprom(async () => {
+    const backup = async () => {
+      const dl = await request.post('/backup.php', { form: { btnDownloadConfig: '1', backuparea: 'all' } });
+      expect(dl.ok()).toBe(true);
+      return JSON.parse(await dl.text());
+    };
+    putFile(EEPROM, 'fpp-tests');
+    expect((await backup()).virtualEEPROM, 'the control: a real EEPROM is backed up')
+      .toEqual({ 'cape-eeprom.bin': [Buffer.from('fpp-tests').toString('base64')] });
+    inPlayer('rm', '-f', EEPROM);
+    const without = await backup();
+    expect(without).toHaveProperty('settings');
+    expect(without).not.toHaveProperty('virtualEEPROM');
+  });
+});
+
+for (const [what, area] of [['a blank entry for', { 'cape-eeprom.bin': [''] }], ['no entry for', undefined]] as const) {
+  test(`a restore of one area says so when the backup has ${what} it`, async ({ request, page }) => {
+    // Regression: 3b3f81bb4.  The page said "Backup Restored" over an empty list (or nothing at all),
+    // and the API failed with an empty Message.
+    const NOTHING = 'Nothing was restored: the backup has nothing usable for the selected area.';
+    await keepingEeprom(async () => {
+      const content = JSON.stringify({
+        fpp_backup_version: '8.0', protected: false, backup_comment: 'fpp-tests blank EEPROM', virtualEEPROM: area,
+      });
+      putFile(`${BACKUPS}/${BLANK}`, content);
+      const r = await request.post(`/api/backups/configuration/restore/JsonBackups/${BLANK}`, { data: 'virtualEEPROM' });
+      const reply = await r.json();
+      expect(reply.Success).toBe(false);
+      expect(reply.Message).toBe(NOTHING);
+
+      const posted = await request.post('/backup.php', {
+        multipart: {
+          btnRestoreConfig: '1', restorearea: 'virtualEEPROM',
+          conffile: { name: 'fpp-tests-eeprom.json', mimeType: 'application/json', buffer: Buffer.from(content) },
+        },
+      });
+      await page.setContent((await posted.text()).replace(/<script[\s\S]*?<\/script>/g, ''));
+      await expect(page.locator('#restoreNothingFlag')).toHaveText(NOTHING);
+      await expect(page.locator('#restoreSuccessFlag')).toHaveCount(0);
+    });
+  });
+}
+
+test("a restore of All that only had network settings says this player's were kept", async ({ request }) => {
+  // Also 3b3f81bb4: the backup did have something, and this player kept its own.
+  await keepingEeprom(async () => {
+    putFile(`${BACKUPS}/${BLANK}`, JSON.stringify({
+      fpp_backup_version: '8.0', protected: false, backup_comment: 'fpp-tests network only',
+      network: { dns: [{ DNS1: '192.0.2.1' }] },
+    }));
+    const r = await request.post(`/api/backups/configuration/restore/JsonBackups/${BLANK}`, { data: 'all' });
+    expect((await r.json()).Message).toBe("Nothing was restored: this player's network settings were kept.");
+  });
+});
