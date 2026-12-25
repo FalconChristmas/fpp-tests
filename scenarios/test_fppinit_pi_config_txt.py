@@ -55,3 +55,32 @@ def test_a_config_txt_setting_restored_before_boot_reboots_the_pi_once(fppinit, 
     start(fppinit)
     assert config_txt(fppinit).rstrip("\n") + "\n" == PLAIN, config_txt(fppinit)
     assert reboots(fppinit), fppinit.calls()
+
+
+@pytest.mark.parametrize("name,becomes", [("PiHat", "PiHat-DPIPixels"), ("rPi-MFC", "rPi-MFC-DPIPixels"),
+                                          ("MyHat", "MyHat")])
+def test_a_pi_hats_strings_survive_the_move_to_dpi(fppinit, name, becomes):
+    """A PiHat, rPi-MFC or third-party hat saved with the removed RPIWS281X
+    driver: the boot changes the driver, and the name where FPP ships a DPI
+    definition for it, and nothing else of the user's strings. An output of
+    another kind in the file is kept, and the next boot leaves the file and
+    config.txt alone.
+
+    Regression: e791964f5. (test_fppinit.py has the rPi-28D.)"""
+    ports = [pixel_output(0, 150, 30), pixel_output(1, 75, 900)]
+    ports[1]["virtualStrings"][0].update(description="Gutter", colorOrder="BRG", brightness=40, reverse=1)
+    mine = {"type": "RPIWS281X", "subType": name, "enabled": 1, "startChannel": 1, "channelCount": 1200,
+            "outputs": ports}
+    other = {"type": "Other", "subType": "", "enabled": 0, "note": "mine"}
+    fppinit.write("config/co-pixelStrings.json", {"channelOutputs": [mine, other]})
+    config_txt(fppinit, PLAIN)
+    assert_clean(fppinit.run("setupChannelOutputs"))
+    text = fppinit.media_file("config/co-pixelStrings.json")
+    assert json.loads(text) == {"channelOutputs": [dict(mine, type="DPIPixels", subType=becomes), other]}, text
+    cfg = config_txt(fppinit)
+    assert cfg.startswith(PLAIN) and cfg.count("dtoverlay=vc4-kms-dpi-fpp,") == 1, cfg
+    assert reboots(fppinit), fppinit.calls()
+
+    assert_clean(fppinit.run("setupChannelOutputs"))
+    assert fppinit.media_file("config/co-pixelStrings.json") == text, "the second boot rewrote the strings"
+    assert config_txt(fppinit) == cfg and not reboots(fppinit), config_txt(fppinit)
