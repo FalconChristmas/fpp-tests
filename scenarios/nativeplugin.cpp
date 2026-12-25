@@ -19,6 +19,13 @@
 //   NATIVE_SETVALUE        "Native Test Set Value <model> <value> <start> <end>"
 //                          calls the model's protected setValue(), as a plugin
 //                          subclass would
+//   NATIVE_MODEL           "Native Test Model <model> <what> [args]" calls the
+//                          model's methods for plugins: "scale" and "oscale"
+//                          <w> <h> <hex> draw a picture scaled to the model or
+//                          its overlay buffer, "fill" <r> <g> <b>, "oset" <x>
+//                          <y> <r> <g> <b>; "get" and "oget" <x> <y> answer
+//                          the pixel as "r g b, r g b w", "json" and "rle" the
+//                          model's data
 //   NATIVE_LEAKCHECK       "Native Test Leak Check" runs LeakSanitizer now
 //                          (fppd _exit()s, so its check at exit never runs):
 //                          "leaks" or "clean", the report going to log_path
@@ -89,6 +96,12 @@ public:
 struct SetValueAccess : public PixelOverlayModel {
     using PixelOverlayModel::setValue;
 };
+#endif
+
+#if defined(NATIVE_MODEL)
+#include "common.h"
+#include "overlays/PixelOverlay.h"
+#include "overlays/PixelOverlayModel.h"
 #endif
 
 #if defined(NATIVE_I2C)
@@ -223,6 +236,57 @@ public:
             (m->*(&SetValueAccess::setValue))((uint8_t)std::atoi(a[1].c_str()),
                                               std::atoi(a[2].c_str()), std::atoi(a[3].c_str()));
             return std::string("set");
+        });
+#endif
+#if defined(NATIVE_MODEL)
+        add("Native Test Model", [](const std::vector<std::string>& a) {
+            PixelOverlayModel* m = a.size() < 2 ? nullptr : PixelOverlayManager::INSTANCE.getModel(a[0]);
+            if (!m) {
+                return std::string("usage: <model> <what> [args]");
+            }
+            const std::string& what = a[1];
+            auto n = [&a](size_t i) { return i < a.size() ? std::atoi(a[i].c_str()) : 0; };
+            if (what == "scale" || what == "oscale") {
+                std::vector<uint8_t> data;
+                for (size_t i = 0; a.size() > 4 && i + 1 < a[4].size(); i += 2) {
+                    data.push_back((uint8_t)std::stoi(a[4].substr(i, 2), nullptr, 16));
+                }
+                if (data.empty() || data.size() != (size_t)n(2) * n(3) * m->getBytesPerPixel()) {
+                    return std::string("wrong size");
+                }
+                if (what == "scale") {
+                    m->setScaledData(data.data(), n(2), n(3));
+                } else {
+                    m->setOverlayBufferScaledData(data.data(), n(2), n(3));
+                    m->flushOverlayBuffer();
+                }
+            } else if (what == "fill") {
+                m->fillData(n(2), n(3), n(4));
+            } else if (what == "oset") {
+                m->setOverlayPixelValue(n(2), n(3), n(4), n(5), n(6));
+                m->flushOverlayBuffer();
+            } else if (what == "get" || what == "oget") {
+                int p[7] = { -1, -1, -1, -1, -1, -1, -1 };
+                if (what == "get") {
+                    m->getPixelValue(n(2), n(3), p[0], p[1], p[2]);
+                    m->getPixelValue(n(2), n(3), p[3], p[4], p[5], p[6]);
+                } else {
+                    m->getOverlayPixelValue(n(2), n(3), p[0], p[1], p[2]);
+                    m->getOverlayPixelValue(n(2), n(3), p[3], p[4], p[5], p[6]);
+                }
+                std::string out;
+                for (int i = 0; i < 7; i++) {
+                    out += std::to_string(p[i]) + (i == 2 ? ", " : i == 6 ? "" : " ");
+                }
+                return out;
+            } else if (what == "json" || what == "rle") {
+                Json::Value v(Json::arrayValue);
+                m->getDataJson(v, what == "rle");
+                return SaveJsonToString(v, "");
+            } else {
+                return std::string("unknown: ") + what;
+            }
+            return std::string("done");
         });
 #endif
 #if defined(NATIVE_TIMECODE)
