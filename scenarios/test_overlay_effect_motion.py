@@ -7,7 +7,7 @@ import time
 import pytest
 
 from ddp import DdpReceiver
-from test_overlays import effect, matrix, setup, wait_output
+from test_overlays import effect, matrix, put, raw_data, setup, wait_output
 from test_text_effect import H, W, ink_box, start, text
 
 RED, BLUE = (255, 0, 0), (0, 0, 255)
@@ -74,3 +74,21 @@ def test_text_scrolls_the_way_it_is_told(fppd, direction):
     assert abs(boxes[-1][trail] - last_edge) <= 3, f"it did not leave at the other edge: {boxes[-3:]}"
     still = {(b[1], b[3]) if across else (b[0], b[2]) for b in boxes[len(boxes) // 3:len(boxes) // 2]}
     assert len(still) == 1, f"the text moved the other way too: {still}"
+
+
+@pytest.mark.parametrize("fade_out, left", [("0", [0, 0, 200]), ("400", [0, 0, 0])], ids=["in", "in-and-out"])
+def test_a_fade_leaves_a_model_that_was_on_as_it_ended(fppd, fade_out, left):
+    """Color Fade with Auto Enable off, on a model already on: it fades in
+    and stays at the colour, or fades out to black, and the model stays on."""
+    setup(fppd, [matrix()])
+    with DdpReceiver(150) as rx:
+        fppd.start()
+        put(fppd, "model/M/state", {"State": 1})
+        since = time.monotonic()
+        fppd.command("Overlay Model Effect", "M", "False", "Color Fade", "#0000C8", "400", fade_out)
+        fppd.wait_for(lambda: not fppd.get("/overlays/model/M").get("effectRunning"), what="the fade to end")
+        blues = [f[2] for _, f in rx.snapshot(since)]
+        assert any(0 < b < 200 for b in blues), f"no step of the fade was sent: {blues}"
+        wait_output(fppd, rx, lambda f: f == bytes(left * 50), "the colour the fade ends in")
+        assert fppd.get("/overlays/model/M")["isActive"] == 1, "the fade turned the model off"
+        assert raw_data() == bytes(left * 50)
