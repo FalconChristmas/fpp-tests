@@ -183,3 +183,24 @@ test('with no plugins installed the buttons for all of them say so', async ({ pa
   }
   await expect(page.locator('#reinstallAllPluginsDialog, #uninstallAllPluginsDialog')).toHaveCount(0);
 });
+
+test('a check that finds another one holding the plugin gives up after a while and says so', async ({ request }) => {
+  const repo = installed('fpp-tests-ans-held');
+  const lock = `${MEDIA}/cache/plugin-fetch-${repo.name}.lock`;
+  const release = () => sh(`pkill -f '[f]lock -o ${lock}'; true`);
+  const check = async () => (await request.post(`/api/plugin/${repo.name}/updates`, { data: '', timeout: 120_000 })).json();
+  try {
+    sh(`mkdir -p ${MEDIA}/cache && touch ${lock} && chmod 666 ${lock}`);
+    docker('exec', '-d', container, 'flock', '-o', lock, 'sleep', '120');
+    await expect.poll(() => sh(`flock -n ${lock} true && echo free || echo held`).trim()).toBe('held');
+    const reason = 'another check of this plugin is still running; try again in a moment';
+    expect(await check()).toEqual({ Status: 'Error', reason, Message: `Could not check ${repo.name}: ${reason}` });
+    // The control: once that one is done.
+    release();
+    await expect.poll(() => sh(`flock -n ${lock} true && echo free || echo held`).trim()).toBe('free');
+    expect(await check()).toMatchObject({ Status: 'OK', updatesAvailable: 0, unchecked: false });
+  } finally {
+    release();
+    sh(`rm -f ${lock}`);
+  }
+});
