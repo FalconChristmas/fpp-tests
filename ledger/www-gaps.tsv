@@ -679,7 +679,7 @@ www/common.php	MatchesDeviceOSImage	3704	8	24	todo		auto: not examined yet
 www/common.php	check_fppstats_updates	3782	2	80	todo		auto: not examined yet
 www/common.php	getFPPVersionDisplay	3970	1	7	todo		auto: not examined yet
 www/common.php	ReplaceIllegalCharacters	3987	5	5	todo		auto: not examined yet
-www/common.php	ApplyEmailConfig	4020	10	79	todo		auto: not examined yet
+www/common.php	ApplyEmailConfig	4020	10	79	test	web/tests/email-stored-values.spec.ts	the sender's default name is a test.fail; what is left can't be reached
 www/common.php	DisableOutputBuffering	4243	3	16	todo		auto: not examined yet
 www/common.php	PrintToolTip	4281	1	9	todo		auto: not examined yet
 www/common.php	PrintAwesomeFree	4299	5	5	todo		auto: not examined yet
