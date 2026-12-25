@@ -116,3 +116,25 @@ def test_another_display_plugged_in_gets_the_picture_in_its_own_mode(fppd, state
     wait_shows(fppd, img, "the picture on the second display", mode=mode)
     draw(fppd, 2, "a new picture on the second display", mode=mode)
     assert not no_display_warnings(fppd)
+
+
+@pytest.mark.parametrize("state, stand_in", [
+    ("disconnected", (1920, 1080, 60)),
+    ("noedid modes=1024x768", (1920, 1080, 60)),
+    ("noedid modes=1024x768,1280x720 forced=1280x720", (1280, 720, 60)),
+], ids=["nothing-plugged-in", "forced-hotplug", "forced-hotplug-and-mode"])
+def test_a_projector_switched_on_after_fppd_started_gets_the_picture(fppd, state, stand_in):
+    """The show's player is up before its projector: fppd warns, runs 1080p
+    (or the mode forced for the port) in the meantime, and the projector gets
+    the picture in its own mode once it is on. With Force HDMI Hotplug the
+    kernel sends no event for that, so fppd has to find it by looking."""
+    preload, env = fakedrm.start_env(fppd, crtc_off=True)
+    fakedrm.plug(fppd, state)
+    start(fppd, env=(preload, env))
+    wait_warned(fppd)
+    img = draw(fppd, 1, "the picture with nothing on the port", mode=stand_in)
+    fakedrm.plug(fppd, "modes=1280x800,1280x720")
+    if state == "disconnected":
+        fakedrm.uevent(HDMI)
+    wait_shows(fppd, img, "the picture on the projector", mode=(1280, 800, 60), timeout=45)
+    wait_not_warned(fppd)
