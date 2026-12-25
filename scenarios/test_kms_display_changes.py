@@ -190,3 +190,24 @@ def test_a_card_without_24_bit_framebuffers_shows_the_picture_in_32(fppd):
     draw(fppd, 1, "the picture")
     draw(fppd, 2, "the next picture")
     assert [p["format"] for p, _ in fakedrm.picture(fppd).layers] == ["XR24"]
+
+
+@pytest.mark.parametrize("buffers", [0, 1])
+def test_a_display_with_no_memory_left_does_not_take_the_next_one_with_it(fppd, buffers):
+    """A second display is added while the card has no memory left for its
+    pages (none, or only for one of the two): that output fails and gives
+    back what it took, and the first display goes on. With memory again,
+    saving the models brings the second one up."""
+    first = fb_model("Two", "HDMI-A-2")
+    start(fppd, [first], env=fakedrm.two_display_env(fppd))
+    draw(fppd, 1, "the first display's picture", model="Two", connector="HDMI-A-2")
+    fakedrm.fault(fppd, "dumb-limit", 2 + buffers)
+    fppd.post("/models", {"autoCreate": False, "models": [first, fb_model()]})
+    assert f"ENOMEM, {2 + buffers} exist" in fakedrm.log(fppd), fakedrm.log(fppd)
+    assert "Failed to create dumb buffer" in fppd.log()
+    send(fppd, picture_of(2))  # to a model with no display: harmless
+    draw(fppd, 3, "the first display's next picture", model="Two", connector="HDMI-A-2")
+    fakedrm.mend(fppd, "dumb-limit")
+    fppd.post("/models", {"autoCreate": False, "models": [first, fb_model("Again")]})
+    draw(fppd, 4, "the second display's picture once there is memory", model="Again")
+    draw(fppd, 5, "the first display's last picture", model="Two", connector="HDMI-A-2")
