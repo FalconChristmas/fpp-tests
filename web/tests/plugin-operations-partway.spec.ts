@@ -183,3 +183,45 @@ echo '# fpp-tests' > ${list('new')}
     removeFakeApt();
   }
 });
+
+test('a plugin is refused before it is cloned when the player has no apt or pip for it, or no credentials', async ({ request }) => {
+  const repo = newRepo('fpp-tests-part-refused');
+  repo.init();
+  const apt = '/usr/bin/apt-get';
+  const refused = async (extra: Record<string, unknown>) => {
+    const out = await installPluginStreamed(request, repo.info(extra));
+    expect(repo.installed(), out).toBe(false);
+    expect(out, 'it was cloned first').not.toContain(`Installing plugin ${repo.name}`);
+    return out;
+  };
+  try {
+    // A system FPP runs on that has no apt (macOS, Fedora).
+    sh(`mv ${apt} ${apt}.fpp-tests`);
+    expect(await refused({ dependencies: { packages: ['fpp-tests-pkg'] } })).toMatch(
+      new RegExp(`ERROR: '${repo.name}' requires system packages \\(fpp-tests-pkg\\) but .* does not support system packages\\. Refusing to install\\.`));
+    // Declared only in the repository: seen once it is cloned, and the clone goes again.
+    repo.setInfo({ dependencies: { packages: ['fpp-tests-pkg'] } });
+    const late = await installPluginStreamed(request, repo.info());
+    expect(late).toContain(`Removing the partial install of '${repo.name}'.`);
+    expect(exists(repo.dir), late).toBe(false);
+  } finally {
+    sh(`[ ! -e ${apt}.fpp-tests ] || mv ${apt}.fpp-tests ${apt}`);
+  }
+  try {
+    // No pip.
+    writeFile('/usr/local/bin/python3', '#!/bin/sh\n[ "$1 $2" = "-m pip" ] && exit 1\nexec /usr/bin/python3 "$@"\n', '755');
+    expect(await refused({ dependencies: { python: ['fpp-tests-pydep'] } }))
+      .toContain(`'${repo.name}' requires Python package dependencies but 'pip' is not available on this system. Refusing to install.`);
+  } finally {
+    sh('rm -f /usr/local/bin/python3');
+  }
+  // A private plugin, and no GitHub user or token in the settings.
+  setSettingInFile('gitHubUser', undefined);
+  setSettingInFile('gitHubPAT', undefined);
+  expect(await refused({ srcURL: `https://github.com/fpp-tests/${repo.name}.git`, useCredentials: 1 })).toContain(
+    'Use Credentials was selected but GitHub user name and/or Personal Access Token are not configured on the Developer settings page.');
+
+  const nameless = await installPlugin(request, { name: repo.name, srcURL: repo.url });
+  expect(nameless).toEqual({ Status: 'Error', Message: 'Invalid pluginInfo (missing repoName)' });
+  expect(exists(repo.dir)).toBe(false);
+});
