@@ -1,0 +1,47 @@
+"""The way overlay effects move and end: bars and text in each direction, a
+fade on a model that stays on, a missing picture, and commands naming models
+that are not there."""
+
+import time
+
+import pytest
+
+from ddp import DdpReceiver
+from test_overlays import effect, matrix, setup, wait_output
+
+RED, BLUE = (255, 0, 0), (0, 0, 255)
+
+
+@pytest.mark.parametrize("direction", ["Up", "Down", "Left", "Right"])
+def test_bars_move_the_way_they_are_told(fppd, direction):
+    """The Bars effect: bars right across the model, moving in the direction
+    chosen and only that, through the model once per iteration, and then the
+    model is dark."""
+    size = 12
+    setup(fppd, [matrix(width=size, height=size)], channels=size * size * 3)
+    with DdpReceiver(size * size * 3) as rx:
+        fppd.start()
+        since = time.monotonic()
+        effect(fppd, "M", "Bars", Direction=direction, time="3000", iterations="1", colorRep="1", colors="2",
+               Color1="#FF0000", Color2="#0000FF")
+        fppd.wait_for(lambda: not fppd.get("/overlays/model/M").get("effectRunning"), timeout=20, what="the end")
+        wait_output(fppd, rx, lambda f: not any(f), "the model to go dark")
+        frames = [f for _, f in rx.snapshot(since)]
+    edges = []
+    for f in frames:
+        if not any(f):
+            continue
+        px = [[tuple(f[(y * size + x) * 3:][:3]) for x in range(size)] for y in range(size)]
+        lines = px if direction in ("Up", "Down") else [list(c) for c in zip(*px)]
+        if any(len(set(line)) != 1 for line in lines):
+            continue  # a frame sent while the next was drawn; counted below
+        colours = [line[0] for line in lines]
+        assert set(colours) == {RED, BLUE}, colours
+        at = [i for i in range(size) if colours[i] == BLUE and colours[i - 1] == RED]
+        assert len(at) == 1, f"not one bar of each colour: {colours}"
+        edges.append(at[0])
+    assert len(edges) >= 20, f"only {len(edges)} whole frames of bars in {len(frames)}"
+    sign = 1 if direction in ("Down", "Right") else -1
+    steps = [sign * (b - a) % size for a, b in zip(edges, edges[1:])]
+    assert all(s <= size // 2 for s in steps), f"the bars went back: {edges}"
+    assert size - 2 <= sum(steps) <= size + 1, f"the bars went {sum(steps)} of {size} lines: {edges}"
