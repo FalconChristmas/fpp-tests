@@ -1254,7 +1254,7 @@ www/js/fpp.js	PluginIndicatorSafeLink	16639	2	11	todo		auto: not examined yet
 www/js/fpp.js	BuildPluginHeaderIndicator	16654	2	41	todo		auto: not examined yet
 www/js/fpp.js	InitHeaderPlayerTooltip	16720	11	29	todo		auto: not examined yet
 www/js/fpp.js	RefreshHeaderBar	16754	2	446	todo		auto: not examined yet
-www/js/fpp.js	PreviewStatistics	17236	15	15	todo		auto: not examined yet
+www/js/fpp.js	PreviewStatistics	17236	15	15	test	web/tests/statistics-preview.spec.ts	counts not refreshed since
 www/js/fpp.js	isValidIpAddress	17253	2	8	todo		auto: not examined yet
 www/js/fpp.js	isValidHostname	17264	4	24	todo		auto: not examined yet
 www/js/fpp.js	bytesToHuman	17297	2	20	todo		auto: not examined yet
