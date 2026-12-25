@@ -1134,14 +1134,14 @@ www/js/fpp.js	GetFPPDmodeLocal	9267	4	9	todo		auto: not examined yet
 www/js/fpp.js	GetFPPDmode	9278	3	28	todo		auto: not examined yet
 www/js/fpp.js	DisplayHelp	9315	0	52	covered		auto: every line reached
 www/js/fpp.js	ErUpdateNextBtn	9425	6	34	todo		auto: not examined yet
-www/js/fpp.js	ErGoToStep	9498	4	4	todo		auto: not examined yet
+www/js/fpp.js	ErGoToStep	9498	4	4	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
 www/js/fpp.js	ErNext	9514	2	16	todo		auto: not examined yet
-www/js/fpp.js	DisplayErrorReportDialog	9582	26	138	todo		auto: not examined yet
+www/js/fpp.js	DisplayErrorReportDialog	9582	26	138	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
 www/js/fpp.js	close	9631	1	3	todo		auto: not examined yet
 www/js/fpp.js	ErBuildCrashReport	9741	13	58	test	diagnostics-privacy.spec.ts diagnostic-report-send-step.spec.ts	build, busy/rate-limited/build-failed/unavailable wording, fppd not running
 www/js/fpp.js	showError	9749	0	6	covered		auto: every line reached
 www/js/fpp.js	ErSendCrashReport	9807	3	62	test	diagnostic-report-send-step.spec.ts	sent/not deleted/cancelled/unconfirmed/refused/missing outcomes on the wizard
-www/js/fpp.js	ErOpenGitHubPrefilled	9876	26	26	todo		auto: not examined yet
+www/js/fpp.js	ErOpenGitHubPrefilled	9876	26	26	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
 www/js/fpp.js	PlayFileInBrowser	9952	5	55	todo		auto: not examined yet
 www/js/fpp.js	FileCopyRenameError	10106	1	7	todo		auto: not examined yet
 www/js/fpp.js	CopyFile	10114	0	20	covered		auto: every line reached
