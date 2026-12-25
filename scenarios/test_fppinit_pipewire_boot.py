@@ -159,3 +159,35 @@ def test_a_usb_card_gets_every_playback_channel_and_its_microphone(fppinit):
     source = adapter(fppinit, "fpp_alsain_device")
     assert (source["media.class"], source["audio.channels"]) == ("Audio/Source", "1"), source
     assert source["api.alsa.path"] == "hw:Device", source
+
+
+def test_input_groups_and_vban_streams_come_back_after_an_os_upgrade(fppinit):
+    """An OS upgrade leaves the media directory and starts /etc afresh: on a
+    player with PipeWire groups (the Advanced backend) the boot puts the
+    saved output groups, input groups and VBAN configs back where PipeWire
+    reads them. When the last VBAN stream has since been deleted, the next
+    boot takes its config away, restarts PipeWire to drop it, and keeps the
+    input groups."""
+    groups, vban = CARRY[-1], "/etc/pipewire/pipewire.conf.d/94-fpp-vban.conf"
+    maps = usb_box(fppinit)
+    set_setting(fppinit, MediaBackend="pipewire")
+    # the regeneration PHP would write the groups again from their JSON
+    fppinit.root_file("/usr/bin/php", "#!/bin/sh\nexit 0\n")
+    for path in (GROUPS, groups, vban):
+        fppinit.root_file(path, None)
+    fppinit.write("config/pipewire-audio-groups.json", {"groups": []})
+    fppinit.write("config/pipewire-audio-groups.conf", "# my output groups\n")
+    fppinit.write("config/pipewire-input-groups.conf", "# my input groups\n")
+    fppinit.write("config/pipewire-vban.conf", "# my streams\n")
+    boot(fppinit, maps)
+    assert fppinit.written(GROUPS) == "# my output groups\n"
+    assert fppinit.written(groups) == "# my input groups\n"
+    assert fppinit.written(vban) == "# my streams\n"
+
+    carry(fppinit)
+    fppinit.service("fpp-pipewire", active=True)
+    os.unlink(os.path.join(fppinit.media, "config", "pipewire-vban.conf"))
+    out = boot(fppinit, maps)
+    assert fppinit.written(vban) is None, "the deleted stream's config is still loaded"
+    assert fppinit.written(groups) == "# my input groups\n"
+    assert [c for c in fppinit.calls() if c.startswith("systemctl restart fpp-pipewire")], out[-2500:]
