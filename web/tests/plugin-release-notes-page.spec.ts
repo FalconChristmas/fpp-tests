@@ -120,3 +120,33 @@ test("a plugin's own notes are shown as plain text, and a script that fails says
     await closeNotes(page);
   }
 });
+
+test('a plugin with no GitHub release, or one only known from earlier, says so', async ({ page, baseURL }) => {
+  const name = NAMES[2];
+  const releasesUrl = `https://github.com/fpp-tests/${name}/releases`;
+  writeFile(`${PLUGINS}/${name}/pluginInfo.json`, JSON.stringify({
+    name, repoName: name, description: 'fpp-tests plugin', releaseNotesStyle: 'gitRelease', srcURL: `https://github.com/fpp-tests/${name}.git`,
+    versions: [{ minFPPVersion: '0', maxFPPVersion: '0', branch: 'master' }],
+  }));
+  const release = { name: 'Winter', tag_name: 'v3', published_at: '2026-01-01T12:00:00Z', html_url: `${releasesUrl}/tag/v3`, body: '' };
+  // What the server answers in each case, so that nothing goes to GitHub.
+  let answer: Record<string, unknown> = { release: null, stale: false };
+  await openInstalled(page, baseURL!, [name]);
+  await page.route(`**/api/plugin/${name}/releaseNotes`, (route) => route.fulfill({
+    json: { Status: 'OK', style: 'gitRelease', releasesUrl, ...answer },
+  }));
+  const body = notes(page).locator('.modal-body');
+
+  await openNotes(page, name);
+  await expect(body).toContainText('This plugin has not published a release on GitHub yet.');
+  await expect(body.locator('a', { hasText: 'Browse on GitHub' })).toHaveAttribute('href', releasesUrl);
+  await expect(body).not.toContainText('GitHub could not be reached');
+  await closeNotes(page);
+
+  answer = { release, stale: true };
+  await openNotes(page, name);
+  await expect(body).toContainText('GitHub could not be reached, so this is the copy fetched earlier. It may be out of date.');
+  await expect(body.locator('h3')).toHaveText('Winter v3');
+  await expect(body).toContainText('No release notes text was provided for this release.');
+  await expect(body.locator('a', { hasText: 'View Full Release on GitHub' })).toHaveAttribute('href', release.html_url);
+});
