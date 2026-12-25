@@ -97,6 +97,12 @@ test('a stick whose WebSocket the browser refuses does not empty the table', asy
   await expect(page.locator('tr.systemRow', { hasText: 'FPPTESTLOCAL' })).toBeVisible();
 });
 
+// The last test ticks Auto Refresh, which the player keeps: with it on, the
+// table is redrawn every two seconds in every spec that follows.
+test.afterEach(async ({ request }) => {
+  await request.put('/api/settings/MultiSyncRefreshStatus', { data: '0' });
+});
+
 test('a 3.x stick shows what it says over its WebSocket, and is asked again on a refresh', async ({ page }) => {
   // The two-letter commands of the 3.x firmware: G1 is its config, G2 its
   // version, XJ its status.  An XA is only answered by newer ones.
