@@ -144,3 +144,42 @@ test('an update that no longer declares a package releases it', async ({ request
     sh(`rm -f ${USERPACKAGES}`);
   }
 });
+
+test("the packages and apt sources a plugin's update and uninstall scripts change are reported and recorded", async ({ request }) => {
+  const repo = newRepo('fpp-tests-part-apt');
+  const list = (n: string) => `/etc/apt/sources.list.d/fpp-tests-${n}.list`;
+  installFakeApt({ installed: { 'fpp-tests-pkg-upg': { version: '1.0' }, 'fpp-tests-pkg-held': { hold: true } } });
+  try {
+    writeFile(list('old'), '# fpp-tests\n');
+    repo.init();
+    expect((await installPlugin(request, repo.info())).Status).toBe('OK');
+    repo.commit('v2', {
+      // The new version goes into fake-apt's state; apt-mark then writes it out as dpkg would.
+      'scripts/fpp_upgrade.sh': `#!/bin/sh
+sed -i 's/"version": *"1.0"/"version": "2.0"/' /tmp/fpp-tests-apt/state.json
+apt-mark unhold fpp-tests-pkg-held
+echo '# changed' >> ${list('old')}
+echo '# fpp-tests' > ${list('new')}
+`,
+      'scripts/fpp_uninstall.sh': `#!/bin/sh\napt-get remove -y fpp-tests-pkg-held\nrm -f ${list('old')} ${list('new')}\n`,
+    });
+    const up = await streamed(request.post(`/api/plugin/${repo.name}/upgrade?stream=true`, { timeout: 180_000 }));
+    expect(up).toContain(`System packages changed while ${repo.name}'s upgrade script was running: ` +
+      'version changed 1 (fpp-tests-pkg-upg); hold released 1 (fpp-tests-pkg-held); ' +
+      'apt sources/keys/pins 2 (sources.list.d/fpp-tests-new.list (added), sources.list.d/fpp-tests-old.list (changed)).');
+    expect(historyOf(repo.name).pop()?.packages).toEqual({
+      changed: ['fpp-tests-pkg-upg:all 1.0 -> 2.0'], unheld: ['fpp-tests-pkg-held:all'],
+      aptFiles: [`${list('new')} (added)`, `${list('old')} (changed)`],
+    });
+
+    const gone = await streamed(request.delete(`/api/plugin/${repo.name}?stream=true`, { timeout: 180_000 }));
+    expect(gone).toContain(`System packages changed while ${repo.name}'s uninstall script was running: removed 1 (fpp-tests-pkg-held)`);
+    expect(historyOf(repo.name).pop()).toMatchObject({
+      action: 'uninstall',
+      packages: { removed: ['fpp-tests-pkg-held:all'], aptFiles: [`${list('new')} (removed)`, `${list('old')} (removed)`] },
+    });
+  } finally {
+    sh(`rm -f ${list('old')} ${list('new')}`);
+    removeFakeApt();
+  }
+});

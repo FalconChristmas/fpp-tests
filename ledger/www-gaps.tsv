@@ -371,9 +371,9 @@ www/api/controllers/plugin.php	GetPluginRepoRecords	462	1	13	todo		auto: not exa
 www/api/controllers/plugin.php	SetPluginRepoRecords	483	1	11	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginUnverifiedLock	517	3	11	todo		auto: not examined yet
 www/api/controllers/plugin.php	RecordPluginInstallSource	562	6	21	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginAptFiles	649	1	9	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginAptFiles	649	1	9	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginPackageSnapshot	687	1	8	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginPackageChanges	705	7	40	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginPackageChanges	705	7	40	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginPackageChangesKeep	770	0	8	test	web/tests/plugin-helper-branches.spec.ts	sorted, capped and counted when the list is cut
 www/api/controllers/plugin.php	PluginPackageChangesMerge	788	0	32	test	web/tests/plugin-helper-branches.spec.ts	an installed-then-removed package, the unknown flag and an empty merge
 www/api/controllers/plugin.php	PluginDeclaredDependencies	838	0	7	test	web/tests/plugin-helper-branches.spec.ts	a manifest with both dependency blocks, and a missing manifest as false
