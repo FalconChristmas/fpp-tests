@@ -219,3 +219,24 @@ def test_a_background_outside_the_images_folder_is_not_read(fppd, background):
     wait_screen(fppd, fb, lambda x, y: (255, 128, 1) if (x, y) == (10, H - 1 - 5) else (0, 0, 0),
                 "the light on a black screen")
     assert "Invalid background filename" in fppd.log()
+
+
+@pytest.mark.parametrize("header", ["0,0", "wide,high", "100,-5", "100000,100000"])
+def test_a_damaged_map_stops_only_the_display(fppd, header):
+    """A map whose first line gives no usable size (an export cut short, a
+    disk that was full): the display is left out, the lights are not, and it
+    is back once the layout is exported again."""
+    good = ["100,100", "2,2,0,3,RGB"]
+    http_display(fppd, [header] + good[1:], 3)
+    fppd.write("config/co-universes.json", ddp_output(30))
+    fppd.settings(DisableFakeNetworkBridges="1")
+    with DdpReceiver(30) as rx:
+        fppd.start()
+        set_channels(fppd, [A, B, C])
+        fppd.wait_for(lambda: rx.last() and rx.last()[:3] == bytes([A, B, C]), timeout=20, what="the lights")
+        assert "Invalid virtual display" in fppd.log(), fppd.tail()
+        fppd.write("config/virtualdisplaymap", "\n".join(good) + "\n")
+        save_display(fppd, description="saved again")
+        wait_for_display(fppd)
+        fppd.wait_for(lambda: code((A, B, C)) in colours(sse_messages(1.5)).values(), timeout=30,
+                      what="the display's pixel once its map is whole")
