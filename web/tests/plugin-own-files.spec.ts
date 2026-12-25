@@ -57,3 +57,33 @@ test("a plugin's main page is its plugin.php, and one without says there is none
   expect(none.status()).toBe(404);
   expect(await none.text()).toContain('Plugin invalid, no main page exists');
 });
+
+test('a plugin file asked for by date is sent again only once it has changed', async ({ request }) => {
+  const name = 'fpp-tests-own-dated';
+  const file = `${PLUGINS}/${name}/x.js`;
+  putPlugin(name, { 'x.js': 'var fppTests = 1;\n' });
+  sh(`touch -d '2026-01-01 12:00:00 UTC' ${file}`);
+  const get = (since?: string) => request.get(`/plugin.php?plugin=${name}&file=x.js&nopage=1`, { headers: since ? { 'If-Modified-Since': since } : {} });
+  const date = (await get()).headers()['last-modified'];
+  expect(date).toBe('Thu, 01 Jan 2026 12:00:00 GMT');
+  const same = await get(date);
+  expect(same.status()).toBe(304);
+  expect(await same.text()).toBe('');
+  // As after an update of the plugin.
+  writeFile(file, 'var fppTests = 2;\n');
+  const changed = await get(date);
+  expect(changed.status()).toBe(200);
+  expect(await changed.text()).toBe('var fppTests = 2;\n');
+});
+
+const hello = (name: string, says: string) => `function getEndpoints${name.replace(/-/g, '')}() {
+    return array(
+        array('method' => 'GET', 'endpoint' => 'nocallback'),
+        array('method' => 'GET', 'endpoint' => 'hello', 'callback' => '${name.replace(/-/g, '_')}_hello'));
+}
+function ${name.replace(/-/g, '_')}_hello() { return '${says}'; }
+`;
+async function answers(request: APIRequestContext, path: string): Promise<[number, string]> {
+  const r = await request.get(path);
+  return [r.status(), await r.text()];
+}
