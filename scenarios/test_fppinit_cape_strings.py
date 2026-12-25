@@ -247,3 +247,21 @@ def test_each_string_output_of_a_config_is_judged_on_its_own(box):
     box.save(*outputs)
     box.boot()
     assert box.outputs() == expect, box.text()
+
+
+@pytest.mark.parametrize("cape", ["no-cape", "no-definitions", "damaged-definitions"])
+def test_with_no_cape_to_go_by_the_config_is_left_alone(box, cape):
+    """Booted with the cape off, with one that has no string definitions (a
+    panel cape), or with definitions that can't be read: the config is not
+    touched, and is there when the cape is back.
+
+    Regression: d0e2ad815.
+    """
+    if cape == "no-definitions":
+        box.sb.write("tmp/strings/README.txt", "nothing here")
+        box.sb.write("tmp/strings/nested.json/file", "a directory")
+    elif cape == "damaged-definitions":
+        box.cape(Empty="", Cut=json.dumps(definition(box.driver, 16))[:40], List=[definition(box.driver, 16)])
+    before = box.save(strings(box.driver, "OldCape", port(0), port(5)))
+    box.boot()
+    assert box.text() == before, box.text()
