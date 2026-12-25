@@ -192,6 +192,20 @@ def test_the_reboot_and_restart_notices_are_cleared_by_what_they_ask_for(fppinit
     assert saved() == {'volume="63"', 'rebootFlag="1"', 'restartFlag="0"'}, fppinit.media_file("settings")
 
 
+def test_a_cape_reboot_action_with_no_such_line_does_not_stop_the_shutdown(fppinit):
+    """A cape whose reboot actions name a GPIO line this board does not have,
+    no line at all, and a kind of action FPP does not know: the reboot step
+    says which line it could not find and finishes.
+
+    Related: f2940375e (test_fppinit_pi_boot.py drives a real line)."""
+    fppinit.write("tmp/cape-info.json", {"id": "TestCape", "rebootActions": [
+        {"type": "gpio", "pin": ""}, {"type": "other", "pin": "x"}, {"type": "gpio", "pin": "+NO_SUCH_LINE"}]})
+    r = fppinit.run("reboot", timeout=30)
+    assert_clean(r)
+    assert r.stdout.count("Could not find a GPIO line named") == 1, r.stdout
+    assert "Could not find a GPIO line named NO_SUCH_LINE" in r.stdout, r.stdout
+
+
 def test_post_network_sets_the_time_zone_again_once_the_network_is_up(fppinit):
     """fppinit postNetwork re-applies the TimeZone setting, since the
     attempt at the start of boot may not have worked.
