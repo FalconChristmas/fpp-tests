@@ -3,11 +3,12 @@ fade on a model that stays on, a missing picture, and commands naming models
 that are not there."""
 
 import time
+import urllib.error
 
 import pytest
 
 from ddp import DdpReceiver
-from test_overlays import effect, matrix, put, raw_data, setup, wait_output
+from test_overlays import effect, fill, matrix, put, raw_data, setup, wait_output
 from test_text_effect import H, W, ink_box, start, text
 
 RED, BLUE = (255, 0, 0), (0, 0, 255)
@@ -92,3 +93,27 @@ def test_a_fade_leaves_a_model_that_was_on_as_it_ended(fppd, fade_out, left):
         wait_output(fppd, rx, lambda f: f == bytes(left * 50), "the colour the fade ends in")
         assert fppd.get("/overlays/model/M")["isActive"] == 1, "the fade turned the model off"
         assert raw_data() == bytes(left * 50)
+
+
+def refused(fppd, name, *args):
+    """What fppd answers a command it refuses."""
+    with pytest.raises(urllib.error.HTTPError) as e:
+        fppd.command(name, *args)
+    return e.value.body
+
+
+def test_an_image_that_is_missing_or_damaged_is_warned_about(fppd):
+    """The Image effect with a file that is gone, one that is no image and
+    no file at all: refused, with a warning naming the file, and what was on
+    the model stays there."""
+    setup(fppd, [matrix()])
+    fppd.write("images/broken.png", b"\x89PNG\r\n\x1a\nnothing more")
+    fppd.start()
+    fill(fppd, "M", [1, 2, 3])
+    for image, why in (("gone.png", "file not found"), ("broken.png", "could not read"), ("", "no image specified")):
+        why_not = refused(fppd, "Overlay Model Effect", "M", "Enabled", "Image", "None", "Center", "10", "0", image)
+        assert "Could not start effect" in why_not, why_not
+        warnings = fppd.get("/fppd/status").get("warnings", [])
+        assert any(why in w and image in w for w in warnings), (image, warnings)
+    assert raw_data() == bytes([1, 2, 3] * 50)
+    assert not fppd.get("/overlays/model/M").get("effectRunning")
