@@ -148,3 +148,23 @@ test('the Updates tab tells what was never checked, or long ago, from what is up
   await page.reload();
   await expect(line(page)).toHaveText('No updates found as of just now.');
 });
+
+test('the Plugins page says so when the player cannot tell or cannot start an update check', async ({ page, baseURL }) => {
+  const repo = installed('fpp-tests-ans-broken');
+  await openInstalled(page, baseURL!, [repo.name]);
+  await page.route('**/api/plugin/updateStatus/refresh', (route) => route.fulfill({
+    json: { status: 'ERROR', started: false, message: 'could not start the check; see the FPP log' },
+  }));
+  await page.route(/\/api\/plugin\/updateStatus$/, (route) => route.fulfill({ json: { status: 'ERROR' } }));
+  await page.reload();
+  await knows(page, [repo.name]);
+  const failed = growl(page, 'Could not check for plugin updates: the check could not be started or its result could not be read');
+  await page.locator('#pluginTopTabs .nav-link[data-top-tab="updates"]').click();
+  await expect(line(page)).toHaveText('Could not read the plugin update status from this player.');
+  await page.locator('#checkAllUpdatesBtn').click();
+  await expect(failed).toHaveCount(1);
+  await expect(page.locator('#checkAllUpdatesBtn')).toBeEnabled();
+  await page.evaluate(() => (window as any).UpdateAllPlugins());
+  await expect(failed).toHaveCount(2);
+  await expect(page.locator('#updateAllPluginsDialog')).toHaveCount(0);
+});
