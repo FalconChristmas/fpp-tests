@@ -167,3 +167,15 @@ def test_only_an_event_for_its_own_connector_restarts_a_display(fppd):
     fppd.wait_for(lambda: len(second()) >= len(before) + 2, timeout=30, what="the second display's restart")
     assert second()[len(before):] == ["off", "1920x1080@60"]
     wait_shows(fppd, img, "the second display's picture after its restart", connector="HDMI-A-2")
+
+
+def test_a_second_output_on_a_connector_leaves_the_first_ones_picture(fppd):
+    """Two models on one HDMI port, a mistake in the setup: the first has
+    the display and keeps it, whatever is drawn on the other."""
+    start(fppd, [fb_model("One"), fb_model("Two")])
+    img = draw(fppd, 1, "the first model's picture", model="One")
+    send(fppd, picture_of(2), "Two")
+    draw(fppd, 3, "the first model's next picture", model="One")
+    send(fppd, picture_of(2), "Two")
+    send(fppd, img, "One")
+    wait_shows(fppd, img, "the first model's picture again")
