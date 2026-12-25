@@ -1,0 +1,121 @@
+"""What a virtual display makes of its map (config/virtualdisplaymap): each
+pixel's colour order, a preview of another shape than the display, a
+background image, a damaged map, and configs older versions wrote.
+
+The HTTP display's colours are read from its event stream and the framebuffer
+one's from a fake device (framebuffer.py), so all of it runs anywhere.
+"""
+
+import json
+import os
+import socket
+import time
+
+import pytest
+
+from ddp import DdpReceiver
+from framebuffer import FakeFb
+from show import ddp_output
+from test_fbdev import virtual_display as fb_display
+from test_fbdev import warned
+from test_output_config import B64, VD_PORT, sse_messages, wait_for_display
+from test_output_config import virtual_display as http_display
+
+W, H = 64, 32
+
+
+def set_channels(fppd, values, start=1):
+    """Hold channels from `start` (1-based) at `values`."""
+    for i, v in enumerate(values):
+        fppd.request("PUT", f"/overlays/range/{start + i}-{start + i}", {"Value": v})
+
+
+def code(rgb):
+    return "".join(B64[v >> 2] for v in rgb)
+
+
+def colours(messages):
+    """{location: colour code} after all of `messages`, the later ones
+    winning."""
+    out = {}
+    for m in messages:
+        for group in m.split("|"):
+            colour, _, locs = group.partition(":")
+            for loc in locs.split(";"):
+                out[loc] = colour
+    return out
+
+
+def location(x, y, height):
+    """How the event stream names the preview's pixel at x, y."""
+    y = height - y
+    return "".join(B64[v] for v in (x >> 6, x & 63, y >> 6, y & 63))
+
+
+def next_message(client):
+    """The next pixels sent on the connection `client`, a binary file."""
+    for line in client:
+        if line.startswith(b"data: ") and len(line.strip()) > len(b"data:"):
+            return line.strip().decode()[len("data: "):]
+    raise AssertionError("the display closed the connection")
+
+
+def save_display(fppd, **changes):
+    """Save co-other.json with `changes` to its display, as the page does."""
+    path = os.path.join(fppd.media, "config", "co-other.json")
+    with open(path) as f:
+        co = json.load(f)
+    co["channelOutputs"][0].update(changes)
+    tmp = fppd.write("config/.co-other.json.tmp", co)
+    os.rename(tmp, path)
+
+
+# (channels per pixel, the map's colour, the channels' values, the colour shown)
+A, B, C, D = 40, 120, 200, 252
+PIXELS = [
+    (3, "RGB", (A, B, C), (A, B, C)),
+    (3, "RBG", (A, B, C), (A, C, B)),
+    (3, "GRB", (A, B, C), (B, A, C)),
+    (3, "GBR", (A, B, C), (C, A, B)),
+    (3, "BRG", (A, B, C), (B, C, A)),
+    (3, "BGR", (A, B, C), (C, B, A)),
+    (1, "Red", (A,), (A, 0, 0)),
+    (1, "Green", (B,), (0, B, 0)),
+    (1, "Blue", (C,), (0, 0, C)),
+    (1, "White", (D,), (D, D, D)),
+    (4, "RGBW", (A, B, C, D), (D, D, D)),
+    (4, "RGBW", (A, B, C, 0), (A, B, C)),
+    (3, "#FC7804", (0, 0, 0), (0xFC, 0x78, 0x04)),
+]
+
+
+@pytest.mark.parametrize("order", ["RGB", "RBG", "GRB", "GBR", "BRG", "BGR"])
+def test_each_pixel_of_the_preview_has_its_own_colour_order(fppd, order):
+    """A layout of strings in every colour order, single-colour strings,
+    RGBW ones and a fixed-colour prop: the preview shows each as the lights
+    do. The display's own colour order, which places the colours in its
+    buffer, changes none of it, nor what is sent when one channel changes. A
+    line with a colour that is no colour is left out alone, as are a blank
+    one and a comment."""
+    lines, values, ch = ["100,100"], [], 0
+    for i, (cpp, colour, channels, _) in enumerate(PIXELS):
+        lines.append(f"{i * 5},10,{ch},{cpp},{colour}")
+        values += channels
+        ch += cpp
+    lines[3:3] = ["90,90,0,3,#GG0000", "", "# a comment"]
+    http_display(fppd, lines, ch)
+    save_display(fppd, colorOrder=order)
+    fppd.start()
+    wait_for_display(fppd)
+    set_channels(fppd, values)
+
+    want = {location(i * 5, 10, 100): code(shown) for i, (*_, shown) in enumerate(PIXELS)}
+    fppd.wait_for(lambda: colours(sse_messages(1.5)) == want, timeout=30, what=f"every pixel's own colour, {want}")
+
+    # A client already connected is sent only what changed.
+    with socket.create_connection(("127.0.0.1", VD_PORT), timeout=10) as s:
+        client = s.makefile("rb")
+        assert colours([next_message(client)]) == want
+        set_channels(fppd, [160], start=3)  # the first pixel's blue
+        assert colours([next_message(client)]) == {location(0, 10, 100): code((A, B, 160))}
+    assert "invalid color '#GG0000'" in fppd.log()
