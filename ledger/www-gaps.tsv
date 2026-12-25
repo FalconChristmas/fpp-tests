@@ -707,7 +707,7 @@ www/common.php	DescribeBackupList	5613	0	3	covered		auto: every line reached
 www/common.php	SaveBackupMetadataCache	5680	1	5	todo		auto: not examined yet
 www/common.php	RememberBackupMetadata	5703	1	14	todo		auto: not examined yet
 www/common.php	GenerateBackupViaAPI	5732	2	13	todo		auto: not examined yet
-www/common.php	DoJsonBackupToUSB	5769	9	18	todo		auto: not examined yet
+www/common.php	DoJsonBackupToUSB	5769	9	18	test	web/tests/backup-to-usb-drive.spec.ts	a drive that does not mount is a test.fail
 www/common.php	GenerateBackupComment	5821	3	21	todo		auto: not examined yet
 www/common.php	GetAvailableBackupsDevices	5877	5	36	todo		auto: not examined yet
 www/common.php	CheckIfDeviceIsUsable	5949	2	12	todo		auto: not examined yet
