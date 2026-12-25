@@ -519,7 +519,11 @@ jobs:
           python3 scripts/merge-junit.py artifacts/junit.xml "$@" || status=$?
           meta=$(ls shards/shard-"$FLAVOR"-*/meta.json 2>/dev/null | head -1)
           [ -n "$meta" ] && cp "$meta" artifacts/meta.json
-          [ -f "shards/shard-$FLAVOR-1/coverage/totals.json" ] && cp "shards/shard-$FLAVOR-1/coverage/totals.json" artifacts/coverage/
+          # Only a run of one shard: of several, the totals are the merge's below,
+          # and if that fails the dashboard shows none, not one shard's as all.
+          if [ "$SHARDS" = 1 ] && [ -f "shards/shard-$FLAVOR-1/coverage/totals.json" ]; then
+            cp "shards/shard-$FLAVOR-1/coverage/totals.json" artifacts/coverage/
+          fi
           echo "status=$status" >> "$GITHUB_OUTPUT"
           # The fpp commit the shards built (master may have moved since).
           [ -f artifacts/meta.json ] && python3 -c 'import json; print("sha=" + json.load(open("artifacts/meta.json"))["sha"])' >> "$GITHUB_OUTPUT"
