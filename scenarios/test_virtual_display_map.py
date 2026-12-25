@@ -198,3 +198,13 @@ def test_a_square_preview_is_centred_on_a_wide_display(fppd, background):
     set_channels(fppd, [255, 1, 2, 3, 255, 4])
     lights = {(16, 31): (255, 1, 2), (46, 1): (3, 255, 4)}
     wait_screen(fppd, fb, lambda x, y: lights.get((x, y)) or photo(x, y), "the lights over the photo")
+
+
+def test_a_wide_photo_is_centred(fppd, background):
+    """A background photo wider than the display is in the middle, as wide
+    as the display, with nothing above and below it."""
+    fb = start_on_fb(fppd, f"{W},{H}", backgroundFilename=background(W, H // 2, ramp), backgroundBrightness=100)
+
+    def photo(x, y):
+        return ramp(x, y - H // 4) if H // 4 <= y < H * 3 // 4 else (0, 0, 0)
+    wait_screen(fppd, fb, lambda x, y: (0, 0, 0) if (x, y) == (0, H - 1) else photo(x, y), "the photo in the middle")
