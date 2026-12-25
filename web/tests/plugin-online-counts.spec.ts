@@ -82,3 +82,21 @@ test('one repository GitHub no longer has does not hide the counts of the others
   expect(await stats(request, [a, gone, b])).toEqual(counts);
   expect(fake.requests()).toEqual([]);
 });
+
+test('counts past the first hundred are read page by page, and a refusal part way leaves no half count', async ({ request }) => {
+  const [many, limited] = ['fpp-tests/cnt-many', 'fpp-tests/cnt-limited'];
+  const hundred = Array.from({ length: 100 }, () => item(many));
+  fake.routes({
+    [search([many])]: { json: { total_count: 103, items: hundred } },
+    [search([many], 2)]: { json: { total_count: 103, items: [item(many), item(many, true), item(many, true)] } },
+    [search([limited])]: { json: { total_count: 150, items: hundred.map(() => item(limited)) } },
+    [search([limited], 2)]: { status: 403, json: { message: 'API rate limit exceeded' } },
+  });
+  expect(await stats(request, [many])).toEqual({ [many]: { openIssues: 101, openPRs: 2 } });
+  expect(await stats(request, [limited])).toEqual({});
+  // An answer that is no search result counts for nothing either, and is not kept.
+  fake.routes({ [search([limited])]: { body: '<html>' } });
+  expect(await stats(request, [limited])).toEqual({});
+  fake.routes({ [search([limited])]: { json: { total_count: 1, items: [item(limited)] } } });
+  expect(await stats(request, [limited])).toEqual({ [limited]: { openIssues: 1, openPRs: 0 } });
+});

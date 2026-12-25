@@ -423,7 +423,7 @@ www/api/controllers/plugin.php	FetchURLWithGitHubCredentials	3840	15	82	test	plu
 www/api/controllers/plugin.php	BuildSlimPluginPopularity	4027	1	10	test	web/tests/plugin-fetch-verdict.spec.ts	the 365-day counts are kept, a negative one as 0 and a non-number dropped; a summary without that period is null
 www/api/controllers/plugin.php	GetPluginPopularity	4052	12	30	test	web/tests/plugin-online-counts.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	GitHubStatsSearchPage	4126	11	27	todo		auto: not examined yet
-www/api/controllers/plugin.php	GitHubStatsSearchAll	4173	2	28	todo		auto: not examined yet
+www/api/controllers/plugin.php	GitHubStatsSearchAll	4173	2	28	test	web/tests/plugin-online-counts.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginGitHubStatsFetchChunk	4218	13	31	test	web/tests/plugin-online-counts.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	GetPluginGitHubStats	4288	4	44	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginOfferedReleaseNotesStyle	4431	0	6	test	web/tests/plugin-helper-branches.spec.ts	script present and missing, gitRelease with and without a repo, and an unknown style
