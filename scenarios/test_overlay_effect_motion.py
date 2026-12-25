@@ -127,3 +127,29 @@ def test_the_image_list_names_every_image_and_nothing_else(fppd):
     for name in ("b.png", "a.JPG", "trees/pine.gif", "notes.txt", "noext", "trees/deep/oak.webp"):
         fppd.write("images/" + name, b"x")
     assert fppd.get("/overlays/images") == ["a.JPG", "b.png", "trees/deep/oak.webp", "trees/pine.gif"]
+
+
+def test_a_command_naming_a_missing_model_changes_none(fppd):
+    """Each overlay command given a list with one model that is not there,
+    or too few arguments, is refused and leaves the other model alone."""
+    setup(fppd, [matrix()])
+    fppd.start()
+    fill(fppd, "M", [1, 2, 3])
+    for name, args, why in [
+        ("Overlay Model State", ["M,Gone", "Disabled"], "No model found: Gone"),
+        ("Overlay Model Clear", ["M,Gone"], "No model found: Gone"),
+        ("Overlay Model Fill", ["M,Gone", "Enabled", "#FF0000"], "No model found: Gone"),
+        ("Overlay Model Effect", ["M,Gone", "Enabled", "Color Fade", "#FF0000", "0", "0"], "No model found: Gone"),
+        ("Overlay Model State", ["M"], "needs 2 arguments"),
+        ("Overlay Model Clear", [], 'requires the "Model" argument'),
+        ("Overlay Model Fill", ["M"], "needs 2 or 3 arguments"),
+        ("Overlay Model Effect", ["M", "Enabled"], "needs at least 3 arguments"),
+        ("Overlay Model Effect", ["M", "Enabled", "Color Fade", "#FF0000"], "Could not start effect"),
+        ("Overlay Model Effect", ["M", "Enabled", "Bars", "Up"], "Could not start effect"),
+        ("Overlay Model Effect", ["M", "Enabled", "Image", "None"], "Could not start effect"),
+    ]:
+        answer = refused(fppd, name, *args)
+        assert why in answer, (name, args, answer)
+        model = fppd.get("/overlays/model/M")
+        assert model["isActive"] == 1 and not model.get("effectRunning"), (name, args)
+        assert raw_data() == bytes([1, 2, 3] * 50), (name, args)
