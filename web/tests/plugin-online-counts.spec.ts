@@ -64,3 +64,21 @@ const search = (repos: string[], page = 1) =>
   `api.github.com /search/issues?q=${encodeURIComponent(`state:open ${repos.map((r) => `repo:${r}`).join(' ')}`)}&per_page=100&page=${page}`;
 const stats = async (request: any, repos: string[]) =>
   (await (await request.get(`/api/plugin/githubStats?repos=${repos.join(',')}`, { timeout: 60_000 })).json()).repos;
+
+test('one repository GitHub no longer has does not hide the counts of the others', async ({ request }) => {
+  const [a, gone, b] = ['fpp-tests/cnt-a', 'fpp-tests/cnt-gone', 'fpp-tests/cnt-b'];
+  const refused = { status: 422, json: { message: 'Validation Failed' } };
+  fake.routes({
+    [search([a, gone, b])]: refused,
+    [search([a])]: { json: { total_count: 2, items: [item(a), item(a, true)] } },
+    [search([gone])]: refused,
+    [search([b])]: { json: { total_count: 1, items: [item(b)] } },
+  });
+  const counts = { [a]: { openIssues: 1, openPRs: 1 }, [gone]: { openIssues: 0, openPRs: 0 }, [b]: { openIssues: 1, openPRs: 0 } };
+  expect(await stats(request, [a, gone, b])).toEqual(counts);
+  // Kept, so that the four searches are not made for every page load.
+  expect(fake.requests()).toHaveLength(4);
+  fake.clearLog();
+  expect(await stats(request, [a, gone, b])).toEqual(counts);
+  expect(fake.requests()).toEqual([]);
+});
