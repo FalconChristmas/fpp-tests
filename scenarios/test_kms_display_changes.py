@@ -225,3 +225,16 @@ def test_a_display_whose_flips_are_refused_still_gets_each_picture(fppd):
     assert fakedrm.flip_refusals(fppd), "no flip was refused, so this tested nothing"
     fakedrm.mend(fppd, "refuse-flips")
     draw(fppd, 5, "a picture with flips working again")
+
+
+def test_a_display_whose_flip_events_stop_coming_still_gets_each_picture(fppd):
+    """The driver's flip events stop coming (a display that lost its
+    signal): fppd gives up waiting for each and draws on, and stops when
+    asked to."""
+    start(fppd)
+    draw(fppd, 1, "the first picture")
+    fakedrm.fault(fppd, "lose-events")
+    for seed in (2, 3, 4):
+        draw(fppd, seed, f"picture {seed} with no flip events")
+    fakedrm.mend(fppd, "lose-events")
+    draw(fppd, 5, "a picture with the events back")
