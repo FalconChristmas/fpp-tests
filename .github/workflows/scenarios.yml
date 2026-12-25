@@ -240,7 +240,9 @@ jobs:
             host_pru: true
             real_cape: true
             only: 'test_panelbox_\|test_am62x_panels\|test_am62x_shift_panel_single_pru\|test_am62x_ledscape_matrix'
-            timeout: 120
+            # its nocc loses the coverage notes, so the board compiles for
+            # itself (scripts/device-make.sh): hours, until ccache has it
+            timeout: 300
     runs-on:
       group: Devices
       labels: [self-hosted, Linux, ARM64, "${{ matrix.device }}"]

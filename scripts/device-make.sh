@@ -11,8 +11,37 @@
 # in Docker: the debug target at -O0 with --coverage, and gcov-exit.so beside
 # the tree (scenarios/fppd.py preloads it: fppd leaves through _exit(), which
 # otherwise writes no counts). On a BeagleBone it goes through nocc too,
-# which has to bring back each compile's .gcno beside its object.
+# which has to bring back each compile's .gcno beside its object. Where nocc
+# loses them (the panel test box's does), a board with cores enough compiles
+# the coverage flavor itself.
 set -e
+
+# Does nocc bring the .gcno back? Four files at once: nocc picks the server by
+# the file's name, and one bad server is enough to lose some.
+nocc_keeps_gcno() {
+    probe=$(mktemp -d)
+    for i in 1 2 3 4; do
+        echo "int probe$i(int a) { return a > $i ? 1 : 2; }" > "$probe/p$i.cpp"
+        (cd "$probe" && nocc g++ --coverage -O0 -c "p$i.cpp" -o "p$i.o" > /dev/null 2>&1) &
+    done
+    wait
+    kept=$(find "$probe" -name '*.gcno' | wc -l)
+    rm -rf "$probe"
+    [ "$kept" -eq 4 ]
+}
+
+# -j for a build on the board itself, by its memory in kB and its cores: as
+# FPP's own ComputeMakeParallelism (scripts/functions) has it
+local_jobs() {
+    if [ "$1" -lt 512000 ]; then n=1
+    elif [ "$1" -lt 700000 ]; then n=2
+    elif [ "$1" -lt 1000000 ]; then n=3
+    else n=$2
+    fi
+    [ "$n" -gt "$2" ] && n=$2
+    echo "$n"
+}
+
 coverage=
 if [ "$1" = coverage ]; then
     coverage=1
@@ -28,7 +57,19 @@ if grep -qi beagle /proc/device-tree/model 2>/dev/null; then
     export NOCC_GO_EXECUTABLE="${NOCC_GO_EXECUTABLE:-/usr/bin/nocc-daemon}" CCACHE_PREFIX=nocc
     # -j3 for a 512MB board, -j5 for 1GB
     mem=$(awk '/^MemTotal/ { print $2 }' /proc/meminfo)
-    set -- DISTRIBUTED_COMPILE=1 -j"$([ "$mem" -gt 700000 ] && echo 5 || echo 3)" "$@"
+    cores=$(nproc)
+    if [ -n "$coverage" ] && [ "$cores" -gt 1 ] && ! nocc_keeps_gcno; then
+        # In a ccache namespace of its own: ccache doesn't count the prefix as
+        # part of a compile, so it would hand back nocc's results, which have
+        # no .gcno. Set empty, CCACHE_PREFIX also overrides a ccache.conf's.
+        jobs=$(local_jobs "$mem" "$cores")
+        echo "::warning::nocc loses the .gcno files here: compiling on the board itself, -j$jobs (slow until ccache has it)"
+        unset NOCC_GO_EXECUTABLE
+        export CCACHE_PREFIX= CCACHE_NAMESPACE=coverage-local
+        set -- -j"$jobs" "$@"
+    else
+        set -- DISTRIBUTED_COMPILE=1 -j"$([ "$mem" -gt 700000 ] && echo 5 || echo 3)" "$@"
+    fi
 else
     set -- -j"$(nproc)" "$@"
 fi
