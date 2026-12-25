@@ -86,8 +86,6 @@ test('the sound and picture of one stream are one box, running if either half is
     expect(dx).toBeLessThan(400);
     expect(Math.abs(dy)).toBeLessThan(200);
   }
-  // Dispatched, as in pw-graph.spec.ts: a press moves the box to the front of
-  // the drawing, and the browser then sends no click for it.
   await media.dispatchEvent('click');
   await expect(page.locator('#pw-detail-panel')).toHaveClass(/show/);
   await expect(page.locator('#pw-detail-panel')).toContainText('fppd_stream_1');
@@ -117,6 +115,28 @@ test('a box dragged aside takes its links along, and Reset Layout puts it back',
   await page.locator('#btnResetLayout').click();
   await expect.poll(() => at(page, label)).toEqual(home);
   await expect.poll(() => ends(page)).toEqual(before);
+});
+
+test('a click on a box opens its panel, also when the mouse slips a little; a drag does not', async ({ page }) => {
+  // A press used to move the box to the front of the drawing, and the browser
+  // then sends no click for it.
+  await openGraph(page, GRAPH(), 5);
+  const panel = page.locator('#pw-detail-panel');
+  for (const [label, name, slip] of [['Music', 'fpp_input_music', 0], ['HDMI', 'fpp_hdmi_direct_1', 2]] as const) {
+    const b = (await box(page, label).locator('rect').first().boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + 8);
+    await page.mouse.down();
+    if (slip) await page.mouse.move(b.x + b.width / 2 + slip, b.y + 8);
+    await page.mouse.up();
+    await expect(panel, `${label}, slipping ${slip} px`).toHaveClass(/show/);
+    await expect(panel).toContainText(name);
+    await page.locator('#btnCloseDetail').click();
+    await expect(panel).not.toHaveClass(/show/);
+  }
+  await drag(page, 'Music');
+  await expect(panel).not.toHaveClass(/show/);
+  // Dragged, it is in front of the others.
+  expect(await box(page, 'Music').evaluate((g) => g === g.parentElement!.lastElementChild)).toBe(true);
 });
 
 test('a box stays where it was dragged when the graph refreshes itself', async ({ page }) => {

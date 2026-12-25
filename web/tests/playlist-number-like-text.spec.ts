@@ -54,13 +54,11 @@ test('text with letters in it is saved as it was', async ({ page, request }) => 
   expect(await texts(request)).toEqual(want);
 });
 
-test('text that looks like a number is saved as it was', async ({ page, request }) => {
-  const want = ['007', '1.0', '0x10'];
+for (const want of [['007', '1.0', '0x10'], ['-0', '1e3', 'NaN']]) test(`text that looks like a number is saved as it was: ${want.join(' ')}`, async ({ page, request }) => {
   await store(request, [script(want[0]), post(want[1]), branch(want[2])]);
   expect(await texts(request), 'as stored, before the editor').toEqual(want);
   await openAndSave(page);
   // Compared as text: a plain 5 saved as the number 5 is the same argument.
   const after = (await texts(request)).map(String);
-  test.fail(true, 'saving turns 007 into 7, 1.0 into 1 and 0x10 into 16 (FPP bug: GetPlaylistEntry)');
   expect(after).toEqual(want);
 });

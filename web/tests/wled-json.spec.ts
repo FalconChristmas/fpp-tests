@@ -51,7 +51,7 @@ test.afterEach(async ({ request }) => {
 
 test("/json/info describes the player as a WLED node: its name, version, address and the models' pixels", async ({ request }) => {
   const status = await (await request.get('/api/system/status')).json();
-  const effects = await (await request.get('/api/overlays/effects')).json();
+  const effects = await json(request, '/json/eff');
   const info = await json(request, '/json/info');
   // WLED clients decide by ver whether they support a node and what it sends,
   // so it is the WLED version the shim behaves like; FPP's own is in release.
@@ -87,7 +87,8 @@ test('/json/state has a segment per overlay model, on while it is enabled or run
   // An effect running on the model: the segment is on, its fx is the effect's
   // index in /json/eff.
   const effects = await json(request, '/json/eff');
-  expect(effects).toEqual(await (await request.get('/api/overlays/effects')).json());
+  // The player's own list, bar a retired effect's place, kept as "RSVD".
+  expect(effects.filter((e: string) => e !== 'RSVD')).toEqual(await (await request.get('/api/overlays/effects')).json());
   const desc = await (await request.get('/api/overlays/effects/Bars')).json();
   await command(request, 'Overlay Model Effect', MODEL, 'Enabled', 'Bars', ...desc.args.map((a: any) => String(a.default ?? '')));
   await expect.poll(async () => (await json(request, '/json/state')).seg[0]).toMatchObject({ on: true, fx: effects.indexOf('Bars') });
@@ -117,10 +118,13 @@ test('a segment turned on or off through /json/state enables or disables its mod
   expect(await modelState(request)).toBe(0);
   state = await post({ on: true });
   expect(await modelState(request)).toBe(1);
-  // A segment that is not there, a segment change with no on in it, and a
-  // body that is not JSON change nothing, and still answer with the state.
+  // "t" is the other way from now.
+  expect((await post({ on: 't' })).on).toBe(false);
+  expect((await post({ seg: [{ id: 0, on: 't' }] })).on).toBe(true);
+  // A segment that is not there, a segment change with no on or effect in it,
+  // and a body that is not JSON change nothing, and still answer with the state.
   await post({ on: false });
-  for (const body of [{ seg: [{ id: 5, on: true }] }, { seg: [{ id: 0, fx: 3 }] }]) {
+  for (const body of [{ seg: [{ id: 5, on: true }] }, { seg: [{ id: 0, sx: 3 }] }]) {
     expect((await post(body)).seg[0].on).toBe(false);
   }
   const bad = await request.post('/json/state', { data: 'not json', headers: { 'Content-Type': 'application/json' } });
@@ -132,6 +136,76 @@ test('a segment turned on or off through /json/state enables or disables its mod
   const pre = await request.fetch('/json/state', { method: 'OPTIONS' });
   expect(pre.ok()).toBe(true);
   expect(pre.headers()['access-control-allow-origin']).toBe('*');
+});
+
+const running = async (request: APIRequestContext) =>
+  ((await (await request.get('/api/overlays/running')).json()) as any[]).find((m) => m.Name === MODEL || m.model?.Name === MODEL)?.effect;
+
+test("an effect picked by its number in /json/eff starts, with its speed and brightness, and shows under that number", async ({ request }) => {
+  const effects: string[] = await json(request, '/json/eff');
+  // The numbers after a retired effect's were one less here than in fppd, so
+  // the app started the wrong one: the last effect is after all of those.
+  expect(effects, 'the control: an effect was retired').toContain('RSVD');
+  const last = effects.length - 1;
+  const post = async (body: unknown) => expect((await request.post('/json/state', { data: body })).ok()).toBe(true);
+  await post({ seg: [{ id: 0, fx: last }] });
+  await expect.poll(async () => (await running(request))?.name).toBe(effects[last]);
+  expect((await json(request, '/json/state')).seg[0]).toMatchObject({ on: true, fx: last });
+
+  // One segment on its own, not in a list, is WLED's too.
+  await post({ seg: { id: 0, fx: effects.indexOf('WLED - Rainbow'), sx: 200, bri: 90 } });
+  await expect.poll(async () => running(request)).toMatchObject({ name: 'WLED - Rainbow', speed: 200, brightness: 90 });
+});
+
+test('"t" turns a model with an effect attached off and on again', async ({ request }) => {
+  const effects: string[] = await json(request, '/json/eff');
+  const post = async (body: unknown) => expect((await request.post('/json/state', { data: body })).ok()).toBe(true);
+  await post({ seg: [{ id: 0, fx: effects.indexOf('WLED - Rainbow') }] });
+  await expect.poll(() => modelState(request)).toBe(1);
+  // Off, it keeps its effect: that must not count as on.
+  for (const body of [{ on: 't' }, { seg: [{ id: 0, on: 't' }] }]) {
+    await post(body);
+    expect(await modelState(request)).toBe(0);
+    expect((await json(request, '/json/state')).seg[0].fx).toBe(effects.indexOf('WLED - Rainbow'));
+    await post(body);
+    expect(await modelState(request)).toBe(1);
+  }
+});
+
+test('effect 0 leaves a model on when it is sent with "on" and there is nothing to stop, and clears it when sent alone', async ({ request }) => {
+  const post = async (body: unknown) => expect((await request.post('/json/state', { data: body })).ok()).toBe(true);
+  await post({ seg: [{ id: 0, on: true }] });
+  // What the state says of such a model, sent back as a client restoring it does.
+  const seg = (await json(request, '/json/state')).seg[0];
+  expect(seg).toMatchObject({ id: 0, on: true, fx: 0 });
+  await post({ seg: [{ id: 0, on: true, fx: 0 }] });
+  // Stopping takes a frame or two.
+  await new Promise((r) => setTimeout(r, 700));
+  expect(await modelState(request)).toBe(1);
+  // "Stop Effects" picked by itself also takes down a picture left up.
+  await post({ seg: [{ id: 0, fx: 0 }] });
+  await expect.poll(() => modelState(request)).toBe(0);
+});
+
+test("a brightness or colour without an effect leaves one of FPP's own effects as it is", async ({ request }) => {
+  await command(request, 'Overlay Model Effect', MODEL, 'Enabled', 'Color Fade', '#0000FF', '10000', '10000');
+  const before = await running(request);
+  expect(before).toMatchObject({ name: 'Color Fade', fadeIn: 10000 });
+  const r = await request.post('/json/state', { data: { seg: [{ id: 0, bri: 90, col: [[0, 255, 0]] }] } });
+  expect(r.ok()).toBe(true);
+  // Started again it had no fades, so it ended at once and turned the model off.
+  await new Promise((r) => setTimeout(r, 700));
+  expect(await running(request)).toMatchObject(before);
+  expect(await modelState(request)).toBe(1);
+});
+
+test('a colour sent through /json/state reaches the effect that is running', async ({ request }) => {
+  const effects: string[] = await json(request, '/json/eff');
+  const post = async (body: unknown) => expect((await request.post('/json/state', { data: body })).ok()).toBe(true);
+  await post({ seg: [{ id: 0, fx: effects.findIndex((e) => e.includes('Android')), bri: 255, col: [[255, 0, 0]] }] });
+  await expect.poll(async () => running(request)).toMatchObject({ color1: 0xff0000 });
+  await post({ seg: [{ id: 0, col: [[0, 0, 255]] }] });
+  await expect.poll(async () => running(request)).toMatchObject({ name: expect.stringContaining('Android'), color1: 0x0000ff });
 });
 
 test('the palette, node and live endpoints answer as a WLED node with none of those does', async ({ request }) => {

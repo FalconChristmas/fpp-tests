@@ -252,6 +252,31 @@ def test_a_youtube_input_with_sound_comes_back_after_an_error_and_its_end(fppd, 
     assert sum("bestaudio" in f for f in asked) >= 3 and sum("bestvideo" in f for f in asked) >= 3, asked
 
 
+@pytest.mark.parametrize("kind", ["plain", "with sound"])
+def test_an_input_that_fails_after_it_has_run_warns_until_it_is_back(fppd, audio, kind):
+    """An input whose stream ends, and whose server then refuses it: a warning
+    names the input until it shows a picture again. The error used to go to
+    the log only, so the UI said nothing of a dead camera."""
+    warning = "Video input 'Test' failed to start"
+    with served_bars(fppd, seconds=3) as url:
+        path = os.path.join(fppd.media, "videos", "Bars.mkv")
+        if kind == "plain":
+            env, src = None, source("urisrc", uri=url)
+        else:
+            env = ytdlp_stand_in(fppd, f'echo "{url}"\necho 10')
+            src = source("urisrc", uri=YOUTUBE, audioEnabled=True)
+        setup(fppd, [overlay_consumer(SOURCE)], [src])
+        fppd.start(extra_env=env)
+        wait_for_bars(fppd, timeout=20)
+        assert warning not in input_warnings(fppd)
+        os.rename(path, path + ".gone")
+        fppd.wait_for(lambda: warning in input_warnings(fppd), timeout=20, what="the input's warning")
+        os.rename(path + ".gone", path)
+        fppd.wait_for(lambda: warning not in input_warnings(fppd), timeout=30, what="the warning to go")
+        fppd.command("Overlay Model Clear", MODEL)
+        wait_for_bars(fppd, timeout=20)
+
+
 @pytest.mark.parametrize("when", ["starting", "retrying"])
 def test_fppd_stops_at_once_during_a_lookup(fppd, audio, when):
     """fppd is stopped while a YouTube lookup hangs, with another input's

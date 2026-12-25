@@ -105,6 +105,32 @@ function GetTime() { return json(array('time' => 'fpp-tests hijacked')); }
   }
 });
 
+test("a plugin whose class has a method named like one of the router's hooks is loaded, whatever its strings hold", async ({ request }) => {
+  // The "{" of "{$x}" and "${x}" in a string was not counted and its "}" was,
+  // so the class seemed to end there: a method after it was taken for a global
+  // function, and the plugin was skipped.
+  const CURLY = 'fpp-tests-api-curly';
+  try {
+    plugin(CURLY, `<?php
+class FppTestsApiCurly {
+    function greet($x) { return "{$x} and \${x}"; }
+    function before($x) { return $this->greet($x); }
+    function configure() { return 1; }
+}
+function getEndpointsfpptestsapicurly() {
+    return array(array('method' => 'GET', 'endpoint' => 'hello', 'callback' => 'fppTestsApiCurlyHello'));
+}
+function fppTestsApiCurlyHello() { return (new FppTestsApiCurly())->before('fpp-tests curly plugin'); }
+`);
+    await fppApiAnswers(request);
+    const r = await request.get(`/api/plugin/${CURLY}/hello`);
+    expect(r.status()).toBe(200);
+    expect(await r.text()).toContain('fpp-tests curly plugin and fpp-tests curly plugin');
+  } finally {
+    removePlugins(CURLY);
+  }
+});
+
 test("a plugin's api.php that does not parse is skipped, and the API keeps working", async ({ request }) => {
   // Regression: afc777b8c.  The ParseError from require_once'ing a plugin's
   // api.php with a syntax error went uncaught, and every route in the API

@@ -462,3 +462,58 @@ test('a panel Save the player does not take says so, and the changes still count
   await expect(saveWarning(page)).toBeVisible();
   expect((await saved(request)).channelOutputs[0].colorOrder).toBe('RGB');
 });
+
+const piMatrix = (size: [number, number, number]) => ({ ...matrix(1, 1, size), subType: 'RGBMatrix', ledPanelsOutputs: 3 });
+
+test('on a Pi, a saved panel size the list does not have opens as it was saved, and an edit keeps it', async ({ page, request }) => {
+  // The size went to null and the page threw, so no edit was saved.
+  await becomePi(request, 'Raspberry Pi 4 Model B Rev 1.4');
+  writeOutputs([piMatrix([80, 40, 20])]);
+  await openPanels(page);
+  const size = page.locator('#panelMatrix1 .LEDPanelsSize');
+  await expect(size).toHaveValue('80x40x20');
+  await expect(size.locator('option:checked')).toHaveText('80x40 1/20 Scan');
+  await page.locator('#panelMatrix1 .LEDPanelsColorOrder').selectOption('BGR');
+  await panelSave(page).click();
+  await expect.poll(async () => (await saved(request)).channelOutputs[0].colorOrder, { timeout: 15_000 }).toBe('BGR');
+  expect((await saved(request)).channelOutputs[0]).toMatchObject({ ledPanelsSize: '80x40x20', panelWidth: 80, panelHeight: 40, panelScan: 20 });
+  expect(pageErrors).toEqual([]);
+});
+
+test('on a Pi, a 64x64 1/32 scan panel can be picked and is saved', async ({ page, request }) => {
+  await becomePi(request, 'Raspberry Pi 4 Model B Rev 1.4');
+  writeOutputs([piMatrix([64, 32, 16])]);
+  await openPanels(page);
+  const size = page.locator('#panelMatrix1 .LEDPanelsSize');
+  await expect(size.locator('option[value="80x40x10"]'), 'a size that also needs the right interleave is not offered').toHaveCount(0);
+  await size.selectOption({ label: '64x64 1/32 Scan' });
+  await panelSave(page).click();
+  await expect.poll(async () => (await saved(request)).channelOutputs[0].panelScan, { timeout: 15_000 }).toBe(32);
+  expect((await saved(request)).channelOutputs[0]).toMatchObject({ ledPanelsSize: '64x64x32', panelWidth: 64, panelHeight: 64 });
+  expect(pageErrors).toEqual([]);
+});
+
+test('on a Pi, Vendor Panel Properties sets a panel size the list does not have', async ({ page, request }) => {
+  // Your Pixel Store's Outdoor P4 Panel is one: the size went to null, the
+  // dialog stayed up and Save kept the old size.
+  const INDEX = 'https://raw.githubusercontent.com/FalconChristmas/fpp-data/refs/heads/master/panels/fpp-panels.json';
+  const VENDOR = 'https://raw.githubusercontent.com/FalconChristmas/fpp-data/refs/heads/master/panels/fpp-tests-vendor.json';
+  await page.route(INDEX, (r) => r.fulfill({ json: { vendors: { 'fpp-tests vendor': { url: VENDOR } } } }));
+  await page.route(VENDOR, (r) => r.fulfill({ json: [
+    { name: 'fpp-tests outdoor P4', settings: { all: { panelWidth: 80, panelHeight: 40, panelScan: 10, panelColorOrder: 'RBG' } } },
+  ] }));
+  await becomePi(request, 'Raspberry Pi 4 Model B Rev 1.4');
+  writeOutputs([piMatrix([64, 32, 16])]);
+  await openPanels(page);
+  await whenModalShown(page, () => page.locator('#panelMatrix1 .vendorPanelSettingsBtn').click());
+  const dialog = page.locator('#PanelSelectDialog');
+  await dialog.locator('.selectVendor').selectOption({ label: 'fpp-tests vendor' });
+  await expect(dialog.locator('.selectPanel option')).toHaveText(['fpp-tests outdoor P4']);
+  await dialog.getByRole('button', { name: 'Select' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#panelMatrix1 .LEDPanelsSize')).toHaveValue('80x40x10');
+  await panelSave(page).click();
+  await expect.poll(async () => (await saved(request)).channelOutputs[0].ledPanelsSize, { timeout: 15_000 }).toBe('80x40x10');
+  expect((await saved(request)).channelOutputs[0]).toMatchObject({ panelWidth: 80, panelHeight: 40, panelScan: 10, colorOrder: 'RBG' });
+  expect(pageErrors).toEqual([]);
+});

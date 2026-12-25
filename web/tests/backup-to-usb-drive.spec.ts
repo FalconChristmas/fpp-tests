@@ -68,7 +68,6 @@ test('a settings backup is copied to the USB drive picked for them', async ({ re
 });
 
 test('a settings backup is not said to be on a USB drive that could not be mounted', async ({ request }) => {
-  test.fail(true, 'DoJsonBackupToUSB() takes any answer from copystorage.php for a copy made (www/common.php)');
   // Pulled out, or it has another name since the last boot.
   const made = await backup(request, 'sdz9');
   expect(names(BACKUPS), 'the control: a backup was made').toHaveLength(1);

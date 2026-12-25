@@ -700,6 +700,38 @@ def test_a_ptp4l_that_dies_during_the_lock_wait_does_not_hold_the_streams(fppd, 
     assert NO_LOCK in warnings(fppd)
 
 
+def test_fppd_stops_while_an_apply_waits_for_the_lock(fppd, ptp):
+    """fppd is stopped while an "AES67 Apply" waits up to 30 s for ptp4l to
+    lock: the wait ends and fppd exits. The wait looked for a flag that is set
+    only after the HTTP server has gone, which waits for the Apply's request,
+    so the stop took the whole 30 s."""
+    import threading
+    ptp.answer(port_state="LISTENING", gm_present="false")
+    write_config(fppd)
+    start(fppd, ptp)
+    ptp.answer(port_state="UNCALIBRATED", gm_present="true", master_offset=5000000)
+    write_config(fppd, ptpLockWaitMs=30000, ptpDomain=4)
+
+    def ask():
+        try:
+            fppd.command("AES67 Apply", timeout=60)
+        except Exception:
+            pass  # fppd may go before it answers
+
+    asked = threading.Thread(target=ask)
+    asked.start()
+    fppd.wait_for(lambda: "waiting for PTP — UNCALIBRATED" in fppd.log(), timeout=20,
+                  what="the apply to wait for the lock")
+    t = time.monotonic()
+    fppd.exit_expected = True
+    rc = fppd.stop(timeout=60)
+    took = time.monotonic() - t
+    asked.join(30)
+    assert rc == 0 and not fppd.sanitizer_reports(), f"fppd exited with {rc}\n{fppd.tail()}"
+    assert not ptp.running(), "ptp4l was left running"
+    assert took < 15, f"fppd took {took:.0f} s to stop"
+
+
 def test_the_self_test_says_whose_clock_the_streams_run_on(fppd, ptp):
     """/aes67/test names the grandmaster: the one this box follows, with the
     address it announces from; one behind a boundary clock; this box itself
