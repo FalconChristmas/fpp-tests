@@ -127,3 +127,26 @@ test('switching to a cape type without banks hides the bank slider', async ({ pa
   await expect(page.locator('#PixelString tbody tr').first()).toBeVisible();
   await expect(page.locator('#bankSliderDiv')).toBeHidden({ timeout: 5_000 });
 });
+
+test('a cape with three banks has two handles, and moving one saves all three sizes', async ({ page }) => {
+  writeFile(CAPE_FILE, JSON.stringify({ ...CAPE, pixelLimits: [{ type: 'banks', limit: 102, banks: [[0], [1, 2], [3]] }] }));
+  writeFile(SETTINGS, (readFile(SETTINGS) ? Buffer.from(readFile(SETTINGS)!, 'base64').toString() : '')
+    + 'bank1Size = "30"\nbank2Size = "50"\nbank3Size = "20"\n');
+  await openStrings(page);
+  const shown = () => page.locator('#bank1Size, #bank2Size, #bank3Size').allTextContents();
+  await expect.poll(shown).toEqual(['30', '50', '20']);
+  const handles = page.locator('#bankSlider .ui-slider-handle');
+  await expect(handles).toHaveCount(2);
+  // The first handle takes from bank 1 for bank 2, the second from 3 for 2.
+  await handles.nth(0).focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+  await handles.nth(1).focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(() => [1, 2, 3].map((n) => setting(`bank${n}Size`)), { timeout: 10_000 }).toEqual(['26', '59', '15']);
+  // Each string is held to its own bank's size.
+  const max = (port: number) => page.locator(`#PixelString tr[id$="_Output_0_${port}_0"] .vsPixelCount`);
+  for (const [port, size] of [[0, '26'], [1, '59'], [2, '59'], [3, '15']] as const) await expect(max(port)).toHaveAttribute('max', size);
+  await page.reload();
+  await page.locator('#stringTab-tab').click();
+  await expect.poll(shown, { timeout: 15_000 }).toEqual(['26', '59', '15']);
+});
