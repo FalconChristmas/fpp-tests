@@ -1,0 +1,176 @@
+{
+ "51744587614": {
+  "why": "The coverage merge failed and shard 1's totals (39.3%) were published as the whole; these are the same shards merged by hand.",
+  "coverage": {
+   "lines": 91651,
+   "lines_hit": 78284,
+   "functions": 6709,
+   "functions_hit": 5913,
+   "files": 360,
+   "files_unreached": 12,
+   "areas": {
+    "overlays/wled": [
+     11708,
+     8761,
+     804,
+     600,
+     24
+    ],
+    "channeloutput": [
+     11487,
+     9592,
+     895,
+     804,
+     80
+    ],
+    "playlist": [
+     4301,
+     3645,
+     334,
+     294,
+     22
+    ],
+    "overlays/wled/lib8tion": [
+     103,
+     72,
+     25,
+     11,
+     5
+    ],
+    "util": [
+     2739,
+     2243,
+     321,
+     254,
+     23
+    ],
+    "channeloutput/processors": [
+     622,
+     522,
+     76,
+     57,
+     22
+    ],
+    "channeloutput/stringtesters": [
+     429,
+     375,
+     25,
+     23,
+     7
+    ],
+    "mediaoutput": [
+     13715,
+     12303,
+     781,
+     710,
+     28
+    ],
+    "oled": [
+     3209,
+     2468,
+     273,
+     214,
+     14
+    ],
+    "(top level)": [
+     20162,
+     18024,
+     1589,
+     1474,
+     66
+    ],
+    "non-gpl/BBShiftPanel": [
+     1471,
+     799,
+     77,
+     58,
+     2
+    ],
+    "overlays": [
+     5045,
+     4639,
+     362,
+     341,
+     14
+    ],
+    "framebuffer": [
+     1587,
+     1372,
+     94,
+     84,
+     5
+    ],
+    "sensors": [
+     920,
+     715,
+     81,
+     70,
+     9
+    ],
+    "non-gpl/BBB48String": [
+     709,
+     618,
+     32,
+     28,
+     2
+    ],
+    "non-gpl/FalconV5Support": [
+     434,
+     336,
+     42,
+     34,
+     2
+    ],
+    "boot": [
+     4398,
+     4091,
+     209,
+     209,
+     6
+    ],
+    "commands": [
+     2521,
+     2344,
+     256,
+     253,
+     12
+    ],
+    "non-gpl/DPIPixels": [
+     575,
+     469,
+     25,
+     23,
+     2
+    ],
+    "fseq": [
+     1993,
+     1752,
+     178,
+     154,
+     3
+    ],
+    "non-gpl/BBShiftString": [
+     1129,
+     997,
+     67,
+     63,
+     2
+    ],
+    "non-gpl/CapeUtils": [
+     1565,
+     1377,
+     98,
+     94,
+     2
+    ],
+    "channeltester": [
+     829,
+     770,
+     65,
+     61,
+     8
+    ]
+   }
+  }
+ }
+}

@@ -120,6 +120,13 @@ if www:
     entry["www_areas"] = www_areas(www)
 if not no_entry:
     history.append(entry)
+# Entries published with wrong numbers, put right by run id: each key of a
+# correction but "why" replaces the entry's.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "history-corrections.json")) as f:
+    corrections = json.load(f)
+for h in history:
+    fix = corrections.get(h.get("run", "").rstrip("/").rsplit("/", 1)[-1], {})
+    h.update({k: v for k, v in fix.items() if k != "why"})
 os.makedirs(site, exist_ok=True)
 with open(os.path.join(site, "history.json"), "w") as f:
     json.dump(history, f, separators=(",", ":"))
