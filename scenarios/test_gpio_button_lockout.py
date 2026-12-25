@@ -146,3 +146,18 @@ def test_a_button_that_starts_a_playlist_is_ignored_until_the_player_is_idle(fpp
     time.sleep(1.5)  # the player is looked at every half second
     press()
     pressed(fppd, 2, "the button to work once the player is idle")
+
+
+def test_a_button_that_starts_nothing_works_again_without_a_playlist(fppd, button):
+    """reEnableMode player_idle on a button whose command starts no playlist:
+    it is not locked for good, but comes back after about two seconds."""
+    button(reEnableMode="player_idle")
+    start = time.monotonic()
+    press()
+    press()
+    assert time.monotonic() - start < 1.8, "too slow to have pressed inside the lockout"
+    time.sleep(0.3)
+    assert counted(fppd) == 1, "the button was not locked at all"
+    time.sleep(max(0, start + 4 - time.monotonic()))
+    press()
+    pressed(fppd, 2, "the button to come back with nothing played")
