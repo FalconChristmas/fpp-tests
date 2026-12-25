@@ -196,3 +196,32 @@ def test_a_beaglebone_definition_is_named_with_its_pinout_version(bbb, name, ver
         assert bbb.text() == before, bbb.text()
     else:
         assert bbb.outputs() == [dict(mine, subType=expect[0], pinoutVersion=expect[1])], bbb.text()
+
+
+@pytest.mark.parametrize("name,cape,expect", [
+    ("PiHat", "PiHat-DPIPixels", None),
+    ("rPi-MFC", "rPi-MFC-DPIPixels", None),
+    ("rPi-28D", "rPi-28D-DPIPixels-4", None),
+    ("MyHat", "MyHat-DPIPixels", None),
+    ("", "NewCape", None),
+    ("DPIPixels", "NewCape", None),
+    ("PiHat", "NewCape", "NewCape"),
+    ("rPi-28D", "rPi-28D-DPIPixels", "rPi-28D-DPIPixels"),
+    ("MyHat", "NewCape", "NewCape"),
+])
+def test_a_pi_config_finds_its_definition_the_way_the_driver_does(pi, name, cape, expect):
+    """DPIPixels reads "<name>-DPIPixels" when there is no definition of the
+    plain name ("rPi-28D-DPIPixels-4" for an rPi-28D), and needs none for its
+    generic config. A config it would find is left alone; one it would not
+    is pointed at what the cape has.
+
+    Regression: d0e2ad815.
+    """
+    pi.cape(**{cape: definition("DPIPixels", 8)})
+    mine = strings("DPIPixels", name, port(0), port(3))
+    before = pi.save(mine)
+    pi.boot()
+    if expect is None:
+        assert pi.text() == before, pi.text()
+    else:
+        assert pi.outputs() == [dict(mine, subType=expect, pinoutVersion="2.x")], pi.text()
