@@ -3,7 +3,9 @@ are blended, clipped, converted and scaled, what a bad request answers, and
 the picture a model is saved as."""
 
 import base64
+import glob
 import json
+import os
 import urllib.error
 
 import pytest
@@ -179,3 +181,22 @@ def test_a_picture_ends_the_effect_running_on_its_model(fppd):
     put(fppd, "model/M/data", good)
     fppd.wait_for(lambda: not running(), what="the effect to end")
     assert raw_data() == good, "the effect drew over the picture"
+
+
+def test_an_rgbw_model_is_saved_as_it_looks(fppd):
+    """Saving a model with white lights writes an image with the white in the
+    colours, and with no name given the file is named after the model and
+    the time. One that cannot be written (a folder is in its place) is
+    logged, and the next is saved."""
+    start(fppd, 4)
+    put(fppd, "model/M/data?fmt=rgbw", picture(lambda x, y: (10 * x, 20 * y, 7, 100 if x % 2 else 0)))
+    os.makedirs(os.path.join(fppd.media, "images", "taken.png"))
+    put(fppd, "model/M/save", {"File": "taken.png"})
+    assert "Could not save model" in fppd.log(), fppd.tail()
+    put(fppd, "model/M/save", {"File": ""})
+    saved = glob.glob(os.path.join(fppd.media, "images", "M-20*.png"))
+    assert len(saved) == 1, os.listdir(os.path.join(fppd.media, "images"))
+    put(fppd, "model/M/data", bytes(W * H * 3))
+    with open(saved[0], "rb") as f:
+        put(fppd, "model/M/data?fmt=image&scale=none", f.read())
+    assert raw_data() == picture(lambda x, y: tuple(c + (100 if x % 2 else 0) for c in (10 * x, 20 * y, 7)) + (0,))
