@@ -196,3 +196,15 @@ def test_a_button_led_flashes_as_often_as_asked(fppd, button):
     assert len(dark) == 4, f"LED states {states}"
     assert all(0.08 < s[2] < 0.4 for s in dark), f"LED states {states}"
     assert states[-1][0] and states[-1][2] > 0.8, f"the LED did not come to rest on: {states}"
+
+
+def test_a_button_led_stays_on_for_the_time_asked(fppd, button):
+    """ledTriggerMode timed_on, 1500 ms: a short press lights the LED for
+    1.5 s, not only while the button is down."""
+    button(ledPin="TF-7", ledActiveHigh=True, ledIdleMode="off", ledTriggerMode="timed_on", ledTriggerParam=1500)
+    with watched_led() as states:
+        press()
+        time.sleep(2.5)
+    lit = [s for s in states if s[0]]
+    assert len(lit) == 1 and 1.3 < lit[0][2] < 2.0, f"LED states {states}"
+    assert not states[-1][0], f"the LED stayed on: {states}"
