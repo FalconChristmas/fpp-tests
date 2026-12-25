@@ -675,7 +675,7 @@ www/common.php	get_server_uptime	3453	2	24	todo		auto: not examined yet
 www/common.php	get_fpp_head_version	3495	10	10	todo		auto: not examined yet
 www/common.php	get_git_branch	3516	11	11	todo		auto: not examined yet
 www/common.php	get_remote_git_version	3581	6	54	todo		auto: not examined yet
-www/common.php	MatchesDeviceOSImage	3704	8	24	todo		auto: not examined yet
+www/common.php	MatchesDeviceOSImage	3704	8	24	test	web/tests/os-image-other-boards.spec.ts	counts not refreshed since
 www/common.php	check_fppstats_updates	3782	2	80	todo		auto: not examined yet
 www/common.php	getFPPVersionDisplay	3970	1	7	todo		auto: not examined yet
 www/common.php	ReplaceIllegalCharacters	3987	5	5	todo		auto: not examined yet
