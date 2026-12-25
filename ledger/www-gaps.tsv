@@ -382,7 +382,7 @@ www/api/controllers/plugin.php	PluginTryQuickListFetch	949	7	19	todo		auto: not 
 www/api/controllers/plugin.php	PluginWarmListDetached	990	1	9	todo		auto: not examined yet
 www/api/controllers/plugin.php	ResolveUnverifiedPlugins	1014	4	25	todo		auto: not examined yet
 www/api/controllers/plugin.php	CleanupPartialPluginInstall	1128	3	6	todo		auto: not examined yet
-www/api/controllers/plugin.php	InstallPlugin	1320	7	49	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-install-dependency-review.spec.ts	counts not refreshed since
+www/api/controllers/plugin.php	InstallPlugin	1320	7	49	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-install-dependency-review.spec.ts web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	InstallPluginFromInfo	1413	21	168	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	ResolveLocalDependencies	1768	3	60	todo		auto: not examined yet
 www/api/controllers/plugin.php	ResolveDependencyPlugins	1905	1	41	test	web/tests/plugin-install-dependency-review.spec.ts	counts not refreshed since

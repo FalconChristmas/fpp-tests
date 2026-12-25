@@ -250,3 +250,16 @@ test('a chain of plugins that need one another without end is refused, and none 
     list.stop();
   }
 });
+
+test('installing a plugin that is there already records its disclosure only when it is the one accepted', async ({ request }) => {
+  // A Reinstall All that finds a plugin already back, as another one's
+  // dependency: what was accepted for it still counts.
+  const repo = newRepo('fpp-tests-part-there');
+  repo.init({ privacy: blockA });
+  clonePlugin(repo);
+  const already = { Status: 'Error', Message: `The (${repo.name}) plugin is already installed` };
+  expect(await installPlugin(request, repo.info({ privacyAccepted: blockB }))).toEqual(already);
+  expect(privacyRecord(repo.name), 'a disclosure that is not the installed one was recorded').toBeUndefined();
+  expect(await installPlugin(request, repo.info({ privacyAccepted: blockA }))).toEqual(already);
+  expect(privacyRecord(repo.name)).toMatchObject({ privacy: blockA, sha: repo.head() });
+});
