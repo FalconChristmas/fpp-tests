@@ -199,6 +199,35 @@ def test_boot_applies_the_fan_trip_point_settings(fppinit):
     assert snapshot == {"cputhermal_0": 50000, "cputhermal_1": 60000}, snapshot
 
 
+def test_resetting_the_fan_trip_points_restores_the_boards_own(fppinit):
+    """Reset to Defaults for the fan temperatures puts back the trip points
+    the board had before FPP set any, as the boot recorded them, and drops
+    the FanTrip_ settings, with every other setting kept as it was. The next
+    boot then leaves the fan at the board's own points.
+
+    Without the settings going, the next boot would set them again; a lost
+    snapshot or a lost setting shows nowhere in the UI."""
+    fppinit.root_file("/etc/fpp/container", None)
+    fppinit.fake_path("/sys/class/thermal", thermal_zone(a=50000, b=60000))
+    keep = 'HostName = "Porch"\nvolume = "63"\nNote = "FanTrip_ is not mine"\n'
+    fppinit.write("settings", 'FanTrip_cputhermal_0 = "45.5"\n' + keep + 'FanTrip_cputhermal_1 = "70"\n')
+    fppinit.write("tmp/fan_thermal_defaults.json", {"cputhermal_0": 50000, "cputhermal_1": 60000})
+
+    def trips():
+        return [fppinit.faked("/sys/class/thermal", f"thermal_zone0/trip_point_{n}_temp").strip() for n in (0, 1)]
+    assert_clean(fppinit.run("applyThermal"))
+    assert trips() == ["45500", "70000"], "the control: the settings were not applied"
+
+    # What the kernel has now: each run starts from the faked files.
+    fppinit.fake_path("/sys/class/thermal", thermal_zone(a=45500, b=70000))
+    assert_clean(fppinit.run("resetThermal"))
+    assert trips() == ["50000", "60000"]
+    assert fppinit.media_file("settings") == keep
+    fppinit.fake_path("/sys/class/thermal", thermal_zone(a=50000, b=60000))
+    assert_clean(fppinit.run("applyThermal"))
+    assert trips() == ["50000", "60000"]
+
+
 def aes67_files(sb):
     for f in ("pipewire/pipewire.conf.d/96-fpp-aes67-rtp.conf", "pipewire/pipewire.conf.d/96-fpp-aes67-sap.conf",
               "ptp4l-fpp.conf"):
