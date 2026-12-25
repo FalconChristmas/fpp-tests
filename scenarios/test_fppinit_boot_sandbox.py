@@ -5,7 +5,10 @@ OS files.
 
 import os
 
-from fppinit import fppinit  # noqa: F401 -- the fixture
+import pytest
+
+from fppinit import MEDIA, fppinit  # noqa: F401 -- the fixture
+from test_fppinit import assert_clean
 from test_fppinit_boot_config import start
 from test_upgrade_steps import boot_write
 
@@ -122,6 +125,28 @@ def test_boot_scripts_get_the_fpp_and_source_directories_in_their_environment(fp
     for rel in ("plugins/fpp-tests-plugin/scripts/preStart.sh", "scripts/UserCallbackHook.sh"):
         assert fppinit.media_exists(rel + ".env"), f"{rel} did not run"
         assert fppinit.media_file(rel + ".env").strip() == "/opt/fpp /opt/fpp/src", rel
+
+
+@pytest.mark.parametrize("action,verb", [
+    ("start", "boot"), ("runPreStartScripts", "preStart"), ("runPostStartScripts", "postStart"),
+    ("bootPost", "postStart"), ("runPreStopScripts", "preStop"), ("runPostStopScripts", "postStop")])
+def test_the_users_and_plugins_scripts_run_once_at_each_step(fppinit, action, verb):
+    """Each step of starting and stopping FPP calls the user's
+    UserCallbackHook.sh once with the step's name, and a plugin's script of
+    that name and no other: a relay or projector the user switches there
+    follows the player."""
+    note = '#!/bin/sh\necho "$(basename "$0") $*" >> "%s/tmp/hooks"\n' % MEDIA
+    steps = ["boot", "preStart", "postStart", "preStop", "postStop"]
+    scripts = ["scripts/UserCallbackHook.sh"] + [f"plugins/fpp-tests-plugin/scripts/{s}.sh" for s in steps]
+    for rel in scripts:
+        fppinit.write(rel, note)
+        os.chmod(os.path.join(fppinit.media, rel), 0o755)
+    if action == "start":
+        start(fppinit)
+    else:
+        assert_clean(fppinit.run(action))
+    ran = sorted(line.strip() for line in fppinit.media_file("tmp/hooks").splitlines())
+    assert ran == sorted([f"UserCallbackHook.sh {verb}", f"{verb}.sh"]), ran
 
 
 def test_post_network_sets_the_time_zone_again_once_the_network_is_up(fppinit):
