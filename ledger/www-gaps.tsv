@@ -1238,7 +1238,7 @@ www/js/fpp.js	MultiSyncHTTPPortsOf	15071	2	10	todo		auto: not examined yet
 www/js/fpp.js	FillContentList	15082	2	98	todo		auto: not examined yet
 www/js/fpp.js	PopulateExistingCommand	15195	6	110	todo		auto: not examined yet
 www/js/fpp.js	fppCommandColorPicker	15324	2	67	todo		auto: not examined yet
-www/js/fpp.js	EditCommandTemplateCanceled	15420	5	5	todo		auto: not examined yet
+www/js/fpp.js	EditCommandTemplateCanceled	15420	5	5	test	web/tests/command-presets-cancel-edit.spec.ts	counts not refreshed since
 www/js/fpp.js	EditCommandTemplateSaved	15426	0	3	covered		auto: every line reached
 www/js/fpp.js	EditCommandTemplate	15430	4	27	todo		auto: not examined yet
 www/js/fpp.js	GetCommandTemplateData	15460	6	10	todo		auto: not examined yet
