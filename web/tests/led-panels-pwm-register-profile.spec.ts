@@ -257,6 +257,46 @@ test.describe('a pasted profile', () => {
   });
 });
 
+test.describe('a pasted fixed register set', () => {
+  // FM6353 and ICND2153 take the same four or five words per colour every
+  // time, so there is no catalog and no slot the panel uses.
+  for (const [what, panelType, pasted, regs] of [
+    ['four words a colour, as a receiving card\'s software lists them', 4, ' 0x4770,7FB2 4207, 40 | 4770,73b2,4207,0040|4770,5fb2,4207,0040\n',
+      { r: ['4770', '7fb2', '4207', '0040'], g: ['4770', '73b2', '4207', '0040'], b: ['4770', '5fb2', '4207', '0040'] }],
+    ['a slot and five words a colour', 9, '3|1,2,3,4,5|6,7,8,9,a|b,c,d,e,f',
+      { r: ['0001', '0002', '0003', '0004', '0005'], g: ['0006', '0007', '0008', '0009', '000a'], b: ['000b', '000c', '000d', '000e', '000f'] }],
+  ] as const) {
+    test(`of ${what} is what Save writes, in that order`, async ({ page, request }) => {
+      const { m } = await importPanel(page, { panelType });
+      await m.locator('.PWMRegProfilePaste').fill(pasted);
+      await m.locator('.PWMRegProfileApplyPaste').click();
+      await expect(m.locator('.PWMRegProfileName')).toHaveText(`pasted (${regs.r.length} words/color)`);
+      const now = await saveMatrix(page, request, (o) => !!o.panelRegisters);
+      expect(now.panelRegisters).toEqual({ profile: 'pasted', slot: 0, ...regs });
+      expect(now.panelType).toBe(panelType);
+    });
+  }
+
+  test('that is not one is refused, and the set applied before it stays', async ({ page, request }) => {
+    const before = { profile: 'fpp-tests before', slot: 0, r: ['1', '2', '3', '4'], g: ['1', '2', '3', '4'], b: ['1', '2', '3', '4'] };
+    const { m } = await importPanel(page, { panelType: 4, panelRegisters: before });
+    const message = m.locator('.PWMRegProfileMsg');
+    for (const bad of ['1,2,3,4|1,2,3,4', '1,2,3|1,2,3|1,2,3', '1,2,3,4,5,6|1,2,3,4,5,6|1,2,3,4,5,6',
+      '1,2,3,4|1,2,3,4,5|1,2,3,4', '1,2,3,4|1,2,3,xyz|1,2,3,4', '1,2,3,4|1,2,3,12345|1,2,3,4']) {
+      await m.locator('.PWMRegProfilePaste').fill('');
+      await m.locator('.PWMRegProfileApplyPaste').click();
+      await expect(message).toHaveText('Paste a profile line or payload first.');
+      await m.locator('.PWMRegProfilePaste').fill(bad);
+      await m.locator('.PWMRegProfileApplyPaste').click();
+      await expect(message, bad).toContainText('Expected R-words|G-words|B-words, each 4 or 5 hex words');
+      await expect(m.locator('.PWMRegProfileName')).toHaveText('fpp-tests before (4 words/color)');
+    }
+    await m.locator('.LEDPanelsBrightness').selectOption('5');
+    const now = await saveMatrix(page, request, (o) => o.brightness == 5);
+    expect(now.panelRegisters).toEqual(before);
+  });
+});
+
 test.describe('a capture catalog', () => {
   test('is listed with the profiles captured at this panel\'s scan rate first, and the unusable lines left out', async ({ page }) => {
     const { m } = await importPanel(page);
