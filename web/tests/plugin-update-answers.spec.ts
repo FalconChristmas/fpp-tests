@@ -120,3 +120,31 @@ test('an update found before its repository went away is still shown, and Update
   await expect(page.locator('#updateAllPluginsDialog')).toHaveCount(0);
   expect(repo.installedHead()).toBe(before);
 });
+
+test('the Updates tab tells what was never checked, or long ago, from what is up to date', async ({ page, request, baseURL }) => {
+  const a = installed('fpp-tests-ans-olda');
+  const b = installed('fpp-tests-ans-oldb');
+  // Never checked: linked to directly, as the header's icon does, the tab is
+  // the one shown, and the link's parameter goes from the address.
+  checkedBefore({});
+  await openInstalled(page, baseURL!, [a.name, b.name], [], '/plugins.php?tab=updates');
+  await expect(page).not.toHaveURL(/tab=/);
+  await expect(page.locator('#pluginTopTabs .nav-link[data-top-tab="updates"]')).toHaveClass(/active/);
+  await expect(line(page)).toHaveText('Plugin updates have not been checked yet on this player.');
+
+  // One up to date as of two days ago, one whose answer is from the future (a
+  // clock since put right): that one counts as not checked.
+  checkedBefore({ [a.name]: { updates: false, at: nowSecs() - 2 * DAY }, [b.name]: { updates: false, at: nowSecs() + 2 * DAY } });
+  expect(await status(request)).toMatchObject({ checked: true, stale: true, updatesAvailable: false });
+  await page.reload();
+  await expect(line(page)).toContainText('No updates found as of 2 days ago.');
+  const list = line(page).locator('div', { hasText: 'Not checked yet:' });
+  await expect(list).toContainText(b.name);
+  await expect(list).not.toContainText(a.name);
+  await expect(line(page)).toContainText('Use Check for Updates for a current answer.');
+
+  // The control: both checked just now.
+  checkedBefore({ [a.name]: { updates: false, at: nowSecs() }, [b.name]: { updates: false, at: nowSecs() } });
+  await page.reload();
+  await expect(line(page)).toHaveText('No updates found as of just now.');
+});
