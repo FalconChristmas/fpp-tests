@@ -78,7 +78,7 @@ test('/json/info is named by a host description set since fppd started', async (
   await expect.poll(async () => (await json(request, '/json/info')).name, { timeout: 3000 }).toBe('Stage Left');
 });
 
-test('/json/state has a segment per overlay model, on while it is enabled or running an effect', async ({ request }) => {
+test('/json/state has a segment per overlay model, on while it is enabled, with the effect it runs', async ({ request }) => {
   const state = await json(request, '/json/state');
   expect(state.on).toBe(false);
   expect(state.seg).toHaveLength(1);
@@ -157,7 +157,7 @@ test("an effect picked by its number in /json/eff starts, with its speed and bri
   await expect.poll(async () => running(request)).toMatchObject({ name: 'WLED - Rainbow', speed: 200, brightness: 90 });
 });
 
-test('"t" turns a model with an effect attached off and on again', async ({ request }) => {
+test('a model turned off with an effect attached is reported as off, and "t" and T=2 turn it on again', async ({ request }) => {
   const effects: string[] = await json(request, '/json/eff');
   const post = async (body: unknown) => expect((await request.post('/json/state', { data: body })).ok()).toBe(true);
   await post({ seg: [{ id: 0, fx: effects.indexOf('WLED - Rainbow') }] });
@@ -166,9 +166,21 @@ test('"t" turns a model with an effect attached off and on again', async ({ requ
   for (const body of [{ on: 't' }, { seg: [{ id: 0, on: 't' }] }]) {
     await post(body);
     expect(await modelState(request)).toBe(0);
-    expect((await json(request, '/json/state')).seg[0].fx).toBe(effects.indexOf('WLED - Rainbow'));
+    const state = await json(request, '/json/state');
+    expect(state.on).toBe(false);
+    expect(state.seg[0]).toMatchObject({ on: false, fx: effects.indexOf('WLED - Rainbow') });
+    // fppd's own answer, which the apps' WebSocket gets too.
+    const fppds = JSON.parse(inPlayer('curl', '-s', 'http://127.0.0.1:32327/json/state'));
+    expect(fppds.on).toBe(false);
+    expect(fppds.seg[0]).toMatchObject({ on: false, fx: effects.indexOf('WLED - Rainbow') });
     await post(body);
     expect(await modelState(request)).toBe(1);
+    expect((await json(request, '/json/state')).on).toBe(true);
+  }
+  // /win's toggle, the same.
+  for (const now of [0, 1]) {
+    expect((await request.get('/win?T=2')).ok()).toBe(true);
+    expect(await modelState(request)).toBe(now);
   }
 });
 
@@ -270,7 +282,7 @@ test('/win answers with the XML status frame, and T= turns every model off, on o
   expect(field(await posted.text(), 'ac')).toEqual(['0']);
   expect(await modelState(request)).toBe(0);
 
-  // A model running an effect counts as on, and its effect is the frame's.
+  // An effect started with "Enabled" turns its model on, and is the frame's.
   const effects = await json(request, '/json/eff');
   const desc = await (await request.get('/api/overlays/effects/Bars')).json();
   await command(request, 'Overlay Model Effect', MODEL, 'Enabled', 'Bars', ...desc.args.map((a: any) => String(a.default ?? '')));
