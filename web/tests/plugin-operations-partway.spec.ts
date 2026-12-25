@@ -225,3 +225,28 @@ test('a plugin is refused before it is cloned when the player has no apt or pip 
   expect(nameless).toEqual({ Status: 'Error', Message: 'Invalid pluginInfo (missing repoName)' });
   expect(exists(repo.dir)).toBe(false);
 });
+
+test('a chain of plugins that need one another without end is refused, and none of them stays', async ({ request }) => {
+  // Ten, each needing the next: FPP stops at the ninth it would add.
+  const chain = Array.from({ length: 10 }, (_, i) => newRepo(`fpp-tests-part-chain${i}`));
+  const infos: Record<string, unknown> = {};
+  chain.forEach((r, i) => {
+    const deps = i < 9 ? { dependencies: { plugins: [chain[i + 1].name] } } : {};
+    r.init(deps);
+    infos[r.name] = r.info(deps);
+  });
+  const list = new ListedPlugins(infos);
+  list.start();
+  try {
+    const out = await installPluginStreamed(request, infos[chain[0].name] as Record<string, unknown>);
+    expect(out).toContain(`plugin dependency chain too deep at '${chain[9].name}'; aborting.`);
+    expect(out).toContain(`refusing to complete install of '${chain[0].name}' -- a required dependency could not be installed.`);
+    expect(chain.filter((r) => exists(r.dir)).map((r) => r.name), out).toEqual([]);
+    // The control: the last two alone are a chain it does install.
+    const ok = await installPlugin(request, infos[chain[8].name] as Record<string, unknown>);
+    expect(ok.Status, JSON.stringify(ok)).toBe('OK');
+    expect([chain[8].installed(), chain[9].installed()]).toEqual([true, true]);
+  } finally {
+    list.stop();
+  }
+});
