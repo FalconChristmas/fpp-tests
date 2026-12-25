@@ -73,6 +73,49 @@ test('Install with no virtual EEPROM chosen asks for one and installs nothing', 
   await expect(page.locator('#InstallVirtualEEPROMText')).toHaveCount(0);
 });
 
+// upgradeCapeFirmware.php's answer when the image is another cape's; it writes
+// nothing then, until asked again with force.
+const MISMATCH = 'Cape does not match new firmware.\nCape: F4-B   Version: 1.0\nFirmware: F8-B   Version: 2.0\n';
+
+for (const agreed of [true, false]) {
+  test(`another cape's virtual EEPROM is ${agreed ? 'installed once that is confirmed' : 'not installed when that is refused'}`, async ({ page }) => {
+    // Installing it drops the string config, so it must not happen unasked.
+    const asked: string[] = [];
+    let flashed = () => {};
+    const flashing = new Promise<void>((r) => { flashed = r; });
+    await page.route('**/upgradeCapeFirmware.php?**', async (r) => {
+      const q = new URL(r.request().url()).searchParams;
+      asked.push(`${r.request().method()} ${q.get('filename')} force=${q.get('force')} resetDefaults=${q.get('resetDefaults')}`);
+      if (q.get('force')) await flashing;
+      await r.fulfill({ contentType: 'text/plain', body: q.get('force') ? 'fpp-tests flashed\n' : MISMATCH });
+    });
+    const dialogs: string[] = [];
+    page.on('dialog', (d) => { dialogs.push(d.message()); void (agreed ? d.accept() : d.dismiss()); });
+    await openVirtualEeprom(page);
+    await page.locator('#virtualEEPROM').selectOption({ label: 'F8-B' });
+    const file = await page.locator('#virtualEEPROM').inputValue();
+    await page.locator('input[value="Install"]').click();
+    await expect.poll(() => dialogs.length).toBe(1);
+    expect(dialogs[0]).toMatch(/Are you sure[^]*Cape: F4-B[^]*Firmware: F8-B/);
+    const first = `POST ${file} force=null resetDefaults=true`;
+    if (agreed) {
+      await expect.poll(() => asked).toEqual([first, `POST ${file} force=true resetDefaults=true`]);
+      // Not to be closed half way through the flash.
+      const close = page.locator('#InstallVirtualEEPROMCloseButton');
+      await expect(close).toBeDisabled();
+      flashed();
+      await expect(page.locator('#InstallVirtualEEPROMText')).toHaveValue(/fpp-tests flashed/);
+      await expect(close).toBeEnabled();
+    } else {
+      // The page is loaded again, with the list closed.
+      await expect(page.locator('#virtualEEPROM')).toBeHidden();
+      await expect(page.locator('input[value="Change Virtual EEPROM"]')).toBeVisible();
+      expect(asked).toEqual([first]);
+    }
+    expect(readFile(`${MEDIA}/config/co-bbbStrings.json`)).not.toBeNull();
+  });
+}
+
 test('Remove Existing deletes the virtual EEPROM, the string configs and the cape info', async ({ page }) => {
   // Feature: 73340a2af (a way for a user to remove a virtual EEPROM).  The
   // EEPROM image, both strings configs written on it and the cape info
