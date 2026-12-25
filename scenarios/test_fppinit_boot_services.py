@@ -228,6 +228,26 @@ def test_resetting_the_fan_trip_points_restores_the_boards_own(fppinit):
     assert trips() == ["50000", "60000"]
 
 
+@pytest.mark.parametrize("snapshot", [None, '{"cputhermal_0": ', '{"otherzone_0": 40000}'],
+                         ids=["none", "damaged", "of-another-zone"])
+def test_resetting_the_fan_trip_points_without_a_snapshot_still_drops_the_settings(fppinit, snapshot):
+    """With no usable record of this zone's own trip points, Reset to
+    Defaults drops the settings and leaves the zone alone rather than
+    writing a guess (a 0 would run the fan for good). With no record at all
+    it says when the defaults come back."""
+    fppinit.root_file("/etc/fpp/container", None)
+    fppinit.fake_path("/sys/class/thermal", thermal_zone(a=45500, b=70000))
+    fppinit.write("settings", 'FanTrip_cputhermal_0 = "45.5"\nvolume = "63"\n')
+    if snapshot:
+        fppinit.write("tmp/fan_thermal_defaults.json", snapshot)
+    r = fppinit.run("resetThermal")
+    assert_clean(r)
+    assert fppinit.media_file("settings") == 'volume = "63"\n'
+    assert fppinit.faked("/sys/class/thermal", "thermal_zone0/trip_point_0_temp") == "45500\n"
+    if snapshot is None or "otherzone" not in snapshot:
+        assert "defaults restore on next boot" in r.stdout + r.stderr, r.stdout
+
+
 def aes67_files(sb):
     for f in ("pipewire/pipewire.conf.d/96-fpp-aes67-rtp.conf", "pipewire/pipewire.conf.d/96-fpp-aes67-sap.conf",
               "ptp4l-fpp.conf"):
