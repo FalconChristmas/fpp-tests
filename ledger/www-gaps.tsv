@@ -390,7 +390,7 @@ www/api/controllers/plugin.php	SelectPluginVersion	2004	0	5	test	web/tests/plugi
 www/api/controllers/plugin.php	SelectPluginVersionEntry	2031	1	27	todo		auto: not examined yet
 www/api/controllers/plugin.php	MergePluginDependencies	2085	0	15	test	web/tests/plugin-helper-branches.spec.ts	top-level and per-version blocks concatenated; none means null
 www/api/controllers/plugin.php	PluginVersionToNumber	2111	0	18	test	web/tests/plugin-helper-branches.spec.ts	v prefix, short version, dash suffix, 9990 cap and the >99 clamp
-www/api/controllers/plugin.php	GetPluginInfo	2173	7	24	todo		auto: not examined yet
+www/api/controllers/plugin.php	GetPluginInfo	2173	7	24	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginEmitIcon	2223	1	9	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginCachedIconData	2251	2	11	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginServeIcon	2293	5	36	todo		auto: not examined yet

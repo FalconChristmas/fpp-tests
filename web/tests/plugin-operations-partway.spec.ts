@@ -263,3 +263,33 @@ test('installing a plugin that is there already records its disclosure only when
   expect(await installPlugin(request, repo.info({ privacyAccepted: blockA }))).toEqual(already);
   expect(privacyRecord(repo.name)).toMatchObject({ privacy: blockA, sha: repo.head() });
 });
+
+test('a plugin that is not there, or is only half there, is said to be so', async ({ request }) => {
+  const NONE = 'fpp-tests-part-none';
+  const HALF = 'fpp-tests-part-half';
+  const get = async (path: string) => (await request.get(`/api/plugin/${path}`)).json();
+  // "-x" is no plugin name: it would be an option to the scripts it is given to.
+  for (const name of [NONE, '-x']) {
+    expect(await get(name)).toEqual({ Status: 'Error', Message: 'Plugin is not installed' });
+    expect(await get(`${name}/privacy`)).toEqual({ Status: 'Error', Message: 'Plugin is not installed' });
+  }
+  expect(await uninstallPlugin(request, NONE)).toEqual({ Status: 'Error', Message: `The plugin (${NONE}) is not installed` });
+  expect(await uninstallPlugin(request, '-x')).toEqual({ Status: 'Error', Message: 'Plugin is not installed' });
+  expect(await (await request.post('/api/plugin/-x/upgrade')).json()).toEqual({ Status: 'Error', Message: 'Plugin is not installed' });
+  const notes = await request.get('/api/plugin/-x/releaseNotes');
+  expect(notes.status()).toBe(404);
+  expect((await notes.json()).Message).toBe('Plugin is not installed');
+
+  // A directory with no pluginInfo.json, as an interrupted clone leaves:
+  // not listed, and it can be removed.
+  sh(`mkdir -p ${PLUGINS}/${HALF}`);
+  try {
+    expect(await get(HALF)).toEqual({ Status: 'Error', Message: 'pluginInfo.json does not exist' });
+    expect(await (await request.get('/api/plugin')).json()).not.toContain(HALF);
+    const gone = await uninstallPlugin(request, HALF);
+    expect(gone.Status, JSON.stringify(gone)).toBe('OK');
+    expect(exists(`${PLUGINS}/${HALF}`)).toBe(false);
+  } finally {
+    sh(`rm -rf ${PLUGINS}/${HALF}`);
+  }
+});
