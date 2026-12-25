@@ -180,3 +180,19 @@ def test_a_button_led_follows_the_button(fppd, button, active_high):
         assert lit(), "the LED went out with the button still down"
         up()
         fppd.wait_for(lambda: not lit(), timeout=3, what="the LED to go dark on release")
+
+
+def test_a_button_led_flashes_as_often_as_asked(fppd, button):
+    """ledTriggerMode flash, 4 times: a press gives four flashes of about
+    150 ms, then the LED rests as its idle mode says, here on."""
+    button(ledPin="TF-7", ledActiveHigh=True, ledIdleMode="on", ledTriggerMode="flash", ledTriggerParam=4)
+    fppd.wait_for(lambda: os.path.exists(LED), timeout=3, what="the LED to be on at rest")
+    with watched_led() as states:
+        press()
+        time.sleep(2.5)
+    # On at rest runs into the first flash, and the last dark half into rest:
+    # four flashes are four dark spells.
+    dark = [s for s in states if not s[0]]
+    assert len(dark) == 4, f"LED states {states}"
+    assert all(0.08 < s[2] < 0.4 for s in dark), f"LED states {states}"
+    assert states[-1][0] and states[-1][2] > 0.8, f"the LED did not come to rest on: {states}"
