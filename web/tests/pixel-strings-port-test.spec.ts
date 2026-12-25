@@ -202,3 +202,17 @@ test('a test started elsewhere without a port list shows every port ticked', asy
   await expect.poll(() => boxes(page).evaluateAll((b) => b.map((e) => (e as HTMLInputElement).checked)), { timeout: 10_000 })
     .toEqual([false, true, false, true]);
 });
+
+test('the box in the Test heading ticks and clears every port, and a running test follows', async ({ page }) => {
+  await openStrings(page);
+  const all = page.locator('#PixelTestPortAll');
+  await boxes(page).nth(2).check();
+  await page.locator('#PixelTestPatternType').selectOption('1');
+  await expect.poll(lastPorts).toEqual([2]);
+  await all.check();
+  expect(await ticked(page)).toBe(PINS.length);
+  await expect.poll(lastPorts).toEqual([0, 1, 2, 3]);
+  await all.uncheck();
+  expect(await ticked(page)).toBe(0);
+  await expect.poll(lastPorts).toEqual([]);
+});
