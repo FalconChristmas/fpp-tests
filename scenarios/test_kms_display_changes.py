@@ -138,3 +138,32 @@ def test_a_projector_switched_on_after_fppd_started_gets_the_picture(fppd, state
         fakedrm.uevent(HDMI)
     wait_shows(fppd, img, "the picture on the projector", mode=(1280, 800, 60), timeout=45)
     wait_not_warned(fppd)
+
+
+def test_only_an_event_for_its_own_connector_restarts_a_display(fppd):
+    """Two displays on one card. The first one is unplugged: the second is
+    not touched, by that event or by one that names no connector, since a
+    modeset blacks a display out for a moment. An event naming the second,
+    which still looks connected, does restart it: it was away for less time
+    than fppd waits."""
+    models = [fb_model("One"), fb_model("Two", "HDMI-A-2")]
+    start(fppd, models, env=fakedrm.two_display_env(fppd))
+    draw(fppd, 1, "the first display's picture", model="One")
+    img = draw(fppd, 2, "the second display's picture", model="Two", connector="HDMI-A-2")
+
+    def second():
+        return re.findall(r"^crtc 131 (.*?)(?: primary.*)?$", fakedrm.log(fppd), re.M)
+    before = second()
+    fakedrm.plug(fppd, "disconnected")
+    fakedrm.uevent(HDMI)
+    wait_warned(fppd)
+    fakedrm.plug(fppd)
+    fakedrm.uevent()  # names no connector
+    wait_not_warned(fppd)
+    fppd.wait_for(lambda: "off" in modesets(fppd), timeout=30, what="the first display's restart")
+    assert second() == before, "the second display was restarted though nothing happened to it"
+    fakedrm.uevent("HDMI-A-2", subsystem="usb")  # not a display's event at all
+    fakedrm.uevent("HDMI-A-2")
+    fppd.wait_for(lambda: len(second()) >= len(before) + 2, timeout=30, what="the second display's restart")
+    assert second()[len(before):] == ["off", "1920x1080@60"]
+    wait_shows(fppd, img, "the second display's picture after its restart", connector="HDMI-A-2")
