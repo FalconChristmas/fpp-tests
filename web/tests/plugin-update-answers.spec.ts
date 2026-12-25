@@ -91,3 +91,32 @@ test("a plugin's own Check for Update says there is none, or why it cannot tell"
   await expect(check).toBeEnabled();
   await expect(button(dialog, 'Update')).toHaveCount(0);
 });
+
+test('an update found before its repository went away is still shown, and Update All leaves it alone', async ({ page, request, baseURL }) => {
+  const repo = installed('fpp-tests-ans-waiting');
+  repo.commit('v2', { 'v.txt': '2\n' });
+  runUpdateCheck();
+  expect((await status(request)).plugins).toContain(repo.name);
+
+  sh(`mv ${repo.src}.git ${repo.src}.git.gone`);
+  const before = repo.installedHead();
+  const why = 'the repository could not be found; it may have moved, been renamed, or been made private; ' +
+    'an update was waiting when it was last checked';
+  // Twice: the second failed check follows a failed one, not the answer.
+  for (const n of [1, 2]) {
+    runUpdateCheck();
+    const s = await status(request);
+    expect(s.plugins, `after ${n} failed check(s) the update was forgotten`).toContain(repo.name);
+    expect(s.unchecked).toContain(repo.name);
+    expect(s.errors[repo.name]).toBe(why);
+  }
+
+  await openInstalled(page, baseURL!, [repo.name], [], '/plugins.php?tab=updates');
+  await expect(page).not.toHaveURL(/tab=/);
+  await expect(page.locator(`#installedGrid [id="row-${repo.name}"]`)).toBeVisible();
+  await expect(line(page)).toContainText(`${repo.name} - ${why}`);
+  await page.locator('#updateAllBtn').click();
+  await expect(growl(page, new RegExp(`Nothing to update: \\d+ could not be checked \\(.*${repo.name}`))).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('#updateAllPluginsDialog')).toHaveCount(0);
+  expect(repo.installedHead()).toBe(before);
+});

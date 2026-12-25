@@ -442,7 +442,7 @@ www/api/controllers/plugin.php	PluginUpdateStateRead	5130	3	12	todo		auto: not e
 www/api/controllers/plugin.php	PluginUpdateStateWrite	5153	5	14	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginUpdateStateUpdate	5175	2	15	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginUpdateStateRecordedAt	5198	1	3	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginUpdateStateSet	5216	5	23	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginUpdateStateSet	5216	5	23	test	web/tests/plugin-update-answers.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginUpdateSweepDue	5364	1	8	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginUpdateStartSweep	5401	6	17	todo		auto: not examined yet
 www/api/controllers/plugin.php	GetPluginUpdateStatus	5446	7	56	todo		auto: not examined yet
