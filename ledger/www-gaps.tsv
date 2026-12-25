@@ -1216,9 +1216,9 @@ www/js/fpp.js	FindReferencedVariableNames	13216	5	32	test	web/tests/condition-ed
 www/js/fpp.js	ShowConditionSubEditor	13261	0	33	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
 www/js/fpp.js	DebounceValidateExpression	13317	15	57	todo		auto: not examined yet
 www/js/fpp.js	RenderExpressionKindBadge	13378	5	25	todo		auto: not examined yet
-www/js/fpp.js	PopulateExpressionVarHelpers	13414	2	19	todo		auto: not examined yet
-www/js/fpp.js	RenderVarInsertHelper	13458	17	52	todo		auto: not examined yet
-www/js/fpp.js	InsertAtCursor	13513	2	14	todo		auto: not examined yet
+www/js/fpp.js	PopulateExpressionVarHelpers	13414	2	19	test	web/tests/set-variable-insert-helper.spec.ts	counts not refreshed since
+www/js/fpp.js	RenderVarInsertHelper	13458	17	52	test	web/tests/set-variable-insert-helper.spec.ts	by Tab and by the arrow; into a formula is a test.fail
+www/js/fpp.js	InsertAtCursor	13513	2	14	test	web/tests/set-variable-insert-helper.spec.ts	counts not refreshed since
 www/js/fpp.js	OnMultisyncChanged	13537	0	12	covered		auto: every line reached
 www/js/fpp.js	ReloadArgContentList	13553	2	11	todo		auto: not examined yet
 www/js/fpp.js	AddCustomMultisyncHost	13635	4	16	todo		auto: not examined yet
