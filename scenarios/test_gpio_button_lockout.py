@@ -232,3 +232,15 @@ def test_a_pulsing_button_led_is_steady_while_pressed_and_pulses_again(fppd, but
     up()
     time.sleep(0.3)
     assert_pulsing("after the press")
+
+
+def test_a_button_led_left_out_of_presses_keeps_its_idle_state(fppd, button):
+    """ledTriggerMode none: a press runs its command and the LED stays as it
+    was."""
+    button(ledPin="TF-7", ledActiveHigh=True, ledIdleMode="on", ledTriggerMode="none")
+    fppd.wait_for(lambda: os.path.exists(LED), timeout=3, what="the LED to be on at rest")
+    with watched_led() as states:
+        press()
+        press()
+    pressed(fppd, 2, "both presses to run")
+    assert [s[0] for s in states] == [True], f"LED states {states}"
