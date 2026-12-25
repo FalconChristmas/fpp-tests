@@ -86,3 +86,30 @@ test('a plugin not updated for this FPP installs from its details, with the disc
   expect(repo.installedHead(), log).toBe(head);
   expect(privacyRecord(repo.name)?.privacy).toEqual(blockA);
 });
+
+test('a plugin loaded from a URL is said to be for developers and not scanned; a listed one is not', async ({ page, request, baseURL }) => {
+  const now = { minFPPVersion: `${await fppMajor(request)}.0`, maxFPPVersion: '0', branch: 'master' };
+  const pasted = plugin('fpp-tests-det-pasted', [now]);
+  const listed = plugin('fpp-tests-det-listed', [now]);
+  setSettingInFile('uiLevel', '3');
+  await openInstalled(page, baseURL!, [], [listed]);
+  await page.route(infoURL(pasted.repoName), (route) => route.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' }, json: pasted,
+  }));
+  await knows(page, [listed.repoName]);
+  await page.locator('#pluginInput').fill(infoURL(pasted.repoName));
+  await knows(page, [pasted.repoName]);
+
+  let dialog = await openDetail(page, pasted.repoName);
+  await expect(dialog).toContainText('Installing a plugin from a URL is intended for plugin developers');
+  await expect(dialog).toContainText('It runs whatever code is found at that URL as root');
+  await expect(dialog).toContainText('loaded from a URL, so not scanned for the plugin list');
+  await expect(button(dialog, 'Install anyway')).toBeVisible();
+  await button(dialog, 'Close').click();
+  await expect(dialog).toBeHidden();
+
+  dialog = await openDetail(page, listed.repoName);
+  await expect(button(dialog, 'Install')).toBeVisible();
+  await expect(dialog).not.toContainText('Installing a plugin from a URL');
+  await expect(dialog).not.toContainText('not scanned');
+});
