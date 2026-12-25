@@ -1,0 +1,119 @@
+"""A GPIO input's re-enable mode (how long the button is ignored after a press)
+and its button LED, on fppd's TF-n test pins, so they run in Docker: an input
+is high while /tmp/GPIO-TF-n exists, and an LED pin is on while its file does.
+"""
+
+import contextlib
+import os
+import threading
+import time
+
+import pytest
+
+from test_conditions import variable
+
+BUTTON, LED = "/tmp/GPIO-TF-6", "/tmp/GPIO-TF-7"
+PRESSES, RELEASES = "ButtonPresses", "ButtonReleases"
+
+
+def count(name):
+    return {"command": "Set Variable", "args": [name, "Increment", "", "1", "0", "100", ""]}
+
+
+def counted(fppd, name=PRESSES):
+    return int(float(variable(fppd, name) or 0))
+
+
+@pytest.fixture
+def button(fppd):
+    """button(**settings) starts fppd with the one input, counting presses."""
+    def clear():
+        for f in (BUTTON, LED):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(f)
+
+    def start(**settings):
+        fppd.write("config/gpio.json", [{
+            "pin": "TF-6", "enabled": True, "mode": "gpio", "desc": "button",
+            "debounceTime": 50, "debounceEdge": "both",
+            "rising": [count(PRESSES)], "falling": [], "holdTime": 0, "hold": [], **settings}])
+        fppd.start()
+        if "TF-6" not in [p.get("pin") for p in fppd.get("/gpio") or []]:
+            pytest.skip("no TmpFile pins (TF-1...) in this build: a device build has the board's")
+        time.sleep(1)  # the input reads the line low first
+
+    clear()
+    yield start
+    clear()
+
+
+def down():
+    open(BUTTON, "w").close()
+
+
+def up():
+    os.unlink(BUTTON)
+
+
+def press(seconds=0.3):
+    """Down for seconds, then up long enough for the release to be seen."""
+    down()
+    time.sleep(seconds)
+    up()
+    time.sleep(0.3)
+
+
+def pressed(fppd, times, what):
+    fppd.wait_for(lambda: counted(fppd) == times, timeout=5, what=what)
+
+
+@contextlib.contextmanager
+def watched_led():
+    """Yields a list that is filled, on leaving, with [on, start, seconds] for
+    each state of the LED. fppd removes and remakes the pin's file to set a pin
+    that is already on, so a gap under 20 ms is no change."""
+    seen, done, t0 = [], threading.Event(), time.monotonic()
+
+    def watch():
+        while not done.is_set():
+            seen.append((time.monotonic() - t0, os.path.exists(LED)))
+            time.sleep(0.005)
+
+    t = threading.Thread(target=watch)
+    t.start()
+    states = []
+    try:
+        yield states
+    finally:
+        done.set()
+        t.join()
+        runs = []
+        for at, on in seen:
+            if not runs or runs[-1][0] != on:
+                runs.append([on, at, 0])
+            runs[-1][2] = at - runs[-1][1]
+        for on, at, _ in (r for r in runs if r[2] >= 0.02):
+            if not states or states[-1][0] != on:
+                states.append([on, at, 0])
+        for i, s in enumerate(states):
+            s[2] = (states[i + 1][1] if i + 1 < len(states) else seen[-1][0]) - s[1]
+
+
+def test_a_button_with_a_timed_lockout_ignores_presses_until_it_ends(fppd, button):
+    """reEnableMode timed, 4 s: the first press runs its command, presses in the
+    next seconds run neither the press nor the release command, and one after
+    the 4 s runs both again."""
+    button(reEnableMode="timed", reEnableDelay=4000, falling=[count(RELEASES)])
+    start = time.monotonic()
+    press()
+    pressed(fppd, 1, "the first press to run its command")
+    press()
+    press()
+    assert time.monotonic() - start < 3.5, "too slow to have pressed inside the lockout"
+    assert (counted(fppd), counted(fppd, RELEASES)) == (1, 0), "a locked-out button ran a command"
+    time.sleep(max(0, start + 5 - time.monotonic()))
+    assert counted(fppd) == 1, "an ignored press ran its command when the lockout ended"
+    press()
+    pressed(fppd, 2, "a press after the lockout to run its command")
+    # That press starts a lockout of its own, so its release is ignored too.
+    assert counted(fppd, RELEASES) == 0
