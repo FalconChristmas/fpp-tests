@@ -1214,7 +1214,7 @@ www/js/fpp.js	ShowConditionEvaluationPopup	13080	6	113	test	web/tests/condition-
 www/js/fpp.js	SubstituteVariableValues	13153	1	11	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 1 of 11
 www/js/fpp.js	FindReferencedVariableNames	13216	5	32	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 5 of 32
 www/js/fpp.js	ShowConditionSubEditor	13261	0	33	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	DebounceValidateExpression	13317	15	57	todo		auto: not examined yet
+www/js/fpp.js	DebounceValidateExpression	13317	15	57	test	web/tests/expression-check-states.spec.ts	left: the condition editor's error badge
 www/js/fpp.js	RenderExpressionKindBadge	13378	5	25	todo		auto: not examined yet
 www/js/fpp.js	PopulateExpressionVarHelpers	13414	2	19	test	web/tests/set-variable-insert-helper.spec.ts	counts not refreshed since
 www/js/fpp.js	RenderVarInsertHelper	13458	17	52	test	web/tests/set-variable-insert-helper.spec.ts	by Tab and by the arrow; into a formula is a test.fail
