@@ -399,7 +399,7 @@ www/api/controllers/plugin.php	PluginSharedLibraryFingerprint	2418	3	8	todo		aut
 www/api/controllers/plugin.php	PluginReloadAfterUpgrade	2442	1	11	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: an update fppd cannot load raises the restart flag; left: fppd not running
 www/api/controllers/plugin.php	UninstallPlugin	2459	9	65	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginFetchLock	2647	3	23	todo		auto: not examined yet
-www/api/controllers/plugin.php	CheckForPluginUpdates	2710	11	54	todo		auto: not examined yet
+www/api/controllers/plugin.php	CheckForPluginUpdates	2710	11	54	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginFetchFailureReason	2825	0	24	test	web/tests/plugin-fetch-verdict.spec.ts	each failure git can report: a timeout (rv 124 and 137, naming the timeout), credentials, a missing repo, an unreachable host, a ref lock, and git's first line or a bare 'git fetch failed' for anything else
 www/api/controllers/plugin.php	PluginUpdateCheckSrcURL	2871	5	22	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginFetchReinstallTargetByURL	2909	1	8	todo		auto: not examined yet
@@ -414,9 +414,9 @@ www/api/controllers/plugin.php	LoadPluginPrivacyAccepted	3448	1	13	todo		auto: n
 www/api/controllers/plugin.php	RecordPluginPrivacyAccepted	3522	1	9	todo		auto: not examined yet
 www/api/controllers/plugin.php	MarkPluginPrivacyUninstalled	3541	1	12	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	ForgetPluginPrivacyAccepted	3560	7	7	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
-www/api/controllers/plugin.php	PluginReinstallTarget	3578	3	11	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginReinstallTarget	3578	3	11	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginCurrentBranch	3603	2	16	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginFetchBranch	3633	6	6	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginFetchBranch	3633	6	6	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginPendingPrivacy	3657	4	41	todo		auto: not examined yet
 www/api/controllers/plugin.php	GetPluginPrivacyStatus	3769	3	21	test	web/tests/plugin-reinstall-privacy-review.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	FetchURLWithGitHubCredentials	3840	15	82	test	plugin-github-fetches.spec.ts plugin-info-fetch-guards.spec.ts	non-http infoURL refused, refs/heads Contents API fallback, 401 hint without PAT, >1MB refused; stream_context branch needs no curl (not reachable on FPP images)

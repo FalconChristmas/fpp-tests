@@ -11,7 +11,8 @@ export class ListedPlugins {
   private before: string | null = null;
   private infos: StandIn;
 
-  // $byName: the name a plugin is listed under -> its pluginInfo.json.
+  // $byName: the name a plugin is listed under -> its pluginInfo.json, or the
+  // URL the list gives for it.
   constructor(private readonly byName: Record<string, unknown>) {
     const dir = sh(`test -d ${MEDIA}/cache && echo ${MEDIA}/cache || echo /tmp`).trim();
     this.cache = `${dir}/cache_plugin_list.cache`;
@@ -24,7 +25,8 @@ export class ListedPlugins {
   start() {
     this.before = exists(this.cache) ? readFile(this.cache) : null;
     writeFile(this.cache, JSON.stringify({
-      pluginList: Object.keys(this.byName).map((n) => [n, `http://127.0.0.1:8781/fpp-tests-info/${n}.json`, 'Utility']),
+      pluginList: Object.entries(this.byName).map(([n, info]) =>
+        [n, typeof info === 'string' ? info : `http://127.0.0.1:8781/fpp-tests-info/${n}.json`, 'Utility']),
     }));
     this.infos.start();
   }
