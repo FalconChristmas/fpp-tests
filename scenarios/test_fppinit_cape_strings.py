@@ -129,3 +129,26 @@ def test_a_config_moved_to_another_cape_keeps_every_string(box):
     after = box.text()
     box.boot()
     assert box.text() == after, "the second boot changed the config again"
+
+
+@pytest.mark.parametrize("why", ["too-few-ports", "no-receiver-ports", "another-driver", "no-port-list"])
+def test_a_cape_that_cannot_carry_the_strings_leaves_the_config_alone(box, why):
+    """The attached cape's definition has no port for one of the strings, no
+    differential port where a smart receiver is set up, is for another
+    driver, or lists no ports: the config stays byte for byte as it was, so
+    the old cape still finds it, and the boot log says why there is no
+    output. The strings that would fit are not moved on their own.
+
+    Regression: d0e2ad815.
+    """
+    new = {"too-few-ports": definition(box.driver, 8),
+           "no-receiver-ports": definition(box.driver, 16, receivers=(1, 4)),
+           "another-driver": definition("Another", 16),
+           "no-port-list": dict(definition(box.driver, 16), outputs={"0": {"pin": "P1-3"}})}[why]
+    box.cape(NewCape=new)
+    before = box.save(strings(box.driver, "OldCape", port(0),
+                              port(8, receiver=1 if why == "no-receiver-ports" else 0)))
+    for _ in range(2):
+        out = box.boot()
+        assert box.text() == before, box.text()
+        assert f"No string definition for {box.driver} output 'OldCape'" in out and NONE_FIT in out, out[-3000:]
