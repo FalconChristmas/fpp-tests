@@ -1,0 +1,48 @@
+import { test, expect } from './fixtures';
+import type { APIRequestContext } from '@playwright/test';
+import { container } from './container';
+import { PLUGINS, sh, writeFile } from './plugin-backfill';
+
+// What FPP makes of the files a plugin comes with: which of its pages the
+// Plugin Manager opens, for each way of writing a menu; its main page and its
+// files through plugin.php; and which api.php files are safe to load.  The
+// plugins are directories put in place by the test.  (The template's menu:
+// plugin-pages-icons.spec.ts; a broken api.php: plugin-php-api.spec.ts.)
+
+test.skip(!container, 'puts plugins in the run-web.sh container');
+
+let put: string[] = [];
+function putPlugin(name: string, files: Record<string, string>) {
+  put.push(name);
+  writeFile(`${PLUGINS}/${name}/pluginInfo.json`, JSON.stringify({ name, repoName: name, versions: [] }));
+  for (const [f, content] of Object.entries(files)) writeFile(`${PLUGINS}/${name}/${f}`, content);
+}
+test.afterEach(() => {
+  for (const n of put.splice(0)) sh(`rm -rf '${PLUGINS}/${n}'`);
+});
+
+test('Open finds the page of a plugin however its menu is written, by the menu it is in', async ({ request }) => {
+  const link = (n: string, page: string) => `<li><a href="plugin.php?plugin=${n}&page=${page}">x</a></li>\n`;
+  const cases: [string, Record<string, string>, string | null][] = [
+    // An attribute that names the page.
+    ['attr', { 'status_menu.inc': '<li class="x" data-page="main.php">Main</li>\n' }, 'main.php'],
+    // plugin.php is FPP's own page, not the plugin's.
+    ['vars', { 'status_menu.inc': `<?php $base = 'plugin.php'; $target = 'main.php';\necho "<a href='$base?plugin=$plugin&page=$target'>x</a>";\n` }, 'main.php'],
+    // Only running it tells.
+    ['built', { 'status_menu.inc': `<?php $target = 'main' . '.' . 'php';\necho "<a href='plugin.php?plugin=$plugin&page=$target'>x</a>";\n` }, 'main.php'],
+    // Status before content before help, whatever comes first in the directory.
+    ['ranked', { 'content_menu.inc': link('x', 'content.php'), 'help_menu.inc': link('x', 'help.php'), 'status_menu.inc': link('x', 'main.php') }, 'main.php'],
+    ['helponly', { 'help_menu.inc': link('x', 'main.php') }, 'main.php'],
+    ['typed', { 'menu.inc': `<?php $e = array(array('type' => 'help', 'page' => 'help.php'), array('type' => 'content', 'page' => 'main.php'));\n` }, 'main.php'],
+    ['none', {}, null],
+  ];
+  for (const [n, files, want] of cases) {
+    const name = `fpp-tests-own-${n}`;
+    putPlugin(name, { 'main.php': `<p>fpp-tests main of ${n}</p>\n`, ...files });
+    const r = await (await request.get(`/api/plugin/${name}/page`)).json();
+    expect(r, n).toEqual(want
+      ? { found: true, page: want, url: `plugin.php?plugin=${name}&page=${want}` }
+      : { found: false, page: null, url: null });
+    if (want) expect(await (await request.get(`/${r.url}&nopage=1`)).text(), n).toContain(`fpp-tests main of ${n}`);
+  }
+});

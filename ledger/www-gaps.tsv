@@ -452,7 +452,7 @@ www/api/controllers/plugin.php	PluginSetSetting	5624	0	15	test	web/tests/plugin-
 www/api/controllers/plugin.php	GetPluginPageUrl	5667	1	4	todo		auto: not examined yet
 www/api/controllers/plugin.php	_PluginGetBestPageUrl	5698	1	18	todo		auto: not examined yet
 www/api/controllers/plugin.php	_PluginScanMenuPagesRaw	5755	2	24	todo		auto: not examined yet
-www/api/controllers/plugin.php	_PluginExtractPageFromRaw	5851	14	36	todo		auto: not examined yet
+www/api/controllers/plugin.php	_PluginExtractPageFromRaw	5851	14	36	test	web/tests/plugin-own-files.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginApiDeclaredFunctions	5951	14	50	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginApiFunctionConflicts	6045	1	7	todo		auto: not examined yet
 www/api/controllers/plugin.php	collectPluginEndpoints	6074	2	43	todo		auto: not examined yet
