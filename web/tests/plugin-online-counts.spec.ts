@@ -1,0 +1,66 @@
+import { test, expect } from './fixtures';
+import { container } from './container';
+import { MEDIA, sh, writeFile } from './plugin-backfill';
+import { FakeHttps } from './fake-https';
+
+// The counts the Plugins page gets through the player: installs from FPP's
+// statistics server, open issues and pull requests from GitHub.  How they are
+// kept, and what is shown when the other end fails.  Both hosts are stood in
+// for inside the player.  (One search for all of a page's plugins, and the
+// badge on a card: plugin-github-fetches.spec.ts.)
+
+test.skip(!container, 'stands in for the statistics server and GitHub inside the run-web.sh container');
+test.describe.configure({ mode: 'serial', timeout: 90_000 });
+
+const STATS = 'fppstats.falconchristmas.com';
+const POPULARITY = `${MEDIA}/tmp/pluginPopularity.cache.json`;
+const GITHUB = `${MEDIA}/tmp/pluginGithubStats.cache.json`;
+
+let fake: FakeHttps;
+test.beforeEach(() => {
+  for (const f of [POPULARITY, GITHUB]) sh(`if [ -e ${f} ]; then mv ${f} ${f}.fpp-tests; fi`);
+  fake = new FakeHttps([STATS, 'api.github.com']);
+  fake.start();
+});
+test.afterEach(() => {
+  fake.stop();
+  for (const f of [POPULARITY, GITHUB]) sh(`rm -f ${f}; if [ -e ${f}.fpp-tests ]; then mv ${f}.fpp-tests ${f}; fi`);
+});
+
+test('install counts are fetched once a week, and the old ones stand while the server is away', async ({ request }) => {
+  const popularity = async () => (await request.get('/api/plugin/popularity', { timeout: 30_000 })).json();
+  const summary = (last365Days: unknown) => ({ [`${STATS} /api/summary/false`]: { json: { topPlugins: { data: { last365Days } } } } });
+  const none = { period: 'last365Days', counts: {}, source: 'unavailable' };
+
+  // Nothing kept, and an answer that is not the summary.
+  fake.routes({ [`${STATS} /api/summary/false`]: { body: '<html>maintenance</html>' } });
+  expect(await popularity()).toEqual(none);
+
+  // Counts are whole and not negative; what is no number is left out.
+  fake.routes(summary({ 'fpp-tests-a': 12, 'fpp-tests-b': '7', 'fpp-tests-c': -3, 'fpp-tests-d': 'many' }));
+  const counts = { 'fpp-tests-a': 12, 'fpp-tests-b': 7, 'fpp-tests-c': 0 };
+  expect(await popularity()).toEqual({ period: 'last365Days', counts, source: 'live' });
+
+  // Kept: the server is not asked again, though it now says otherwise.
+  fake.routes(summary({ 'fpp-tests-a': 13 }));
+  fake.clearLog();
+  sh(`touch -d '6 days ago' ${POPULARITY}`);
+  expect(await popularity()).toEqual({ period: 'last365Days', counts, source: 'cache' });
+  expect(fake.requests()).toEqual([]);
+
+  // A week on it is, and until it answers the old counts stand.
+  sh(`touch -d '8 days ago' ${POPULARITY}`);
+  fake.routes({ [`${STATS} /api/summary/false`]: { status: 503, body: 'busy' } });
+  expect(await popularity()).toEqual({ period: 'last365Days', counts, source: 'stale' });
+  fake.routes(summary({ 'fpp-tests-a': 13 }));
+  expect(await popularity()).toEqual({ period: 'last365Days', counts: { 'fpp-tests-a': 13 }, source: 'live' });
+});
+
+const item = (repo: string, pull = false) => ({
+  repository_url: `https://api.github.com/repos/${repo}`, ...(pull ? { pull_request: { url: 'x' } } : {}),
+});
+// The search for these repositories' open issues, as FPP asks for its page $page.
+const search = (repos: string[], page = 1) =>
+  `api.github.com /search/issues?q=${encodeURIComponent(`state:open ${repos.map((r) => `repo:${r}`).join(' ')}`)}&per_page=100&page=${page}`;
+const stats = async (request: any, repos: string[]) =>
+  (await (await request.get(`/api/plugin/githubStats?repos=${repos.join(',')}`, { timeout: 60_000 })).json()).repos;
