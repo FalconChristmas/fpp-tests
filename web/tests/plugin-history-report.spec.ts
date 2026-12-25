@@ -113,3 +113,37 @@ test('the install history says what was done to each plugin, what went wrong, an
     }
   });
 });
+
+test("a Diagnostic Report's plugin history is the last 100 events, with no addresses and long package lists cut", async () => {
+  const name = (n: number) => `fpp-tests-hsum-${n}`;
+  const events: Record<string, unknown>[] = Array.from({ length: 150 }, (_, i) => ({
+    at: '2026-01-01T12:00:00+00:00', action: 'install', plugin: name(i + 1), sha: A1, fppVersion: '10.0',
+    srcURL: `https://git.fpp-tests.invalid/${i + 1}.git`,
+  }));
+  events[149].packages = { added: Array.from({ length: 40 }, (_, i) => `fpp-tests-pkg${i + 1}`), addedCount: 45 };
+  const shown = (out: string) => rowsOf(out).filter((r) => r[1] === 'Installed').map((r) => r[2]);
+  const packages = (out: string) => (out.match(/fpp-tests-pkg\d+/g) || []).length;
+  await keepingFile(HISTORY, async () => {
+    writeFile(HISTORY, history(events));
+    const summary = report('--summary');
+    expect(summary).toContain('Plugin install history: the last 100 events only, of 150 in all, oldest first.');
+    expect(shown(summary)).toEqual(events.slice(50).map((e) => e.plugin));
+    expect(summary).not.toContain('git.fpp-tests.invalid');
+    expect(packages(summary)).toBe(30);
+    expect(summary).toContain('... and 15 more');
+    // What became of them is still told for every one.
+    expect(under(summary, 'Removed since the history began:').map((r) => r[0])).toHaveLength(150);
+
+    const full = report();
+    expect(shown(full)).toEqual(events.map((e) => e.plugin));
+    expect(full).toContain('from https://git.fpp-tests.invalid/1.git');
+    expect(packages(full)).toBe(40);
+    expect(full).toContain('... and 5 more');
+
+    sh(`rm -f ${HISTORY}`);
+    expect(report()).toContain('No plugin install history yet.');
+    const bad = sh('php /opt/fpp/scripts/plugin_history.php --all 2>&1; echo "exit $?"');
+    expect(bad).toContain('Usage: plugin_history.php [--summary | --leftovers]');
+    expect(bad).toContain('exit 1');
+  });
+});
