@@ -265,3 +265,17 @@ def test_with_no_cape_to_go_by_the_config_is_left_alone(box, cape):
     before = box.save(strings(box.driver, "OldCape", port(0), port(5)))
     box.boot()
     assert box.text() == before, box.text()
+
+
+def test_one_damaged_definition_does_not_hide_the_cape_s_good_one(box):
+    """A cape with an unreadable string definition, and an unreadable default
+    config, beside a good definition: the good one is taken.
+
+    Regression: d0e2ad815.
+    """
+    box.cape(Bad='{"driver": "', NewCape=definition(box.driver, 8))
+    box.sb.write(f"tmp/defaults/config/{box.file}", '{"channelOutputs": [{')
+    mine = strings(box.driver, "OldCape", port(0), port(5))
+    box.save(mine)
+    box.boot()
+    assert box.outputs() == [dict(mine, subType="NewCape", pinoutVersion="2.x")], box.text()
