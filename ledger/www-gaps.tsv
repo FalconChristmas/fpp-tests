@@ -683,7 +683,7 @@ www/common.php	ApplyEmailConfig	4020	10	79	todo		auto: not examined yet
 www/common.php	DisableOutputBuffering	4243	3	16	todo		auto: not examined yet
 www/common.php	PrintToolTip	4281	1	9	todo		auto: not examined yet
 www/common.php	PrintAwesomeFree	4299	5	5	todo		auto: not examined yet
-www/common.php	network_wifi_strength_obj	4312	35	65	todo		auto: not examined yet
+www/common.php	network_wifi_strength_obj	4312	35	65	test	web/tests/wifi-strength-bands.spec.ts	with macos-network-state.spec.ts, which calls it on its own for a Mac
 www/common.php	network_list_interfaces_array	4423	3	11	todo		auto: not examined yet
 www/common.php	DefaultOutputInterface	4453	1	12	todo		auto: not examined yet
 www/common.php	network_interface_is_hardware	4489	1	4	todo		auto: not examined yet

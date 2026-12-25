@@ -9,7 +9,10 @@
  * Also /sys/class/drm, for the display connectors, which Docker's sysfs has
  * none of and takes no files: sent to /tmp/fpp-tests-fakedrm, but only while
  * that directory exists, so the real one is seen otherwise.  In the same way
- * /sys/bus/usb goes to /tmp/fpp-tests-fakeusb.
+ * /sys/bus/usb goes to /tmp/fpp-tests-fakeusb and /sys/class/thermal to
+ * /tmp/fpp-tests-fakethermal.  Of /sys/class/net only the look for wireless
+ * adapters (a glob for their phy80211 links) goes to /tmp/fpp-tests-fakewifi:
+ * everything else there is the player's own interfaces.
  *
  * The calls are the ones php-fpm8.4 imports for file access: open, fopen,
  * stat, lstat, access, readlink, opendir, scandir and glob.
@@ -37,6 +40,11 @@ static const char* root(void) {
 #define FAKE_DRM "/tmp/fpp-tests-fakedrm"
 #define USB "/sys/bus/usb"
 #define FAKE_USB "/tmp/fpp-tests-fakeusb"
+#define THERMAL "/sys/class/thermal"
+#define FAKE_THERMAL "/tmp/fpp-tests-fakethermal"
+#define NET "/sys/class/net"
+#define WIFI_GLOB NET "/*/phy80211"
+#define FAKE_WIFI "/tmp/fpp-tests-fakewifi"
 
 static int under(const char* path, const char* dir) {
     size_t n = strlen(dir);
@@ -66,6 +74,16 @@ static int sent(const char* path, const char** from, const char** to) {
     if (under(path, USB) && real_exists(FAKE_USB)) {
         *from = USB;
         *to = FAKE_USB;
+        return 1;
+    }
+    if (under(path, THERMAL) && real_exists(FAKE_THERMAL)) {
+        *from = THERMAL;
+        *to = FAKE_THERMAL;
+        return 1;
+    }
+    if (path && strcmp(path, WIFI_GLOB) == 0 && real_exists(FAKE_WIFI)) {
+        *from = NET;
+        *to = FAKE_WIFI;
         return 1;
     }
     return 0;

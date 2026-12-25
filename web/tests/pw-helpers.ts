@@ -172,6 +172,28 @@ export function fakeUsbDevices(devices: Record<string, Record<string, string>>) 
   preloadShim();
 }
 
+// Wireless adapters for the PHP to find by their phy80211 link under
+// /sys/class/net, through the same shim; the interfaces themselves stay the
+// player's own.  Undone by cleanupPipeWire().
+const FAKE_WIFI = '/tmp/fpp-tests-fakewifi';
+
+export function fakeWifiAdapters(names: string[]) {
+  for (const n of names) inPlayer('mkdir', '-p', `${FAKE_WIFI}/${n}/phy80211`);
+  preloadShim();
+}
+
+// Thermal zones for the PHP to find under /sys/class/thermal, through the same
+// shim: each zone's files (type, trip_point_0_temp, cdev0/type, ...).  Undone
+// by cleanupPipeWire().
+const FAKE_THERMAL = '/tmp/fpp-tests-fakethermal';
+
+export function fakeThermalZones(zones: Record<string, string>[]) {
+  zones.forEach((files, i) => {
+    for (const [name, value] of Object.entries(files)) writeFile(`${FAKE_THERMAL}/thermal_zone${i}/${name}`, `${value}\n`);
+  });
+  preloadShim();
+}
+
 // A stand-in for a program the PHP runs by its full path (sudo
 // /usr/bin/systemctl, $fppDir/src/fppinit), which no PATH order reaches: the
 // real one is moved aside and put back by cleanupPipeWire().  Logs like
@@ -190,7 +212,7 @@ function undoStandIns() {
   for (const path of REPLACEABLE) {
     inPlayer('sh', '-c', `[ -e '${path}.fpp-tests-real' ] && mv -f '${path}.fpp-tests-real' '${path}' || true`);
   }
-  inPlayer('sh', '-c', `rm -rf ${ASOUND} ${FAKE_DRM} ${FAKE_USB} /tmp/fpp-tests-aplay /tmp/fpp-tests-*.log ` +
+  inPlayer('sh', '-c', `rm -rf ${ASOUND} ${FAKE_DRM} ${FAKE_USB} ${FAKE_WIFI} ${FAKE_THERMAL} /tmp/fpp-tests-aplay /tmp/fpp-tests-*.log ` +
     '/usr/local/bin/aplay /usr/local/bin/amixer /usr/local/bin/pactl /usr/local/bin/pw-cli /tmp/fpp-tests-pw-cli.txt');
   // Only a php-fpm that was started with the shim is restarted again.
   const preloaded = inPlayer('sh', '-c',
