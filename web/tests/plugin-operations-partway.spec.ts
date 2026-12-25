@@ -91,3 +91,33 @@ exec /bin/rm "$@"
     sh(`rm -f ${USERPACKAGES}`);
   }
 });
+
+test('an update git cannot apply leaves the plugin at its version, and does not run its upgrade script', async ({ request }) => {
+  // What a power cut in the middle of an earlier update leaves in the clone:
+  // git's lock on it.  The fetch works, the merge and the reset do not.
+  const repo = newRepo('fpp-tests-part-gitlock');
+  const ran = '/tmp/fpp-tests-part-upgraded';
+  const v1 = repo.init();
+  sh(`rm -f ${ran}`);
+  expect((await installPlugin(request, repo.info())).Status).toBe('OK');
+  const v2 = repo.commit('v2', { 'v.txt': '2\n', 'scripts/fpp_upgrade.sh': `#!/bin/sh\ntouch ${ran}\n` });
+  try {
+    sh(`touch ${repo.dir}/.git/index.lock`);
+    const failed = await (await request.post(`/api/plugin/${repo.name}/upgrade`, { timeout: 120_000 })).json();
+    expect(failed).toMatchObject({
+      Status: 'Error', Message: `Could not update plugin ${repo.name} from its repository; see logs/fpp_plugin_manager.log`,
+    });
+    expect(repo.installedHead()).toBe(v1);
+    expect(exists(ran), 'the upgrade script of a version that did not land ran').toBe(false);
+    expect(historyOf(repo.name).map((e) => e.action), 'an update that did not land is in the history').toEqual(['install']);
+
+    // The control: without the lock the same update goes in.
+    sh(`rm -f ${repo.dir}/.git/index.lock`);
+    const done = await (await request.post(`/api/plugin/${repo.name}/upgrade`, { timeout: 120_000 })).json();
+    expect(done.Status, JSON.stringify(done)).toBe('OK');
+    expect(repo.installedHead()).toBe(v2);
+    expect(exists(ran)).toBe(true);
+  } finally {
+    sh(`rm -f ${ran}`);
+  }
+});

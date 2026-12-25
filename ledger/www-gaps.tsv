@@ -406,7 +406,7 @@ www/api/controllers/plugin.php	PluginFetchReinstallTargetByURL	2909	1	8	todo		au
 www/api/controllers/plugin.php	UndeclaredPackageClaims	2992	1	5	todo		auto: not examined yet
 www/api/controllers/plugin.php	ReleaseUndeclaredPackageClaims	3008	2	4	todo		auto: not examined yet
 www/api/controllers/plugin.php	ReconcilePluginDependencies	3028	1	18	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: plugins the new version depends on and are not installed are named, not installed; left: a plugin with no readable dependencies block
-www/api/controllers/plugin.php	UpgradePlugin	3062	3	115	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: streamed: a changed disclosure, a repository out of reach and another check holding the plugin are each said and change nothing; left: a name that is none, package changes in the history, a pull that fails
+www/api/controllers/plugin.php	UpgradePlugin	3062	3	115	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginRecordUpgradedPrivacy	3283	4	14	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginPrivacyMaterial	3377	1	17	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginPrivacyRecordIsForThisDevice	3436	1	4	todo		auto: not examined yet
