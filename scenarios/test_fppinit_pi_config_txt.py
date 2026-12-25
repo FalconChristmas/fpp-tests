@@ -127,3 +127,21 @@ def test_a_512mb_boards_cma_line_is_capped_and_nothing_else_is(fppinit, before, 
     assert_clean(fppinit.run("setupChannelOutputs"))
     assert config_txt(fppinit) == (after or before), config_txt(fppinit)
     assert bool(reboots(fppinit)) is bool(after), fppinit.calls()
+
+
+def test_the_onboard_sound_comes_back_when_the_panels_are_off(fppinit):
+    """A Pi that ran an RGBMatrix output and no longer does: the boot takes
+    the blacklist of the onboard sound driver away again.
+
+    Related: 6274fbf57 (test_fppinit_pi_rgbmatrix.py has the way there)."""
+    blacklist = "/etc/modprobe.d/blacklist-bcm2835.conf"
+    fppinit.root_file(blacklist, "blacklist snd_bcm2835")
+    config_txt(fppinit, PLAIN)
+    fppinit.write("config/channeloutputs.json", {"channelOutputs": [
+        {"type": "LEDPanelMatrix", "subType": "RGBMatrix", "enabled": 1}]})
+    assert_clean(fppinit.run("setupChannelOutputs"))
+    assert fppinit.written(blacklist) == "blacklist snd_bcm2835", "the control: it was taken away with panels on"
+    fppinit.write("config/channeloutputs.json", {"channelOutputs": [
+        {"type": "LEDPanelMatrix", "subType": "RGBMatrix", "enabled": 0}]})
+    assert_clean(fppinit.run("setupChannelOutputs"))
+    assert fppinit.written(blacklist) is None, "the sound driver is still blacklisted"
