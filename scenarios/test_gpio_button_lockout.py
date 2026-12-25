@@ -244,3 +244,21 @@ def test_a_button_led_left_out_of_presses_keeps_its_idle_state(fppd, button):
         press()
     pressed(fppd, 2, "both presses to run")
     assert [s[0] for s in states] == [True], f"LED states {states}"
+
+
+@pytest.mark.parametrize("trigger", ["flash", pytest.param("follow_input", marks=pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason="fpp bug: the release is ignored in the lockout, so the LED stays lit until it ends"))])
+def test_a_locked_out_buttons_led_is_dark_until_it_can_be_pressed(fppd, button, trigger):
+    """A button whose LED is on when it is ready: after a press the LED is dark
+    for the rest of the lockout, and on again when the button works."""
+    button(ledPin="TF-7", ledActiveHigh=True, ledIdleMode="on", ledTriggerMode=trigger, ledTriggerParam=1,
+           reEnableMode="timed", reEnableDelay=4000)
+    fppd.wait_for(lambda: os.path.exists(LED), timeout=3, what="the LED to be on at rest")
+    with watched_led() as states:
+        press()
+        time.sleep(5)
+    assert [s[0] for s in states] == [True, False, True], f"LED states {states}"
+    assert 2.5 < states[1][2] < 4.5, f"not dark for the lockout: {states}"
+    press()
+    pressed(fppd, 2, "the button to work with its LED on again")
