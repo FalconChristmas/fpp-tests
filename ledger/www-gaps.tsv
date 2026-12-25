@@ -418,7 +418,7 @@ www/api/controllers/plugin.php	PluginReinstallTarget	3578	3	11	todo		auto: not e
 www/api/controllers/plugin.php	PluginCurrentBranch	3603	2	16	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginFetchBranch	3633	6	6	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginPendingPrivacy	3657	4	41	todo		auto: not examined yet
-www/api/controllers/plugin.php	GetPluginPrivacyStatus	3769	3	21	todo		auto: not examined yet
+www/api/controllers/plugin.php	GetPluginPrivacyStatus	3769	3	21	test	web/tests/plugin-reinstall-privacy-review.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	FetchURLWithGitHubCredentials	3840	15	82	test	plugin-github-fetches.spec.ts plugin-info-fetch-guards.spec.ts	non-http infoURL refused, refs/heads Contents API fallback, 401 hint without PAT, >1MB refused; stream_context branch needs no curl (not reachable on FPP images)
 www/api/controllers/plugin.php	BuildSlimPluginPopularity	4027	1	10	test	web/tests/plugin-fetch-verdict.spec.ts	the 365-day counts are kept, a negative one as 0 and a non-number dropped; a summary without that period is null
 www/api/controllers/plugin.php	GetPluginPopularity	4052	12	30	todo		auto: not examined yet
@@ -1350,7 +1350,7 @@ www/plugin.php	(inline script)	0	43	201	todo		auto: not examined yet
 www/plugin.php	(top level)	0	12	126	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: js/ and css/ of a plugin linked into its page; left: If-Modified-Since, an icon by iconURL only, plugin.php as the main page
 www/plugin.php	pluginRealPath	16	0	21	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: dot files, other characters, NUL, links out to a sibling, empty paths, arrays; as file= and page=
 www/pluginconfig.php	(top level)	0	1	17	todo		auto: not examined yet
-www/plugins.php	(inline script)	0	348	2024	todo	web/tests/plugin-page-install-privacy.spec.ts	partly done 2026-11-13: Install from the page, the install refusal review (listing behind the repository: Accept, Cancel, first disclosure) and Update's changed/removed disclosure dialogs (plugin-page-install-privacy.spec.ts). Left: dependency refusal review, post-OS-upgrade reinstall review (1734-1777), release notes rendering (2393-2430), versions text (2801-2822)
+www/plugins.php	(inline script)	0	348	2024	todo	web/tests/plugin-page-install-privacy.spec.ts web/tests/plugin-reinstall-privacy-review.spec.ts	partly done 2026-11-13 (the install review), 2026-12-25 (the specs named since: dependency, Update All and reinstall reviews, update answers, details, release notes); counts not refreshed since
 www/plugins.php	(top level)	0	1	23	todo		auto: not examined yet
 www/privacyConsent.inc	(top level)	0	1	4	todo		auto: not examined yet
 www/privacyConsent.inc	RecordPrivacyConsent	108	3	19	todo		auto: not examined yet
