@@ -240,3 +240,21 @@ def test_a_damaged_map_stops_only_the_display(fppd, header):
         wait_for_display(fppd)
         fppd.wait_for(lambda: code((A, B, C)) in colours(sse_messages(1.5)).values(), timeout=30,
                       what="the display's pixel once its map is whole")
+
+
+def test_a_display_saved_by_an_old_version_still_draws(fppd):
+    """A Virtual Display saved with the names of old versions ("ModelName",
+    "PixelSize") draws on its model, each light as big as it was."""
+    fb = FakeFb(fppd, width=W, height=H, bpp=32)
+    fppd.write("config/model-overlays.json", {"autoCreate": False, "models": [
+        {"Name": "Screen", "Type": "FB", "Width": W, "Height": H, "Device": "fb1"}]})
+    fppd.write("config/co-other.json", {"channelOutputs": [{
+        "enabled": 1, "type": "VirtualDisplay", "startChannel": 1, "channelCount": 3,
+        "ModelName": "Screen", "PixelSize": 4}]})
+    fppd.write("config/virtualdisplaymap", f"{W},{H}\n10,5,0,3,RGB\n")
+    fppd.settings(DisableFakeNetworkBridges="1")
+    fb.start()
+    set_channels(fppd, [255, 128, 1])
+    x0, y0 = 10, H - 1 - 5
+    dot = {(x0 + dx, y0 + dy) for dx in range(-2, 2) for dy in range(-2, 2) if dx * dx + dy * dy <= 4}
+    wait_screen(fppd, fb, lambda x, y: (255, 128, 1) if (x, y) in dot else (0, 0, 0), "the light, four pixels wide")
