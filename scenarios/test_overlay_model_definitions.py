@@ -98,3 +98,18 @@ def test_numbers_written_as_text_are_read(fppd):
         assert (model["width"], model["height"]) == (5, 2), model
         fill(fppd, "M", [1, 2, 3])
         wait_output(fppd, rx, lambda f: f == bytes(30) + bytes([1, 2, 3] * 10) + bytes(90), "the model's channels")
+
+
+def test_a_damaged_line_of_the_old_models_file_is_left_out_alone(fppd):
+    """Converting the old Channel Memory Maps file: lines cut short anywhere,
+    comments and lines with no channels are left out, and the models on
+    either side of them are converted, vertical ones too."""
+    good = "Tree,1,30,horizontal,TL,2,1\n"
+    fppd.write("channelmemorymaps", "# a comment\n" + good + "\n".join(
+        ["", "Cut1", "Cut2,31", "Cut3,31,30", "Cut4,31,30,horizontal", "Cut5,31,30,horizontal,TL",
+         "Cut6,31,30,horizontal,TL,2", "NoStart,0,30,horizontal,TL,2,1", "NoCount,31,0,horizontal,TL,2,1"])
+        + "\nArch,31,30,vertical,BR,2,1\n")
+    fppd.start()
+    sizes = {m["Name"]: (m["width"], m["height"]) for m in fppd.get("/overlays/models")}
+    assert sizes == {"Tree": (5, 2), "Arch": (2, 5)}
+    assert not os.path.exists(os.path.join(fppd.media, "channelmemorymaps"))
