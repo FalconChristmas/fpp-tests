@@ -24,8 +24,18 @@ under test with none of that reaching the machine:
 
 Needs root and mount/PID namespaces: run-local.sh has both. Skipped where
 they can't be made (a container without CAP_SYS_ADMIN).
+
+Some boot steps are compiled in for one kind of board only. A test marked
+fppinit_board("pi"), "bb64" or "bbb" gets that board's fppinit in the sandbox:
+on the board the tree's own, and in the container the tree's boot sources
+built once more with the board's PLATFORM_ define (platform_fppinit()). What
+such a build reads of the board itself (its /proc/device-tree) is still the
+machine's.
 """
 
+import concurrent.futures
+import contextlib
+import fcntl
 import json
 import os
 import shlex
@@ -139,6 +149,75 @@ exec env "$@"
 """
 
 
+# The boards fppinit is built for: the define, and what the board's device
+# tree calls it.
+PLATFORMS = {"pi": ("PLATFORM_PI", ("Raspberry Pi",)),
+             "bb64": ("PLATFORM_BB64", ("BeagleBoard.org PocketBeagle2", "BeagleBoard.org BeaglePlay")),
+             "bbb": ("PLATFORM_BBB", ("TI AM335x",))}
+_built = {}
+
+
+def _board():
+    try:
+        with open("/proc/device-tree/model") as f:
+            model = f.read()
+    except OSError:
+        return None
+    return next((p for p, (_, names) in PLATFORMS.items() if model.startswith(names)), None)
+
+
+def platform_fppinit(tree, platform):
+    """The path of `tree`'s fppinit as built for `platform`, compiled here on
+    first use with the flags of the run's flavor (what fppinit.mk builds,
+    with the board's define in place of the container's). None where the
+    tree's own is that already."""
+    if _board() == platform:
+        return None
+    if not os.path.exists("/etc/fpp/container"):
+        pytest.skip(f"needs a {platform} build of fppinit: that board, or the container, which builds one")
+    if (tree, platform) in _built:
+        return _built[tree, platform]
+    flavor = os.environ.get("FPP_FLAVOR", "")
+    flags = {"asan": ["-O1", "-fsanitize=address", "-fno-omit-frame-pointer"],
+             "tsan": ["-O1", "-fsanitize=thread", "-fno-omit-frame-pointer"],
+             "coverage": ["-O0", "--coverage"]}.get(flavor, ["-O1"])
+    src = os.path.join(tree, "src")
+    if flavor == "coverage":
+        # In the tree, as its own objects are: the counts land beside them,
+        # where scripts/coverage-report.sh looks.
+        out = os.path.join(src, f"fppinit-{platform}")
+        os.makedirs(out, exist_ok=True)
+    else:
+        out = tempfile.mkdtemp(prefix=f"fppinit-{platform}-")
+    exe = os.path.join(out, "fppinit")
+    cxx = (["ccache"] if shutil.which("ccache") else []) + ["g++"]
+    sources = ["boot/FPPINIT.cpp", "boot/FPPINIT_Config.cpp", "boot/FPPINIT_Network.cpp",
+               "boot/FPPINIT_Audio.cpp", "common_mini.cpp"]
+
+    def compile_one(rel):
+        obj = os.path.join(out, os.path.basename(rel)[:-4] + ".o")
+        r = subprocess.run([*cxx, "-std=gnu++23", "-g", "-Wno-psabi", "-DNOPCH", *flags,
+                            f"-D{PLATFORMS[platform][0]}", "-DCAPEDETECT=1", "-I", src,
+                            "-I", "/usr/include/jsoncpp", "-c", os.path.join(src, rel), "-o", obj],
+                           capture_output=True, text=True, timeout=600)
+        assert r.returncode == 0, f"{rel} does not build for {platform}:\n{r.stderr[-4000:]}"
+        return obj
+
+    with open(os.path.join(out, "lock"), "w") as lock:
+        # Runs of one commit share the tree: one builds, the others use it.
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        newest = max(os.path.getmtime(os.path.join(src, r)) for r in sources)
+        if not os.path.exists(exe) or os.path.getmtime(exe) < newest:
+            with concurrent.futures.ThreadPoolExecutor(3) as pool:
+                objs = list(pool.map(compile_one, sources))
+            r = subprocess.run(["g++", *flags, *objs, "-ljsoncpp", "-lsystemd", "-lgpiodcxx", "-lgpiod",
+                                "-lpthread", "-o", exe + ".new"], capture_output=True, text=True, timeout=600)
+            assert r.returncode == 0, f"fppinit does not link for {platform}:\n{r.stderr[-4000:]}"
+            os.rename(exe + ".new", exe)
+    _built[tree, platform] = exe
+    return exe
+
+
 class Link:
     """A symlink in a directory given to fake_path(), to `target` -- say a
     /sys/class/net/<if>/device link into a USB device's tree."""
@@ -164,6 +243,9 @@ class FppinitSandbox:
         self.unstubbed = set()
         self.fakes = {}
         self.devices = []
+        self.device_files = {}
+        self.exe = None
+        self.tree_dirs = {}
 
     def write(self, rel, content):
         """Write a file into the sandbox's media directory (JSON for a dict
@@ -229,6 +311,13 @@ class FppinitSandbox:
             assert os.path.isfile(self._tree_path(path)), f"{path}: only a file the tree has can be replaced"
         self.root_files[path] = content
 
+    def tree_dir(self, path, files):
+        """For each later run, {relative path: content} in place of a
+        directory the tree has, named by its /opt/fpp path. It is bound over:
+        the tree itself is not written to."""
+        assert self._in_tree(path) and os.path.isdir(self._tree_path(path)), path
+        self.tree_dirs[path] = files
+
     def _in_tree(self, path):
         return any(path == d or path.startswith(d + "/") for d in ("/opt/fpp", self.tree))
 
@@ -255,6 +344,12 @@ class FppinitSandbox:
         say, for a step that drives a real line."""
         assert "/" not in name and os.path.exists("/dev/" + name), name
         self.devices.append(name)
+
+    def device_file(self, name, path):
+        """Give later runs a /dev/<name> that is the plain file at `path`:
+        an eMMC with known contents, with no device behind it."""
+        assert "/" not in name and os.path.isfile(path), (name, path)
+        self.device_files[name] = path
 
     def settings(self, **kv):
         with open(os.path.join(self.media, "settings"), "a") as f:
@@ -318,6 +413,8 @@ class FppinitSandbox:
                 # /etc/alternatives/php) would otherwise be written through to the
                 # machine's own file, since "$R" is not a chroot for this shell.
                 root_lines.append(f'mkdir -p "$(dirname {dest})"; rm -f {dest}; cp {shlex.quote(src)} {dest}; chmod {mode} {dest}')
+        device_lines = [f'touch "$R/dev/{name}"; mount --bind {shlex.quote(path)} "$R/dev/{name}"'
+                        for name, path in self.device_files.items()]
         fake_lines = []
         for i, (path, content) in enumerate(self.fakes.items()):
             src = os.path.join(run_dir, f"fake-{i}")
@@ -335,6 +432,17 @@ class FppinitSandbox:
                 with open(src, "wb" if isinstance(content, bytes) else "w") as fh:
                     fh.write(content)
             fake_lines.append(f'mount --bind {shlex.quote(src)} "$R"{shlex.quote(path)}')
+        for i, (path, files) in enumerate(self.tree_dirs.items()):
+            src = os.path.join(run_dir, f"tree-dir-{i}")
+            os.makedirs(src)
+            for rel, content in files.items():
+                f = os.path.join(src, rel)
+                os.makedirs(os.path.dirname(f), exist_ok=True)
+                with open(f, "w") as fh:
+                    fh.write(json.dumps(content) if isinstance(content, (dict, list)) else content)
+            root_lines.append(f'mount --bind {shlex.quote(src)} "$R"{shlex.quote(path)}')
+        if self.exe:
+            root_lines.append(f'mount --bind {shlex.quote(self.exe)} "$R/opt/fpp/src/fppinit"')
         # A device's coverage run sends the counts outside the tree
         # (GCOV_PREFIX), which needs binding in the same way.
         gcov = ""
@@ -362,6 +470,7 @@ R={shlex.quote(root)}
 mount -t overlay overlay -o lowerdir=/,upperdir={shlex.quote(self.upper)},workdir={shlex.quote(work)} "$R"
 mount -t tmpfs -o mode=755 tmpfs "$R/dev"
 for d in {' '.join(DEVICES + self.devices)}; do touch "$R/dev/$d"; mount --bind "/dev/$d" "$R/dev/$d"; done
+{chr(10).join(device_lines)}
 ln -s /proc/self/fd "$R/dev/fd"
 mount -t proc proc "$R/proc"
 mount --bind "$R/proc/sys" "$R/proc/sys"; mount -o remount,bind,ro "$R/proc/sys"
@@ -468,8 +577,10 @@ exit $rc
         shutil.rmtree(self.dir, ignore_errors=True)
 
 
-@pytest.fixture
-def fppinit():
+@contextlib.contextmanager
+def sandbox(platform=None):
+    """A sandbox for one test, with the fppinit of `platform` (pi, bb64 or
+    bbb) or the tree's own."""
     tree = os.environ.get("FPP_TREE")
     if not tree or not os.path.exists(os.path.join(tree, "src", "fppinit")):
         pytest.skip("no fppinit in the tree under test")
@@ -477,6 +588,17 @@ def fppinit():
         pytest.skip("fppinit sandbox needs root")
     sb = FppinitSandbox(tree)
     try:
+        if platform:
+            sb.exe = platform_fppinit(sb.tree, platform)
         yield sb
     finally:
         sb.cleanup()
+
+
+@pytest.fixture
+def fppinit(request):
+    """sandbox(), for the board a test is marked with
+    (pytest.mark.fppinit_board("pi")) or none."""
+    mark = request.node.get_closest_marker("fppinit_board")
+    with sandbox(mark.args[0] if mark else None) as sb:
+        yield sb

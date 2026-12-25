@@ -112,6 +112,9 @@ def pytest_configure(config):
         "(the real_cape fixture), so it runs only under run-local.sh --host-pru --host-i2c "
         "--host-pinctrl")
     config.addinivalue_line(
+        "markers", "fppinit_board(board): the fppinit fixture runs that board's build of fppinit "
+        "(pi, bb64 or bbb), made in the container; elsewhere it needs the board")
+    config.addinivalue_line(
         "markers", "fpp11: about something only FPP 11 has; skipped on a tree that is not FPP 11")
 
 

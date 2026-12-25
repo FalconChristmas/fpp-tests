@@ -18,15 +18,8 @@ L = [1]
 O = {"a": 1}
 
 
-def on_pi():
-    try:
-        with open("/proc/device-tree/model") as f:
-            return f.read().startswith("Raspberry Pi")
-    except OSError:
-        return False
-
-
-pi_only = pytest.mark.skipif(not on_pi(), reason="setupChannelOutputs only does anything on a Pi")
+# setupChannelOutputs only does this on a Pi: a Pi's fppinit, in Docker too
+pi_only = pytest.mark.fppinit_board("pi")
 
 
 def assert_clean(r):
