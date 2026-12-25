@@ -362,11 +362,11 @@ www/api/controllers/playlist.php	playlist_repeat	1193	2	14	todo		auto: not exami
 www/api/controllers/plugin.php	(top level)	0	1	49	todo		auto: not examined yet
 www/api/controllers/plugin.php	DepsRequirePackages	54	0	6	test	web/tests/plugin-helper-branches.spec.ts	no block, empty, blank strings and a real package
 www/api/controllers/plugin.php	DepsRequirePython	68	0	6	test	web/tests/plugin-helper-branches.spec.ts	non-array, blank strings and a real pip package
-www/api/controllers/plugin.php	IsOfficialPluginSrcURL	102	1	8	test	web/tests/plugin-helper-branches.spec.ts	host and first GitHub path segment checked case-insensitively; empty and non-URL values refused
+www/api/controllers/plugin.php	IsOfficialPluginSrcURL	102	1	8	test	web/tests/plugin-helper-branches.spec.ts web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginBoundedFetch	154	1	12	todo		auto: not examined yet
 www/api/controllers/plugin.php	GetListedPluginInfo	269	8	12	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginRepoSlugFromURL	388	0	14	test	web/tests/plugin-helper-branches.spec.ts	github and raw URLs, .git, other hosts, short and non-string values
-www/api/controllers/plugin.php	PluginSrcURLIsListed	433	2	7	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginSrcURLIsListed	433	2	7	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	GetPluginRepoRecords	462	1	13	todo		auto: not examined yet
 www/api/controllers/plugin.php	SetPluginRepoRecords	483	1	11	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginUnverifiedLock	517	3	11	todo		auto: not examined yet

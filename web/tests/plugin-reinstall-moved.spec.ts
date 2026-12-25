@@ -128,3 +128,35 @@ test("the disclosure of a plugin whose repository has no pluginInfo.json is the 
   list.start();
   expect(await status()).toMatchObject({ changed: false, pending: blockA, source: 'installed' });
 });
+
+test("a plugin of FPP's own, or on the list, is not an unknown one; one that only says so is", async ({ request }) => {
+  const own = newRepo('fpp-tests-mov-own');
+  const onList = newRepo('fpp-tests-mov-onlist');
+  const fork = newRepo('fpp-tests-mov-fork');
+  const at = (owner: string, r: PluginRepo) => `https://github.com/${owner}/${r.name}.git`;
+  sh(`sed -i '/^PluginUnknown/d; /^PluginUnverified/d' ${MEDIA}/settings`);
+  list = new ListedPlugins({
+    [onList.name]: `https://raw.githubusercontent.com/fpp-tests/${onList.name}/master/pluginInfo.json`,
+    // Listed from fpp-tests, not from where the fork below is cloned.
+    [fork.name]: `https://raw.githubusercontent.com/fpp-tests/${fork.name}/master/pluginInfo.json`,
+  });
+  list.start();
+  const install = async (r: PluginRepo, srcURL: string) => {
+    mapURL(srcURL, r);
+    r.init({ srcURL });
+    const reply = await installPlugin(request, r.info({ srcURL }));
+    expect(reply.Status, JSON.stringify(reply)).toBe('OK');
+    return historyOf(r.name).pop();
+  };
+  const source = async () => (await request.get('/api/plugin/source')).json();
+
+  const ownEntry = await install(own, at('FalconChristmas', own));
+  expect(ownEntry.source).toBe('official');
+  expect(ownEntry).not.toHaveProperty('srcURL');
+  expect((await install(onList, at('fpp-tests', onList))).source).toBe('listed');
+  expect(await source()).toEqual({ level: 'none' });
+
+  const forked = at('fpp-tests-someone', fork);
+  expect(await install(fork, forked)).toMatchObject({ source: 'unknown', srcURL: forked });
+  expect(await source()).toEqual({ level: 'unknown', plugins: [{ repoName: fork.name, srcURL: forked, installed: true }] });
+});
