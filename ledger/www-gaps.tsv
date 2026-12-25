@@ -43,8 +43,8 @@ scripts/media_report.php	countTable	483	0	18	test	web/tests/media-report-video-i
 scripts/media_report.php	rateNote	509	0	8	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
 scripts/media_report.php	bitrateBucket	522	0	8	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
 scripts/media_report.php	resolutionBucket	538	0	1	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
-scripts/plugin_history.php	(top level)	0	82	263	todo		auto: not examined yet
-scripts/plugin_history.php	gitInfo	61	7	7	todo		auto: not examined yet
+scripts/plugin_history.php	(top level)	0	82	263	test	web/tests/plugin-history-report.spec.ts	counts not refreshed since
+scripts/plugin_history.php	gitInfo	61	7	7	test	web/tests/plugin-history-report.spec.ts	counts not refreshed since
 scripts/plugin_history.php	shownPath	92	1	1	todo		auto: not examined yet
 scripts/plugin_update_check.php	(top level)	0	11	90	test	web/tests/plugin-update-check-due.spec.ts	2026-12-24: a pass with nothing due keeps the last result and retry time; left: no plugins installed, running out of time
 scripts/plugin_update_check.php	PluginSweepDueList	46	0	13	test	web/tests/plugin-update-check-due.spec.ts	2026-12-24: fresh, old, failed and future-dated answers
