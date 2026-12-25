@@ -173,12 +173,12 @@ export function fakeUsbDevices(devices: Record<string, Record<string, string>>) 
 }
 
 // Wireless adapters for the PHP to find by their phy80211 link under
-// /sys/class/net, through the same shim; the interfaces themselves stay the
-// player's own.  Undone by cleanupPipeWire().
+// /sys/class/net, and hardware by their device link, through the same shim;
+// the interfaces themselves stay the player's own.  Undone by cleanupPipeWire().
 const FAKE_WIFI = '/tmp/fpp-tests-fakewifi';
 
 export function fakeWifiAdapters(names: string[]) {
-  for (const n of names) inPlayer('mkdir', '-p', `${FAKE_WIFI}/${n}/phy80211`);
+  for (const n of names) inPlayer('mkdir', '-p', `${FAKE_WIFI}/${n}/phy80211`, `${FAKE_WIFI}/${n}/device`);
   preloadShim();
 }
 

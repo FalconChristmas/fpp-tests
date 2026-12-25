@@ -187,7 +187,7 @@ www/api/controllers/network.php	network_save_gateway	1026	0	14	test	web/tests/ne
 www/api/controllers/network.php	network_is_valid_wpa_key	1097	0	4	test	web/tests/network-helper-branches.spec.ts	lengths, 64 hex, null and non-strings
 www/api/controllers/network.php	network_get_interface	1134	1	73	todo		auto: not examined yet
 www/api/controllers/network.php	network_add_interface	1276	1	11	todo		auto: not examined yet
-www/api/controllers/network.php	network_delete_interface	1325	4	28	todo		auto: not examined yet
+www/api/controllers/network.php	network_delete_interface	1325	4	28	test	web/tests/network-delete-hardware.spec.ts	left: the file that cannot be removed
 www/api/controllers/network.php	network_write_file_atomically	1389	0	9	test	web/tests/network-helper-branches.spec.ts	missing directory, rename onto a directory, no temp left, mode 0644
 www/api/controllers/network.php	network_set_interface	1424	3	88	test	web/tests/config-save-unwritable.spec.ts	2026-12-24: an interface file, or only its leases, that cannot be written is said and the old one stays; left: a saved file that does not parse
 www/api/controllers/options.php	(top level)	0	1	2	todo		auto: not examined yet

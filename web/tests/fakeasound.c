@@ -11,8 +11,9 @@
  * that directory exists, so the real one is seen otherwise.  In the same way
  * /sys/bus/usb goes to /tmp/fpp-tests-fakeusb and /sys/class/thermal to
  * /tmp/fpp-tests-fakethermal.  Of /sys/class/net only the look for wireless
- * adapters (a glob for their phy80211 links) goes to /tmp/fpp-tests-fakewifi:
- * everything else there is the player's own interfaces.
+ * adapters (a glob for their phy80211 links) goes to /tmp/fpp-tests-fakewifi,
+ * and <if>/device (is it hardware?) for the interfaces that has: everything
+ * else there is the player's own interfaces.
  *
  * The calls are the ones php-fpm8.4 imports for file access: open, fopen,
  * stat, lstat, access, readlink, opendir, scandir and glob.
@@ -59,6 +60,16 @@ static int real_exists(const char* dir) {
     return real_access_fn(dir, F_OK) == 0;
 }
 
+/* <if>/device of an interface FAKE_WIFI has. */
+static int fake_device(const char* path) {
+    char buf[4096];
+    size_t n = path ? strlen(path) : 0;
+    if (!under(path, NET) || n < 7 || strcmp(path + n - 7, "/device") != 0)
+        return 0;
+    snprintf(buf, sizeof(buf), "%s%s", FAKE_WIFI, path + strlen(NET));
+    return real_exists(buf);
+}
+
 /* The tree `path` is under and where it is sent, or 0 if nowhere. */
 static int sent(const char* path, const char** from, const char** to) {
     if (under(path, PROC)) {
@@ -81,7 +92,7 @@ static int sent(const char* path, const char** from, const char** to) {
         *to = FAKE_THERMAL;
         return 1;
     }
-    if (path && strcmp(path, WIFI_GLOB) == 0 && real_exists(FAKE_WIFI)) {
+    if (path && ((strcmp(path, WIFI_GLOB) == 0 && real_exists(FAKE_WIFI)) || fake_device(path))) {
         *from = NET;
         *to = FAKE_WIFI;
         return 1;
