@@ -117,3 +117,13 @@ def test_an_image_that_is_missing_or_damaged_is_warned_about(fppd):
         assert any(why in w and image in w for w in warnings), (image, warnings)
     assert raw_data() == bytes([1, 2, 3] * 50)
     assert not fppd.get("/overlays/model/M").get("effectRunning")
+
+
+def test_the_image_list_names_every_image_and_nothing_else(fppd):
+    """The images the Image effect offers: every image file, in folders too,
+    in order, without the other files; and an empty list for no images."""
+    fppd.start()
+    assert fppd.get("/overlays/images") == []
+    for name in ("b.png", "a.JPG", "trees/pine.gif", "notes.txt", "noext", "trees/deep/oak.webp"):
+        fppd.write("images/" + name, b"x")
+    assert fppd.get("/overlays/images") == ["a.JPG", "b.png", "trees/deep/oak.webp", "trees/pine.gif"]
