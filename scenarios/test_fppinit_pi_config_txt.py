@@ -21,7 +21,10 @@ from test_fppinit_pi import config_txt, is_pi5, reboots
 
 pytestmark = pytest.mark.fppinit_board("pi")
 
-PLAIN = "[pi4]\narm_boost=1\n[all]\ndtparam=audio=on\ndtoverlay=vc4-kms-v3d,cma-128\n"
+# With the cape overlay's line, as FPP's image has: on a Pi, the boot's cape
+# detection (not built in Docker) adds it to a file without one.
+PLAIN = ("[pi4]\narm_boost=1\n[all]\ndtparam=audio=on\ndtoverlay=vc4-kms-v3d,cma-128\n"
+         "dtoverlay=fpp-cape-overlay\n")
 
 
 @pytest.mark.parametrize("setting,block", [
