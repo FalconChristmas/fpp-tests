@@ -2,8 +2,10 @@
 sparse custom models, files edited by hand, damaged ones, and the old Channel
 Memory Maps file."""
 
+import os
+
 from ddp import DdpReceiver
-from test_overlays import put, raw_data, setup, wait_output
+from test_overlays import fill, matrix, put, raw_data, setup, wait_output
 
 
 def custom(name, cells, channels, start=1, cpn=3, **extra):
@@ -11,6 +13,10 @@ def custom(name, cells, channels, start=1, cpn=3, **extra):
     return dict({"Name": name, "Type": "Channel", "StartChannel": start, "ChannelCount": channels,
                  "ChannelCountPerNode": cpn, "Orientation": "custom", "StartCorner": "TL",
                  "StringCount": 1, "StrandsPerString": 1, "compressedData": cells}, **extra)
+
+
+def names(fppd):
+    return [m["Name"] for m in fppd.get("/overlays/models")]
 
 
 def test_a_sparse_custom_model_lights_each_node_at_its_place(fppd):
@@ -33,3 +39,21 @@ def test_a_sparse_custom_model_lights_each_node_at_its_place(fppd):
         wait_output(fppd, rx, lambda f: f[:21] == want, f"each node in its own colour, {want.hex()}")
         lit = {(r, c) for r in range(4) for c in range(4) if any(raw_data("Star")[(r * 4 + c) * 3:][:3])}
         assert lit == set(cells.values()), "the gaps of the model hold a colour"
+
+
+def test_a_sparse_custom_model_too_big_for_its_layers_keeps_the_first(fppd):
+    """A sparse custom model whose layers come to more than 600 x 600 cells
+    keeps its first layer, and one that is too big even so is left out with
+    the reason, without the models beside it."""
+    setup(fppd, [custom("Deep", "1,0,0;2,399,399;3,0,1,5", 9),
+                 custom("Vast", "1,0,0;2,4000,4000", 6, start=31), matrix("M", start=61, width=2, height=1)])
+    with DdpReceiver(150) as rx:
+        fppd.start()
+        assert sorted(names(fppd)) == ["Deep", "M"]
+        assert "'Vast' is not usable: custom model is 4001x4001, too large" in fppd.log(), fppd.tail()
+        assert not os.path.exists("/dev/shm/FPP-Model-Data-Vast"), "the dropped model left its shared memory behind"
+        assert len(raw_data("Deep")) == 400 * 400 * 3
+        fill(fppd, "Deep", [9, 8, 7])
+        fill(fppd, "M", [1, 2, 3])
+        wait_output(fppd, rx, lambda f: f[:9] == bytes([9, 8, 7] * 2 + [0] * 3) and f[60:66] == bytes([1, 2, 3] * 2),
+                    "the first layer's nodes and the other model")
