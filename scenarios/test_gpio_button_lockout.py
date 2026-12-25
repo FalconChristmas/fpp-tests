@@ -161,3 +161,22 @@ def test_a_button_that_starts_nothing_works_again_without_a_playlist(fppd, butto
     time.sleep(max(0, start + 4 - time.monotonic()))
     press()
     pressed(fppd, 2, "the button to come back with nothing played")
+
+
+@pytest.mark.parametrize("active_high", [True, False], ids=["active-high", "active-low"])
+def test_a_button_led_follows_the_button(fppd, button, active_high):
+    """ledTriggerMode follow_input: lit while the button is down, dark again on
+    release, with the pin the other way up for an active-low LED."""
+    button(ledPin="TF-7", ledActiveHigh=active_high, ledIdleMode="off", ledTriggerMode="follow_input")
+
+    def lit():
+        return os.path.exists(LED) == active_high
+
+    fppd.wait_for(lambda: not lit(), timeout=3, what="the LED to be dark at rest")
+    for _ in range(2):
+        down()
+        fppd.wait_for(lit, timeout=3, what="the LED to light with the button down")
+        time.sleep(0.5)
+        assert lit(), "the LED went out with the button still down"
+        up()
+        fppd.wait_for(lambda: not lit(), timeout=3, what="the LED to go dark on release")
