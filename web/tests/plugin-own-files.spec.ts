@@ -116,3 +116,22 @@ ${hello(inSpace, 'fpp-tests namespace plugin')}}
   }
   expect(JSON.parse((await answers(request, '/api/time'))[1]).time).toBeTruthy();
 });
+
+test("an api.php that redeclares a function of FPP's costs only its own endpoints, however it is written", async ({ request }) => {
+  // Loading one of these ends every API request with a PHP fatal error.
+  const cases: [string, string][] = [
+    ['byref', 'function &GetTime() { static $t = 1; return $t; }'],
+    ['comment', 'function /* mine */ GetTime() { return 1; }'],
+    ['afterclass', 'class FppTestsOwnA { function a() { return "{$this->b}"; } public $b = 1; }\nfunction GetTime() { return 1; }'],
+    ['classname', 'class FppTestsOwnB { }\n$fppTestsOwnB = FppTestsOwnB::class;\nfunction GetTime() { return 1; }'],
+  ];
+  for (const [n, code] of cases) {
+    const name = `fpp-tests-own-${n}`;
+    putPlugin(name, { 'api.php': `<?php\n${code}\n${hello(name, 'fpp-tests never')}` });
+    const [status, text] = await answers(request, '/api/time');
+    expect(status, `${n}: ${text.slice(0, 300)}`).toBe(200);
+    expect(JSON.parse(text).time, n).toBeTruthy();
+    expect((await answers(request, `/api/plugin/${name}/hello`))[1], n).not.toContain('fpp-tests never');
+    sh(`rm -rf '${PLUGINS}/${name}'`);
+  }
+});
