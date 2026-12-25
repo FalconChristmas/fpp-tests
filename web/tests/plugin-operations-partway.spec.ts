@@ -293,3 +293,25 @@ test('a plugin that is not there, or is only half there, is said to be so', asyn
     sh(`rm -rf ${PLUGINS}/${HALF}`);
   }
 });
+
+test('what was accepted for an uninstalled plugin is kept for 90 days', async ({ request }) => {
+  const names = ['fpp-tests-part-old', 'fpp-tests-part-recent', 'fpp-tests-part-now'];
+  const [old, recent, now] = names.map(newRepo);
+  const installThenRemove = async (r: PluginRepo) => {
+    r.init({ privacy: blockA });
+    expect((await installPlugin(request, r.info({ privacyAccepted: blockA }))).Status).toBe('OK');
+    expect((await uninstallPlugin(request, r.name)).Status).toBe('OK');
+  };
+  await installThenRemove(old);
+  await installThenRemove(recent);
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+  const record = JSON.parse(readFile(PRIVACY));
+  record.plugins[old.name].uninstalledAt = daysAgo(91);
+  record.plugins[recent.name].uninstalledAt = daysAgo(89);
+  writeFile(PRIVACY, JSON.stringify(record));
+
+  await installThenRemove(now);
+  expect(privacyRecord(old.name)).toBeUndefined();
+  expect(privacyRecord(recent.name)?.privacy).toEqual(blockA);
+  expect(privacyRecord(now.name)).toHaveProperty('uninstalledAt');
+});
