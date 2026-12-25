@@ -84,3 +84,22 @@ def test_a_pi_hats_strings_survive_the_move_to_dpi(fppinit, name, becomes):
     assert_clean(fppinit.run("setupChannelOutputs"))
     assert fppinit.media_file("config/co-pixelStrings.json") == text, "the second boot rewrote the strings"
     assert config_txt(fppinit) == cfg and not reboots(fppinit), config_txt(fppinit)
+
+
+def test_an_older_fpps_dpi_overlay_line_is_replaced_where_it_is(fppinit):
+    """A config.txt whose DPI overlay line an older FPP wrote (another height)
+    gets this one's line in the same place, not a second one, with the lines
+    around it kept and one reboot."""
+    fppinit.write("config/co-pixelStrings.json", {"channelOutputs": [{
+        "type": "DPIPixels", "subType": "DPIPixels", "enabled": 1, "outputs": []}]})
+    config_txt(fppinit, PLAIN)
+    assert_clean(fppinit.run("setupChannelOutputs"))
+    line = config_txt(fppinit)[len(PLAIN):]
+    assert line.startswith("dtoverlay=vc4-kms-dpi-fpp,") and line.count("\n") == 1, line
+
+    old = "dtoverlay=vc4-kms-dpi-fpp,rgb888,hactive=1920,hfp=0,vactive=162\n"
+    config_txt(fppinit, "[all]\n" + old + "gpu_mem=64\n")
+    for reboot in (True, False):
+        assert_clean(fppinit.run("setupChannelOutputs"))
+        assert config_txt(fppinit) == "[all]\n" + line + "gpu_mem=64\n", config_txt(fppinit)
+        assert bool(reboots(fppinit)) is reboot, fppinit.calls()
