@@ -175,6 +175,23 @@ def test_boot_brings_the_cross_origin_api_file_in_step_with_its_setting(fppinit)
         assert fppinit.media_exists("config/api-cross-origin") is there, settings
 
 
+def test_the_reboot_and_restart_notices_are_cleared_by_what_they_ask_for(fppinit):
+    """The UI's "reboot required" notice (rebootFlag) is cleared by a boot,
+    and "restart required" (restartFlag) by the next start of fppd, each
+    with the rest of the settings kept. Neither clears the other's."""
+    fppinit.write("settings", 'volume = "63"\nrebootFlag = "1"\nrestartFlag = "1"\n')
+
+    # (HostName and HostDescription are the container's, written at each boot)
+    def saved():
+        lines = [x.replace(" ", "") for x in fppinit.media_file("settings").splitlines()]
+        return {x for x in lines if x.startswith(("volume", "rebootFlag", "restartFlag"))}
+    start(fppinit)
+    assert saved() == {'volume="63"', 'rebootFlag="0"', 'restartFlag="1"'}, fppinit.media_file("settings")
+    fppinit.write("settings", 'volume = "63"\nrebootFlag = "1"\nrestartFlag = "1"\n')
+    assert_clean(fppinit.run("bootPre"))
+    assert saved() == {'volume="63"', 'rebootFlag="1"', 'restartFlag="0"'}, fppinit.media_file("settings")
+
+
 def test_post_network_sets_the_time_zone_again_once_the_network_is_up(fppinit):
     """fppinit postNetwork re-applies the TimeZone setting, since the
     attempt at the start of boot may not have worked.
