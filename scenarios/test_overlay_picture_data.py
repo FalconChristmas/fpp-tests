@@ -2,6 +2,10 @@
 are blended, clipped, converted and scaled, what a bad request answers, and
 the picture a model is saved as."""
 
+import base64
+import json
+import urllib.error
+
 import pytest
 
 from ddp import DdpReceiver
@@ -112,3 +116,47 @@ def test_an_image_is_scaled_as_asked(fppd, scale, want):
         assert all(max(abs(a - b) for a, b in zip(g, w)) <= 60 for g, w in zip(got[y], want[y])), \
             f"row {y}: {got[y]}, not {want[y]}"
     assert got[1][3][0] > got[1][3][2] and got[2][3][2] > got[2][3][0], f"the edge is not in the middle: {got}"
+
+
+def test_a_picture_that_makes_no_sense_changes_nothing(fppd):
+    """Each kind of bad request is refused with what was wrong with it, and
+    the picture on the model stays as it was."""
+    start(fppd)
+    good = picture(base)
+    put(fppd, "model/M/data", good)
+    b64 = base64.b64encode(good).decode()
+    png = rgb_png(2, 2, [9] * 12)
+    bad = [
+        ("x=two", good, 'Argument "x" is not an integer'),
+        ("w=6px", good, 'Argument "w" is not an integer'),
+        ("y=99999999999999", good, 'Argument "y" is not an integer'),
+        ("blend=mix", good, 'Unknown blend "mix"'),
+        ("target=wall", good, 'Unknown target "wall"'),
+        ("fmt=cmyk", good, 'Unknown fmt "cmyk"'),
+        ("x=6", good, "has no area"),
+        ("w=0", good, "has no area"),
+        ("", b"", "Empty body"),
+        ("", good[:-1], "Body is"),
+        ("x=-9&w=2&h=1", good[:6], "landed entirely outside the model"),
+        ("x=60&w=2&h=1&target=overlay", good[:6], "landed entirely outside the model"),
+        ("fmt=image&scale=big", png, 'Unknown scale "big"'),
+        ("fmt=image", b"this is no image", "could not decode image"),
+        ("fmt=image", png[:40], "could not decode image"),
+        ("fmt=image&scale=none&x=50&y=50&w=2&h=2", png, "landed entirely outside the model"),
+        ("", {"Pixels": b64}, 'needs a base64 "Data" member'),
+        ("", {"Data": b64, "X": "left"}, 'JSON member "X" is not an integer'),
+        ("", {"Data": ""}, "did not decode to any bytes"),
+        ("", b'{"Data": ', "Could not parse the JSON body"),
+    ]
+    wrong = []
+    for args, body, why in bad:
+        try:
+            put(fppd, "model/M/data?" + args, body)
+            wrong.append((args, body[:20] if isinstance(body, bytes) else body, "accepted"))
+        except urllib.error.HTTPError as e:
+            if e.code != 400 or why not in json.loads(e.body)["Message"]:
+                wrong.append((args, e.code, e.body))
+        if raw_data() != good:
+            wrong.append((args, "changed the picture"))
+            put(fppd, "model/M/data", good)
+    assert not wrong, wrong
