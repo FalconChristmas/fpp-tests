@@ -1259,7 +1259,7 @@ www/js/fpp.js	isValidIpAddress	17253	2	8	todo		auto: not examined yet
 www/js/fpp.js	isValidHostname	17264	4	24	todo		auto: not examined yet
 www/js/fpp.js	bytesToHuman	17297	2	20	todo		auto: not examined yet
 www/js/fpp.js	CreateSelect	17318	0	43	covered		auto: every line reached
-www/js/fpp.js	checkForFppUpdate	17444	13	133	todo		auto: not examined yet
+www/js/fpp.js	checkForFppUpdate	17444	13	133	test	web/tests/update-check-retries.spec.ts	counts not refreshed since
 www/js/fpp.js	checkForPluginUpdates	17628	13	40	todo		auto: not examined yet
 www/js/fpp.js	finished	17638	0	21	covered		auto: every line reached
 www/js/fpp.js	requestPluginUpdateCheck	17698	7	18	todo		auto: not examined yet
