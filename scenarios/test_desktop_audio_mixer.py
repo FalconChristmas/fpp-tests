@@ -3,7 +3,7 @@
 sound devices (tools/desktopmixercheck.cpp): there is no such device in
 Docker, and fppd only uses it where there is no PipeWire.
 
-Feature: 6c2ffa6f9.
+Feature: 6c2ffa6f9; several cards at once (Audio Output Groups): cdf6e749a.
 """
 
 import os
@@ -22,10 +22,15 @@ TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools")
 # What the mixer uses from the rest of fppd.
 STUBS = """#pragma once
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <time.h>
 #include <vector>
 #define LogWarn(m, ...) (void)0
@@ -38,11 +43,23 @@ struct WarningHolder {
     static void AddWarning(int, const std::string& t) { g_warnings++; text = t; }
     static void RemoveWarning(int, const std::string& t) { if (t == text) g_warnings--; }
 };
+// The time, unless the tool runs the devices on a clock of its own.
+inline std::atomic<int64_t> g_now{ 0 };
 inline int64_t MonotonicNs() {
+    if (int64_t now = g_now.load()) {
+        return now;
+    }
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (int64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec;
 }
+inline int SimClock(clockid_t, struct timespec* ts) {
+    int64_t now = MonotonicNs();
+    ts->tv_sec = now / 1000000000LL;
+    ts->tv_nsec = now % 1000000000LL;
+    return 0;
+}
+#define clock_gettime(c, t) SimClock(c, t)
 inline long long GetMonotonicTimeMS() { return MonotonicNs() / 1000000; }
 inline void SetThreadName(const std::string&) {}
 inline int getSettingInt(const char*) { return 1; }
@@ -166,3 +183,79 @@ def test_a_stream_is_not_used_once_removed():
     reports it), and many were in use, or this shows nothing."""
     m = measure("churn")
     assert m["pulled"] > 200, m
+
+
+def test_cards_with_clocks_of_their_own_stay_together():
+    """Four cards at three rates, up to 550 ppm apart in speed and up to
+    214 ms in latency, all play the same moment of the sound at the same time:
+    at once to within a millisecond, and once settled for good, with nothing
+    dropped."""
+    m = measure("drift", 120)
+    for card in "bcd":
+        assert m[f"early_worst_us_{card}"] < 1000, m
+        assert m[f"worst_us_{card}"] < 150, m
+        assert abs(m[f"mean_us_{card}"]) < 50, m
+        assert m[f"silent_{card}"] == 0, m
+    # The reference runs 40 ppm fast; the others make up the difference.
+    assert abs(m["ppm_b"] - (40 - 250)) < 20, m
+    assert abs(m["ppm_c"] - (40 + 300)) < 20, m
+
+
+def test_a_cards_delay_volume_and_sides_change_while_it_plays():
+    """A card's delay, volume and channel mapping are what the group says,
+    and changing them neither clicks nor reopens a device; one taken out of
+    the group is closed and the other plays on."""
+    m = measure("members")
+    assert abs(m["delay_us"] - 12500) < 60, m
+    assert abs(m["delay_changed_us"] - 20000) < 60, m
+    assert abs(m["gain"] - 0.25) < 0.001, m
+    # The tone itself moves 0.0013 from one frame to the next; the fade from
+    # one delay to the other adds a little.
+    assert m["largest_step"] < 0.002, m
+    assert m["mono_difference"] == 0, m
+    assert m["swapped_frames"] > 9000, m
+    assert m["opened_once"] == 1 and m["b_closed"] == 1 and m["a_still_open"] == 1, m
+
+
+@pytest.mark.parametrize("name,kind,freq,q,gain,rate,expect", [
+    ("peaking", 0, 1000, 1, 6, 48000, {1000: 6, 50: 0, 12000: 0}),
+    ("lowshelf", 1, 500, 0.7071, -12, 44100, {50: -12, 500: -6, 5000: 0}),
+    ("highshelf", 2, 2000, 0.7071, 9, 48000, {50: 0, 2000: 4.5, 12000: 9}),
+    ("lowpass", 3, 1000, 0.7071, 0, 96000, {50: 0, 1000: -3.01, 5000: -28}),
+    ("highpass", 4, 1000, 0.7071, 0, 48000, {200: -28, 1000: -3.01, 12000: 0}),
+    ("notch", 5, 1000, 2, 0, 48000, {50: 0, 1000: -60, 12000: 0}),
+    ("bandpass", 6, 1000, 1, 0, 48000, {1000: 0, 50: -26, 12000: -23}),
+    ("allpass", 7, 1000, 1, 0, 48000, {50: 0, 1000: 0, 12000: 0}),
+])
+def test_each_equalizer_filter_does_what_it_is_named_for(name, kind, freq, q, gain, rate, expect):
+    """The level each filter leaves of a tone, as worked out by hand from what
+    the filter is: full gain at a peak or on a shelf, half of it (in dB) at a
+    shelf's corner, -3 dB at a cutoff and 12 dB an octave beyond."""
+    m = measure("filter", kind, freq, q, gain, rate)
+    for hz, db in expect.items():
+        got = m[f"db_{hz}"]
+        if db <= -60:
+            assert got < db, (name, hz, m)
+        else:
+            assert abs(got - db) < (1.5 if db <= -20 else 0.15), (name, hz, m)
+
+
+def test_the_other_cards_play_on_when_the_one_they_follow_is_unplugged():
+    """The card the show goes by is unplugged mid-song: another takes over
+    with no break in what it or the third plays, and the mix keeps its pace.
+    Plugged in again, the first is back in step with them."""
+    m = measure("handover")
+    assert m["clock_changed"] == 1 and m["warnings_while_away"] == 1, m
+    assert m["largest_step_b"] < 0.0016 and m["largest_step_c"] < 0.0017, m
+    assert m["worst_jump_us"] < 1000, m
+    assert m["rejoined"] == 1 and m["others_opened_once"] == 1 and m["warnings_after"] == 0, m
+    assert m["largest_step_after"] < 0.0017, m
+    assert m["worst_us_b"] < 150 and m["worst_us_c"] < 150, m
+
+
+def test_the_default_output_plays_when_a_groups_cards_are_all_away():
+    """A group none of whose cards is connected (one made on another
+    computer, say) plays on the default output, with a warning, until one is."""
+    m = measure("missing")
+    assert m["default_plays"] == 1 and m["warnings"] == 1, m
+    assert m["own_plays"] == 1 and m["warnings_after"] == 0, m

@@ -31,6 +31,9 @@ std::string DesktopSinkDevice() {
 std::unique_ptr<DesktopAudioDevice> DesktopAudioDevice::Open(const std::string&, RenderFn, void*, std::string*) {
     return nullptr;
 }
+std::string DesktopAudioDevice::FromSavedId(const std::string&) {
+    return "";
+}
 std::string DesktopAudioDevice::DefaultId() {
     return "";
 }

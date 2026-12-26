@@ -7,7 +7,9 @@
 
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <functional>
+#include <map>
 #include <thread>
 
 namespace {
@@ -34,7 +36,7 @@ void say(const char* name, double value) {
 
 class SimDevice : public DesktopAudioDevice {
 public:
-    explicit SimDevice(const std::string& id) : m_id(id), m_rate(g_rate) {}
+    SimDevice(const std::string& id, RenderFn render, void* ctx) : m_id(id), m_rate(g_rate), m_render(render), m_ctx(ctx) {}
     ~SimDevice() override {
         m_stop = true;
         if (m_thread.joinable()) {
@@ -51,7 +53,7 @@ public:
                 while (!m_stop) {
                     if (!g_hung) {
                         int64_t now = MonotonicNs();
-                        g_render(g_ctx, block.data(), 512, now, now);
+                        m_render(m_ctx, block.data(), 512, now, now);
                     }
                     std::this_thread::sleep_for(std::chrono::microseconds(200));
                 }
@@ -69,6 +71,8 @@ public:
 private:
     const std::string m_id;
     const int m_rate;
+    const RenderFn m_render;
+    void* const m_ctx;
     std::atomic<bool> m_stop{ false };
     std::thread m_thread;
 };
@@ -274,12 +278,339 @@ void churn() {
     say("pulled", pulled);
     mixer.RemoveSource(1);
 }
+
+// ---- Several devices at once, each with a clock of its own, on simulated time.
+
+struct Card {
+    double rate = 48000;     // what it says
+    double ppm = 0;          // how much faster it really goes
+    int frames = 512;        // a block
+    double latencyMs = 10;   // from asking for a block to hearing its start
+    double jitterMs = 0;     // how much its times wobble
+    bool there = true;
+
+    // While open.
+    DesktopAudioDevice::RenderFn render = nullptr;
+    void* ctx = nullptr;
+    double due = 0;          // ns: when it asks for its next block
+    std::vector<float> block;
+    int opened = 0;
+};
+std::map<std::string, Card> g_cards;
+
+class CardDevice : public DesktopAudioDevice {
+public:
+    CardDevice(const std::string& id, RenderFn render, void* ctx) : m_id(id), m_card(g_cards[id]) {
+        m_card.render = render;
+        m_card.ctx = ctx;
+    }
+    ~CardDevice() override { m_card.due = 0; }
+    bool Start(std::string*) override {
+        m_card.due = MonotonicNs() + 1e6;
+        m_card.opened++;
+        return true;
+    }
+    const std::string& Id() const override { return m_id; }
+    const std::string& Name() const override { return m_id; }
+    int Rate() const override { return (int)m_card.rate; }
+    bool StillGood() override { return m_card.there; }
+    uint64_t Overloads() const override { return 0; }
+    double LatencyMs() const override { return m_card.latencyMs; }
+
+private:
+    const std::string m_id;
+    Card& m_card;
+};
+
+// Lets `seconds` go by; `heard` gets each block a card played and when (ns)
+// its first frame is really heard.
+using Heard = std::function<void(const std::string&, Card&, double ns)>;
+void runCards(double seconds, const Heard& heard) {
+    static unsigned seed = 1;
+    double end = g_now + seconds * 1e9, service = g_now + 5e6;
+    for (;;) {
+        std::string next;
+        double at = std::min(end, service);
+        for (auto& [id, c] : g_cards) {
+            if (c.due && c.there && c.due < at) {
+                at = c.due;
+                next = id;
+            }
+        }
+        g_now = (int64_t)at;
+        if (next.empty()) {
+            if (at >= end) {
+                return;
+            }
+            DesktopAudioMixer::Instance().Service();
+            service = at + 5e6;
+            continue;
+        }
+        Card& c = g_cards[next];
+        c.block.assign(2 * c.frames, 0);
+        seed = seed * 1103515245 + 12345;
+        double wobble = ((seed >> 16) % 2001 / 1000.0 - 1) * c.jitterMs * 1e6;
+        double when = c.due + c.latencyMs * 1e6;
+        c.render(c.ctx, c.block.data(), c.frames, (int64_t)(when + wobble), (int64_t)(when + wobble));
+        if (heard) {
+            heard(next, c, when);
+        }
+        c.due += c.frames * 1e9 / (c.rate * (1 + c.ppm * 1e-6));
+    }
+}
+
+using Member = DesktopAudioMixer::Member;
+Member member(const std::string& card, double delayMs = 0, double gain = 1) {
+    Member m;
+    m.card = m.name = m.meter = card;
+    m.delayMs = delayMs;
+    m.gain = gain;
+    return m;
+}
+
+// What moment of a 20 Hz tone (sine left, cosine right) a frame is, in us.
+constexpr double LINE_HZ = 20;
+double moment(const float* f) {
+    return atan2(f[0], f[1]) / (TWO_PI * LINE_HZ) * 1e6;
+}
+double wrap(double us) {
+    double cycle = 1e6 / LINE_HZ;
+    return us - cycle * std::round(us / cycle);
+}
+
+// How far each card is from the reference card "a", a frame at a time.
+struct Lineup {
+    double ns = 0, us = 0;   // a moment of the tone, and when "a" plays it
+    std::map<std::string, double> worst, sum;
+    std::map<std::string, int> count, silent;
+    void operator()(const std::string& id, Card& c, double when) {
+        for (int i = 0; i < c.frames; i += c.frames - 1) {
+            const float* f = &c.block[2 * i];
+            double at = when + i * 1e9 / (c.rate * (1 + c.ppm * 1e-6));
+            if (std::hypot(f[0], f[1]) < 0.05) {
+                silent[id]++;
+            } else if (id == "a") {
+                ns = at;
+                us = moment(f);
+            } else if (ns) {
+                double off = wrap(moment(f) - us - (at - ns) / 1e3 * (1 + g_cards["a"].ppm * 1e-6));
+                worst[id] = std::max(worst[id], fabs(off));
+                sum[id] += off;
+                count[id]++;
+            }
+        }
+    }
+};
+
+void startCards(Tone& tone, std::vector<Member> members) {
+    g_now = 1000000000000LL;
+    auto& mixer = DesktopAudioMixer::Instance();
+    mixer.Configure(std::move(members));
+    mixer.Start();
+    static Tone silence(LINE_HZ, 0);
+    mixer.AddSource(5, &silence);
+    runCards(0.1, {});       // how far each reaches ahead shows
+    mixer.AddSource(1, &tone);
+    mixer.RemoveSource(5);
+}
+
+// Cards at other rates and speeds, slower and faster to be heard.
+void drift(double seconds) {
+    g_cards["a"] = { 48000, 40, 512, 15, 0 };
+    g_cards["b"] = { 44100, 250, 441, 25, 0.3 };
+    g_cards["c"] = { 48000, -300, 480, 220, 0.3 };
+    g_cards["d"] = { 96000, 90, 1024, 6, 0 };
+    Tone tone(LINE_HZ, 0.5);
+    startCards(tone, { member("a"), member("b"), member("c"), member("d") });
+    Lineup first, rest;
+    runCards(2, std::ref(first));
+    Lineup early;
+    runCards(20, std::ref(early));
+    runCards(seconds, std::ref(rest));
+    for (std::string id : { "b", "c", "d" }) {
+        say(("early_worst_us_" + id).c_str(), early.worst[id]);
+        say(("worst_us_" + id).c_str(), rest.worst[id]);
+        say(("mean_us_" + id).c_str(), rest.sum[id] / rest.count[id]);
+        say(("silent_" + id).c_str(), rest.silent[id] + early.silent[id]);
+    }
+    for (auto& s : DesktopAudioMixer::Instance().Status()) {
+        say(("dropouts_" + s.id).c_str(), s.dropouts);
+        say(("ppm_" + s.id).c_str(), s.speedPpm);
+    }
+    DesktopAudioMixer::Instance().RemoveSource(1);
+}
+
+// The largest change from one frame to the next, for each card.
+struct Steps {
+    std::map<std::string, std::array<float, 2>> last;
+    std::map<std::string, double> most, peak;
+    void operator()(const std::string& id, Card& c, double) {
+        for (int i = 0; i < c.frames; i++) {
+            for (int side = 0; side < 2; side++) {
+                float v = c.block[2 * i + side];
+                if (last.count(id)) {
+                    most[id] = std::max(most[id], (double)fabs(v - last[id][side]));
+                }
+                peak[id] = std::max(peak[id], (double)fabs(v));
+            }
+            last[id] = { c.block[2 * i], c.block[2 * i + 1] };
+        }
+    }
+};
+
+// Delay, volume and which side plays what, changed while playing.
+void members() {
+    g_cards["a"] = { 48000, 0, 512, 10, 0 };
+    g_cards["b"] = { 48000, 120, 480, 30, 0 };
+    Tone tone(LINE_HZ, 0.5);
+    startCards(tone, { member("a"), member("b", 12.5) });
+    runCards(20, {});
+    auto& mixer = DesktopAudioMixer::Instance();
+    Steps steps;
+    auto late = [&](double seconds) {
+        Lineup l;
+        runCards(seconds, [&](auto& id, Card& c, double ns) { l(id, c, ns); steps(id, c, ns); });
+        return -l.sum["b"] / l.count["b"];
+    };
+    say("delay_us", late(2));
+    mixer.Configure({ member("a"), member("b", 20) });
+    late(0.5);
+    say("delay_changed_us", late(2));
+    mixer.Configure({ member("a"), member("b", 20, 0.25) });
+    late(0.5);
+    steps.peak.clear();
+    late(1);
+    say("gain", steps.peak["b"] / steps.peak["a"]);
+    say("largest_step", std::max(steps.most["a"], steps.most["b"]));
+    Member mono = member("b", 0, 1);
+    mono.left = mono.right = DesktopAudioMixer::Side::Both;
+    Member swapped = member("a");
+    swapped.left = DesktopAudioMixer::Side::Right;
+    swapped.right = DesktopAudioMixer::Side::Left;
+    mixer.Configure({ swapped, mono });
+    runCards(1, {});
+    double same = 0, turned = 0;
+    runCards(0.2, [&](auto& id, Card& c, double) {
+        for (int i = 0; i < c.frames; i++) {
+            double l = c.block[2 * i], r = c.block[2 * i + 1];
+            if (id == "b") {
+                same = std::max(same, fabs(l - r));
+            } else {
+                // Sine and cosine the other way round run backwards.
+                static double before = 0;
+                double now = atan2(l, r);
+                if (i) {
+                    turned += std::remainder(now - before, TWO_PI) < 0;
+                }
+                before = now;
+            }
+        }
+    });
+    say("mono_difference", same);
+    say("swapped_frames", turned);
+    say("opened_once", g_cards["a"].opened == 1 && g_cards["b"].opened == 1);
+    mixer.Configure({ swapped });
+    runCards(0.5, {});
+    say("b_closed", g_cards["b"].due == 0);
+    say("a_still_open", g_cards["a"].opened == 1 && g_cards["a"].due != 0);
+    mixer.RemoveSource(1);
+}
+
+// A filter's gain (dB) at each of the frequencies, as a card at `rate` plays it.
+void filter(int type, double freq, double q, double gainDb, int rate) {
+    g_cards["a"] = { (double)rate, 0, 512, 10, 0 };
+    auto& mixer = DesktopAudioMixer::Instance();
+    for (double hz : { 50.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 12000.0 }) {
+        Tone tone(hz, 0.05);
+        Member m = member("a");
+        m.eq = { { (DesktopAudioMixer::Filter)type, freq, q, gainDb } };
+        startCards(tone, { m });
+        runCards(0.5, {});
+        std::complex<double> in = 0;
+        int64_t n = 0;
+        const int64_t frames = rate / 5;  // whole cycles of each of them
+        runCards(0.4, [&](auto&, Card& c, double) {
+            for (int i = 0; i < c.frames && n < frames; i++, n++) {
+                in += (double)c.block[2 * i] * std::polar(1.0, -TWO_PI * hz * n / rate);
+            }
+        });
+        say(("db_" + std::to_string((int)hz)).c_str(), 20 * log10(std::abs(in) * 2 / frames / 0.05 + 1e-9));
+        mixer.RemoveSource(1);
+        mixer.Service();     // idle: it closes
+    }
+}
+
+// The card everything goes by is unplugged, and later plugged in again.
+void handover() {
+    g_cards["a"] = { 48000, 0, 512, 10, 0 };
+    g_cards["b"] = { 48000, 200, 480, 30, 0.2 };
+    g_cards["c"] = { 44100, -150, 441, 60, 0.2 };
+    Tone tone(LINE_HZ, 0.5);
+    auto& mixer = DesktopAudioMixer::Instance();
+    startCards(tone, { member("a"), member("b"), member("c") });
+    runCards(20, {});
+    uint32_t first = position().device;
+    Steps steps;
+    runCards(2, std::ref(steps));
+    g_cards["a"].there = false;
+    g_changed();
+    runCards(5, std::ref(steps));
+    say("clock_changed", position().device != first);
+    say("warnings_while_away", g_warnings);
+    say("largest_step_b", steps.most["b"]);
+    say("largest_step_c", steps.most["c"]);
+    double due = 0;
+    // Lights and remotes: the mix kept its pace against the clock.
+    for (size_t i = 1; i < tone.m_due.size(); i++) {
+        due = std::max(due, fabs((tone.m_due[i].second - tone.m_due[i - 1].second) / 1e3 -
+                                 (tone.m_due[i].first - tone.m_due[i - 1].first) / 0.048));
+    }
+    say("worst_jump_us", due);
+    g_cards["a"].there = true;
+    g_changed();
+    runCards(20, std::ref(steps));
+    Lineup l;
+    runCards(5, std::ref(l));
+    say("rejoined", g_cards["a"].opened == 2);
+    say("worst_us_b", l.worst["b"]);
+    say("worst_us_c", l.worst["c"]);
+    say("largest_step_after", std::max(steps.most["b"], steps.most["c"]));
+    say("others_opened_once", g_cards["b"].opened == 1 && g_cards["c"].opened == 1);
+    say("warnings_after", g_warnings);
+    mixer.RemoveSource(1);
+}
+
+// None of the group's cards is there: the default output plays instead.
+void missing() {
+    g_cards["a"] = { 48000, 0, 512, 10, 0 };
+    g_cards["b"] = { 48000, 0, 512, 10, 0 };
+    g_cards["b"].there = false;
+    g_default = "a";
+    Tone tone(LINE_HZ, 0.5);
+    startCards(tone, { member("b") });
+    runCards(1, {});
+    say("default_plays", g_cards["a"].due != 0);
+    say("warnings", g_warnings);
+    g_cards["b"].there = true;
+    g_changed();
+    runCards(1, {});
+    say("own_plays", g_cards["b"].due != 0 && g_cards["a"].due == 0);
+    say("warnings_after", g_warnings);
+    DesktopAudioMixer::Instance().RemoveSource(1);
+}
 }
 
 std::string DesktopSinkDevice() {
     return g_chosen;
 }
+std::string DesktopAudioDevice::FromSavedId(const std::string& saved) {
+    auto it = g_cards.find(saved);
+    return it != g_cards.end() && it->second.there ? saved : "";
+}
 std::unique_ptr<DesktopAudioDevice> DesktopAudioDevice::Open(const std::string& id, RenderFn render, void* ctx, std::string*) {
+    if (g_cards.count(id)) {
+        return std::make_unique<CardDevice>(id, render, ctx);
+    }
     if (g_refuse) {
         g_tries++;
         g_changed();
@@ -287,7 +618,7 @@ std::unique_ptr<DesktopAudioDevice> DesktopAudioDevice::Open(const std::string& 
     }
     g_render = render;
     g_ctx = ctx;
-    return std::make_unique<SimDevice>(id);
+    return std::make_unique<SimDevice>(id, render, ctx);
 }
 std::string DesktopAudioDevice::DefaultId() {
     return g_default;
@@ -310,8 +641,19 @@ int main(int argc, char** argv) {
         follow();
     } else if (what == "churn") {
         churn();
+    } else if (what == "drift" && argc == 3) {
+        drift(atof(argv[2]));
+    } else if (what == "members") {
+        members();
+    } else if (what == "filter" && argc == 7) {
+        filter(atoi(argv[2]), atof(argv[3]), atof(argv[4]), atof(argv[5]), atoi(argv[6]));
+    } else if (what == "handover") {
+        handover();
+    } else if (what == "missing") {
+        missing();
     } else {
-        fprintf(stderr, "resample RATE HZ | mix | unplug | refuse | follow | churn\n");
+        fprintf(stderr, "resample RATE HZ | mix | unplug | refuse | follow | churn | drift SECONDS | members | "
+                        "filter TYPE FREQ Q DB RATE | handover | missing\n");
         return 2;
     }
     DesktopAudioMixer::Instance().Shutdown();
