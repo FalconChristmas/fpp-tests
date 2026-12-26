@@ -161,20 +161,20 @@ def test_a_4k60_h265_video_on_a_pi5_is_untiled_by_the_isp(fppd, audio, depth, pi
     assert not problems, "; ".join(problems) + f" ({summary})"
 
 
-def held_frames_env(fppd):
-    """fppd's environment for the heldframes tracer (heldframes.c), and the
-    tracer's log."""
+def tracer_env(fppd, name):
+    """fppd's environment for one of the GStreamer tracers next to this file
+    (<name>.c), and the tracer's log."""
     import shims
     flags = subprocess.run(["pkg-config", "--cflags", "--libs", "gstreamer-1.0"], capture_output=True, text=True)
     if flags.returncode:
         pytest.skip("the GStreamer development files are not installed")
-    so = shims.build("heldframes.c", libs=tuple(flags.stdout.split()))
-    plugins = os.path.join(fppd.media, "tmp", "heldframes-plugin")
+    so = shims.build(f"{name}.c", libs=tuple(flags.stdout.split()))
+    plugins = os.path.join(fppd.media, "tmp", f"{name}-plugin")
     os.makedirs(plugins, exist_ok=True)
-    os.symlink(so, os.path.join(plugins, "libgstheldframes.so"))
-    log = os.path.join(fppd.media, "tmp", "heldframes.log")
+    os.symlink(so, os.path.join(plugins, f"libgst{name}.so"))
+    log = os.path.join(fppd.media, "tmp", f"{name}.log")
     path = ":".join(p for p in (plugins, os.environ.get("GST_PLUGIN_PATH")) if p)
-    return log, {"GST_TRACERS": "heldframes", "GST_PLUGIN_PATH": path, "HELDFRAMES_LOG": log}
+    return log, {"GST_TRACERS": name, "GST_PLUGIN_PATH": path, f"{name.upper()}_LOG": log}
 
 
 @pytest.mark.skipif(NOT_HERE is not None, reason=NOT_HERE or "")
@@ -197,7 +197,7 @@ def test_the_isp_never_writes_over_a_frame_on_its_way_to_the_display(fppd, audio
     """
     make_hevc(os.path.join(fppd.media, "videos", "Hevc4k.mp4"), "yuv420p")
     fppd.settings(DisableFakeNetworkBridges="1", VideoOutput=CONNECTOR, LogLevel_MediaOut="debug")
-    log, env = held_frames_env(fppd)
+    log, env = tracer_env(fppd, "heldframes")
     fppd.start(extra_env=env)
     fppd.command("Play Media", "Hevc4k.mp4", "1", "0", "1", CONNECTOR)
     fppd.wait_for(lambda: re.search(rf"VideoDisplay {CONNECTOR}: closing \(\w+\) after \d+ frames", fppd.log()),
@@ -211,3 +211,36 @@ def test_the_isp_never_writes_over_a_frame_on_its_way_to_the_display(fppd, audio
     assert isp >= SECONDS * FPS // 2 and checked >= SECONDS * FPS // 2, \
         f"precondition: the frames were not followed from the ISP to the display ({summary})"
     assert not torn, f"the ISP wrote frames over ones on their way to the display or on it: {summary}"
+
+
+@pytest.mark.skipif(NOT_HERE is not None, reason=NOT_HERE or "")
+def test_a_few_late_frames_do_not_freeze_a_4k_h265_video(fppd, audio):
+    """Play Media of a 3840x2160 60 fps H.265 video to the HDMI output of a
+    Pi 5, with five frames in a row held up by 80 ms each on their way out of
+    the ISP (the slowisp tracer): the picture catches up and plays to the end.
+
+    Regression: 11d8a2124. Since 3b0f89f0b fppd holds the ISP back until the
+    next of its four buffers is free, and the display keeps its last frame
+    until a newer one is shown. The late frames were dropped after the ISP, so
+    the ISP waited for the very frame on screen: the picture froze for good,
+    and after 5 s the stall watchdog stopped the video. Seen by chance on the
+    CI Pi 5 (26 of 480 frames shown). Verified with run-local.sh on a CM5, its
+    HDMI port forced on with no display: 59 of 480 frames at 11d8a2124^, 441
+    and 444 at 11d8a2124.
+    """
+    make_hevc(os.path.join(fppd.media, "videos", "Hevc4k.mp4"), "yuv420p10le")
+    fppd.settings(DisableFakeNetworkBridges="1", VideoOutput=CONNECTOR, LogLevel_MediaOut="debug")
+    log, env = tracer_env(fppd, "slowisp")
+    fppd.start(extra_env={**env, "SLOWISP": "60 5 80"})
+    fppd.command("Play Media", "Hevc4k.mp4", "1", "0", "1", CONNECTOR)
+
+    def shown():
+        m = re.search(rf"VideoDisplay {CONNECTOR}: closing \(\w+\) after (\d+) frames", fppd.log())
+        return int(m.group(1)) if m else None
+    frames = fppd.wait_for(shown, timeout=SECONDS + 30, interval=0.5, what="the video to end")
+    slowed = read(log).count("slow ")
+    summary = f"{slowed} frames slowed, {frames} of {SECONDS * FPS} shown"
+    print(summary)
+    # A picture that froze lets only the first few of the slow frames through.
+    assert slowed, f"precondition: no frame out of the ISP was slowed ({summary})"
+    assert frames >= SECONDS * FPS * 0.8, f"the picture froze after a few late frames ({summary})"
