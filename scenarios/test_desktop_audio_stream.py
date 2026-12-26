@@ -36,7 +36,9 @@ def tool():
                             *_sanitizer_flags(os.path.join(src, "libfpp.so")), f"-I{src}", f"-I{mo}",
                             "-I/usr/include/jsoncpp", "-include", os.path.join(src, "fpp-pch.h"),
                             os.path.join(TOOLS, "desktopstreamcheck.cpp"),
-                            os.path.join(mo, "DesktopOutputStream.cpp"), os.path.join(mo, "DesktopAudioMixer.cpp"),
+                            *(f for f in (os.path.join(mo, n) for n in (
+                                "DesktopOutputStream.cpp", "DesktopAudioMixer.cpp",
+                                "DesktopResampler.cpp", "DesktopPacedDevice.cpp")) if os.path.exists(f)),
                             f"-L{src}", "-lfpp", f"-Wl,-rpath,{src}", *gst, "-pthread", "-o", out],
                            capture_output=True, text=True)
         if r.returncode != 0:

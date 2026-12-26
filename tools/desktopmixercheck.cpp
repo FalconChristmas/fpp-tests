@@ -2,6 +2,9 @@
 // what it measured, one "name value" per line, for
 // scenarios/test_desktop_audio_mixer.py, which builds it with stand-ins for
 // the few things the mixer uses from the rest of fppd.
+#if __has_include("DesktopLiveAudio.h")
+#include "DesktopLiveAudio.h"
+#endif
 #include "DesktopAudioGroups.h"
 #include "DesktopAudioMixer.h"
 #include "stubs.h"
@@ -634,20 +637,84 @@ void routing() {
     }
 }
 
+#if __has_include("DesktopLiveAudio.h")
+#define LIVE 1
+// The one microphone and the one stream there are.
+int LiveSlot(const std::string& kind, const std::string& id) {
+    return kind == "capture" && id == "mic" ? DesktopAudioMixer::FIRST_LIVE : kind == "vban_receive" && id == "3" ? DesktopAudioMixer::FIRST_LIVE + 1
+                                                                                                                 : -1;
+}
+}
+void DesktopLiveAudio::Init() {}
+void DesktopLiveAudio::Shutdown() {}
+void DesktopLiveAudio::Reload() {}
+void DesktopLiveAudio::Service() {}
+void DesktopLiveAudio::BeginSlots() {}
+void DesktopLiveAudio::EndSlots() {}
+int DesktopLiveAudio::SlotFor(const std::string& kind, const std::string& id, const std::string&) {
+    return LiveSlot(kind, id);
+}
+Json::Value DesktopLiveAudio::Status() {
+    return {};
+}
+Json::Value DesktopLiveAudio::Captures() {
+    return {};
+}
+namespace {
+// A group that a stream over the network ("link", its first member) and a card
+// play, and then the stream alone.
+void links() {
+    struct Net : DesktopAudioMixer::Links {
+        bool Owns(const std::string& id) const override { return id.starts_with("link"); }
+        std::string FromSavedId(const std::string& saved) override { return saved + "#1"; }
+        std::unique_ptr<DesktopAudioDevice> Open(const std::string& id, DesktopAudioDevice::RenderFn render, void* ctx, std::string*) override {
+            return std::make_unique<CardDevice>(id, render, ctx);
+        }
+    };
+    static Net net;
+    g_cards["a"] = { 48000, 0, 512, 10, 0 };
+    g_cards["link#1"] = { 48000, 0, 256, 0, 0 };
+    Tone tone(1000, 0.1);
+    auto& mixer = DesktopAudioMixer::Instance();
+    mixer.SetLinks(&net);
+    startCards(tone, { member("link"), member("a", 0, 0.5) });
+    auto tell = [&](const std::string& what) {
+        runCards(0.5, {});
+        auto got = heardOf({ 1000 }, 0.1);
+        say((what + "_link").c_str(), got["link#1"][1000]);
+        say((what + "_card").c_str(), got["a"][1000]);
+        for (auto& o : mixer.Status()) {
+            if (o.reference) {
+                say((what + "_goes_by_card").c_str(), o.id == "a");
+            }
+        }
+    };
+    tell("both");
+    mixer.Configure({ member("link") });
+    tell("alone");
+    mixer.RemoveSource(1);
+}
+#endif
+
 // Who hears which of the five streams, each a tone, by the groups files in
-// `dir`; then what is left of it while `calibrate` plays, if that is a slot.
+// `dir`, and which of a microphone and a stream from the network; then what is left of it while `calibrate` plays, if that is a slot.
 void files(const std::string& dir, int calibrate) {
     g_configDir = dir;
     for (const char* id : { "a", "b" }) {
         g_cards[id] = { 48000, 0, 512, 10, 0 };
     }
-    const std::vector<int> hz = { 500, 1000, 2000, 4000, 8000 };
+    const std::vector<int> hz = { 500, 1000, 2000, 4000, 8000, 3000, 6000 };
     std::vector<std::unique_ptr<Tone>> tones;
     auto& mixer = DesktopAudioMixer::Instance();
     startCards(*tones.emplace_back(std::make_unique<Tone>(hz[0], 0.1)), {});
     for (int slot = 2; slot <= 5; slot++) {
         mixer.AddSource(slot, tones.emplace_back(std::make_unique<Tone>(hz[slot - 1], 0.1)).get());
     }
+#ifdef LIVE
+    for (int i : { 0, 1 }) {
+        mixer.AddSource(DesktopAudioMixer::FIRST_LIVE + i, tones.emplace_back(std::make_unique<Tone>(hz[5 + i], 0.1)).get());
+    }
+#endif
     DesktopAudioGroups::Init();
     if (calibrate) {
         DesktopAudioGroups::Calibrate(calibrate);
@@ -658,8 +725,10 @@ void files(const std::string& dir, int calibrate) {
         for (int i = 0; i < 5; i++) {
             say((id + std::to_string(i + 1)).c_str(), got[id][hz[i]]);
         }
+        say((id + std::string("_mic")).c_str(), got[id][hz[5]]);
+        say((id + std::string("_stream")).c_str(), got[id][hz[6]]);
     }
-    for (int slot = 1; slot <= 5; slot++) {
+    for (int slot = 1; slot <= (int)tones.size(); slot++) {
         mixer.RemoveSource(slot);
     }
 }
@@ -827,6 +896,10 @@ int main(int argc, char** argv) {
         filter(atoi(argv[2]), atof(argv[3]), atof(argv[4]), atof(argv[5]), atoi(argv[6]));
     } else if (what == "routing") {
         routing();
+#ifdef LIVE
+    } else if (what == "links") {
+        links();
+#endif
     } else if (what == "files" && argc == 4) {
         files(argv[2], atoi(argv[3]));
     } else if (what == "presets") {
@@ -837,7 +910,7 @@ int main(int argc, char** argv) {
         missing();
     } else {
         fprintf(stderr, "resample RATE HZ | mix | unplug | refuse | follow | churn | drift SECONDS | members | "
-                        "filter TYPE FREQ Q DB RATE | routing | files DIR SLOT | presets | handover | missing\n");
+                        "filter TYPE FREQ Q DB RATE | routing | links | files DIR SLOT | presets | handover | missing\n");
         return 2;
     }
     DesktopAudioMixer::Instance().Shutdown();

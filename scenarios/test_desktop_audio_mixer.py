@@ -65,6 +65,8 @@ inline long long GetMonotonicTimeMS() { return MonotonicNs() / 1000000; }
 inline void SetThreadName(const std::string&) {}
 inline int getSettingInt(const char*) { return 1; }
 struct AudioOutputStream { static void WakeWorker() {} };
+#include <sys/socket.h>
+inline int OpenSocket(int d, int t, int p) { return socket(d, t, p); }
 // ... and what reads the groups files does.
 #include <fstream>
 #include <functional>
@@ -72,6 +74,7 @@ struct AudioOutputStream { static void WakeWorker() {} };
 extern std::vector<std::pair<std::string, std::string>> DesktopAudioDevices();
 inline std::string g_configDir;
 #define FPP_DIR_CONFIG(name) (g_configDir + name)
+inline bool startsWith(const std::string& s, const std::string& p) { return s.starts_with(p); }
 inline bool FileExists(const std::string& f) { return std::ifstream(f).good(); }
 inline bool LoadJsonFromFile(const std::string& f, Json::Value& root) {
     std::ifstream in(f);
@@ -84,51 +87,61 @@ struct FileMonitor {
 inline FileMonitor FileMonitor::INSTANCE;
 """
 STUBBED = ["fpp-pch.h", "Warnings.h", "common.h", "common_mini.h", "log.h", "mediaoutput.h",
-           "settings.h", "config.h", "AudioOutputStream.h", "FileMonitor.h"]
+           "settings.h", "config.h", "AudioOutputStream.h", "FileMonitor.h", "SysSocket.h"]
 
-_tool = None
+_tools = {}
 
 
-def tool():
-    """tools/desktopmixercheck.cpp with the tree's mixer, once per run."""
-    global _tool
-    if isinstance(_tool, Exception):
-        raise _tool  # it won't build the next time either
-    if _tool is None:
+def build(name, parts, headers=()):
+    """tools/NAME.cpp with the tree's src/mediaoutput/PARTS (and HEADERS), once per run."""
+    if isinstance(_tools.get(name), Exception):
+        raise _tools[name]  # it won't build the next time either
+    if name not in _tools:
         src = os.path.join(os.environ["FPP_TREE"], "src", "mediaoutput")
-        d = tempfile.mkdtemp(prefix="desktopmixercheck-")
+        d = tempfile.mkdtemp(prefix=name + "-")
         # Copied, so that their includes find the stand-ins and not the tree's.
-        for f in ("DesktopAudioMixer.cpp", "DesktopAudioMixer.h", "DesktopAudioDevice.h",
-                  "DesktopAudioGroups.cpp", "DesktopAudioGroups.h"):
-            shutil.copy(os.path.join(src, f), d)
+        # An older tree has fewer of them.
+        parts = [f"{p}.cpp" for p in parts if os.path.exists(os.path.join(src, f"{p}.cpp"))]
+        for f in [*parts, *(p[:-3] + "h" for p in parts), "DesktopAudioDevice.h", *headers]:
+            if os.path.exists(os.path.join(src, f)):
+                shutil.copy(os.path.join(src, f), d)
         shutil.copy(os.path.join(src, "..", "fpp-json.h"), d)
         with open(os.path.join(d, "stubs.h"), "w") as f:
             f.write(STUBS)
-        for name in STUBBED:
-            with open(os.path.join(d, name), "w") as f:
+        for stubbed in STUBBED:
+            with open(os.path.join(d, stubbed), "w") as f:
                 f.write('#pragma once\n#include "stubs.h"\n')
         with open(os.path.join(d, "StreamSlotManager.h"), "w") as f:
             f.write("#pragma once\nclass StreamSlotManager { public: static constexpr int MAX_SLOTS = 5; };\n")
         flags = {"asan": ["-fsanitize=address,undefined"], "tsan": ["-fsanitize=thread"],
                  "ubsan": ["-fsanitize=undefined"]}.get(sanitizer(), [])
-        out = os.path.join(d, "desktopmixercheck")
-        r = subprocess.run(["g++", "-std=gnu++20", "-g", "-O1", *flags, f"-I{d}",
-                            os.path.join(TOOLS, "desktopmixercheck.cpp"), os.path.join(d, "DesktopAudioMixer.cpp"),
-                            os.path.join(d, "DesktopAudioGroups.cpp"), "-ljsoncpp", "-pthread", "-o", out], capture_output=True, text=True)
+        out = os.path.join(d, name)
+        r = subprocess.run(["g++", "-std=gnu++20", "-g", "-O1", *flags, f"-I{d}", os.path.join(TOOLS, name + ".cpp"),
+                            *(os.path.join(d, p) for p in parts), "-ljsoncpp", "-pthread", "-o", out],
+                           capture_output=True, text=True)
         if r.returncode != 0:
-            _tool = RuntimeError("building desktopmixercheck failed:\n" + r.stderr[-4000:])
-            raise _tool
-        _tool = out
-    return _tool
+            _tools[name] = RuntimeError(f"building {name} failed:\n" + r.stderr[-4000:])
+            raise _tools[name]
+        _tools[name] = out
+    return _tools[name]
 
 
-def measure(*args, timeout=60):
+def tool():
+    return build("desktopmixercheck", ["DesktopAudioMixer", "DesktopAudioGroups", "DesktopResampler", "DesktopPacedDevice"],
+                 ["DesktopLiveAudio.h"])
+
+
+def run_tool(path, *args, timeout=60):
     """{name: value} as the tool measured them."""
     env = dict(os.environ, ASAN_OPTIONS="halt_on_error=1:detect_leaks=0",
                UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1", TSAN_OPTIONS="halt_on_error=1")
-    r = subprocess.run([tool(), *map(str, args)], capture_output=True, text=True, timeout=timeout, env=env)
+    r = subprocess.run([path, *map(str, args)], capture_output=True, text=True, timeout=timeout, env=env)
     assert r.returncode == 0, f"{args}: exit {r.returncode}\n{r.stdout}\n{r.stderr[-3000:]}"
     return {k: float(v) for k, v in (line.split() for line in r.stdout.splitlines())}
+
+
+def measure(*args, timeout=60):
+    return run_tool(tool(), *args, timeout=timeout)
 
 
 @pytest.mark.parametrize("rate", [8000, 11025, 16000, 24000, 32000, 44100, 48000, 96000, 192000])
@@ -342,6 +355,40 @@ def test_the_saved_input_groups_say_who_hears_what(tmp_path, name, buses, slot, 
     for card, levels in (("a", a), ("b", b)):
         for i, level in enumerate(levels):
             assert abs(m[f"{card}{i + 1}"] - level) < 0.004, (name, card, i + 1, m)
+
+
+def test_a_microphone_and_a_network_stream_play_where_an_input_group_sends_them(tmp_path):
+    """Live inputs are heard in the output groups of the input group they are
+    in, at its level, and nowhere else: not in a group it isn't sent to, and
+    not everywhere, as a media stream in no input group is.  One there is no
+    such thing as is silent, and leaves the rest alone."""
+    (tmp_path / "pipewire-audio-groups.json").write_text(json.dumps({"groups": [
+        {"id": 1, "name": "One", "enabled": True, "members": [{"cardId": "a"}]},
+        {"id": 2, "name": "Two", "enabled": True, "members": [{"cardId": "b"}]}]}))
+
+    def hears(buses):
+        (tmp_path / "pipewire-input-groups.json").write_text(json.dumps({"inputGroups": buses}))
+        m = measure("files", tmp_path, 0)
+        return [round(m[k], 2) for k in ("a_mic", "b_mic", "a_stream", "b_stream", "a1", "b1")]
+
+    mic = {"type": "capture", "cardId": "mic", "volume": 50}
+    stream = {"type": "vban_receive", "instanceId": 3}
+    assert hears([]) == [0, 0, 0, 0, 1, 1]
+    half = hears([_bus(1, [mic], [2])])
+    assert half[0] == 0 and 0 < half[1] < 1 and half[2:] == [0, 0, 1, 1], half
+    assert hears([_bus(1, [stream], [1]), _bus(2, [stream, _stream(1)], [2])]) == [0, 0, 1, 1, 0, 1]
+    assert hears([_bus(1, [dict(mic, mute=True), dict(stream, instanceId=4), {"type": "capture", "cardId": "gone"}],
+                       [1, 2])]) == [0, 0, 0, 0, 1, 1]
+
+
+def test_a_stream_sent_over_the_network_plays_like_a_card():
+    """A network stream in an output group plays what the group plays, and the
+    show goes by the sound card, even one listed after it.  On its own it plays
+    too."""
+    m = measure("links")
+    assert abs(m["both_link"] - 1) < 0.002 and abs(m["both_card"] - 0.5) < 0.002, m
+    assert m["both_goes_by_card"] == 1, m
+    assert abs(m["alone_link"] - 1) < 0.002 and m["alone_card"] == 0 and m["alone_goes_by_card"] == 0, m
 
 
 def test_a_preset_change_in_a_song_does_not_click():

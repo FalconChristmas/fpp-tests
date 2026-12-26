@@ -56,6 +56,14 @@ async function standInFppd(page: Page) {
   await page.route('**/api/fppd/audio/groups', (r) => r.fulfill({ json: { playing: [{ cardId: 'a', cardName: 'Speakers' }] } }));
 }
 
+// The page's look at what is playing once an apply has been answered.  Ended
+// before it, a test would take away the answer the page is asking for.
+function lookAfterApply(page: Page) {
+  let answered = false;
+  page.on('response', (r) => { answered ||= r.url().endsWith('/api/pipewire/audio/input-groups/apply'); });
+  return page.waitForResponse((r) => answered && r.url().endsWith('/api/fppd/audio/groups'));
+}
+
 test('a Mac: input groups take FPP\'s streams, and nothing a computer cannot mix', async ({ page }) => {
   asMac();
   await standInFppd(page);
@@ -64,19 +72,24 @@ test('a Mac: input groups take FPP\'s streams, and nothing a computer cannot mix
   await page.goto('/pipewire-input-mixing.php');
   await expect(page.locator('#pwStatus')).toContainText('Playing on Speakers', { timeout: 15_000 });
   await expect(page.locator('#pageContent, .pageContent').first()).not.toContainText(/ALSA|AES67/);
-  await expect(page.getByRole('button', { name: 'Refresh Sources' })).toHaveCount(0);
   await page.getByRole('button', { name: /Create First|Add Input Group/ }).first().click();
   await page.getByRole('button', { name: /Add Source/ }).first().click();
-  // The second source is the next stream, and the only kind there is.
+  // The second source is the next stream; the other kinds are those the mixer has.
   const kinds = page.locator('select').filter({ has: page.locator('option[value="fppd_stream"]') });
   await expect(kinds).toHaveCount(2);
-  await expect(kinds.last().locator('option')).toHaveCount(1);
+  await expect(kinds.last().locator('option')).toHaveCount(4);
   await page.getByLabel('House').first().check();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+  // Waited for: answered after the test has taken the Mac away, it would
+  // restart the player's PipeWire and fppd, as on a device.
+  const applied = page.waitForResponse('**/api/pipewire/audio/input-groups/apply');
+  const looked = lookAfterApply(page);
   await page.getByRole('button', { name: /Save & Apply/ }).first().click();
+  expect((await applied).ok()).toBe(true);
+  await looked;
   await expect.poll(() => (exists(INPUTS) ? inputs()[0]?.members?.map((m: any) => m.sourceId) : [])).toEqual(['fppd_stream_1', 'fppd_stream_2']);
   expect(inputs()[0].outputs).toEqual([1]);
-  expect(asked.filter((p) => /aes67|opusrtp|vban|video/.test(p))).toEqual([]);
+  expect(asked.filter((p) => /aes67|video|plugin/.test(p))).toEqual([]);
 });
 
 test('a Mac: the matrix is saved, and a preset brings it back', async ({ page }) => {
