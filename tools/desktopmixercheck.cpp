@@ -2,6 +2,7 @@
 // what it measured, one "name value" per line, for
 // scenarios/test_desktop_audio_mixer.py, which builds it with stand-ins for
 // the few things the mixer uses from the rest of fppd.
+#include "DesktopAudioGroups.h"
 #include "DesktopAudioMixer.h"
 #include "stubs.h"
 
@@ -10,6 +11,7 @@
 #include <complex>
 #include <functional>
 #include <map>
+#include <memory>
 #include <thread>
 
 namespace {
@@ -546,6 +548,170 @@ void filter(int type, double freq, double q, double gainDb, int rate) {
     }
 }
 
+using Routing = DesktopAudioMixer::Routing;
+using Bus = DesktopAudioMixer::Bus;
+
+// How much of each tone the left of each card plays, over 0.2 s.
+std::map<std::string, std::map<int, double>> heardOf(const std::vector<int>& tones, double amplitude) {
+    std::map<std::string, std::map<int, std::complex<double>>> in;
+    std::map<std::string, int> n;
+    const int frames = 9600;
+    runCards(0.4, [&](auto& id, Card& c, double) {
+        for (int i = 0; i < c.frames && n[id] < frames; i++, n[id]++) {
+            for (int hz : tones) {
+                in[id][hz] += (double)c.block[2 * i] * std::polar(1.0, -TWO_PI * hz * n[id] / 48000.0);
+            }
+        }
+    });
+    std::map<std::string, std::map<int, double>> out;
+    for (auto& [id, sums] : in) {
+        for (auto& [hz, sum] : sums) {
+            out[id][hz] = std::abs(sum) * 2 / frames / amplitude;
+        }
+    }
+    return out;
+}
+
+// Two output groups, and who hears which of three streams.
+void routing() {
+    g_cards["a"] = { 48000, 0, 512, 10, 0 };
+    g_cards["b"] = { 48000, 0, 480, 30, 0 };
+    Member a = member("a"), b = member("b");
+    a.mix = "g1";
+    b.mix = "g2";
+    const std::vector<int> hz = { 1000, 2000, 4000 };
+    Tone one(hz[0], 0.1), two(hz[1], 0.1), three(hz[2], 0.1);
+    auto& mixer = DesktopAudioMixer::Instance();
+    startCards(one, { a, b });
+    mixer.AddSource(2, &two);
+    mixer.AddSource(3, &three);
+    auto tell = [&](const char* what) {
+        runCards(0.5, {});
+        auto got = heardOf(hz, 0.1);
+        for (const char* id : { "a", "b" }) {
+            for (int i = 0; i < 3; i++) {
+                say((std::string(what) + "_" + id + std::to_string(i + 1)).c_str(), got[id][hz[i]]);
+            }
+        }
+    };
+    tell("all");  // no input groups
+
+    Routing r;
+    r.direct[1] = r.direct[2] = false;
+    Bus music, talk;
+    music.key = "1";
+    music.meter = "music";
+    music.send[1] = 1;
+    music.to = { { "g1", 1 }, { "g2", 0.5 } };
+    talk.key = "2";
+    talk.meter = "talk";
+    talk.send[1] = 0.25;
+    talk.send[2] = 0.5;
+    talk.gain = 0.5;
+    talk.to = { { "g2", 1 } };
+    r.buses = { music, talk };
+    mixer.Configure({ a, b }, r);
+    tell("routed");
+    mixer.PeakLevels();
+    runCards(0.5, {});
+    for (auto& [name, peak] : mixer.PeakLevels()) {
+        if (name == "music" || name == "talk") {
+            say(("level_" + name).c_str(), peak);
+        }
+    }
+
+    r.buses[0].eq = { { DesktopAudioMixer::Filter::Peaking, 1000, 1, 6 } };
+    r.buses[0].mono = true;
+    r.buses.pop_back();
+    r.direct[3] = false;
+    mixer.Configure({ a, b }, r);
+    tell("changed");
+
+    mixer.Configure({ a, b });
+    tell("again");
+    for (int slot : { 1, 2, 3 }) {
+        mixer.RemoveSource(slot);
+    }
+}
+
+// Who hears which of the five streams, each a tone, by the groups files in
+// `dir`; then what is left of it while `calibrate` plays, if that is a slot.
+void files(const std::string& dir, int calibrate) {
+    g_configDir = dir;
+    for (const char* id : { "a", "b" }) {
+        g_cards[id] = { 48000, 0, 512, 10, 0 };
+    }
+    const std::vector<int> hz = { 500, 1000, 2000, 4000, 8000 };
+    std::vector<std::unique_ptr<Tone>> tones;
+    auto& mixer = DesktopAudioMixer::Instance();
+    startCards(*tones.emplace_back(std::make_unique<Tone>(hz[0], 0.1)), {});
+    for (int slot = 2; slot <= 5; slot++) {
+        mixer.AddSource(slot, tones.emplace_back(std::make_unique<Tone>(hz[slot - 1], 0.1)).get());
+    }
+    DesktopAudioGroups::Init();
+    if (calibrate) {
+        DesktopAudioGroups::Calibrate(calibrate);
+    }
+    runCards(0.6, {});
+    auto got = heardOf(hz, 0.1);
+    for (const char* id : { "a", "b" }) {
+        for (int i = 0; i < 5; i++) {
+            say((id + std::to_string(i + 1)).c_str(), got[id][hz[i]]);
+        }
+    }
+    for (int slot = 1; slot <= 5; slot++) {
+        mixer.RemoveSource(slot);
+    }
+}
+
+// One preset after another in the middle of a song.
+void presets() {
+    g_cards["a"] = { 48000, 0, 512, 10, 0 };
+    g_cards["b"] = { 48000, 120, 480, 30, 0 };
+    Member a = member("a"), b = member("b");
+    a.mix = "g1";
+    b.mix = "g2";
+    Tone tone(LINE_HZ, 0.5);
+    startCards(tone, { a, b });
+    runCards(1, {});
+    auto& mixer = DesktopAudioMixer::Instance();
+    Routing both, one, eq, mono, none;
+    for (auto* r : { &both, &one, &eq, &mono, &none }) {
+        r->direct[1] = false;
+        Bus bus;
+        bus.key = "1";
+        bus.send[1] = 1;
+        bus.to = { { "g1", 1 }, { "g2", 1 } };
+        r->buses = { bus };
+    }
+    one.buses[0].to = { { "g2", 0.3 } };
+    eq.buses[0].eq = { { DesktopAudioMixer::Filter::LowShelf, 500, 0.7, -12 }, { DesktopAudioMixer::Filter::Peaking, 60, 2, 6 } };
+    mono.buses[0].mono = true;
+    mono.buses[0].gain = 0.5;
+    mono.buses[0].key = "2";      // the other goes, this one comes
+    none.buses[0].send[1] = 0;
+    Steps steps;
+    int changes = 0;
+    for (auto* r : { &both, &one, &both, &eq, &one, &eq, &mono, &eq, &none, &mono, &both }) {
+        mixer.Configure({ a, b }, *r);
+        runCards(0.37, std::ref(steps));
+        changes++;
+    }
+    say("changes", changes);
+    say("largest_step", std::max(steps.most["a"], steps.most["b"]));
+    steps.peak.clear();
+    runCards(0.5, std::ref(steps));
+    say("a_after", steps.peak["a"]);
+    say("b_after", steps.peak["b"]);
+    int dropouts = 0;
+    for (auto& s : mixer.Status()) {
+        dropouts += (int)s.dropouts;
+    }
+    say("dropouts", dropouts);
+    say("opened_once", g_cards["a"].opened == 1 && g_cards["b"].opened == 1);
+    mixer.RemoveSource(1);
+}
+
 // The card everything goes by is unplugged, and later plugged in again.
 void handover() {
     g_cards["a"] = { 48000, 0, 512, 10, 0 };
@@ -629,6 +795,12 @@ std::unique_ptr<DesktopAudioDevice> DesktopAudioDevice::Open(const std::string& 
 std::string DesktopAudioDevice::DefaultId() {
     return g_default;
 }
+std::string DesktopAudioDevice::SavedId(const std::string& id) {
+    return id;
+}
+std::vector<std::pair<std::string, std::string>> DesktopAudioDevices() {
+    return {};
+}
 void DesktopAudioDevice::Watch(void (*changed)()) {
     g_changed = changed;
 }
@@ -653,13 +825,19 @@ int main(int argc, char** argv) {
         members();
     } else if (what == "filter" && argc == 7) {
         filter(atoi(argv[2]), atof(argv[3]), atof(argv[4]), atof(argv[5]), atoi(argv[6]));
+    } else if (what == "routing") {
+        routing();
+    } else if (what == "files" && argc == 4) {
+        files(argv[2], atoi(argv[3]));
+    } else if (what == "presets") {
+        presets();
     } else if (what == "handover") {
         handover();
     } else if (what == "missing") {
         missing();
     } else {
         fprintf(stderr, "resample RATE HZ | mix | unplug | refuse | follow | churn | drift SECONDS | members | "
-                        "filter TYPE FREQ Q DB RATE | handover | missing\n");
+                        "filter TYPE FREQ Q DB RATE | routing | files DIR SLOT | presets | handover | missing\n");
         return 2;
     }
     DesktopAudioMixer::Instance().Shutdown();

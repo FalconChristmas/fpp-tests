@@ -6,6 +6,7 @@ Docker, and fppd only uses it where there is no PipeWire.
 Feature: 6c2ffa6f9; several cards at once (Audio Output Groups): cdf6e749a.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -64,9 +65,26 @@ inline long long GetMonotonicTimeMS() { return MonotonicNs() / 1000000; }
 inline void SetThreadName(const std::string&) {}
 inline int getSettingInt(const char*) { return 1; }
 struct AudioOutputStream { static void WakeWorker() {} };
+// ... and what reads the groups files does.
+#include <fstream>
+#include <functional>
+#include "fpp-json.h"
+extern std::vector<std::pair<std::string, std::string>> DesktopAudioDevices();
+inline std::string g_configDir;
+#define FPP_DIR_CONFIG(name) (g_configDir + name)
+inline bool FileExists(const std::string& f) { return std::ifstream(f).good(); }
+inline bool LoadJsonFromFile(const std::string& f, Json::Value& root) {
+    std::ifstream in(f);
+    return Json::parseFromStream(Json::CharReaderBuilder(), in, &root, nullptr);
+}
+struct FileMonitor {
+    static FileMonitor INSTANCE;
+    void AddFile(const std::string&, const std::string&, const std::function<void()>&) {}
+};
+inline FileMonitor FileMonitor::INSTANCE;
 """
 STUBBED = ["fpp-pch.h", "Warnings.h", "common.h", "common_mini.h", "log.h", "mediaoutput.h",
-           "settings.h", "config.h", "AudioOutputStream.h"]
+           "settings.h", "config.h", "AudioOutputStream.h", "FileMonitor.h"]
 
 _tool = None
 
@@ -74,12 +92,16 @@ _tool = None
 def tool():
     """tools/desktopmixercheck.cpp with the tree's mixer, once per run."""
     global _tool
+    if isinstance(_tool, Exception):
+        raise _tool  # it won't build the next time either
     if _tool is None:
         src = os.path.join(os.environ["FPP_TREE"], "src", "mediaoutput")
         d = tempfile.mkdtemp(prefix="desktopmixercheck-")
         # Copied, so that their includes find the stand-ins and not the tree's.
-        for f in ("DesktopAudioMixer.cpp", "DesktopAudioMixer.h", "DesktopAudioDevice.h"):
+        for f in ("DesktopAudioMixer.cpp", "DesktopAudioMixer.h", "DesktopAudioDevice.h",
+                  "DesktopAudioGroups.cpp", "DesktopAudioGroups.h"):
             shutil.copy(os.path.join(src, f), d)
+        shutil.copy(os.path.join(src, "..", "fpp-json.h"), d)
         with open(os.path.join(d, "stubs.h"), "w") as f:
             f.write(STUBS)
         for name in STUBBED:
@@ -92,9 +114,10 @@ def tool():
         out = os.path.join(d, "desktopmixercheck")
         r = subprocess.run(["g++", "-std=gnu++20", "-g", "-O1", *flags, f"-I{d}",
                             os.path.join(TOOLS, "desktopmixercheck.cpp"), os.path.join(d, "DesktopAudioMixer.cpp"),
-                            "-pthread", "-o", out], capture_output=True, text=True)
+                            os.path.join(d, "DesktopAudioGroups.cpp"), "-ljsoncpp", "-pthread", "-o", out], capture_output=True, text=True)
         if r.returncode != 0:
-            raise RuntimeError("building desktopmixercheck failed:\n" + r.stderr[-4000:])
+            _tool = RuntimeError("building desktopmixercheck failed:\n" + r.stderr[-4000:])
+            raise _tool
         _tool = out
     return _tool
 
@@ -244,6 +267,93 @@ def test_each_equalizer_filter_does_what_it_is_named_for(name, kind, freq, q, ga
             assert got < db, (name, hz, m)
         else:
             assert abs(got - db) < (1.5 if db <= -20 else 0.15), (name, hz, m)
+
+
+def test_input_groups_go_where_they_are_routed():
+    """Two output groups, three streams.  Without input groups both play all
+    three.  With them each plays what its routes bring it, at the level of the
+    source, the input group and the route together; a stream that is in none
+    plays everywhere still."""
+    m = measure("routing")
+
+    def hears(what, card, *levels):
+        for i, level in enumerate(levels):
+            assert abs(m[f"{what}_{card}{i + 1}"] - level) < 0.002, (what, card, i + 1, m)
+
+    hears("all", "a", 1, 1, 1)
+    hears("all", "b", 1, 1, 1)
+    hears("routed", "a", 1, 0, 1)
+    # 0.5 by one input group's route, and 0.25 at half volume by the other.
+    hears("routed", "b", 0.5 + 0.125, 0.25, 1)
+    # Each side of a tone is a quarter turn from the other: together, half as
+    # loud each, they are 0.7071; and 6 dB more.
+    hears("changed", "a", 0.7071 * 1.9953, 0, 0)
+    hears("changed", "b", 0.7071 * 1.9953 * 0.5, 0, 0)
+    hears("again", "a", 1, 1, 1)
+    hears("again", "b", 1, 1, 1)
+    assert abs(m["level_music"] - 0.1) < 0.002, m
+    # The loudest moments of the two tones together, at half volume.
+    assert 0.02 < m["level_talk"] <= 0.0376, m
+
+
+def _stream(slot, **more):
+    return {"type": "fppd_stream", "sourceId": f"fppd_stream_{slot}", **more}
+
+
+def _bus(number, members, outputs, **more):
+    return {"id": number, "name": f"Bus {number}", "enabled": True, "channels": 2, "members": members,
+            "outputs": outputs, **more}
+
+
+ALL = [1, 1, 1, 1, 1]
+NONE = [0, 0, 0, 0, 0]
+
+
+@pytest.mark.parametrize("name,buses,slot,a,b", [
+    ("no input groups", [], 0, ALL, ALL),
+    ("disabled", [_bus(1, [_stream(1)], [2], enabled=False)], 0, ALL, ALL),
+    ("only an appliance's sources", [_bus(1, [{"type": "capture", "cardId": "x"}], [2])], 0, ALL, ALL),
+    # The rest go where stream 1 goes.
+    ("one group", [_bus(1, [_stream(1)], [1])], 0, ALL, NONE),
+    ("two groups", [_bus(1, [_stream(1)], [1]), _bus(2, [_stream(2)], [2])], 0, [1, 0, 1, 1, 1], [0, 1, 0, 0, 0]),
+    # Without a stream 1 to follow they play everywhere.
+    ("stream 1 is free", [_bus(1, [_stream(2)], [2])], 0, [1, 0, 1, 1, 1], ALL),
+    ("sent nowhere", [_bus(1, [_stream(1)], [])], 0, NONE, NONE),
+    # A muted source is in the group all the same.
+    ("muted source", [_bus(1, [_stream(1), _stream(2, mute=True)], [1, 2])], 0, [1, 0, 1, 1, 1], [1, 0, 1, 1, 1]),
+    ("levels", [_bus(1, [_stream(1), _stream(2, volume=50)], [1, 2],
+                     routing={"1": {"volume": 40}, "2": {"volume": 80, "mute": True}})], 0,
+     [0.4, 0.2, 0.4, 0.4, 0.4], NONE),
+    # A group's own volume is cubic, as an output group's is.
+    ("group volume", [_bus(1, [_stream(1)], [1, 2], volume=50)], 0, [0.125] * 5, [0.125] * 5),
+    ("group mute", [_bus(1, [_stream(1)], [1, 2], mute=True)], 0, NONE, NONE),
+    # The calibration sound is heard on every output, wherever stream 5 goes.
+    ("calibrating", [_bus(1, [_stream(1)], [1])], 5, ALL, [0, 0, 0, 0, 1]),
+])
+def test_the_saved_input_groups_say_who_hears_what(tmp_path, name, buses, slot, a, b):
+    """The groups files as the web pages save them, and what the cards of two
+    output groups then play of the five streams: as an appliance would."""
+    (tmp_path / "pipewire-audio-groups.json").write_text(json.dumps({"groups": [
+        {"id": 1, "name": "One", "enabled": True, "members": [{"cardId": "a"}]},
+        {"id": 2, "name": "Two", "enabled": True, "members": [{"cardId": "b"}]}]}))
+    if buses:
+        (tmp_path / "pipewire-input-groups.json").write_text(json.dumps({"inputGroups": buses}))
+    m = measure("files", tmp_path, slot)
+    for card, levels in (("a", a), ("b", b)):
+        for i, level in enumerate(levels):
+            assert abs(m[f"{card}{i + 1}"] - level) < 0.004, (name, card, i + 1, m)
+
+
+def test_a_preset_change_in_a_song_does_not_click():
+    """Routes made and cut, levels, EQ, mono and whole input groups changed
+    while a song plays: every one of them fades, no card stops for it, and it
+    ends up as the last one says."""
+    m = measure("presets")
+    assert m["changes"] == 11, m
+    # The tone itself moves 0.0013 from one frame to the next at full level.
+    assert m["largest_step"] < 0.006, m
+    assert abs(m["a_after"] - 0.5) < 0.001 and abs(m["b_after"] - 0.5) < 0.001, m
+    assert m["dropouts"] == 0 and m["opened_once"] == 1, m
 
 
 def test_the_other_cards_play_on_when_the_one_they_follow_is_unplugged():
