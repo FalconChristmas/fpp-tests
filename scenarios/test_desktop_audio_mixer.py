@@ -130,6 +130,27 @@ def test_the_show_goes_on_without_a_device():
     assert m["warnings_after"] == 0, m
 
 
+def test_sound_is_back_soon_after_the_device_is():
+    """The only device is plugged in again: the sound is back within about a
+    second.
+
+    Regression: bc9fee8d3. With no device open, news of one was ignored until
+    the next of the tries made every five seconds."""
+    m = measure("unplug")
+    assert m["returned"] == 1, m
+    assert m["return_ms"] < 1500, m
+
+
+def test_a_device_that_cannot_be_used_is_not_tried_over_and_over():
+    """A device is there but can't be opened, and trying counts as a change
+    of the devices, as it does on a Mac that is asleep. It is tried about
+    once a second and no more, and used once it can be."""
+    m = measure("refuse")
+    assert 2 <= m["tries"] <= 5, m
+    assert m["opened"] == 1, m
+    assert m["warnings_after"] == 0, m
+
+
 def test_sound_moves_to_the_device_it_should_be_on():
     """Sound follows the computer's default device, or the chosen one
     whatever the default is; a device that stops taking sound is opened

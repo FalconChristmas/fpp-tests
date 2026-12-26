@@ -21,6 +21,8 @@ bool g_threaded = false;           // the device calls for sound by itself
 std::atomic<bool> g_good{ true };  // the open device is still connected
 std::atomic<bool> g_hung{ false }; // it stops calling for sound
 std::atomic<int> g_open{ 0 };
+bool g_refuse = false;             // devices can't be opened, and trying is a change
+int g_tries = 0;
 std::string g_openId;
 void (*g_changed)() = nullptr;
 DesktopAudioDevice::RenderFn g_render;
@@ -203,7 +205,24 @@ void unplug() {
     g_good = true;
     g_default = "2";
     g_changed();
+    long long since = GetMonotonicTimeMS();
     say("returned", service(12000, [] { return g_open == 1; }));
+    say("return_ms", GetMonotonicTimeMS() - since);
+    say("warnings_after", g_warnings);
+    mixer.RemoveSource(1);
+}
+
+// A device that is there but can't be used.
+void refuse() {
+    auto& mixer = DesktopAudioMixer::Instance();
+    g_refuse = true;
+    Tone tone(1000, 0.1);
+    mixer.AddSource(1, &tone);
+    mixer.Start();
+    service(3500);
+    say("tries", g_tries);
+    g_refuse = false;
+    say("opened", service(12000, [] { return g_open == 1; }));
     say("warnings_after", g_warnings);
     mixer.RemoveSource(1);
 }
@@ -261,6 +280,11 @@ std::string DesktopSinkDevice() {
     return g_chosen;
 }
 std::unique_ptr<DesktopAudioDevice> DesktopAudioDevice::Open(const std::string& id, RenderFn render, void* ctx, std::string*) {
+    if (g_refuse) {
+        g_tries++;
+        g_changed();
+        return nullptr;
+    }
     g_render = render;
     g_ctx = ctx;
     return std::make_unique<SimDevice>(id);
@@ -280,12 +304,14 @@ int main(int argc, char** argv) {
         mix();
     } else if (what == "unplug") {
         unplug();
+    } else if (what == "refuse") {
+        refuse();
     } else if (what == "follow") {
         follow();
     } else if (what == "churn") {
         churn();
     } else {
-        fprintf(stderr, "resample RATE HZ | mix | unplug | follow | churn\n");
+        fprintf(stderr, "resample RATE HZ | mix | unplug | refuse | follow | churn\n");
         return 2;
     }
     DesktopAudioMixer::Instance().Shutdown();
