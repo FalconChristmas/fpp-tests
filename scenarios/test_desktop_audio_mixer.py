@@ -189,13 +189,19 @@ def test_cards_with_clocks_of_their_own_stay_together():
     """Four cards at three rates, up to 550 ppm apart in speed and up to
     214 ms in latency, all play the same moment of the sound at the same time:
     at once to within a millisecond, and once settled for good, with nothing
-    dropped."""
+    dropped.
+
+    Regression: f20e51a51. The silence before the sound counted as lost."""
     m = measure("drift", 120)
     for card in "bcd":
         assert m[f"early_worst_us_{card}"] < 1000, m
         assert m[f"worst_us_{card}"] < 150, m
         assert abs(m[f"mean_us_{card}"]) < 50, m
         assert m[f"silent_{card}"] == 0, m
+        # Nor is anything counted as lost while the cards open, before the
+        # sound starts; what is lost later is.
+        assert m[f"dropouts_{card}"] == 0, m
+        assert m[f"dropouts_late_{card}"] > 0, m
     # The reference runs 40 ppm fast; the others make up the difference.
     assert abs(m["ppm_b"] - (40 - 250)) < 20, m
     assert abs(m["ppm_c"] - (40 + 300)) < 20, m

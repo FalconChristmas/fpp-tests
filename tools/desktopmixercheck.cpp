@@ -437,6 +437,12 @@ void drift(double seconds) {
         say(("dropouts_" + s.id).c_str(), s.dropouts);
         say(("ppm_" + s.id).c_str(), s.speedPpm);
     }
+    // The card the mix is made for stalls for longer than it is made ahead.
+    g_cards["a"].due += 300e6;
+    runCards(1, {});
+    for (auto& s : DesktopAudioMixer::Instance().Status()) {
+        say(("dropouts_late_" + s.id).c_str(), s.dropouts);
+    }
     DesktopAudioMixer::Instance().RemoveSource(1);
 }
 
