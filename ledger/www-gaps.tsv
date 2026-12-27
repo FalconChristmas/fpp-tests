@@ -203,17 +203,17 @@ www/api/controllers/options.php	GetOptions_BBBLeds	581	7	18	untestable		reads a 
 www/api/controllers/options.php	GetOptions_GPIOS	618	0	26	test	web/tests/options-api.spec.ts	cape show and hide rules (regexes), showAllOptions, the list form
 www/api/controllers/options.php	GetOptions_AES67Interface	666	0	5	test	web/tests/network-interface-lists.spec.ts	grep -v lo and the @<link> suffix are a test.fail() (FUTURE.md); the setting it fills is read by nothing
 www/api/controllers/options.php	GetOptions	688	3	38	skip		dispatch: AudioInput and FrameBuffer are asked for by nothing, AudioMixerDevice only passes on to a function with tests
-www/api/controllers/pipewire.php	(top level)	0	1	5	todo		auto: not examined yet
+www/api/controllers/pipewire.php	(top level)	0	1	5	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/api/controllers/pipewire.php	pw_update_json_file	78	7	21	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse; the encode and write failures (97-102) are pw-not-saved-answers.spec.ts's; the lock file that cannot be made is only logged
 www/api/controllers/pipewire.php	pw_not_saved_response	114	2	2	test	web/tests/pw-not-saved-answers.spec.ts	run in a php of its own, which coverage does not count
 www/api/controllers/pipewire.php	pw_not_saved_warning	125	5	5	test	web/tests/pw-not-saved-answers.spec.ts	run in a php of its own, which coverage does not count
 www/api/controllers/pipewire.php	pw_find_combine_streams	145	0	19	test	web/tests/pipewire-helper-branches.spec.ts	legacy and output.<combine>_<target> stream names matched by node.target/target.object, with non-node entries skipped
 www/api/controllers/pipewire.php	pw_node_channel_count	177	0	5	test	web/tests/pipewire-helper-branches.spec.ts	channelVolumes length and the stereo fallback
-www/api/controllers/pipewire.php	PipeWireNotSupportedHere	427	2	2	todo		auto: not examined yet
-www/api/controllers/pipewire.php	RestartPipeWireServices	433	1	12	todo		auto: not examined yet
+www/api/controllers/pipewire.php	PipeWireNotSupportedHere	427	2	2	untestable		macOS only
+www/api/controllers/pipewire.php	RestartPipeWireServices	433	1	12	untestable		the line left is macOS only
 www/api/controllers/pipewire.php	GetPipeWireAudioGroups	462	1	7	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse is no groups
 www/api/controllers/pipewire.php	SavePipeWireAudioGroups	481	1	27	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
-www/api/controllers/pipewire.php	pw_store_node_targets	537	2	17	todo		auto: not examined yet
+www/api/controllers/pipewire.php	pw_store_node_targets	537	2	17	skip		a groups file that went bad since the caller read it, and a group with no member list
 www/api/controllers/pipewire.php	ApplyPipeWireAudioGroups	566	10	188	test	web/tests/pw-input-groups-apply.spec.ts	2026-12-24: a groups file that cannot be read is a 500 and the working config stays; left: input groups removed in Simple mode, the USB headroom and graph clock changes, slots 2-5 aimed at input groups, playback started again
 www/api/controllers/pipewire.php	GetPipeWireSinks	930	0	14	covered		auto: every line reached
 www/api/controllers/pipewire.php	AudioFormatSettingRate	1050	3	8	test	web/tests/audio-format-options.spec.ts	
@@ -222,7 +222,7 @@ www/api/controllers/pipewire.php	DetectAlsaCardMaxChannels	1089	4	21	test	web/te
 www/api/controllers/pipewire.php	PipeWireProbeFormatRate	1157	0	14	test	web/tests/pipewire-helper-branches.spec.ts	unknown format, exact rate, refinement, refusal and default rate/channels
 www/api/controllers/pipewire.php	PipeWireBestFormatForRate	1198	0	23	test	web/tests/pipewire-helper-branches.spec.ts	with a stand-in aplay: free widen, costly widen, no S16 baseline, no S16 at all and the advertised fallback
 www/api/controllers/pipewire.php	PipeWireCardHwParams	1240	0	18	test	web/tests/pipewire-helper-branches.spec.ts	aplay HW params and a dead card; left: the /proc synthesised busy-card path, which needs an open device
-www/api/controllers/pipewire.php	GetPipeWireAudioCards	1288	1	261	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireAudioCards	1288	1	261	skip		a fallback for FPP's own adapters, which their name has already matched to the card; audio-card-lists.spec.ts tests that match and passes without this line
 www/api/controllers/pipewire.php	UsbFindTTOwner	1731	1	15	test	web/tests/pw-usb-check.spec.ts	php -r against a built sysfs tree (not counted by coverage), and 2026-12-25 through the API
 www/api/controllers/pipewire.php	GetUsbAudioBandwidthCheck	1767	3	64	test	web/tests/pw-usb-check.spec.ts	2026-12-25: topology from stand-in /proc/asound and /sys/bus/usb
 www/api/controllers/pipewire.php	SetPipeWireGroupVolume	1872	3	55	test	web/tests/pw-group-volume-persist.spec.ts	live PipeWire: member by fx node and nodeTarget, clamp, mute, refusals, unknown sink; test.fail non-numeric level is 0 (FUTURE.md)
@@ -237,14 +237,14 @@ www/api/controllers/pipewire.php	ApplyPipeWireInputGroups	2418	1	100	test	web/te
 www/api/controllers/pipewire.php	SetInputGroupVolume	2695	6	48	test	web/tests/pw-route-fader-live.spec.ts web/tests/pw-not-saved-answers.spec.ts web/tests/pw-corrupt-config-levels.spec.ts	the bus fader, live and refused; a file not saved is pw-not-saved-answers.spec.ts's; 2739 needs the file to change between two reads
 www/api/controllers/pipewire.php	RestorePipeWireInputGroupVolumes	2780	1	18	test	web/tests/pw-muted-levels-kept-out.spec.ts	
 www/api/controllers/pipewire.php	RestoreInputGroupSendAndPathLevels	2815	3	34	test	web/tests/pw-muted-levels-kept-out.spec.ts web/tests/pw-saved-levels-after-restart.spec.ts	
-www/api/controllers/pipewire.php	PersistInputGroupMemberVolume	2883	3	17	todo		auto: not examined yet
+www/api/controllers/pipewire.php	PersistInputGroupMemberVolume	2883	3	17	skip		needs the member to be removed or replaced between two reads in one request
 www/api/controllers/pipewire.php	SetInputGroupMemberVolume	2917	2	67	test	web/tests/pw-input-member-volume-refusals.spec.ts	missing fields, no/invalid file, group/member not found, no PipeWire, no loopback, direct-to-bus stream; test.fail non-numeric index is member 0 (FUTURE.md)
-www/api/controllers/pipewire.php	SaveStreamSlotVolume	3052	1	9	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SaveStreamSlotVolume	3052	1	9	skip		its one caller has already refused a slot outside 1-5
 www/api/controllers/pipewire.php	SetStreamSlotVolume	3092	4	24	test	web/tests/pw-realtime-refusals.spec.ts web/tests/pw-answers-without-fppd.spec.ts web/tests/pw-not-saved-answers.spec.ts	an unknown slot; fppd refusing it runs on a second player, which a coverage run does not count
 www/api/controllers/pipewire.php	PipeWireEntityStates	3197	2	60	test	web/tests/pw-control-group-lists.spec.ts	half-made groups; what is left skips a group with no member list and ends early with no input groups file
 www/api/controllers/pipewire.php	SetPipeWireAudioMeters	3302	1	13	test	web/tests/pw-meters.spec.ts	2026-12-25: against the real fppd; left: fppd not answering
 www/api/controllers/pipewire.php	GetPipeWireAudioPreview	3331	10	57	test	web/tests/pw-audio-preview-stop.spec.ts web/tests/pw-realtime-refusals.spec.ts	what is left is the shutdown cleanup, which runs after the coverage is saved, the two-minute limit, and proc_open failing
-www/api/controllers/pipewire.php	PipeWirePreviewKill	3477	2	8	todo		auto: not examined yet
+www/api/controllers/pipewire.php	PipeWirePreviewKill	3477	2	8	skip		a stale pid file, checked so that no other process is signalled; the preview stopping is pw-audio-preview-stop.spec.ts's
 www/api/controllers/pipewire.php	GetPipeWireVolumeTargets	3501	1	43	test	web/tests/pw-control-group-lists.spec.ts	
 www/api/controllers/pipewire.php	GetStreamSlotStatus	3572	9	43	test	web/tests/pw-stream-status-playing.spec.ts	what is left reads media_filename, a key fppd does not send
 www/api/controllers/pipewire.php	GetRoutingMatrix	3646	1	58	test	web/tests/pw-half-made-groups.spec.ts	
@@ -252,15 +252,15 @@ www/api/controllers/pipewire.php	SaveRoutingMatrix	3736	2	49	test	web/tests/pw-a
 www/api/controllers/pipewire.php	SetRoutingPathVolume	3820	7	66	test	web/tests/pw-route-fader-live.spec.ts web/tests/pw-not-saved-answers.spec.ts web/tests/pw-corrupt-config-levels.spec.ts	live level and mute; a file not saved is pw-not-saved-answers.spec.ts's; a pw-dump that is not JSON (3885) is defensive
 www/api/controllers/pipewire.php	SaveRoutingPreset	3987	1	46	test	web/tests/pw-route-fader-live.spec.ts web/tests/pw-corrupt-config-levels.spec.ts	
 www/api/controllers/pipewire.php	LoadRoutingPreset	4069	5	48	test	web/tests/pw-realtime-refusals.spec.ts	what is left needs the groups file to go bad between two reads
-www/api/controllers/pipewire.php	DeleteRoutingPreset	4153	2	12	todo		auto: not examined yet
-www/api/controllers/pipewire.php	pw_store_preset_video_routing	4180	1	18	todo		auto: not examined yet
-www/api/controllers/pipewire.php	pw_store_routing_preset	4212	1	15	todo		auto: not examined yet
+www/api/controllers/pipewire.php	DeleteRoutingPreset	4153	2	12	skip		no preset name: the route needs one, and a preset named 0, the one name PHP takes for none, cannot be saved
+www/api/controllers/pipewire.php	pw_store_preset_video_routing	4180	1	18	skip		needs the groups file to go bad between two reads in one request; a file already bad is pw-corrupt-config-levels.spec.ts's
+www/api/controllers/pipewire.php	pw_store_routing_preset	4212	1	15	skip		needs the groups file to go bad between two reads in one request; a file already bad is pw-corrupt-config-levels.spec.ts's
 www/api/controllers/pipewire.php	LiveApplyRoutingPreset	4250	1	163	test	web/tests/pw-corrupt-config-levels.spec.ts web/tests/pw-routing-preset-live.spec.ts	a route to an output group that is not there; the rest is pw-routing-preset-live.spec.ts's
-www/api/controllers/pipewire.php	SaveInputGroupEffects	4525	3	31	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SaveInputGroupEffects	4525	3	31	test	web/tests/pw-not-saved-answers.spec.ts	a file not saved; what is left needs the group to go between two reads
 www/api/controllers/pipewire.php	UpdateInputGroupEQRealtime	4581	3	72	test	web/tests/pw-half-made-groups.spec.ts	a refused change; what is left needs the file to go bad between two reads
 www/api/controllers/pipewire.php	GetPipeWireAudioSources	4697	4	40	test	web/tests/pw-capture-sources.spec.ts	
 www/api/controllers/pipewire.php	ResolvePipeWireNodeAudio	4821	3	34	test	web/tests/pw-capture-sources.spec.ts	
-www/api/controllers/pipewire.php	ResolvePipeWireNodeChannels	4879	2	2	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ResolvePipeWireNodeChannels	4879	2	2	skip		dead: nothing calls it
 www/api/controllers/pipewire.php	ResolveAlsaCaptureNodeName	4888	6	24	test	web/tests/pw-capture-sources.spec.ts	
 www/api/controllers/pipewire.php	GeneratePipeWireInputGroupsConfig	4973	12	414	test	web/tests/pw-input-groups-conf.spec.ts	2026-12-25: VBAN members, picked channel maps, bus EQ of several bands; the rest in the other pw-input-group specs
 www/api/controllers/pipewire.php	GroupsAreDummyOnly	5628	3	16	test	web/tests/pw-half-made-groups.spec.ts	
@@ -290,12 +290,12 @@ www/api/controllers/pipewire.php	GenerateVBANConfig	7881	5	119	test	web/tests/pw
 www/api/controllers/pipewire.php	ApplyVBANInstances	8051	4	37	test	web/tests/pw-vban-status.spec.ts	
 www/api/controllers/pipewire.php	GetVBANStatus	8125	4	39	test	web/tests/pw-vban-status.spec.ts	
 www/api/controllers/pipewire.php	GetPipeWireNodeMap	8189	9	17	test	web/tests/pw-vban-status.spec.ts	an empty graph; what is left is the second call in one request, answered from memory
-www/api/controllers/pipewire.php	GetPipeWireGraph	8230	1	505	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetVideoConnectors	9078	1	45	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireGraph	8230	1	505	skip		a consumers file that does not parse is no consumers, as a missing one is
+www/api/controllers/pipewire.php	GetVideoConnectors	9078	1	45	skip		no /sys/class/drm at all: a system without a display driver
 www/api/controllers/pipewire.php	GetVideoOverlayModels	9148	4	19	test	web/tests/pw-unreadable-files.spec.ts	
 www/api/controllers/pipewire.php	GetPipeWireVideoGroups	9191	1	7	test	web/tests/pw-unreadable-files.spec.ts	
 www/api/controllers/pipewire.php	SavePipeWireVideoGroups	9210	1	25	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
-www/api/controllers/pipewire.php	ApplyPipeWireVideoGroups	9315	1	162	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ApplyPipeWireVideoGroups	9315	1	162	skip		needs the groups file to go bad between two reads in one request; a file already bad is pw-corrupt-config-levels.spec.ts's
 www/api/controllers/pipewire.php	GetPipeWireVideoInputSources	9584	1	14	test	web/tests/pw-unreadable-files.spec.ts	
 www/api/controllers/pipewire.php	SavePipeWireVideoInputSources	9615	0	22	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
 www/api/controllers/pipewire.php	GetV4L2Devices	9801	1	39	test	web/tests/pw-v4l2-device-list.spec.ts	stand-in v4l2-ctl and /dev/video9x: capture nodes only, name, bus, flicker, exposure
@@ -305,7 +305,7 @@ www/api/controllers/pipewire.php	GetVideoInputPreview	9941	17	103	test	web/tests
 www/api/controllers/pipewire.php	SaveVideoRoutingMatrix	10212	2	30	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
 www/api/controllers/pipewire.php	ResolveAlsaCardNumberToId	10288	7	7	skip		no caller in www or scripts at 0ddf9720
 www/api/controllers/pipewire.php	BuildSimpleVideoGroupsData	10339	0	15	test	web/tests/pw-media-backend.spec.ts	2026-12-25
-www/api/controllers/pipewire.php	ApplyPipeWireSimpleConfig	10385	1	22	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ApplyPipeWireSimpleConfig	10385	1	22	untestable		the line left is macOS only
 www/api/controllers/pipewire_control.php	(top level)	0	1	3	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	pwctl_load_output_groups	87	1	7	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse is no groups
 www/api/controllers/pipewire_control.php	pwctl_load_input_groups	98	1	7	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse is no groups
