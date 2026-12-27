@@ -1,13 +1,15 @@
 """A rectangle submodel in a transparent state: what it draws shows over the
 show, and what it no longer draws is gone."""
 
+import time
+
 import pytest
 
 from ddp import DdpReceiver
 from fseq import solid_frames
 from show import install
 from test_overlay_image_effect import flat, write_png
-from test_overlays import CHANNELS, WIDTH, fill, keeps_sending, matrix, setup, submodel, wait_output
+from test_overlays import CHANNELS, WIDTH, fill, keeps_sending, matrix, put, setup, submodel, wait_output
 
 X0, Y0, W, H = 3, 2, 4, 2
 COLOUR = (200, 100, 50)
@@ -186,3 +188,66 @@ def test_a_parent_filled_with_the_submodels_colour_keeps_it(fppd, state):
         fppd.wait_for(lambda: not any(fppd.get("/overlays/model/Corner/data")["data"]), what="the clear")
         keeps_sending(rx)
         assert rx.last() == corner(red, red), "the parent's picture has a hole"
+
+
+@pytest.mark.parametrize("data", ["1,1", "1;1"], ids=["in one row", "in two rows"])
+def test_a_submodel_over_a_node_in_two_places_is_steady(fppd, data):
+    """A custom model's node fills two cells of its grid, and a submodel lies
+    over both. Opaque and with another colour in each cell, the node shows the
+    second one's, however often the submodel is drawn. Transparent with only
+    one cell lit, the node shows that one, and is dark once it is cleared.
+
+    Regression: 2b22c19b07. Each cell was taken for a pixel of its own: the
+    node was red and blue at once, then dark, in turns, and stayed lit after
+    the clear."""
+    w, h = (1, 2) if ";" in data else (2, 1)
+    red, blue = (200, 0, 0), (0, 0, 200)
+    setup(fppd, [dict(matrix(width=w, height=h), Orientation="custom", data=data, ChannelCount=3),
+                 submodel("Corner", "M", 0, 0, w, h)])
+
+    def draw(second, rgb):
+        put(fppd, "model/Corner/pixel", {"X": (w - 1) * second, "Y": (h - 1) * second, "RGB": list(rgb)})
+
+    def steady(rx, second, rgb, want):
+        draw(second, rgb)
+        wait_output(fppd, rx, lambda f: f[:3] == bytes(want), "the pixel")
+        since = time.monotonic()
+        for _ in range(6):
+            draw(second, rgb)
+            keeps_sending(rx)
+        assert {f[:3] for _, f in rx.snapshot(since)} == {bytes(want)}
+
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        fppd.command("Overlay Model State", "Corner", "Enabled")
+        draw(0, red)
+        steady(rx, 1, blue, blue)
+        fppd.command("Overlay Model Clear", "Corner")
+        wait_output(fppd, rx, lambda f: not any(f), "the cleared submodel")
+        fppd.command("Overlay Model State", "Corner", "TransparentRGB")
+        steady(rx, 0, red, red)
+        fppd.command("Overlay Model Clear", "Corner")
+        wait_output(fppd, rx, lambda f: not any(f), "the cleared submodel", timeout=3)
+
+
+@pytest.mark.parametrize("state", ["Enabled", "TransparentRGB"])
+def test_a_submodel_turned_on_again_is_whole(fppd, state):
+    """A lit submodel is turned off. Another one on some of its pixels is
+    filled and cleared. The first one is turned on again: all of it is there.
+
+    Regression: 2b22c19b07. It was not drawn again, so it had a hole where the
+    other one had been."""
+    red, blue = (200, 0, 0), (0, 0, 200)
+    setup(fppd, [matrix(), submodel("Below", "M", X0, Y0, W, H), submodel("Above", "M", X0 + 2, Y0, 2, 1)])
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        fppd.command("Overlay Model Fill", "Below", state, "#C80000")
+        wait_output(fppd, rx, lambda f: f == corner(red), "the first submodel")
+        fppd.command("Overlay Model State", "Below", "Disabled")
+        fppd.command("Overlay Model Fill", "Above", "TransparentRGB", "#0000C8")
+        at = (Y0 * WIDTH + X0 + 2) * 3
+        wait_output(fppd, rx, lambda f: f[at:at + 6] == bytes(blue) * 2, "the second submodel")
+        fppd.command("Overlay Model Clear", "Above")
+        wait_output(fppd, rx, lambda f: not any(f[at:at + 6]), "the second submodel to be gone")
+        fppd.command("Overlay Model State", "Below", state)
+        wait_output(fppd, rx, lambda f: f == corner(red), "the first submodel again", timeout=3)
