@@ -395,7 +395,7 @@ www/api/controllers/plugin.php	PluginEmitIcon	2223	1	9	untestable		only its clos
 www/api/controllers/plugin.php	PluginCachedIconData	2251	2	11	test	web/tests/plugin-fallbacks.spec.ts	
 www/api/controllers/plugin.php	PluginServeIcon	2293	5	36	test	web/tests/plugin-fallbacks.spec.ts	
 www/api/controllers/plugin.php	FPPDPluginLifecycle	2386	2	10	test	web/tests/plugin-fallbacks.spec.ts	line 2399 needs the web server gone too: Apache answers 503 for a stopped fppd, a known failure (test.fail)
-www/api/controllers/plugin.php	PluginSharedLibraryFingerprint	2418	3	8	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginSharedLibraryFingerprint	2418	3	8	test	web/tests/plugin-install-oddities.spec.ts	
 www/api/controllers/plugin.php	PluginReloadAfterUpgrade	2442	1	11	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: an update fppd cannot load raises the restart flag; left: fppd not running
 www/api/controllers/plugin.php	UninstallPlugin	2459	2	65	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginFetchLock	2647	3	23	test	web/tests/plugin-update-answers.spec.ts	counts not refreshed since

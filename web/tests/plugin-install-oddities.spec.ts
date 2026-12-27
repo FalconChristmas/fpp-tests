@@ -108,3 +108,40 @@ test('an update that leaves another disclosure than the one accepted is asked ab
   expect(sh('tail -n 40 /home/fpp/media/logs/fpp_plugin_manager.log')).toContain(
     `The privacy disclosure of '${repo.name}' that was installed is not the one that was accepted`);
 });
+
+test("a plugin whose upgrade script fetched a new library is reloaded though its code did not move", async ({ request }) => {
+  const repo = newRepo('fpp-tests-odd-lib');
+  const names = async () => ((await (await request.get('/api/commands')).json()) as { name: string }[]).map((c) => c.name);
+  const LIB = '/tmp/fpp-tests-odd-lib.so';
+  // fppd registers the commands of a script plugin when it loads it; here the
+  // upgrade script writes them, so they show whether it was loaded again.
+  repo.init({}, {
+    'callbacks.sh': '#!/bin/sh\ncase "$1" in --list) echo playlist ;; esac\nexit 0\n',
+    'scripts/fpp_upgrade.sh': `#!/bin/sh\ncd ${repo.dir}\ncp ${LIB} fpp-tests-prebuilt.so\nmkdir -p commands\ncp /tmp/fpp-tests-odd-commands commands/descriptions.json\n`,
+    'commands/run.sh': '#!/bin/sh\nexit 0\n',
+    '.gitignore': '*.so\ncommands/descriptions.json\n',
+  });
+  const next = (lib: string, name: string) => {
+    writeFile(LIB, lib);
+    writeFile('/tmp/fpp-tests-odd-commands', JSON.stringify([{ name, script: 'run.sh', args: [] }]));
+  };
+  try {
+    next('one', 'FPPTests Odd One');
+    expect((await installPlugin(request, repo.info())).Status).toBe('OK');
+    expect((await upgrade(request, repo.name)).Status).toBe('OK');
+    expect(await names(), 'the control: the first library was loaded').toContain('FPPTests Odd One');
+
+    // The same library again: nothing to reload.
+    next('one', 'FPPTests Odd Two');
+    expect((await upgrade(request, repo.name)).Status).toBe('OK');
+    expect(await names(), 'reloaded for the same library').toContain('FPPTests Odd One');
+
+    next('two', 'FPPTests Odd Three');
+    const done = await upgrade(request, repo.name);
+    expect(done, JSON.stringify(done)).toMatchObject({ Status: 'OK', restartRequired: false });
+    expect(await names(), 'fppd still runs the old library').toContain('FPPTests Odd Three');
+  } finally {
+    await request.post(`/api/fppd/plugin/${repo.name}/unload`);
+    sh(`rm -f ${LIB} /tmp/fpp-tests-odd-commands`);
+  }
+});
