@@ -31,3 +31,16 @@ test('a playlist both hosts have is told from one only the first has', async ({ 
   await expect(list).toHaveValue('fpp-tests-both');
   expect([...asked].sort()).toEqual([A, `${B}:8080`]);
 });
+
+test("a preset for another host is offered from that host's presets, though its field is free text", async ({ page, request }) => {
+  expect((await request.post(INSTANT, { data: Buffer.from(JSON.stringify({ command: 'Trigger Command Preset', args: ['fpp-tests-typed'],
+    multisyncCommand: true, multisyncHosts: A })) })).ok()).toBe(true);
+  await page.route((u) => u.pathname === '/api/fppd/multiSyncSystems', (r) => r.fulfill({ json: { systems: [] } }));
+  await page.route((u) => u.pathname === `/proxy/${A}/api/commandPresets`, (r) => r.fulfill({ json: ['fpp-tests-remote-1', 'fpp-tests-remote-2'] }));
+  await page.goto('/index.php');
+  await page.locator('button', { hasText: 'Run FPP Command' }).click();
+  const names = page.locator('#commandEditorPopup #tblCommandEditor_arg_1_list option');
+  await expect.poll(() => names.evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value)), { timeout: 15_000 })
+    .toEqual(['fpp-tests-remote-1', 'fpp-tests-remote-2']);
+  await expect(page.locator('#commandEditorPopup #tblCommandEditor_arg_1')).toHaveValue('fpp-tests-typed');
+});

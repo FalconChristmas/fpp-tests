@@ -186,7 +186,7 @@ www/api/controllers/network.php	network_save_dns	944	0	13	test	web/tests/network
 www/api/controllers/network.php	network_save_gateway	1025	0	11	test	web/tests/network-save-unwritable.spec.ts	2026-12-24: an address that is not one is refused and the saved gateway stays; one that cannot be written is not said to be saved
 www/api/controllers/network.php	network_is_valid_wpa_key	1090	0	4	test	web/tests/network-helper-branches.spec.ts	lengths, 64 hex, null and non-strings
 www/api/controllers/network.php	network_get_interface	1127	1	73	skip		Passes over a DHCP lease networkd gives in a shape it does not use.
-www/api/controllers/network.php	network_add_interface	1269	1	11	untestable		The config directory refusing a new file: PHP runs as its owner, and Apache's other files there would fail too.
+www/api/controllers/network.php	network_add_interface	1269	1	11	skip		The error for a config directory that takes no new file (a full or read-only disk).
 www/api/controllers/network.php	network_delete_interface	1318	2	28	test	web/tests/network-delete-hardware.spec.ts	left: the file that cannot be removed
 www/api/controllers/network.php	network_write_file_atomically	1382	0	9	test	web/tests/network-helper-branches.spec.ts	missing directory, rename onto a directory, no temp left, mode 0644
 www/api/controllers/network.php	network_set_interface	1417	3	88	test	web/tests/config-save-unwritable.spec.ts	2026-12-24: an interface file, or only its leases, that cannot be written is said and the old one stays; left: a saved file that does not parse
@@ -555,7 +555,7 @@ www/api/controllers/validate.php	validationFileExists	92	1	4	todo		auto: not exa
 www/api/controllers/validate.php	validationMediaExists	105	0	4	covered		auto: every line reached
 www/api/controllers/validate.php	validateFPPCommand	124	2	67	test	web/tests/command-validation-files.spec.ts	sequence, effect, script, media and playlist args found/missing, skipped args, multisync hosts; test.fail a path outside the folder counts as found (FUTURE.md)
 www/api/controllers/validate.php	validate_commands	242	0	8	covered		auto: every line reached
-www/api/index.php	(inline script)	0	25	67	test	web/tests/api-docs.spec.ts	All but the script every page's head has is the copy fallback, reached there.
+www/api/index.php	(inline script)	0	25	67	test	web/tests/api-docs.spec.ts	
 www/api/index.php	(top level)	0	1	315	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/audio-card-aliases.php	(inline script)	0	25	211	test	web/tests/audio-card-aliases-save.spec.ts	2026-12-25: saved, reloaded, cleared, refused, and a list that does not load
 www/backup.php	(inline script)	0	113	634	test	web/tests/backup-page-old-and-wifi.spec.ts web/tests/backup-page-list-actions.spec.ts web/tests/backup-file-copy-refusals.spec.ts web/tests/backup-storage-location-failures.spec.ts	the lists, their actions, File Copy and its flags. Left: seven one-line wrappers nothing calls (GetBackupDeviceDirectories to CopyTimeoutError; StreamURL gets that one by name for a request that dies), the plugin-page help address (this is no plugin page), and Delete for a name with a slash, which no backup has
@@ -1005,7 +1005,7 @@ www/js/fpp.js	CheckPassword	1765	4	13	test	web/tests/initial-setup-password-orde
 www/js/fpp.js	CheckPasswordVerify	1780	0	13	covered		auto: every line reached
 www/js/fpp.js	CheckOSPassword	1817	3	12	test	web/tests/os-password-confirm.spec.ts	counts not refreshed since
 www/js/fpp.js	CheckOSPasswordVerify	1834	0	12	test	web/tests/os-password-confirm.spec.ts	counts not refreshed since
-www/js/fpp.js	RegexCheckData	1851	4	17	todo		auto: not examined yet
+www/js/fpp.js	RegexCheckData	1851	4	17	skip		The message without the value, for a password setting with a format; the only setting with one is the host name.
 www/js/fpp.js	CompareFPPVersions	1872	1	12	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	Convert24HToUIFormat	1888	0	36	covered		auto: every line reached
 www/js/fpp.js	Convert24HFromUIFormat	1938	0	40	test	web/tests/scheduler-12-hour-times.spec.ts	2026-12-24: 12-hour times with seconds
@@ -1019,13 +1019,13 @@ www/js/fpp.js	GetSync	2420	3	3	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	GetAsync	2424	3	3	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	SetElementValue	2428	7	7	skip		2026-12-24: only GetItemCount calls it, which nothing in FPP calls
 www/js/fpp.js	GetItemCount	2436	14	14	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	HideAllToolTips	2461	2	11	todo		auto: not examined yet
-www/js/fpp.js	ShowTableWrapper	2600	5	17	todo		auto: not examined yet
+www/js/fpp.js	HideAllToolTips	2461	2	11	skip		A guard for the Bootstrap script not having loaded, without which no page works.
+www/js/fpp.js	ShowTableWrapper	2600	5	17	skip		The branch for a wrapper that is not drawn as a table: its only callers show BBBSerial_Output, which is.
 www/js/fpp.js	ShowPlaylistDetails	2625	5	5	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	HidePlaylistDetails	2631	5	5	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	PlaylistEntryTypeToString	2647	4	36	skip		the event, mqtt, plugin and volume cases are never reached: GetPlaylistRowHTML has thrown on such a type by then
 www/js/fpp.js	psiDetailsForEntrySimpleBranch	2742	0	24	test	web/tests/playlist-branch-rows.spec.ts	the row with simple details
-www/js/fpp.js	psiDetailsForEntrySimple	2804	11	62	todo		auto: not examined yet
+www/js/fpp.js	psiDetailsForEntrySimple	2804	11	62	skip		Dead: 2835-2844 are for an argument of type array, which no playlist entry type has, and 2816 for one marked both simpleUI and statusOnly, which none is.
 www/js/fpp.js	psiDetailsForEntry	2880	12	82	test	web/tests/playlist-details-edges.spec.ts	Not reached: 2939-2947, arguments of type array, which no playlist entry type has.
 www/js/fpp.js	psiDetailsBranchDestination	2980	0	34	test	web/tests/playlist-branch-rows.spec.ts	offset and index destinations, both ways
 www/js/fpp.js	psiDetailsForEntryBranch	3018	10	51	test	web/tests/playlist-branch-rows.spec.ts	the test and both destinations, shown and kept by Save
@@ -1034,16 +1034,16 @@ www/js/fpp.js	GetPlaylistRowHTML	3159	4	102	test	web/tests/playlist-details-edge
 www/js/fpp.js	BranchItemToString	3288	17	17	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	PlaylistTypeChanged	3307	2	54	test	web/tests/playlist-filtered-sequence.spec.ts	
 www/js/fpp.js	PlaylistNameOK	3375	0	11	covered		auto: every line reached
-www/js/fpp.js	SetupPlaylistWarningToolTips	3432	2	9	todo		auto: not examined yet
+www/js/fpp.js	SetupPlaylistWarningToolTips	3432	2	9	skip		A guard for the Bootstrap script not having loaded, without which no page works.
 www/js/fpp.js	LoadPlaylistDetails	3442	1	19	test	web/tests/playlist-details-edges.spec.ts	
 www/js/fpp.js	CreateNewPlaylist	3463	36	36	skip		dead: its only caller is #txtNewPlaylistName in playlists.php's .playlistCreateContainer, which is hidden and never shown (New Playlist uses the #playlistAdd dialog)
 www/js/fpp.js	UpdatePlaylistDurations	3587	0	46	test	web/tests/playlist-details-edit.spec.ts	2026-12-24: the Global Pause Between Sequences in the length
 www/js/fpp.js	GetSequenceDuration	3647	5	43	test	web/tests/playlist-details-edges.spec.ts	
 www/js/fpp.js	SetPlaylistItemMetaData	3695	0	122	test	web/tests/playlist-entry-measured.spec.ts	media, Seq+Media and sub-playlist lengths, every not-found line, the image list failing; a name with markup rendered as HTML is a test.fail() (FUTURE.md)
-www/js/fpp.js	PopulatePlaylistItemDuration	3829	3	16	todo		auto: not examined yet
+www/js/fpp.js	PopulatePlaylistItemDuration	3829	3	16	skip		Dead: its one caller passes editMode 1, and these lines are for the other.
 www/js/fpp.js	AddPlaylistEntry	3849	17	136	test	web/tests/playlist-entry-bool-args.spec.ts	checkbox args (Script Blocking, Remap Reverse, Dynamic Drain Queue) saved true/false on Add, Edit Save and Save As New, in their own section; Insert with nothing selected refused. Left: the 'array' branch (no entry type has an array arg; its loop tests x < a.keys, not .length), the non-command 'args' branch and the .html() fallback (only Command has args; every arg type is handled above)
-www/js/fpp.js	GetPlaylistEntry	4010	9	76	todo		auto: not examined yet
-www/js/fpp.js	AddPlaylist	4096	1	8	todo		auto: not examined yet
+www/js/fpp.js	GetPlaylistEntry	4010	9	76	skip		Dead: for an argument of type array, which no playlist entry type has.
+www/js/fpp.js	AddPlaylist	4096	1	8	skip		Dead: nothing calls it.
 www/js/fpp.js	SavePlaylist	4105	0	8	covered		auto: every line reached
 www/js/fpp.js	updateAddGlobalPauseIndicator	4155	0	11	test	web/tests/playlist-add-global-pause.spec.ts	counts not refreshed since
 www/js/fpp.js	updateMainPageGlobalPauseIndicator	4168	54	107	test	web/tests/status-page-idle-playlist-indicators.spec.ts	idle page: the picked playlist's pause and random mode, verbose off, after another playlist was stopped; the player-status branches are dead (api/player/status has neither field, FUTURE.md)
@@ -1058,14 +1058,14 @@ www/js/fpp.js	FlagApproximateCoords	4675	0	19	test	web/tests/geoip-local-fallbac
 www/js/fpp.js	GeoIPLocalFallback	4695	0	37	test	web/tests/geoip-local-fallback.spec.ts	every outcome: time-zone coordinates, none (UTC), no country (ZZ), no hints at all, the mapping request failing
 www/js/fpp.js	GetTimeZone	4746	2	10	test	web/tests/location-buttons.spec.ts	
 www/js/fpp.js	GetGeoLocation	4759	0	11	covered		auto: every line reached
-www/js/fpp.js	GeoIPTestQuery	4784	2	6	todo		auto: not examined yet
+www/js/fpp.js	GeoIPTestQuery	4784	2	6	skip		A country set by hand in the browser's console, for developers; geoip-proxy has ?country= itself.
 www/js/fpp.js	ViewLatLon	4791	6	6	test	web/tests/location-buttons.spec.ts	
 www/js/fpp.js	RemoveIllegalChars	4807	7	7	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	AssignPlaylistEditorFPPCommandArgsFromList	4828	37	37	skip		dead: no caller in the fpp tree
 www/js/fpp.js	EditPlaylistEntry	4872	6	16	test	web/tests/playlist-entry-bool-args.spec.ts	sets each checkbox arg from the row, ticked and unticked, for Script, Remap and Dynamic (plugin) entries. Left: the no-selection error (every caller selects the row first) and the non-command 'args' branch (only Command has args)
-www/js/fpp.js	LoadPlaylistEntryIntoForm	4890	10	69	todo		auto: not examined yet
-www/js/fpp.js	RevealAdvancedArgsWithValues	4982	1	17	todo		auto: not examined yet
-www/js/fpp.js	RemovePlaylistEntry	5003	6	14	todo		auto: not examined yet
+www/js/fpp.js	LoadPlaylistEntryIntoForm	4890	10	69	skip		Dead: for an entry type other than command with an argument of type args; only command has one.
+www/js/fpp.js	RevealAdvancedArgsWithValues	4982	1	17	skip		For an advanced argument that is a checkbox; those in playlistEntryTypes.json are all text or time.
+www/js/fpp.js	RemovePlaylistEntry	5003	6	14	skip		Nothing selected: its one caller, the row's delete button, selects the row first.
 www/js/fpp.js	PingIP	5023	1	23	test	web/tests/ui-failed-requests.spec.ts	
 www/js/fpp.js	PingE131IP	5054	4	4	test	web/tests/e131-ping-and-blocked-popup.spec.ts	
 www/js/fpp.js	OpenE131IP	5064	35	35	test	web/tests/e131-open-button.spec.ts	2026-12-24: tested since 2026-11-30; the nightly's coverage does not count it
@@ -1083,25 +1083,25 @@ www/js/fpp.js	UpdateSendingModeOptions	6080	0	20	test	web/tests/e131-sending-mod
 www/js/fpp.js	CalculatePacingMaxFPS	6103	0	79	covered		auto: every line reached
 www/js/fpp.js	PacingRateChanged	6196	0	4	test	web/tests/e131-sending-mode.spec.ts	counts not refreshed since
 www/js/fpp.js	postUniverseJSON	6201	0	93	test	web/tests/universe-output-save.spec.ts	2026-12-24: one output's own pacing rate, 0 included, and a save that fails is reported
-www/js/fpp.js	disableTestModeIfActive	6315	2	29	todo		auto: not examined yet
+www/js/fpp.js	disableTestModeIfActive	6315	2	29	skip		A line on the console when turning test mode off fails.
 www/js/fpp.js	validateEmail	6347	5	5	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	validateUniverseData	6353	2	79	test	web/tests/universe-output-limits.spec.ts; web/tests/kinet-port-range.spec.ts	2026-12-24: universe, size, priority, sync universe and KiNet port past their limits; left: a start channel out of range
 www/js/fpp.js	validateNumber	6475	0	17	test	web/tests/universe-output-limits.spec.ts	2026-12-24: refused, emptied and outlined, and named in the alert; left: text that is no number
 www/js/fpp.js	StartNextScheduledItemNow	6494	0	11	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
 www/js/fpp.js	ExtendSchedule	6506	0	10	test	web/tests/extend-schedule-popup.spec.ts	via ExtendSchedulePopup
 www/js/fpp.js	ExtendSchedulePopup	6517	0	22	test	web/tests/extend-schedule-popup.spec.ts	2026-11-13: seconds sent, range refusals, cancel; FAULT non-number sent as [null] (FUTURE.md)
-www/js/fpp.js	GetPlaylistArray	6544	2	19	todo		auto: not examined yet
+www/js/fpp.js	GetPlaylistArray	6544	2	19	skip		A callback, which only the status page gives; there the list is loaded before the test can act and the callback only shows or hides a section.
 www/js/fpp.js	GetSequenceArray	6565	5	16	test	web/tests/playlist-details-edges.spec.ts	
 www/js/fpp.js	GetMediaArray	6583	13	13	skip		2026-12-24: its only call is in a commented-out block
 www/js/fpp.js	GetFiles	6597	102	102	skip		dead: only filemanager.php calls GetFiles, and fpp-filemanager.js's own GetFiles (3 args) replaces this one there
 www/js/fpp.js	moveFile	6725	4	17	test	web/tests/filemanager-upload-outcomes.spec.ts	a move refused (a directory where the song would go) says why and keeps the upload; still unreached: the .fail() branch, for a move request that gets no JSON answer
 www/js/fpp.js	updateFPPStatus	6743	3	3	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	changeTemperatureUnit	6837	10	10	todo		auto: not examined yet
+www/js/fpp.js	changeTemperatureUnit	6837	10	10	skip		Dead: only the sensor table updateSensorStatus draws calls it, and no page has a place for that table.
 www/js/fpp.js	GetFPPStatus	6847	18	106	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: the boot delay in the banner, timed and on Auto; left: the page while FPP is updating, and a volume that cannot be read with fppd stopped
 www/js/fpp.js	isSafeFixUrl	7005	4	10	test	web/tests/header-tooltips.spec.ts	
 www/js/fpp.js	updateWarnings	7024	10	134	test	web/tests/header-tooltips.spec.ts	
 www/js/fpp.js	modeToString	7258	3	13	test	web/tests/fpp-js-value-helpers.spec.ts	
-www/js/fpp.js	updateSensorStatus	7294	8	60	todo		auto: not examined yet
+www/js/fpp.js	updateSensorStatus	7294	8	60	skip		Dead: it fills #sensorData, which no page has.
 www/js/fpp.js	parseStatus	7356	26	299	test	web/tests/status-paused-playlist.spec.ts	every line reached; a paused playlist's Paused text, held time and Stop buttons now checked against fppd. A paused solo sequence is a test.fail (fppd says playing, and this branch assigns the name over 'Paused ', FUTURE.md)
 www/js/fpp.js	ResetMultiSyncStats	7787	0	5	test	web/tests/status-page-stat-resets.spec.ts	counts not refreshed since
 www/js/fpp.js	ResetUniverseBytesReceived	7799	0	12	test	web/tests/status-page-stat-resets.spec.ts	counts not refreshed since
@@ -1113,7 +1113,7 @@ www/js/fpp.js	SingleStepSequence	7962	10	10	test	web/tests/sequence-step-method.
 www/js/fpp.js	SetSetting	8029	4	67	test	web/tests/setting-save-failed.spec.ts	2026-12-24: a failed save is said, changes nothing on the page and lets the next one through; left: the restart and reboot flags' own save failing
 www/js/fpp.js	SetPluginSetting	8126	1	47	test	web/tests/plugin-setting-save.spec.ts	2026-12-24: the restart and reboot flags are raised before the callback, a failed save is reported and raises none; left: the Enabled toast
 www/js/fpp.js	ReloadSettingOptions	8188	34	34	skip		dead: only a setting with reloadOther calls it, and no setting in settings.json declares one
-www/js/fpp.js	SetRebootFlag	8264	1	9	todo		auto: not examined yet
+www/js/fpp.js	SetRebootFlag	8264	1	9	skip		On macOS a restart is asked for instead: one call. reboot-flag-macos has the flag there.
 www/js/fpp.js	SkipBootDelay	8371	0	17	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: Boot Now, one that fails, and one with no delay left to skip
 www/js/fpp.js	RestartFPPD	8390	0	52	test	web/tests/restart-fppd-quick-request.spec.ts web/tests/restart-fppd-lost-answer.spec.ts	quick and full requests; no answer to the restart: the rebooting notice once, waiting while fppd is down, success and the flag cleared once it runs, the error after the last try
 www/js/fpp.js	zeroPad	8461	4	4	skip		2026-12-24: nothing in FPP calls it
@@ -1126,11 +1126,11 @@ www/js/fpp.js	GetRunningOverlayEffects	8746	0	59	test	web/tests/effects-running-
 www/js/fpp.js	RebootFPP	8852	6	25	test	web/tests/ui-failed-requests.spec.ts	
 www/js/fpp.js	ShutdownFPP	8914	0	18	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
 www/js/fpp.js	UpgradePlaylist	8934	0	113	test	playlist-upgrade-old-entries.spec.ts	branch compInfo/branchType, dynamic data, mqtt, volume, Overlay Model Text conversions saved; AutoEnable bug test.fail
-www/js/fpp.js	PopulatePlaylistDetails	9111	6	117	todo		auto: not examined yet
+www/js/fpp.js	PopulatePlaylistDetails	9111	6	117	skip		9144-9148 cannot be reached (an empty section where the branch needs entries), and 9189 is for no name, which neither caller leaves out.
 www/js/fpp.js	PopulatePlaylistDetailsEntries	9254	2	24	test	web/tests/playlist-details-edges.spec.ts	
 www/js/fpp.js	SetVolume	9283	0	25	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
 www/js/fpp.js	SetFPPDmode	9325	1	10	test	web/tests/ui-failed-requests.spec.ts	
-www/js/fpp.js	GetFPPDmodeLocal	9362	4	9	todo		auto: not examined yet
+www/js/fpp.js	GetFPPDmodeLocal	9362	4	9	skip		Guards for no status yet, answered as mode 0.
 www/js/fpp.js	GetFPPDmode	9373	3	28	test	web/tests/ui-failed-requests.spec.ts	Not reached: 9381, the old Master mode.
 www/js/fpp.js	DisplayHelp	9410	0	52	covered		auto: every line reached
 www/js/fpp.js	ErUpdateNextBtn	9520	6	34	test	web/tests/diagnostic-report-after-send.spec.ts	
@@ -1160,12 +1160,12 @@ www/js/fpp.js	next	10787	0	3	covered		auto: every line reached
 www/js/fpp.js	UploadCrashReportViaBrowser	10843	2	51	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
 www/js/fpp.js	DeleteUploadedCrashReport	10905	2	19	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
 www/js/fpp.js	ReportCrashUploadResults	10925	0	53	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
-www/js/fpp.js	SetupSelectableTableRow	10980	8	50	todo		auto: not examined yet
+www/js/fpp.js	SetupSelectableTableRow	10980	8	50	skip		Dead: every table passes an empty disableButtons, and none a sortableCallback.
 www/js/fpp.js	handleVisibilityChange	11114	0	15	test	web/tests/status-socket-client.spec.ts	socket closed by fppd / hidden tab / held snapshot drawn when shown
 www/js/fpp.js	syntaxHighlight	11139	3	24	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	CommandToJSON	11164	18	70	skip		2026-12-24: what is left needs an adjustable argument, and nothing passes configAdjustable=true to the command editor
-www/js/fpp.js	UpdateChildVisibility	11333	2	37	todo		auto: not examined yet
-www/js/fpp.js	UpdateGenericArgChildVisibility	11378	2	22	todo		auto: not examined yet
+www/js/fpp.js	UpdateChildVisibility	11333	2	37	skip		A guard for a page without the playlist entry types; it is only called where they are.
+www/js/fpp.js	UpdateGenericArgChildVisibility	11378	2	22	skip		A guard against an attribute that is not JSON; fpp.js writes it with JSON.stringify.
 www/js/fpp.js	CommandListSummary	11421	2	16	test	web/tests/command-editor-lists-and-hosts.spec.ts	
 www/js/fpp.js	LoadCommandListFromHiddenField	11450	2	9	test	web/tests/command-editor-lists-and-hosts.spec.ts	
 www/js/fpp.js	ReopenOuterCommandEditorAfterCommandListPick	11466	0	0	gone		auto: no longer in the tree
@@ -1179,7 +1179,7 @@ www/js/fpp.js	FetchConditionNameOptions	11768	4	41	test	web/tests/condition-edit
 www/js/fpp.js	done	11773	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
 www/js/fpp.js	BuildInlineSelect	11852	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
 www/js/fpp.js	NewGroup	11866	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	BackendJSONToTree	11888	2	19	todo		auto: not examined yet
+www/js/fpp.js	BackendJSONToTree	11888	2	19	skip		A guard for a Check's condition that is no object; fppd refuses such a Check.
 www/js/fpp.js	TreeToBackendJSON	11922	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
 www/js/fpp.js	LoadConditionListFromHiddenField	11935	2	18	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 18
 www/js/fpp.js	SerializeConditionList	12000	0	8	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
@@ -1192,13 +1192,13 @@ www/js/fpp.js	renderList	12130	0	22	covered		auto: every line reached
 www/js/fpp.js	cells	12153	0	20	covered		auto: every line reached
 www/js/fpp.js	stripComments	12180	0	36	covered		auto: every line reached
 www/js/fpp.js	BuildConditionFormula	12315	0	14	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	SummarizeConditionItemHtml	12339	4	28	todo		auto: not examined yet
+www/js/fpp.js	SummarizeConditionItemHtml	12339	4	28	skip		Dead: for a group, which BuildConditionFormula handles before calling it.
 www/js/fpp.js	RenderConditionTree	12377	0	14	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
 www/js/fpp.js	RenderMatchToggle	12403	2	28	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 28
 www/js/fpp.js	RenderConditionGroupRow	12437	10	67	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 10 of 67
 www/js/fpp.js	RenderConditionLeafRow	12509	10	51	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 10 of 51: the Move up and Remove of a leaf (Move down is the test.fail() for the depth bug, FUTURE.md)
 www/js/fpp.js	RenderAddButtons	12571	0	16	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	SummarizeConditionItem	12588	4	18	todo		auto: not examined yet
+www/js/fpp.js	SummarizeConditionItem	12588	4	18	skip		Dead: for a group, and it is only called for single conditions.
 www/js/fpp.js	RenderConditionFields	12616	0	272	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
 www/js/fpp.js	RefreshConditionPreview	12629	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
 www/js/fpp.js	FindUnwrappedVariableReference	12650	2	35	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 35
@@ -1215,21 +1215,21 @@ www/js/fpp.js	SubstituteVariableValues	13238	1	11	test	web/tests/condition-edito
 www/js/fpp.js	FindReferencedVariableNames	13301	5	32	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 5 of 32
 www/js/fpp.js	ShowConditionSubEditor	13346	0	33	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
 www/js/fpp.js	DebounceValidateExpression	13402	5	57	test	web/tests/expression-check-states.spec.ts	left: the condition editor's error badge
-www/js/fpp.js	RenderExpressionKindBadge	13463	5	25	todo		auto: not examined yet
+www/js/fpp.js	RenderExpressionKindBadge	13463	5	25	skip		For an answer without a kind; fppd's conditionExpr answer always has one of the three tested.
 www/js/fpp.js	PopulateExpressionVarHelpers	13499	2	19	test	web/tests/set-variable-insert-helper.spec.ts	counts not refreshed since
 www/js/fpp.js	RenderVarInsertHelper	13543	0	54	test	web/tests/set-variable-insert-helper.spec.ts	by Tab and by the arrow; into a formula is a test.fail
 www/js/fpp.js	InsertAtCursor	13604	2	14	test	web/tests/set-variable-insert-helper.spec.ts	counts not refreshed since
 www/js/fpp.js	OnMultisyncChanged	13628	0	12	covered		auto: every line reached
-www/js/fpp.js	ReloadArgContentList	13644	2	11	todo		auto: not examined yet
+www/js/fpp.js	ReloadArgContentList	13644	2	11	test	web/tests/command-hosts-in-common.spec.ts	
 www/js/fpp.js	AddCustomMultisyncHost	13726	4	16	test	web/tests/command-editor-lists-and-hosts.spec.ts	
 www/js/fpp.js	SetMultisyncHosts	13745	4	25	test	web/tests/command-editor-lists-and-hosts.spec.ts	Not reached: 13750, a table without a host list.
-www/js/fpp.js	DisposeArgHelpTooltips	13790	2	11	todo		auto: not examined yet
+www/js/fpp.js	DisposeArgHelpTooltips	13790	2	11	skip		A guard for the Bootstrap script not having loaded, without which no page works.
 www/js/fpp.js	CommandSelectChanged	13802	9	93	todo		auto: not examined yet
 www/js/fpp.js	MoveEntryPropertiesToBottom	13916	4	15	todo		auto: not examined yet
 www/js/fpp.js	SubCommandChanged	13940	2	24	test	web/tests/command-args-editable.spec.ts	a subcommand changed in the editable printer: old sub-args removed, the new effect's printed
 www/js/fpp.js	valFunc	14040	32	148	test	web/tests/command-args-editable.spec.ts	PrintArgsInputsForEditable (fpp-osc's printer). Left: the time and date branches (no fppd command has those types) and the children bullet (children is never filled: dead)
 www/js/fpp.js	subCommandInitFunc	14089	0	6	test	web/tests/command-args-editable.spec.ts	the editable printer's subcommand select
-www/js/fpp.js	InitArgHelpTooltips	14226	4	16	todo		auto: not examined yet
+www/js/fpp.js	InitArgHelpTooltips	14226	4	16	skip		A guard for the Bootstrap script not having loaded, without which no page works. 14238: a console warning for a help icon Bootstrap refuses.
 www/js/fpp.js	PrintArgInputs	14243	61	717	skip	web/tests/command-editor-subcommand.spec.ts web/tests/command-time-date-args.spec.ts	the subcommand select, range, colour, time and date args are tested. Left: Adjustable checkboxes (no arg that is adjustable has configAdjustable), onChange without children, the playlistEntryCommandOptions children hook
 www/js/fpp.js	addItem	14744	0	0	gone		auto: no longer in the tree
 www/js/fpp.js	SyncMultistringChecks	15015	8	31	todo		auto: not examined yet
