@@ -262,3 +262,21 @@ def test_branch_out_of_the_main_section_or_past_its_end(fppd, to, expect):
                                             lead_out=[step(4), step(5), step(6)]))
     fppd.start()
     assert run(fppd, "P") == expect
+
+
+@pytest.mark.parametrize("to, expect", [
+    (dict(trueNextSection="leadIn", trueNextItem=5), "13456"),
+    (dict(trueNextSection="main", trueNextItem=2), "156"),
+    (dict(trueNextSection="leadOut", trueNextItem=1), "16"),
+], ids=["lead-in", "main", "lead-out"])
+def test_branch_from_the_lead_in(fppd, to, expect):
+    """A branch in the lead-in (rows: the trace's reset, step 1, the branch,
+    step 2, step 3) jumps on within the lead-in, or to a row of the main
+    section (steps 4, 5) or of the lead-out (step 6), and what follows that
+    row plays.
+
+    Coverage, not a red check: no fix is behind it."""
+    fppd.write("playlists/P.json", playlist("P", lead_in=[step(1), jump(**to), step(2), step(3)],
+                                            main=[step(4), step(5)], lead_out=[step(6)]))
+    fppd.start()
+    assert run(fppd, "P") == expect
