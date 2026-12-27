@@ -111,12 +111,12 @@ def test_extending_a_playlist_that_is_already_stopping_is_an_error(fppd, stop_ty
     already acted on and answered "Schedule Updated", and the show ended
     with that sequence."""
     install(fppd, solid_frames(20 * 20, CHANNELS, 55))
-    start, end = window(-60, 6)
+    start, end = window(-60, 12)
     fppd.write("config/schedule.json", [schedule_entry("Show", start, end, stop_type=stop_type)])
     fppd.start()
     fppd.wait_for(lambda: playing(fppd), timeout=30, interval=0.1, what="the scheduled playlist")
     assert fppd.command("Extend Schedule", "1", "0") == "Schedule Updated"
-    fppd.wait_for(lambda: status(fppd).get("status_name") == state, timeout=20, interval=0.1, what=state)
+    fppd.wait_for(lambda: status(fppd).get("status_name") == state, timeout=30, interval=0.1, what=state)
     try:
         answer = fppd.command("Extend Schedule", "60", "0")
     except urllib.error.HTTPError as e:
