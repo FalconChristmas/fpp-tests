@@ -194,3 +194,40 @@ test('the issue and pull request counts reach a window opened before them, and a
   await expect(card(page, 'fpp-tests-counted')).toBeVisible();
   await expect(page.locator('.pluginGitHubStats')).toHaveCount(0);
 });
+
+test('what cannot be read is said, and costs only itself', async ({ page, request, baseURL }) => {
+  const m = await majorOf(request);
+  const said: string[] = [];
+  page.on('dialog', (d) => { said.push(d.message()); void d.accept(); });
+  const fail = (r: any) => r.fulfill({ status: 500, body: '' });
+  const good = plugin('fpp-tests-offered', m);
+  const bad = plugin('fpp-tests-badinfo', m);
+  await routePluginsPage(page, baseURL!, [good, bad]);
+  await page.route(infoURL('fpp-tests-badinfo'), (r) => r.fulfill({ headers: CORS, body: '{"repoName": ' }));
+
+  // The installed plugins: the list still shows, without the one whose
+  // pluginInfo.json is broken, which is its author's to fix.
+  await page.route((u) => u.pathname === '/api/plugin', fail);
+  await open(page, ['fpp-tests-offered']);
+  await expect(card(page, 'fpp-tests-offered')).toBeVisible();
+  await expect(card(page, 'fpp-tests-badinfo')).toHaveCount(0);
+  await expect.poll(() => said).toEqual(['Error, failed to get list of installed plugins.']);
+
+  // One installed plugin, and an update check of the other.
+  await page.unroute((u) => u.pathname === '/api/plugin').catch(() => {});
+  await routeInstalled(page, [plugin('fpp-tests-inplace', m), plugin('fpp-tests-broken', m)]);
+  await page.route((u) => u.pathname === '/api/plugin/fpp-tests-broken', fail);
+  await page.route('**/api/plugin/fpp-tests-inplace/updates', fail);
+  said.length = 0;
+  await open(page, ['fpp-tests-offered', 'fpp-tests-inplace']);
+  await expect.poll(() => said).toEqual(['Error, failed to fetch fpp-tests-broken']);
+  said.length = 0;
+  await page.evaluate(() => (window as any).CheckPluginForUpdates('fpp-tests-inplace'));
+  await expect.poll(() => said).toEqual(['Error, API call failed when checking plugin for updates']);
+
+  // The plugin list itself.
+  await page.route(LIST_URL, (r) => r.fulfill({ status: 404, headers: CORS, body: '' }));
+  said.length = 0;
+  await open(page, ['fpp-tests-inplace']);
+  await expect.poll(() => said).toContain('Error, failed to get pluginList.json');
+});
