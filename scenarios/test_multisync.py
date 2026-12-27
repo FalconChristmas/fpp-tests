@@ -733,6 +733,8 @@ def test_a_song_on_a_remote_set_back_starts_at_its_beginning_and_ends_up_behind(
                 rows.append((time.monotonic() - began, int(s["seconds_played"])))
         send("stop")
     assert rows and rows[0][0] < 2 and rows[0][1] == 0, f"the song didn't start at its beginning: {rows[:3]}"
+    early = [(round(t, 1), p) for t, p in rows if t < 2.5 and p > t + 1]
+    assert not early, f"the song ran ahead of the master, (master's, song's) seconds: {early[:5]}"
     late = [(t, p) for t, p in rows if t >= 9]
     assert len(late) >= 15, f"the song stopped: {rows[-3:]}"
     behind = sum(t - (p + 0.5) for t, p in late) / len(late)  # seconds_played is whole seconds
