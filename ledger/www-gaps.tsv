@@ -192,10 +192,10 @@ www/api/controllers/network.php	network_write_file_atomically	1382	0	9	test	web/
 www/api/controllers/network.php	network_set_interface	1417	3	88	test	web/tests/config-save-unwritable.spec.ts	2026-12-24: an interface file, or only its leases, that cannot be written is said and the old one stays; left: a saved file that does not parse
 www/api/controllers/options.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/options.php	GetAudioCurrentCard	8	12	18	untestable	web/tests/options-api.spec.ts	the rest is the MacOS system_profiler branch
-www/api/controllers/options.php	GetOptions_AudioFormat	55	3	17	todo		auto: not examined yet
+www/api/controllers/options.php	GetOptions_AudioFormat	55	3	17	test	web/tests/audio-format-options.spec.ts	
 www/api/controllers/options.php	GetOptions_AudioMixerDevice	89	4	15	test	web/tests/options-api.spec.ts	card id, legacy number and none resolved for amixer; amixer failing gives no controls. The MacOS branch is left
 www/api/controllers/options.php	GetOptions_PipeWireNodes	144	2	34	test	web/tests/options-api.spec.ts	sources and sinks, internal fpp_tee_/fpp_fx_ nodes, nick in the label, aliases, node.name vs node.description, pw-dump failing
-www/api/controllers/options.php	GetOptions_AudioOutputDevice	224	14	58	todo	web/tests/options-api.spec.ts	the PipeWire list is tested; the ALSA lists are audio-card-lists.spec.ts's. Left: MacOS (untestable) and ALSA lines 273-290 (a card id from a device line, the Select an Audio Device entry)
+www/api/controllers/options.php	GetOptions_AudioOutputDevice	224	14	58	test	web/tests/audio-format-options.spec.ts	what is left is macOS's list of cards
 www/api/controllers/options.php	GetOptions_AudioInputDevice	350	3	31	test	web/tests/options-api.spec.ts	ALSA short and full lists, twin cards renamed by number, Playing Media, aliases, PipeWire sources
 www/api/controllers/options.php	GetOptions_FrameBuffer	421	2	2	todo		auto: not examined yet
 www/api/controllers/options.php	GetOptions_TimeZone	490	1	10	todo		auto: not examined yet
@@ -216,7 +216,7 @@ www/api/controllers/pipewire.php	SavePipeWireAudioGroups	481	1	27	test	web/tests
 www/api/controllers/pipewire.php	pw_store_node_targets	537	2	17	todo		auto: not examined yet
 www/api/controllers/pipewire.php	ApplyPipeWireAudioGroups	566	10	188	test	web/tests/pw-input-groups-apply.spec.ts	2026-12-24: a groups file that cannot be read is a 500 and the working config stays; left: input groups removed in Simple mode, the USB headroom and graph clock changes, slots 2-5 aimed at input groups, playback started again
 www/api/controllers/pipewire.php	GetPipeWireSinks	930	0	14	covered		auto: every line reached
-www/api/controllers/pipewire.php	AudioFormatSettingRate	1050	3	8	todo		auto: not examined yet
+www/api/controllers/pipewire.php	AudioFormatSettingRate	1050	3	8	test	web/tests/audio-format-options.spec.ts	
 www/api/controllers/pipewire.php	QueryAlsaCardBestRate	1070	0	6	test	web/tests/pipewire-helper-branches.spec.ts	discrete list, continuous range, single rate, graph-clock preference and fallback
 www/api/controllers/pipewire.php	DetectAlsaCardMaxChannels	1089	4	21	todo		auto: not examined yet
 www/api/controllers/pipewire.php	PipeWireProbeFormatRate	1157	0	14	test	web/tests/pipewire-helper-branches.spec.ts	unknown format, exact rate, refinement, refusal and default rate/channels
