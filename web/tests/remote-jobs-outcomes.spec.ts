@@ -210,3 +210,43 @@ http.server.HTTPServer(('0.0.0.0', 80), H).serve_forever()
     sh(`rm -f '${MEDIA}/upload/${file}'`);
   }
 });
+
+test('Copy Files sends the sequences unless they are turned off, compressed when asked, and says when nothing is picked', async ({ request }) => {
+  const COPY = ['Sequences', 'Effects', 'Videos', 'Images', 'Events', 'Scripts', 'Music'].map((n) => `MultiSyncCopy${n}`);
+  const LOG = '/tmp/fpp-tests-rsync.log';
+  // The test player has no rsync: this one records what it is asked to send.
+  writeFile('/usr/local/bin/rsync', `#!/bin/sh\necho "$@" >> ${LOG}\nexit $(cat ${LOG}.rc)\n`, '755');
+  const copy = async (rc = 0) => {
+    sh(`: > ${LOG}; chmod 666 ${LOG}; echo ${rc} > ${LOG}.rc`);
+    const r = await run(request, [{ id: 'c', type: 'copyFiles', ip: remote.address }]);
+    return { r, sent: readFile(LOG).split('\n').filter((l) => l) };
+  };
+  try {
+    // A player where none of it was ever set.
+    sh(`sed -i -E '/^(MultiSyncCopy[A-Z][a-z]+|CompressMultiSyncTransfers) /d' ${MEDIA}/settings`);
+    let { r, sent } = await copy();
+    expect(r.ok('c'), r.out('c')).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatch(new RegExp(`/sequences/ ${remote.address}::media/sequences/$`));
+    expect(sent[0]).not.toMatch(/ -z /);
+
+    setSettingInFile('CompressMultiSyncTransfers', '1');
+    setSettingInFile('MultiSyncCopyMusic', '1');
+    ({ r, sent } = await copy());
+    expect(sent.map((l) => [/ -z /.test(l), l.split('::media/')[1]])).toEqual([[true, 'sequences/'], [false, 'music/']]);
+
+    ({ r, sent } = await copy(23));
+    expect(r.ok('c')).toBe(false);
+    expect(sent, 'the music was given up on after the sequences').toHaveLength(2);
+    expect(r.out('c')).toContain('ERROR: rsync exited with status 23');
+    expect(r.out('c')).toContain('Sync finished with errors.');
+
+    for (const k of COPY) setSettingInFile(k, '0');
+    ({ r, sent } = await copy());
+    expect(r.ok('c')).toBe(false);
+    expect(r.out('c')).toMatch(/^You do not have any files set to be copied\./);
+    expect(sent).toEqual([]);
+  } finally {
+    sh(`rm -f /usr/local/bin/rsync ${LOG} ${LOG}.rc`);
+  }
+});
