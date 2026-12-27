@@ -1,0 +1,55 @@
+import { test, expect } from './fixtures';
+import { container } from './container';
+import {
+  CONFIG, MEDIA, PluginRepo, clearPluginSourceSettings, exists, installPlugin, readFile, routePluginList, sh, writeFile,
+} from './plugin-backfill';
+import { restoreState, saveState } from './plugin-repo';
+import { blockA, blockB } from './plugin-page-flow';
+import { snapshotSettings } from './settings-file';
+
+// The files the Plugin Manager keeps its own state in, damaged or not
+// writable: what was accepted of each plugin's privacy disclosure
+// (config/pluginPrivacyAccepted.json) and what is known of its updates
+// (cache/plugin_updates.json).
+
+test.skip(!container, 'damages files inside the run-web.sh container');
+test.describe.configure({ timeout: 240_000 });
+
+const PLUGIN = 'fpp-tests-damaged';
+const ACCEPTED = `${CONFIG}/pluginPrivacyAccepted.json`;
+const UPDATES = `${MEDIA}/cache/plugin_updates.json`;
+const repo = new PluginRepo(PLUGIN);
+let restoreSettings: () => void;
+test.beforeEach(() => { saveState(); restoreSettings = snapshotSettings(); });
+test.afterEach(() => {
+  sh(`rm -rf ${UPDATES}*`);
+  repo.remove();
+  restoreState([PLUGIN]);
+  sh(`rm -f ${ACCEPTED}.*.bak`);
+  clearPluginSourceSettings();
+  restoreSettings();
+});
+const status = async (request: any) => (await request.get('/api/plugin/updateStatus')).json();
+// The background check has ended.
+const swept = (request: any) => expect.poll(async () => (await status(request)).sweep.result, { timeout: 60_000 }).not.toBe('in-progress');
+
+test('with the record of accepted disclosures cut short, an update asks again, and the damaged file is kept', async ({ request }) => {
+  repo.init({ privacy: blockA });
+  expect((await installPlugin(request, repo.info({ privacy: blockA, privacyAccepted: blockA }))).Status).toBe('OK');
+  const v1 = repo.installedHead();
+  repo.setInfo({ privacy: blockB }, 'v2');
+  // A power cut in the middle of a write.
+  const whole = readFile(ACCEPTED);
+  const cut = whole.slice(0, whole.length - 20);
+  writeFile(ACCEPTED, cut);
+  const upgrade = async (body: unknown) =>
+    (await request.post(`/api/plugin/${PLUGIN}/upgrade`, { data: JSON.stringify(body), timeout: 120_000 })).json();
+  const refused = await upgrade({});
+  expect(refused, JSON.stringify(refused)).toMatchObject({ Status: 'Error', Code: 'PrivacyMismatch' });
+  expect(repo.installedHead(), 'a disclosure nobody accepted was installed').toBe(v1);
+
+  const done = await upgrade({ privacyAccepted: blockB });
+  expect(done.Status, JSON.stringify(done)).toBe('OK');
+  expect(JSON.parse(readFile(ACCEPTED)).plugins[PLUGIN].privacy).toEqual(blockB);
+  expect(readFile(`${ACCEPTED}.bad.bak`)).toBe(cut);
+});

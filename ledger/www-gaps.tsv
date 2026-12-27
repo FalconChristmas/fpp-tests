@@ -410,7 +410,7 @@ www/api/controllers/plugin.php	UpgradePlugin	3062	0	115	test	web/tests/plugin-up
 www/api/controllers/plugin.php	PluginRecordUpgradedPrivacy	3283	2	14	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginPrivacyMaterial	3377	1	17	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginPrivacyRecordIsForThisDevice	3436	1	4	todo		auto: not examined yet
-www/api/controllers/plugin.php	LoadPluginPrivacyAccepted	3448	1	13	todo		auto: not examined yet
+www/api/controllers/plugin.php	LoadPluginPrivacyAccepted	3448	1	13	test	web/tests/plugin-damaged-state.spec.ts	
 www/api/controllers/plugin.php	RecordPluginPrivacyAccepted	3522	1	9	todo		auto: not examined yet
 www/api/controllers/plugin.php	MarkPluginPrivacyUninstalled	3541	0	12	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	ForgetPluginPrivacyAccepted	3560	7	7	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
