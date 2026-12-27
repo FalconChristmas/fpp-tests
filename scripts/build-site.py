@@ -427,12 +427,13 @@ td.good {{ color:var(--good); }} td.bad {{ color:var(--bad); }}
 against fpp master: every scenario under ASan and TSan, once more in a coverage build to see
 what FPP code the scenarios reach, and the web UI suite in a browser against the pages served
 as on a player, with the ASan fppd behind them, and that suite once more recording which of the
-web UI's own PHP and JS it runs. Last run {e(last["date"].replace("T", " "))},
+web UI's own PHP and JS it runs, and what it reaches in fppd (counted in fppd's coverage since
+2026-12-27). Last run {e(last["date"].replace("T", " "))},
 fpp {e(last.get("fpp", "?"))} (<a href="{e(last["run"])}">run log</a>).</p>
 <div class="cards">{"".join(cards)}</div>
 <p>{cov_link}</p>
 <p class="note">Want to help? Pick a directory or file below with many unreached lines, open it in the
-coverage report to see which paths no scenario takes, and add a scenario that drives them
+coverage report to see which paths no test takes, and add a scenario that drives them
 (<a href="{README}">how to write one</a>).</p>
 <div class="charts">{"".join(charts)}</div>
 {"".join(tables)}

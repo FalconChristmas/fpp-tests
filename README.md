@@ -115,7 +115,7 @@ the slowest scenarios and, for the coverage build, coverage by source directory 
 with the most unreached lines. The nightly run also publishes the
 [dashboard](https://falconchristmas.github.io/fpp-tests/): pass counts and coverage for every
 night so far, the latest coverage report line by line, and the web UI's PHP and JS coverage. It is the place to look for
-something to test: the directories and files with the most code no scenario reaches.
+something to test: the directories and files with the most code no test reaches.
 
 Under TSan, a data race fails the scenario like any other sanitizer report, except for the
 known races listed in `sanitizers/tsan.supp`, each with what it is and how it should be
@@ -202,6 +202,8 @@ The nightly also runs it once more as the `web-coverage` job, with `--www-covera
 shards of its own so the recording can't change the `web` job's results; `web-coverage-results`
 adds the shards together, and the dashboard shows the PHP and JS totals, their trend, and the
 per-file report (`coverage/www/summary.txt`). A dispatch with flavor `coverage` runs it too.
+Its fppd is the coverage build, and the code the pages reached in it is added to the scenarios'
+in the fppd coverage report, so that report says what neither suite reaches.
 
 ## Writing a scenario
 

@@ -486,9 +486,10 @@ jobs:
 
   # A flavor's shards, put back together as one results-<flavor>: what the
   # dashboard reads. A shard that never finished leaves the flavor failed.
-  # Coverage also takes the devices' counters, when they ran.
+  # Coverage also takes the devices' counters and the web UI suite's
+  # (web-coverage), when they ran.
   results:
-    needs: [scenarios, device, am335x]
+    needs: [scenarios, device, am335x, web-coverage]
     if: always() && needs.scenarios.result != 'skipped'
     runs-on: ubuntu-24.04
     strategy:
@@ -732,7 +733,9 @@ jobs:
           retention-days: 14
 
   # The web UI suite once more, with run-web.sh --www-coverage: which of FPP's
-  # own PHP and JS under www/ it runs. A job of its own so the coverage
+  # own PHP and JS under www/ it runs. fppd is the coverage build, and its
+  # counters join the scenarios' in the results job: the code only the pages
+  # reach. A job of its own so the coverage
   # recording (PCOV in every PHP request, V8 coverage in the browser) can't
   # slow or change the web job's results; its pass/fail is the web job's to
   # report, so a failing test here still leaves its coverage to count. Runs
@@ -741,7 +744,7 @@ jobs:
     needs: ref
     if: github.event_name == 'schedule' || ((github.event.inputs.flavor == 'coverage' || github.event.inputs.flavor == 'nightly') && github.event.inputs.suites != 'scenarios')
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -769,8 +772,8 @@ jobs:
           path: .ccache
           key: ccache-web-coverage-${{ github.run_id }}-${{ matrix.shard }}
           restore-keys: |
-            ccache-web-asan-
-            ccache-asan-
+            ccache-coverage-
+            ccache-web-coverage-
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -798,7 +801,7 @@ jobs:
           if [ "$SHARDS" -gt 1 ]; then
             SHARDARG="--shard=$SHARD/$SHARDS"
           fi
-          ./run-web.sh --fpp fpp --ref HEAD --flavor asan --www-coverage --artifacts artifacts/web-coverage \
+          ./run-web.sh --fpp fpp --ref HEAD --flavor coverage --www-coverage --artifacts artifacts/web-coverage \
             $NOPCH $PLAYWRIGHT_ARGS $SHARDARG
 
       - name: Make the coverage readable
@@ -816,9 +819,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+      # fppd's counters, for the coverage merge in the results job.
+      - name: Upload fppd's coverage counts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shard-coverage-web-${{ matrix.shard }}
+          # Two paths, so the artifact keeps coverage/ as the scenarios' do.
+          path: |
+            artifacts/web-coverage/fppd.json
+            artifacts/web-coverage/coverage/coverage.json
+          if-no-files-found: ignore
+          retention-days: 14
+
       # Its test results too, for web-coverage-results to compare with the
-      # web job's: the same failures, run after run, say the coverage
-      # recording changes nothing and the two jobs can be one.
+      # web job's: a test that fails only here fails for the coverage build
+      # or the recording.
       - name: Upload the shard's results
         if: always()
         uses: actions/upload-artifact@v7

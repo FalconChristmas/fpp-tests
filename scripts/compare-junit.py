@@ -6,9 +6,9 @@ same tests?
 Each DIR holds a run's junit.xml files, one per shard, anywhere below it.
 Prints Markdown for the run's summary page: whether the two failed the same
 tests, and which tests failed in one run only or ran in one run only. Used to
-check that web-coverage (the web suite with --www-coverage) fails nothing the
-plain web job doesn't, before the two are merged into one run. Always exits 0:
-it reports, it does not judge.
+check that web-coverage (the web suite on the coverage build, with
+--www-coverage) fails nothing the plain web job doesn't. Always exits 0: it
+reports, it does not judge.
 """
 
 import glob
