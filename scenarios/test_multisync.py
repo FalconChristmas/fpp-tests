@@ -237,11 +237,12 @@ def test_settings_file_change_to_a_multisync_setting(fppd):
 @pytest.mark.parametrize("remotes,end", [
     ("127.0.0.3", ","), ("127.0.0.3,127.0.0.4", ","), ("127.0.0.3,127.0.0.4", "")],
     ids=["one", "two", "two_without_the_closing_comma"])
-def test_a_remote_list_saved_on_the_page_gets_sync_at_once(fppd, remotes, end):
-    """A unicast list saved while a sequence plays takes effect whole and at
+def test_a_remote_list_told_on_the_command_socket_gets_sync_at_once(fppd, remotes, end):
+    """A unicast list changed while a sequence plays takes effect whole and at
     once: every remote on it gets sync, and one no longer on it gets none. The
-    web API tells fppd with "SetSetting,MultiSyncRemotes,<list>,", its PipeWire
-    pages leave out the closing comma.
+    web API writes the file and then tells fppd with
+    "SetSetting,MultiSyncRemotes,<list>,". Its PipeWire pages leave out the
+    closing comma; that case has only the command, not the file.
 
     Regression: d2a23e0e40. fppd cut the value at its first comma, so of two or
     more remotes only the first got sync until fppd restarted. "one" passes on
@@ -257,6 +258,8 @@ def test_a_remote_list_saved_on_the_page_gets_sync_at_once(fppd, remotes, end):
         fppd.start()
         fppd.command("Start Playlist", "Show", "false", "false")
         fppd.wait_for(lambda: synced(0) == {REMOTE}, timeout=10, what=f"sync to reach {REMOTE}")
+        if end:
+            fppd.settings(MultiSyncRemotes=remotes)
         send_command(f"SetSetting,MultiSyncRemotes,{remotes}{end}")
         told = time.monotonic() + 0.5  # past a packet already on its way
         time.sleep(2)
