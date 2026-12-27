@@ -608,7 +608,7 @@ www/co-pixelStrings.php	getLicensedOutputs	2354	1	8	test	web/tests/pixel-strings
 www/co-pwm.php	(top level)	0	1	28	test	web/tests/pwm-led-servo-ports.spec.ts	a cape's port list drawn into rows; the one unreached line is the file's opening <? (counted, never run)
 www/co-pwm.php	outputTypeSelect	3	0	14	test	web/tests/pwm-led-servo-ports.spec.ts	a port the cape fixes to LED shows its type as a label with the select hidden, others offer Servo/LED
 www/co-pwm.php	outputPortRow	25	1	21	test	web/tests/pwm-led-servo-ports.spec.ts	label, no label (Port N), supports16bit false hides the 16 bit box, description
-www/co-universes.php	(top level)	0	1	17	todo		auto: not examined yet
+www/co-universes.php	(top level)	0	1	17	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/commandPresets.php	(inline script)	0	24	288	test	web/tests/command-presets-save-before-load.spec.ts	LoadCommands' return on an answer with no commands, SaveCommands with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
 www/commandhelp.php	(inline script)	0	55	227	test	web/tests/command-help-tester.spec.ts web/tests/command-help-page.spec.ts	Not reached: PUT, DELETE and showTestInputs, copied from an API help page; every command here has GET and POST and its inputs are drawn already.
 www/commandsocket.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
@@ -873,10 +873,10 @@ www/gitCheckoutVersion.php	(top level)	0	1	38	todo		auto: not examined yet
 www/gpio.php	(inline script)	0	21	621	test	web/tests/gpio-save-failures-and-led.spec.ts; web/tests/gpio-save-before-load.spec.ts	save refusal/failure alerts, re-enable badges, LED flash label, reserved LED pin, editModalCmd; duplicate-pin alert (775) unreachable from the UI; loadGPIOConfig's .fail and not-a-list branch (gpio-save-before-load, the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5))
 www/gpio.php	(top level)	0	0	137	test	web/tests/gpio-cape-string-pins.spec.ts	2026-12-24: pins reserved by a cape's string configs (EEPROM chip: all; virtual: ports with pixels, driver in use, output on), and the cape's gpio show/hide lists
 www/growsd.php	(top level)	0	4	21	test	web/tests/grow-and-rebuild-boards.spec.ts	the PocketBeagle 2, for which there is no command, is a known failure (test.fail); left: line 1, which PCOV does not mark as run
-www/hdmi_table.json.php	(top level)	0	2	22	todo		auto: not examined yet
-www/healthCheck.php	(inline script)	0	18	130	todo		auto: not examined yet
-www/healthCheckHelper.php	(top level)	0	1	6	todo		auto: not examined yet
-www/healthCheckSSE.php	(top level)	0	1	10	todo		auto: not examined yet
+www/hdmi_table.json.php	(top level)	0	2	22	skip		hdmi_modes.json, part of FPP, not parsing
+www/healthCheck.php	(inline script)	0	18	130	skip		all of it is the header and menu script every page carries
+www/healthCheckHelper.php	(top level)	0	1	6	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
+www/healthCheckSSE.php	(top level)	0	1	10	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/help.php	(inline script)	0	20	125	test	web/tests/help-pages.spec.ts	What is left is the script every page's head has.
 www/help/about.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on about.php
 www/help/backup.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on backup.php
@@ -930,7 +930,7 @@ www/js/fpp-bootstrap-table.js	numericSorter	187	5	7	test	web/tests/filemanager-s
 www/js/fpp-bootstrap-table.js	GetBootstrapTableSelectedItems	255	5	5	untestable		dead code: nothing in FPP calls it
 www/js/fpp-bootstrap-table.js	ClearBootstrapTableSelection	266	5	5	untestable		dead code: nothing in FPP calls it
 www/js/fpp-bootstrap-table.js	RefreshBootstrapTable	278	6	6	untestable		dead code: nothing in FPP calls it
-www/js/fpp-filemanager.js	IsFppOwnLog	96	3	3	todo		auto: not examined yet
+www/js/fpp-filemanager.js	IsFppOwnLog	96	3	3	skip		dead: nothing calls it
 www/js/fpp-filemanager.js	GetFiles	143	2	155	test	web/tests/filemanager-late-answers.spec.ts	
 www/js/fpp-filemanager.js	next	430	0	24	covered		auto: every line reached
 www/js/fpp-filemanager.js	QueueGetAllFiles	481	2	9	test	web/tests/filemanager-late-answers.spec.ts	
@@ -943,7 +943,7 @@ www/js/fpp-filemanager.js	GetVideoInfo	1033	6	23	test	web/tests/filemanager-deta
 www/js/fpp-filemanager.js	ButtonHandler	1057	93	246	test	web/tests/filemanager-play-and-view.spec.ts	Play/Play Here (real fppd) and View added 2026-11-13; still unreached: the 'multiple files' DialogErrors, which the page cannot reach (single-file buttons are disabled with 2+ selected), and the crash-report Upload
 www/js/fpp-filemanager.js	ClearSelections	1332	0	5	test	web/tests/filemanager-delete-refused.spec.ts	2026-12-24: Clear unselects the files, and Delete has nothing to act on
 www/js/fpp-filemanager.js	pageSpecific_PageLoad_PostDOMLoad_ActionsSetup	1363	2	110	test	web/tests/filemanager-upload-outcomes.spec.ts	an upload the server refuses is reported and moves nothing (added 2026-12-01); still unreached: the row-click handlers of the Effects, Crashes and Backups tabs, the same as the other tabs'
-www/js/fpp-filemanager.js	SetUpShownFileManagerTable	1532	1	16	todo		auto: not examined yet
+www/js/fpp-filemanager.js	SetUpShownFileManagerTable	1532	1	16	skip		re-fits the header of a table already set up: a layout call
 www/js/fpp-filemanager.js	BuildRows	1596	2	80	test	web/tests/filemanager-details.spec.ts	
 www/js/fpp-filemanager.js	BulkAddPlaylist	1765	0	48	test	web/tests/filemanager-bulk-add.spec.ts	2026-12-24: a playlist that cannot be read is not written over; one that was not saved is said to be, and the dialog stays; left: an error in an OK-status answer, which the API no longer gives
 www/js/fpp-filemanager.js	RunScript	1827	1	32	test	web/tests/filemanager-details.spec.ts	
@@ -1338,7 +1338,7 @@ www/pipewire-input-mixing.php	(inline script)	0	41	645	test	web/tests/pw-input-m
 www/pipewire-routing-matrix.php	(inline script)	0	29	471	test	web/tests/pw-routing-matrix-page-edit.spec.ts	2026-12-24 and 2026-12-25: routes, mutes and video sources saved for their own groups, applied in order, failed saves and applies, EQ bands added, moved and removed, presets saved, loaded and deleted with confirm, empty-matrix messages; left: iframe resize
 www/pipewire-rtsp-outputs.php	(inline script)	0	20	211	test	web/tests/pw-rtsp-outputs-page.spec.ts	2026-12-24: load and save of the settings on disk, test.fail Save after a failed load writes the defaults (FUTURE.md); 2026-12-25: the stream list
 www/pipewire-video-inputs.php	(inline script)	0	44	657	test	web/tests/pw-video-inputs-page-edit.spec.ts	2026-11-13 and 2026-12-25: sources added, edited, retyped and deleted, camera devices and controls, Save, refusals, Save & Apply to the generated config, native-mode hint, preview
-www/pipewire-video-inputs.php	(top level)	0	1	43	todo		auto: not examined yet
+www/pipewire-video-inputs.php	(top level)	0	1	43	skip		prints yt-dlp's version where it is installed
 www/pipewire-video.php	(inline script)	0	35	551	test	web/tests/pw-video-groups-page-edit.spec.ts	2026-12-24: a group with HDMI, overlay, RTP and RTSP outputs, saved beside the others and reloaded, source and stream slots, output and group removal, the last group too, a failed save and apply; left: connector status marks, SDP link, audio node badge (Save after a failed load: FUTURE.md, "Save before the config has loaded")
 www/pixeloverlaymodels.php	(inline script)	0	87	744	test	web/tests/overlay-models-without-fppd-failures.spec.ts	2026-12-24: without fppd: unreadable saved models are not saved over, none saved opens empty, a failed save is reported; left: the framebuffer and submodel preview parts, the polar buffers table and the running effects dialog
 www/pixeloverlaymodels.php	(top level)	0	15	67	test	web/tests/overlay-models-framebuffer-add.spec.ts	what is left is the X11 device, which needs Xlib headers on a plain Linux, and a submodel with no parent
@@ -1400,12 +1400,12 @@ www/shutdownRemoteFPP.php	(top level)	0	6	26	test	web/tests/multisync-remote-reb
 www/streamRemoteJobs.php	(top level)	0	1	50	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: each refusal (method, no jobs, bad or repeated id, unknown type), with no remote contacted
 www/system-stats.php	(inline script)	0	40	574	test	web/tests/system-stats-readings.spec.ts	readings, restarts and the disk warning; the rest is the header and menu script every page carries, macOS CPU and unused statuses
 www/system-stats.php	(top level)	0	17	131	test	web/tests/system-stats-readings.spec.ts	media on its own drive; the memory gauge's colours need a player low on memory; uptime failing blanks the last boot
-www/system-stats.php	formatMemBytes	784	1	6	todo		auto: not examined yet
+www/system-stats.php	formatMemBytes	784	1	6	skip		0 B, for a reading of exactly none
 www/testing.php	(inline script)	0	36	1008	test	web/tests/testing-page-channel-fader.spec.ts	Channel Testing (testing-page-patterns-and-strings, testing-page-custom-patterns-and-sequence), Channel Fader (testing-page-channel-fader): model pick, fader bytes, clamps, sine, takeover, failure
 www/testing.php	(top level)	0	8	82	skip		Dead: the labels and names it sets are used nowhere since the page's test code moved into fppd (b8ea269c2), and no page offers useRGBLabels.
-www/troubleshooting.php	(inline script)	0	44	637	todo		auto: not examined yet
-www/troubleshootingHelper.php	(top level)	0	3	43	todo		auto: not examined yet
-www/troubleshootingText.php	(top level)	0	11	67	todo		auto: not examined yet
+www/troubleshooting.php	(inline script)	0	44	637	skip		one generated handler for each command, the same but for its name: troubleshooting-failures.spec.ts and troubleshooting-page.spec.ts test it. Those left are commands of a Pi, a Beagle or a display, and answers no test waited for; the rest is the header script every page carries
+www/troubleshootingHelper.php	(top level)	0	3	43	untestable		the second clock of a Beagle or Pi 5
+www/troubleshootingText.php	(top level)	0	11	67	skip		the second clock of a Beagle or Pi 5, and the note on a command that ran over 20 s
 www/universeentry.php	(top level)	0	1	2	skip		2026-12-24: only the class line; both pages that include it are tested
 www/universeentry.php	__construct	13	10	10	skip		2026-12-24: dead: channelinputs.php and channeloutputs.php include the file, but nothing makes a UniverseEntry
 www/upgradeCapeFirmware.php	(top level)	0	8	77	test	web/tests/cape-firmware-file-checks.spec.ts	what is left needs the upload folder to be outside itself (253) and the uncountable line 1
