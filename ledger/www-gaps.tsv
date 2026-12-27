@@ -664,7 +664,7 @@ www/common.php	PrintSettingSave	2665	4	18	test	web/tests/plugin-page-setting-gro
 www/common.php	real_filesize	2713	4	7	todo		auto: not examined yet
 www/common.php	get_sequence_file_info	2734	4	52	todo		auto: not examined yet
 www/common.php	media_duration_cache	2893	1	28	todo		auto: not examined yet
-www/common.php	sequence_fps_cache	2960	4	25	todo		auto: not examined yet
+www/common.php	sequence_fps_cache	2960	4	25	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	human_playtime	3031	1	4	todo		auto: not examined yet
 www/common.php	get_server_memory_info	3074	6	37	todo		auto: not examined yet
 www/common.php	file_cache_internal	3158	15	15	todo		auto: not examined yet

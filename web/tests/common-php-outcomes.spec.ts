@@ -62,3 +62,24 @@ test('the drives offered for backups leave out the ones that are mounted', async
     noDisks();
   }
 });
+
+test('a damaged or empty record of frame rates is started again', async ({ request }) => {
+  const cache = `${CONFIG}/sequence_fps.cache`;
+  const seq = '/home/fpp/media/sequences/fpp-tests-fps.fseq';
+  const b = Buffer.alloc(34);
+  b.write('PSEQ', 0, 'latin1');
+  b.writeUInt16LE(28, 4); b.writeUInt8(1, 7); b.writeUInt16LE(28, 8);
+  b.writeUInt32LE(3, 10); b.writeUInt32LE(2, 14); b.writeUInt8(50, 18);
+  putFile(seq, b);
+  try {
+    for (const damaged of ['{"fpp-tests-fps.fseq": {"files', '']) {
+      writeFile(cache, damaged);
+      const r = await request.get('/api/files/Sequences/fps');
+      expect(r.status(), await r.text()).toBe(200);
+      expect((await r.json())['fpp-tests-fps.fseq'], `cache was ${JSON.stringify(damaged)}`).toBe(20);
+      expect(JSON.parse(inPlayer('cat', cache))['fpp-tests-fps.fseq']).toEqual({ filesize: '34', fps: 20 });
+    }
+  } finally {
+    sh(`rm -f ${cache} ${seq}`);
+  }
+});
