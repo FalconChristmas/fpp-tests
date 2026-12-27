@@ -264,3 +264,23 @@ test('a branch change is not called done when the remote cannot be asked which b
   r = await change();
   expect(r.ok('b'), r.out('b')).toBe(true);
 });
+
+test.describe('from a media directory of another name', () => {
+  // media_root.txt names it, on a player whose media is not in
+  // /home/fpp/media.  This one's is /tmp/media-<random>.
+  test.fail(true, 'Copy Files reads from a folder named "media" beside it, which is not there (FUTURE.md)');
+  test('Copy Files sends what is in it', async ({ request }) => {
+    const LOG = '/tmp/fpp-tests-rsync-src.log';
+    writeFile('/usr/local/bin/rsync', `#!/bin/sh\necho "$@" >> ${LOG}\n`, '755');
+    sh(`: > ${LOG}; chmod 666 ${LOG}`);
+    try {
+      setSettingInFile('MultiSyncCopySequences', '1');
+      const r = await run(request, [{ id: 'c', type: 'copyFiles', ip: remote.address }]);
+      const src = /(\S+\/sequences\/) \S+::media\/sequences\//.exec(readFile(LOG))?.[1];
+      if (!src) throw new Error(`the control: no sequences were copied\n${r.out('c')}`);
+      expect(sh(`readlink -f '${src}' || true`).trim()).toBe(sh(`readlink -f ${MEDIA}/sequences`).trim());
+    } finally {
+      sh(`rm -f /usr/local/bin/rsync ${LOG}`);
+    }
+  });
+});

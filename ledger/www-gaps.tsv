@@ -796,7 +796,7 @@ www/common/remoteJobs.inc.php	RemoteJobUpgradeFinished	550	2	22	skip		the loop g
 www/common/remoteJobs.inc.php	RemoteJobStreamPageAnyHost	582	2	10	test	web/tests/remote-jobs-outcomes.spec.ts	
 www/common/remoteJobs.inc.php	RemoteJobUpgradeOS	604	2	5	test	web/tests/remote-jobs-outcomes.spec.ts	
 www/common/remoteJobs.inc.php	MultiSyncCopyDirs	615	1	8	test	web/tests/remote-jobs-outcomes.spec.ts	
-www/common/remoteJobs.inc.php	RemoteJobCopyFiles	640	5	29	todo		auto: not examined yet
+www/common/remoteJobs.inc.php	RemoteJobCopyFiles	640	5	29	test	web/tests/remote-jobs-outcomes.spec.ts	a media directory not called media is a known failure (test.fail)
 www/common/remoteJobs.inc.php	RemoteJobPushFiles	687	12	55	test	web/tests/remote-jobs-outcomes.spec.ts	
 www/common/remoteJobs.inc.php	RemoteJobChangeBranch	777	5	73	test	web/tests/remote-jobs-outcomes.spec.ts	
 www/common/settings.php	(top level)	0	1	2	todo		auto: not examined yet
