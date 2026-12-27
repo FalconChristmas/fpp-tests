@@ -59,6 +59,17 @@ def test_the_status_page_shows_what_is_playing(panel, fppd):
     panel.wait_until(lambda: status_lines(panel.last()) == ["Player: idle", *[""] * 5], what="an idle player again")
 
 
+def test_what_the_box_says_reaches_the_journal_at_once(panel):
+    """With its display up, fppoled has said on stdout (the journal, on a
+    box) which buttons it found.
+
+    Regression: 4613a7ce7. stdout was buffered in blocks, so the line waited, for good
+    on a box nobody touched, for 4 KB of others to follow it."""
+    panel.boot()
+    panel.wait_for(lambda f: f.line(0) and not f.title, what="the status page")
+    panel.wait_until(lambda: "Up/Down/Back/Enter all present: yes" in panel.log(), what="the buttons in its output")
+
+
 @pytest.mark.parametrize("says, lines", [
     (dict(SHOW, mode="remote", playlist=""), ["Remote: playing", *SHOW_LINES[1:5], ""]),
     (dict(SHOW, sequence="A Very Long Sequence Name.fseq", playlist="An Extremely Long Playlist"),
