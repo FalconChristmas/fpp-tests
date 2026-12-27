@@ -86,3 +86,12 @@ echo json_encode($r);`));
   // The control: from a file that can be written it goes, and the others stay as they were.
   expect(got).toEqual([false, 'kept', true, null, 'fppTestsList = "["a","b"]"\nfppTestsMap = {"a": 1}\n']);
 });
+
+test('the theme chosen in the settings is applied from the default media directory too', () => {
+  const theme = (files: Record<string, Fake>) =>
+    /var override = ("[^"]*");/.exec(phpWithFiles(files, `require '/opt/fpp/www/common/htmlMeta.inc';`))?.[1];
+  const ROOT = '/opt/fpp/www/common/../media_root.txt';
+  const SETTINGS = '/home/fpp/media/settings';
+  expect(theme({ [ROOT]: null, [SETTINGS]: 'HostName = "x"\nthemeOverride = "dark"\n' })).toBe('"dark"');
+  expect(theme({ [ROOT]: null, [SETTINGS]: 'HostName = "x"\n' })).toBe('""');
+});
