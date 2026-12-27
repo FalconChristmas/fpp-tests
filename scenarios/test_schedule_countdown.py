@@ -2,6 +2,9 @@
 which starts they count down to, and that each runs once."""
 
 import datetime
+import fcntl
+import os
+import threading
 import time
 
 import pytest
@@ -152,3 +155,41 @@ def test_a_countdown_preset_after_the_clock_is_set_back(fppd, back_to, runs):
                   what="the clock to pass 20:00:00 again")
     ran = float(variable(fppd, "ran"))
     assert ran == runs, f"the one-minute preset ran {ran:g} times"
+
+
+def test_countdown_presets_after_a_step_back_while_a_playlist_loads(fppd):
+    """The clock is set back while "Start Playlist At Item" loads a playlist
+    the schedule has now. Once that is loaded, the command looks at the
+    schedule again with the time it read before the step; the countdown
+    presets still run at the right time after that.
+
+    Regression: 67fc50fbeb (FalconChristmas/fpp#3369). That look stored the
+    old time as the last second counted, and every countdown preset was
+    dropped until the clock was there again."""
+    day = datetime.date(YEAR, 6, 1)
+    for name in ("Show", "Late"):
+        fppd.write(f"playlists/{name}.json", playlist(name, main=[pause(600)]))
+    fppd.write("config/commandPresets.json", {"commands": preset("PLAYLIST_START_TMINUS_060", note("Next"))})
+    fppd.write("config/schedule.json", [entry(7, "19:00:00", "21:00:00", repeat=1),
+                                        entry(7, "20:00:00", "22:00:00", playlist="Late")])
+    fppd.start(fake_time=f"{day} 19:40:00", tz=ZONE)
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "playing", what="Show to play")
+    fppd.command("Stop Now")
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", what="Show to stop")
+
+    fppd.set_clock(f"{day} 19:59:51")
+    with open(os.path.join(fppd.media, "playlists", "Show.json")) as f:
+        fcntl.flock(f, fcntl.LOCK_EX)  # the start waits for this to read it
+        start = threading.Thread(target=fppd.command, args=("Start Playlist At Item", "Show", "1", "true"))
+        start.start()
+        time.sleep(1)
+        assert start.is_alive(), "the start didn't wait for the playlist file"
+        fppd.set_clock(f"{day} 19:50:00")
+        # fppd doesn't answer /fppd/status while a playlist loads.
+        fppd.wait_for(lambda: "Clock stepped back" in fppd.log(), timeout=20, interval=0.25,
+                      what="the scheduler to see the clock set back")
+        time.sleep(1)
+    start.join(20)
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "playing", what="Show to play again")
+    fppd.set_clock(f"{day} 19:58:57")
+    fppd.wait_for(lambda: variable(fppd, "Next") == "Late", timeout=20, what="the one-minute preset of Late")
