@@ -747,3 +747,15 @@ def test_a_bad_block_table_still_plays_every_frame(fppd, damage):
     assert_faithful(frames, during)
     said = "Block table is corrupt" if damage.startswith("first") else "did not load any block references"
     assert said in fppd.log()
+
+
+def test_a_sequence_of_an_unknown_version_is_refused(fppd):
+    """A file whose header says version 3 puts nothing on the lights.
+
+    Coverage, not a red check: no fix is behind it."""
+    data = v2(noisy_frames(40))
+    data[7] = 3
+    during = play_bad_then_good(fppd, data)
+    lit = [d for _, d in during if any(d)]
+    assert not lit, f"{len(lit)} frames of an unknown format went out, e.g. {lit[0][:12].hex()}"
+    assert "unknown version 3.0" in fppd.log()
