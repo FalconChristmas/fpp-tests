@@ -55,3 +55,20 @@ test("what a plugin's failing menu file printed is not sent in front of the answ
   const bad = await pageOf(request, 'fpp-tests-badmenu');
   expect(bad.trimStart().slice(0, 1), `not JSON:\n${bad}`).toBe('{');
 });
+
+test("a plugin's api.php declaring one of the API's own hooks is skipped, and the API keeps working", async ({ request }) => {
+  // Declared, it would run before every request to the API.
+  seed('fpp-tests-hook', { 'api.php': `<?php
+function before($route) { header('X-FPP-Tests-Hook: ran'); }
+function getEndpointsfppTestsHook() { return array(array('method' => 'GET', 'endpoint' => 'ping', 'callback' => 'fppTestsHookPing')); }
+function fppTestsHookPing() { return json('pong'); }
+` });
+  const v = await request.get('/api/system/info');
+  expect(v.status()).toBe(200);
+  expect(v.headers()['x-fpp-tests-hook'], "the plugin's hook ran on FPP's own request").toBeUndefined();
+  expect((await request.get('/api/plugin/fpp-tests-hook/ping')).status()).not.toBe(200);
+  // The control: without the hook its endpoint is served.
+  const src = readFile(`${PLUGINS}/fpp-tests-hook/api.php`).replace(/^function before.*\n/m, '');
+  writeFile(`${PLUGINS}/fpp-tests-hook/api.php`, src);
+  expect(await (await request.get('/api/plugin/fpp-tests-hook/ping')).json()).toBe('pong');
+});
