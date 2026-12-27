@@ -367,7 +367,7 @@ www/api/controllers/plugin.php	PluginBoundedFetch	154	1	12	todo		auto: not exami
 www/api/controllers/plugin.php	GetListedPluginInfo	269	2	12	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginRepoSlugFromURL	388	0	14	test	web/tests/plugin-helper-branches.spec.ts	github and raw URLs, .git, other hosts, short and non-string values
 www/api/controllers/plugin.php	PluginSrcURLIsListed	433	1	7	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
-www/api/controllers/plugin.php	GetPluginRepoRecords	462	1	13	todo		auto: not examined yet
+www/api/controllers/plugin.php	GetPluginRepoRecords	462	1	13	test	web/tests/plugin-source-settled.spec.ts	
 www/api/controllers/plugin.php	SetPluginRepoRecords	483	1	11	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginUnverifiedLock	517	3	11	todo		auto: not examined yet
 www/api/controllers/plugin.php	RecordPluginInstallSource	562	0	21	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
@@ -378,7 +378,7 @@ www/api/controllers/plugin.php	PluginPackageChangesKeep	770	0	8	test	web/tests/p
 www/api/controllers/plugin.php	PluginPackageChangesMerge	788	0	32	test	web/tests/plugin-helper-branches.spec.ts	an installed-then-removed package, the unknown flag and an empty merge
 www/api/controllers/plugin.php	PluginDeclaredDependencies	838	0	7	test	web/tests/plugin-helper-branches.spec.ts	a manifest with both dependency blocks, and a missing manifest as false
 www/api/controllers/plugin.php	PluginPackageChangesText	863	0	22	test	web/tests/plugin-helper-branches.spec.ts	added-only is silent; changed, unknown and apt-file lines name FPP's own task
-www/api/controllers/plugin.php	PluginTryQuickListFetch	949	7	19	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginTryQuickListFetch	949	7	19	test	web/tests/plugin-source-settled.spec.ts	left: two requests fetching at once
 www/api/controllers/plugin.php	PluginWarmListDetached	990	1	9	todo		auto: not examined yet
 www/api/controllers/plugin.php	ResolveUnverifiedPlugins	1014	4	25	todo		auto: not examined yet
 www/api/controllers/plugin.php	CleanupPartialPluginInstall	1128	3	6	todo		auto: not examined yet
