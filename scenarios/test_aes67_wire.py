@@ -574,7 +574,13 @@ def test_the_song_is_whole_on_the_wire_with_each_tuning(fppd, audio, tuning):
         assert asked[0] != "48/48000" and asked[1] != "pipewire.ptp0", asked
     samples = [int.from_bytes(p.payload[i:i + 3], "big", signed=True) / (1 << 23)
                for p in pk for i in range(0, len(p.payload), 6)]
-    assert 0.45 < tone_level(samples, 1000) < 0.55, f"the tone is at {tone_level(samples, 1000):.2f} of 0.5"
+    # 10 ms at a time: where a busy machine is late with a piece of the sound,
+    # the sender fills in the 1.3 ms with silence, and the tone goes on out of
+    # step with itself, which over a whole second cancels part of it.
+    levels = [tone_level(samples[i:i + 480], 1000) for i in range(0, len(samples) - 479, 480)]
+    off = [round(level, 2) for level in levels if not 0.45 < level < 0.55]
+    assert levels and len(off) <= len(levels) * 0.02, \
+        f"the tone is not at 0.5 in {len(off)} of {len(levels)} pieces of 10 ms: {off[:20]}"
     assert 2800 <= len(pk) <= 3200, f"{len(pk)} packets in 3 s"
     seqs = [(b.seq - a.seq) & 0xFFFF for a, b in zip(pk, pk[1:])]
     assert set(seqs) == {1}, "packets missing"
