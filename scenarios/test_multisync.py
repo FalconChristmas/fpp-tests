@@ -690,6 +690,8 @@ def test_a_remote_set_back_two_seconds_stays_two_seconds_behind(fppd, part):
     shown = offset_remote(fppd, -2000, 9)
     assert shown and shown[0][1] == 0, f"the first frame shown was {shown[:1]}"
     if part == "past_the_offset":
+        early = [(round(m, 1), i) for m, i in shown if i > m + 3]
+        assert not early, f"ahead of the master, (master's, remote's): {early[:5]}"
         late = [(m, i) for m, i in shown if m >= 150]
         assert len(late) >= 20, f"only {len(late)} frames from the master's frame 150 on"
         off = [(round(m, 1), i) for m, i in late if abs(m - 40 - i) > 3]
