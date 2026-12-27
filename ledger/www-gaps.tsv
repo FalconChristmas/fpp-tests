@@ -477,11 +477,11 @@ www/api/controllers/schedule.php	ReloadSchedule	112	2	7	test	web/tests/schedule-
 www/api/controllers/scripts.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/api/controllers/scripts.php	script_save	81	0	27	test	web/tests/script-save-body.spec.ts	text stored as sent, backup made, missing script, bad names, write failure; test.fail x7 non-string body empties or rewrites the script (FUTURE.md)
 www/api/controllers/sequence.php	(top level)	0	1	2	todo		auto: not examined yet
-www/api/controllers/sequence.php	GetSequence	42	2	21	todo		auto: not examined yet
+www/api/controllers/sequence.php	GetSequence	42	2	21	test	web/tests/api-sequence-names-and-output-cache.spec.ts	
 www/api/controllers/sequence.php	GetSequenceMetaData	97	3	26	test	web/tests/sequence-api-upload.spec.ts	meta of a real fseq
 www/api/controllers/sequence.php	PostSequence	158	11	55	test	web/tests/sequence-api-upload.spec.ts	upload stored byte for byte, eseq to effects, bare names only; 3 test.fail (locked file rewritten, empty body empties, fopen unchecked)
 www/api/controllers/sequence.php	DeleteSequences	262	2	15	test	web/tests/sequence-api-upload.spec.ts	delete of fseq and eseq; the 400 for a non-bare name is the same findFile refusal PostSequence tests
-www/api/controllers/sequence.php	GetSequenceStart	308	1	14	todo		auto: not examined yet
+www/api/controllers/sequence.php	GetSequenceStart	308	1	14	test	web/tests/api-sequence-names-and-output-cache.spec.ts	
 www/api/controllers/sequence.php	GetSequenceStep	349	3	3	test	web/tests/sequence-step-method.spec.ts	2026-11-13: FAULT step is GET-only, missed by 77efc7561 (FUTURE.md); togglePause control
 www/api/controllers/sequence.php	FSeqOrEseqDirectory	409	1	5	test	web/tests/sequence-api-upload.spec.ts	eseq branch
 www/api/controllers/settings.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
