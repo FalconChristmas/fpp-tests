@@ -1378,9 +1378,9 @@ www/scheduler.php	(inline script)	0	46	950	test	web/tests/scheduler-new-entries.
 www/scriptbrowser.php	(inline script)	0	18	113	skip		deprecated page (says so; scripts live in File Manager > Scripts); script-repository.spec.ts covers the notice
 www/settings-all.php	(top level)	0	28	62	todo		auto: not examined yet
 www/settings-av.php	(top level)	0	9	39	todo		auto: not examined yet
-www/settings-developer.php	(top level)	0	13	40	todo		auto: not examined yet
-www/settings-developer.php	filterBranch	24	1	10	todo		auto: not examined yet
-www/settings-developer.php	PrintGitBranchOptions	42	44	82	todo		auto: not examined yet
+www/settings-developer.php	(top level)	0	13	40	test	web/tests/developer-fork-saved.spec.ts	Not reached: 7-21, the current branch's remote, needs FPP's git checkout, which the web image has not.
+www/settings-developer.php	filterBranch	24	1	10	test	web/tests/developer-fork-saved.spec.ts	
+www/settings-developer.php	PrintGitBranchOptions	42	44	82	test	web/tests/developer-fork-saved.spec.ts	Not reached: 51, 97-99 and 181 need FPP's git checkout, which the web image has not; 62 and 69-71 other Upgrade Sources; 113 a system without flock.
 www/settings-email.php	(top level)	0	1	7	todo		auto: not examined yet
 www/settings-localization.php	(top level)	0	1	12	todo		auto: not examined yet
 www/settings-logs.php	(top level)	0	1	7	todo		auto: not examined yet
