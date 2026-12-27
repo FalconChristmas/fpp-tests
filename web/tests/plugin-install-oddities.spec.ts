@@ -88,3 +88,23 @@ exit ${rc}
     sh('rm -f /usr/local/bin/python3 /tmp/fpp-tests-pip.log');
   }
 });
+
+test('an update that leaves another disclosure than the one accepted is asked about again', async ({ request }) => {
+  const repo = newRepo('fpp-tests-odd-block');
+  repo.init({ privacy: blockA });
+  expect((await installPlugin(request, repo.info({ privacy: blockA, privacyAccepted: blockA }))).Status).toBe('OK');
+  expect(privacyRecord(repo.name)!.privacy).toEqual(blockA);
+
+  // The control: an ordinary update keeps the record.
+  repo.commit('v2', { 'v.txt': '2\n' });
+  expect((await upgrade(request, repo.name)).Status).toBe('OK');
+  expect(privacyRecord(repo.name)!.privacy).toEqual(blockA);
+
+  // The update's own script puts in another pluginInfo.json after the check.
+  repo.commit('v3', { 'other.json': JSON.stringify(repo.info({ privacy: blockB })), 'scripts/fpp_upgrade.sh': `#!/bin/sh\ncp ${repo.dir}/other.json ${repo.dir}/pluginInfo.json\n` });
+  await upgrade(request, repo.name);
+  expect(readFile(`${repo.dir}/pluginInfo.json`), 'the control: it is another one').toContain('stats.fpp-tests.invalid');
+  expect(privacyRecord(repo.name)?.privacy, 'a disclosure nobody saw counts as accepted').toBeUndefined();
+  expect(sh('tail -n 40 /home/fpp/media/logs/fpp_plugin_manager.log')).toContain(
+    `The privacy disclosure of '${repo.name}' that was installed is not the one that was accepted`);
+});

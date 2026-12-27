@@ -407,7 +407,7 @@ www/api/controllers/plugin.php	UndeclaredPackageClaims	2992	0	5	test	web/tests/p
 www/api/controllers/plugin.php	ReleaseUndeclaredPackageClaims	3008	0	4	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	ReconcilePluginDependencies	3028	1	18	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: plugins the new version depends on and are not installed are named, not installed; left: a plugin with no readable dependencies block
 www/api/controllers/plugin.php	UpgradePlugin	3062	0	115	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
-www/api/controllers/plugin.php	PluginRecordUpgradedPrivacy	3283	2	14	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginRecordUpgradedPrivacy	3283	2	14	test	web/tests/plugin-install-oddities.spec.ts	
 www/api/controllers/plugin.php	PluginPrivacyMaterial	3377	1	17	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginPrivacyRecordIsForThisDevice	3436	1	4	todo		auto: not examined yet
 www/api/controllers/plugin.php	LoadPluginPrivacyAccepted	3448	1	13	test	web/tests/plugin-damaged-state.spec.ts	
