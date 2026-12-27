@@ -1275,3 +1275,24 @@ def test_dynamic_entry_whose_plugin_does_not_answer_is_skipped(fppd, fails):
         finally:
             srv.shutdown()
     assert calls[-1] == fails, calls
+
+
+@pytest.mark.parametrize("source", ["url", pytest.param("plugin", marks=pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason="fpp bug: a plugin's failed request is not logged and raises no warning"))])
+def test_dynamic_entry_whose_source_is_unreachable_says_so(fppd, source):
+    """A dynamic entry whose URL, or whose plugin's host, refuses the
+    connection is skipped with a warning."""
+    import socket
+    with socket.socket() as s:  # a port nothing listens on
+        s.bind(("127.0.0.1", 0))
+        host = f"127.0.0.1:{s.getsockname()[1]}"
+        entry = dynamic("url", url=f"http://{host}/items") if source == "url" else \
+            dynamic("plugin", pluginName="fake", pluginHost=host)
+        fppd.write("playlists/P.json", playlist("P", main=[step(1), entry, step(2)]))
+        fppd.start()
+        ran = run(fppd, "P")
+        if ran != "12":
+            pytest.fail(f"the playlist did not carry on: {ran}", pytrace=False)
+    warnings = status(fppd).get("warnings", [])
+    assert any("Dynamic playlist" in w for w in warnings), warnings
