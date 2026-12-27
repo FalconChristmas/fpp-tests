@@ -203,3 +203,21 @@ def test_an_entry_on_a_holiday_the_locale_does_not_have_is_warned_about(fppd, da
     days, warned = days_after_reload(fppd, set()), warned_about(fppd, "MothersDay")
     assert len(warned) == 1, f"warned: {warned}; scheduled on {sorted(str(d) for d in days)[:5]}..."
     assert days == set()
+
+
+def test_a_holiday_whose_date_cannot_be_worked_out_is_not_called_unknown(fppd):
+    """A holiday of the user's own has a calculation type FPP doesn't have.
+    The entry on it is not scheduled, and the warning says that the holiday
+    has no date: it is in the list, so adding it again is no help.
+
+    Regression: 886fa30060 (FalconChristmas/fpp#3329). The warning said
+    "unknown holiday"."""
+    show(fppd)
+    fppd.write("config/user-holidays.json", [{"name": "Solstice", "shortName": "Solstice", "year": 0, "month": 0,
+                                              "day": 0, "calc": {"type": "solar"}}])
+    fppd.write("config/schedule.json", [entry(7, "19:00:00", "20:00:00",
+                                              startDate="Solstice", endDate="Solstice")])
+    fppd.start(fake_time=f"{YEAR}-06-15 12:00:00", tz=ZONE)
+    assert scheduled_days(fppd) == set()
+    assert len(warned_about(fppd, "'solar'")) == 1
+    assert warned_about(fppd, "Solstice") == ["Schedule: holiday 'Solstice' has no date, so 'Show' is not scheduled"]
