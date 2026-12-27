@@ -384,8 +384,9 @@ def test_legacy_position_topics_while_a_playlist_advances(fppd):
         fppd.command("Stop Now")
 
 
-def test_the_section_position_topic_sets_the_playlists_position(fppd):
-    """playlist/sectionPosition/set sets the playing playlist's start
+@pytest.mark.parametrize("topic", ["playlist/sectionPosition/set", "set/playlist/P/startPosition"])
+def test_the_section_position_topic_sets_the_playlists_position(fppd, topic):
+    """playlist/sectionPosition/set, or set/playlist/<name>/startPosition, sets the playing playlist's start
     position, which fppd confirms on playlist/position/status.
 
     Regression: de75fe746. The topic was subscribed as selectionPosition, so
@@ -408,7 +409,7 @@ def test_the_section_position_topic_sets_the_playlists_position(fppd):
         try:
             def heard():
                 # fppd subscribes once it has connected; publish until it answers
-                publish("playlist/sectionPosition/set", "3")
+                publish(topic, "3")
                 return "3" in got
             fppd.wait_for(heard, timeout=30, interval=1, what="fppd to confirm position 3")
         finally:
