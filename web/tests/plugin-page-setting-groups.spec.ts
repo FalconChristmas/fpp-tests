@@ -98,3 +98,25 @@ test('a plugin page naming a group or a setting that is not there says which', a
   await expect(page.locator('body')).toContainText('Invalid Setting: ftNoSetting');
   await expect(page.locator('#ftEnd')).toBeVisible();
 });
+
+test("a plugin's text box is saved by its Save button, and its password box shows the password when asked", async ({ page, request }) => {
+  seed(`<script>function ftSaved() { document.getElementById('ftEnd').textContent = 'saved'; }</script>
+<?php PrintSettingText('ftTitle', 0, 0, 32, 32, '${NAME}', 'fallback "quoted"'); PrintSettingSave('Title', 'ftTitle', 0, 0, '${NAME}', 'ftSaved');
+PrintSettingText('ftOther', 0, 0, 32, 32, '${NAME}', ''); PrintSettingPasswordSaved('ftKey', 0, 0, 32, 32, '${NAME}'); ?><p id="ftEnd">end</p>\n`, 'ftKey = "s3cret"\nftOther = "kept"\n');
+  await page.goto(PAGE);
+  await expect(page.locator('#ftTitle')).toHaveValue('fallback "quoted"');
+  await expect(page.locator('#ftOther')).toHaveValue('kept');
+  await page.locator('#ftTitle').fill('My show');
+  expect(await saved(request, 'ftTitle'), 'saved before Save was pressed').toBeFalsy();
+  await page.locator('#saveftTitle').click();
+  await expect(page.locator('#ftEnd')).toHaveText('saved');
+  expect(await saved(request, 'ftTitle')).toBe('My show');
+
+  const key = page.locator('#ftKey');
+  await expect(key).toHaveAttribute('type', 'password');
+  await page.locator('#ftKey_showHideButton').click();
+  await expect(key).toHaveAttribute('type', 'text');
+  await expect(key).toHaveValue('s3cret');
+  await page.locator('#ftKey_showHideButton').click();
+  await expect(key).toHaveAttribute('type', 'password');
+});
