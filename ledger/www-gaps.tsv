@@ -865,9 +865,9 @@ www/fppEEPROM.php	getDeviceSerial	636	0	1	skip		CLI (scripts/generateEEPROM), no
 www/fppEEPROM.php	getVariable	640	0	11	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 www/fppdefines.php	(top level)	0	0	0	gone		auto: no longer in the tree
 www/fppdefines_unknown.php	(top level)	0	1	8	todo		auto: not examined yet
-www/fppunknown_versions.php	(top level)	0	1	2	todo		auto: not examined yet
-www/fppunknown_versions.php	getFPPVersionTriplet	31	1	1	todo		auto: not examined yet
-www/fppunknown_versions.php	writeFPPVersionJavascriptFunctions	38	2	2	todo		auto: not examined yet
+www/fppunknown_versions.php	(top level)	0	1	2	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
+www/fppunknown_versions.php	getFPPVersionTriplet	31	1	1	test	web/tests/config-start.spec.ts	
+www/fppunknown_versions.php	writeFPPVersionJavascriptFunctions	38	2	2	test	web/tests/config-start.spec.ts	
 www/fppversion.php	(top level)	0	0	0	gone		auto: no longer in the tree
 www/gitCheckoutVersion.php	(top level)	0	1	38	todo		auto: not examined yet
 www/gpio.php	(inline script)	0	21	621	test	web/tests/gpio-save-failures-and-led.spec.ts; web/tests/gpio-save-before-load.spec.ts	save refusal/failure alerts, re-enable badges, LED flash label, reserved LED pin, editModalCmd; duplicate-pin alert (775) unreachable from the UI; loadGPIOConfig's .fail and not-a-list branch (gpio-save-before-load, the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5))

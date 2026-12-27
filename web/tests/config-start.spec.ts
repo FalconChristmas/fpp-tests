@@ -53,3 +53,25 @@ test('folders and files moved by the settings file are used, and the old modes a
   expect(read(['fppMode = "bridge"'])).toMatchObject({ mode: 'player', sync: expect.not.stringMatching('1') });
   expect(read(['fppMode = "remote"'])).toMatchObject({ mode: 'remote' });
 });
+
+test('the pages scripts get a version from a point release, and from a tree that does not know its own', () => {
+  const VERSION = '/opt/fpp/www/fppversion.php';
+  const page = (files: Record<string, Fake>, more = '') => phpWithFiles(files, `
+$_SERVER['REMOTE_ADDR'] = '192.0.2.1'; $_SERVER['PHP_SELF'] = '/fpp-tests.php'; $_SERVER['REQUEST_URI'] = '/fpp-tests.php';
+chdir('/opt/fpp/www');
+require '/opt/fpp/www/config.php';
+${more}`, ['-d', 'short_open_tag=1']);
+  const run = (html: string) => {
+    const context: any = {};
+    for (const [, js] of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) vm.runInNewContext(js, context);
+    return context;
+  };
+  const point = inPlayer('cat', VERSION).replace(/(function getFPPPatchVersion\(\) \{\s*return )""/, '$1"3"');
+  expect(run(page({ [VERSION]: point })).FPP_PATCH_VERSION).toBe(3);
+  expect(run(page({}))).toMatchObject({ FPP_PATCH_VERSION: 0, pageName: 'fpp-tests' });
+
+  const unknown = run(page({ [VERSION]: null }, 'writeFPPVersionJavascriptFunctions(); echo "<script>triplet = ", json_encode(getFPPVersionTriplet()), ";</script>";'));
+  // Above every release, so nothing is held back for being too old.
+  expect(unknown).toMatchObject({ FPP_FULL_VERSION: 'Unknown', FPP_VERSION: '99.999', FPP_VERSION_FLOAT: 99.999, FPP_MAJOR_VERSION: 99, triplet: '99.999' });
+  expect([unknown.getFPPVersion(), unknown.getFPPBranch(), unknown.getFPPVersionTriplet(), unknown.getFPPPatchVersion()]).toEqual(['Unknown', 'Unknown', '99.999', '']);
+});
