@@ -1,0 +1,26 @@
+import { test, expect } from './fixtures';
+import { container, inPlayer } from './container';
+import { type Fake, phpWithFiles } from './fake-files';
+import { php } from './privacy-helpers';
+import { putFile } from './settings-file';
+
+// What www/common.php's shared helpers answer on a computer this container is
+// not, or at a time it is not: another board or release, days after it was
+// started, with fppd playing on another sound card.  The files they read are
+// made up (fake-files.ts).
+
+test.skip(!container, 'runs FPP\'s PHP inside the run-web.sh container');
+
+const load = (files: Record<string, Fake>, code: string) => phpWithFiles(files, `
+$skipJSsettings = 1;
+$_SERVER['REMOTE_ADDR'] = '192.0.2.1'; $_SERVER['PHP_SELF'] = '/fpp-tests.php'; $_SERVER['REQUEST_URI'] = '/fpp-tests.php';
+chdir('/opt/fpp/www');
+require_once '/opt/fpp/www/config.php';
+${code}`);
+
+test('the time since the player was started is sent in the form MultiSync reads', () => {
+  const up = (seconds: number) => load({ '/proc/uptime': `${seconds}.42 1000.00\n` }, 'echo get_server_uptime(true);');
+  // multisync.php: /(\\d+)\\s+days?\\s+(\\d+):(\\d+)/ or /^(\\d+):(\\d+)$/
+  expect(up(2 * 86400 + 7 * 3600 + 33 * 60 + 5)).toBe('2 days 7:33');
+  expect(up(7 * 3600 + 3 * 60)).toBe('7:3');
+});

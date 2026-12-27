@@ -671,7 +671,7 @@ www/common.php	file_cache_internal	3158	15	15	todo		auto: not examined yet
 www/common.php	fpp_exec_argv	3217	1	16	todo		auto: not examined yet
 www/common.php	get_cpu_stats	3360	1	17	todo		auto: not examined yet
 www/common.php	get_cpu_stats_raw	3395	2	4	todo		auto: not examined yet
-www/common.php	get_server_uptime	3453	2	24	todo		auto: not examined yet
+www/common.php	get_server_uptime	3453	2	24	test	web/tests/common-php-boards.spec.ts	left: no /proc/uptime
 www/common.php	get_fpp_head_version	3495	10	10	todo		auto: not examined yet
 www/common.php	get_git_branch	3516	11	11	todo		auto: not examined yet
 www/common.php	get_remote_git_version	3581	6	54	test	web/tests/common-php-outcomes.spec.ts	left: a branch named pr-N, which is asked for the same way, and git failing for origin too
