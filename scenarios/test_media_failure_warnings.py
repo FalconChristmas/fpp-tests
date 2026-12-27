@@ -279,7 +279,7 @@ def test_a_playlist_goes_on_past_a_song_that_is_refused_its_start(fppd, audio):
     fppd.command("Start Playlist", "Two", "false", "false")
     fppd.wait_for(lambda: banner(fppd, "Could not start media playback (pipeline failed to start)"), timeout=15,
                   interval=0.2, what="the banner")
-    # Nothing tells the playlist: it waits for the watchdog, about 15 s.
+    # Nothing tells the playlist: it waits for the stall watchdog, 5 s.
     next_song_is_heard(fppd, audio, timeout=35)
     with open(log) as f:
         assert f.read() == "playing\n", "precondition: one song was refused its start"
