@@ -204,14 +204,14 @@ www/api/controllers/options.php	GetOptions_GPIOS	618	0	26	test	web/tests/options
 www/api/controllers/options.php	GetOptions_AES67Interface	666	0	5	test	web/tests/network-interface-lists.spec.ts	grep -v lo and the @<link> suffix are a test.fail() (FUTURE.md); the setting it fills is read by nothing
 www/api/controllers/options.php	GetOptions	688	3	38	todo	web/tests/options-api.spec.ts	dispatcher: AudioMixerDevice, AudioInput*, GPIOS/GPIOLIST, AES67Interface, unknown name reached. Left: FrameBuffer (fpp -FB), BBBLeds
 www/api/controllers/pipewire.php	(top level)	0	1	5	todo		auto: not examined yet
-www/api/controllers/pipewire.php	pw_update_json_file	78	7	21	todo		auto: not examined yet
+www/api/controllers/pipewire.php	pw_update_json_file	78	7	21	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse; the encode and write failures (97-102) are pw-not-saved-answers.spec.ts's; the lock file that cannot be made is only logged
 www/api/controllers/pipewire.php	pw_not_saved_response	114	2	2	test	web/tests/pw-not-saved-answers.spec.ts	run in a php of its own, which coverage does not count
 www/api/controllers/pipewire.php	pw_not_saved_warning	125	5	5	test	web/tests/pw-not-saved-answers.spec.ts	run in a php of its own, which coverage does not count
 www/api/controllers/pipewire.php	pw_find_combine_streams	145	0	19	test	web/tests/pipewire-helper-branches.spec.ts	legacy and output.<combine>_<target> stream names matched by node.target/target.object, with non-node entries skipped
 www/api/controllers/pipewire.php	pw_node_channel_count	177	0	5	test	web/tests/pipewire-helper-branches.spec.ts	channelVolumes length and the stereo fallback
 www/api/controllers/pipewire.php	PipeWireNotSupportedHere	427	2	2	todo		auto: not examined yet
 www/api/controllers/pipewire.php	RestartPipeWireServices	433	1	12	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireAudioGroups	462	1	7	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireAudioGroups	462	1	7	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse is no groups
 www/api/controllers/pipewire.php	SavePipeWireAudioGroups	481	1	27	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
 www/api/controllers/pipewire.php	pw_store_node_targets	537	2	17	todo		auto: not examined yet
 www/api/controllers/pipewire.php	ApplyPipeWireAudioGroups	566	10	188	test	web/tests/pw-input-groups-apply.spec.ts	2026-12-24: a groups file that cannot be read is a 500 and the working config stays; left: input groups removed in Simple mode, the USB headroom and graph clock changes, slots 2-5 aimed at input groups, playback started again
@@ -231,7 +231,7 @@ www/api/controllers/pipewire.php	UpdatePipeWireDelayRealtime	2020	3	25	todo		aut
 www/api/controllers/pipewire.php	GetSyncCalibrationSinkForGroup	2066	3	13	todo		auto: not examined yet
 www/api/controllers/pipewire.php	StartSyncCalibration	2094	1	18	test	web/tests/pw-calibration.spec.ts	2026-12-25: click track and library song to the chosen group, paths outside the library refused; left: a click track that cannot be written
 www/api/controllers/pipewire.php	StartSyncCalibrationPlayback	2177	3	27	test	web/tests/pw-calibration.spec.ts	2026-12-25: looped clicks, a song once; left: a shell that does not start
-www/api/controllers/pipewire.php	GetPipeWireInputGroups	2345	1	7	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireInputGroups	2345	1	7	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse is no groups
 www/api/controllers/pipewire.php	SavePipeWireInputGroups	2364	1	27	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
 www/api/controllers/pipewire.php	ApplyPipeWireInputGroups	2418	1	100	test	web/tests/pw-input-groups-apply.spec.ts	2026-12-24: a playing playlist comes back, a disabled group is left out, cleared groups leave the config, an unreadable file leaves it alone; clearing stops the show and leaves fppd aimed at the deleted group (test.fail, FUTURE.md)
 www/api/controllers/pipewire.php	SetInputGroupVolume	2695	6	48	todo		auto: not examined yet
@@ -255,7 +255,7 @@ www/api/controllers/pipewire.php	LoadRoutingPreset	4069	5	48	todo		auto: not exa
 www/api/controllers/pipewire.php	DeleteRoutingPreset	4153	2	12	todo		auto: not examined yet
 www/api/controllers/pipewire.php	pw_store_preset_video_routing	4180	1	18	todo		auto: not examined yet
 www/api/controllers/pipewire.php	pw_store_routing_preset	4212	1	15	todo		auto: not examined yet
-www/api/controllers/pipewire.php	LiveApplyRoutingPreset	4250	1	163	todo		auto: not examined yet
+www/api/controllers/pipewire.php	LiveApplyRoutingPreset	4250	1	163	test	web/tests/pw-corrupt-config-levels.spec.ts web/tests/pw-routing-preset-live.spec.ts	a route to an output group that is not there; the rest is pw-routing-preset-live.spec.ts's
 www/api/controllers/pipewire.php	SaveInputGroupEffects	4525	3	31	todo		auto: not examined yet
 www/api/controllers/pipewire.php	UpdateInputGroupEQRealtime	4581	3	72	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GetPipeWireAudioSources	4697	4	40	todo		auto: not examined yet
@@ -307,8 +307,8 @@ www/api/controllers/pipewire.php	ResolveAlsaCardNumberToId	10288	7	7	skip		no ca
 www/api/controllers/pipewire.php	BuildSimpleVideoGroupsData	10339	0	15	test	web/tests/pw-media-backend.spec.ts	2026-12-25
 www/api/controllers/pipewire.php	ApplyPipeWireSimpleConfig	10385	1	22	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	(top level)	0	1	3	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	pwctl_load_output_groups	87	1	7	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	pwctl_load_input_groups	98	1	7	todo		auto: not examined yet
+www/api/controllers/pipewire_control.php	pwctl_load_output_groups	87	1	7	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse is no groups
+www/api/controllers/pipewire_control.php	pwctl_load_input_groups	98	1	7	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse is no groups
 www/api/controllers/pipewire_control.php	pwctl_backend_mode	109	5	8	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	pwctl_live_sinks	133	1	27	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	pwctl_live_node_names	172	2	14	todo		auto: not examined yet
