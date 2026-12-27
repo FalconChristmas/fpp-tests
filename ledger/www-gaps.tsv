@@ -1142,8 +1142,8 @@ www/js/fpp.js	ErBuildCrashReport	9836	11	58	test	diagnostics-privacy.spec.ts dia
 www/js/fpp.js	showError	9844	0	6	covered		auto: every line reached
 www/js/fpp.js	ErSendCrashReport	9902	3	62	test	diagnostic-report-send-step.spec.ts	sent/not deleted/cancelled/unconfirmed/refused/missing outcomes on the wizard
 www/js/fpp.js	ErOpenGitHubPrefilled	9971	0	26	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
-www/js/fpp.js	PlayFileInBrowser	10047	5	55	todo		auto: not examined yet
-www/js/fpp.js	FileCopyRenameError	10201	1	7	todo		auto: not examined yet
+www/js/fpp.js	PlayFileInBrowser	10047	5	55	test	web/tests/file-dialogs-connection-lost.spec.ts	Not reached: 10070, 10073 and 10075, the browser's own error codes for a download that stops or breaks part way.
+www/js/fpp.js	FileCopyRenameError	10201	1	7	test	web/tests/file-dialogs-connection-lost.spec.ts	
 www/js/fpp.js	CopyFile	10209	0	20	covered		auto: every line reached
 www/js/fpp.js	RenameFile	10231	0	20	covered		auto: every line reached
 www/js/fpp.js	DownloadFiles	10258	0	14	test	web/tests/filemanager-download-several.spec.ts	counts not refreshed since
@@ -1151,7 +1151,7 @@ www/js/fpp.js	FileURLPath	10287	0	7	covered		auto: every line reached
 www/js/fpp.js	ViewImage	10295	0	12	covered		auto: every line reached
 www/js/fpp.js	TailFollowFile	10334	3	75	test	web/tests/tail-follow-stop-start.spec.ts	counts not refreshed since
 www/js/fpp.js	startTailFollowStream	10420	2	38	test	web/tests/tail-follow-stop-start.spec.ts	counts not refreshed since
-www/js/fpp.js	ViewFileImpl	10470	1	38	todo		auto: not examined yet
+www/js/fpp.js	ViewFileImpl	10470	1	38	test	web/tests/file-dialogs-connection-lost.spec.ts	
 www/js/fpp.js	DeleteFile	10522	8	36	test	web/tests/filemanager-delete-refused.spec.ts	2026-12-24: a refused delete names the file and the reason, and keeps the row; left: the row taken out on a page without the file manager, and an OK-status answer that is not OK, which the API no longer gives
 www/js/fpp.js	UploadAndDeleteCrashReports	10595	0	10	test	web/tests/crash-upload-dialog-wording.spec.ts	counts not refreshed since
 www/js/fpp.js	ShowCrashUploadDialog	10609	16	141	test	crash-upload-dialog.spec.ts crash-upload-delivery.spec.ts web/tests/crash-upload-dialog-wording.spec.ts	left: the popover shrunk to fit
