@@ -1,7 +1,8 @@
 """What MultiSync's discovery and configured-output bookkeeping cost fppd's
 startup: a scan of devices that never finish answering, an output hostname
 that no longer resolves, and how often co-universes.json is re-read for the
-ranges map.
+ranges map. And what a MultiSync socket that can't be opened costs the
+player's own show, at startup and later.
 """
 
 import collections
@@ -12,8 +13,15 @@ import subprocess
 import sys
 import time
 
+import pytest
+
 import shims
+from capture import UdpCapture
+from ddp import DdpReceiver
 from fake_devices import device_network
+from fseq import unique_frames
+from multisync import PORT
+from show import CHANNELS, install, status
 
 
 def main_loop_after(fppd):
@@ -148,3 +156,68 @@ def test_the_output_ranges_map_is_built_once_at_startup(fppd):
     outputs = [r for r in reads if "ReloadChannelOutputsForFile" in r or "InitializeChannelOutputs" in r]
     assert outputs, "the channel outputs' read wasn't seen, so the trace proves nothing:\n" + "\n".join(reads)
     assert len(multisync) == 1, f"{len(multisync)} builds of the ranges map:\n" + "\n\n".join(multisync)
+
+
+REMOTE = "127.0.0.2"
+STEP_MS = 50
+
+
+def socket_warnings(fppd):
+    return [w for w in status(fppd).get("warnings", []) if w.startswith("MultiSync: could not")]
+
+
+def assert_full_rate(shown, lookup, seconds):
+    """`shown`, the (time, frame) a receiver got in `seconds`, is the
+    sequence at 20 fps: every frame, in order, with no pause."""
+    got = [(t, lookup.get(d[:CHANNELS])) for t, d in shown]
+    assert len(got) >= seconds * 1000 / STEP_MS - 5, f"{len(got)} frames in {seconds} s of a 20 fps show"
+    steps = [(a, b) for (_, a), (_, b) in zip(got, got[1:]) if a is None or b != a + 1]
+    assert not steps, f"frames dropped or repeated: {steps[:5]}"
+    longest = max(b - a for (a, _), (b, _) in zip(got, got[1:]))
+    assert longest < 0.25, f"the lights stood still for {longest:.2f} s"
+
+
+@pytest.mark.parametrize("check", ["show_and_sync", pytest.param("warning_clears", marks=pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason="fpp bug: nothing takes the MultiSync socket warning down once the socket opens"))])
+def test_a_control_socket_that_cannot_open_costs_only_the_sync(fppd, check):
+    """A player that hasn't sent any MultiSync yet runs out of descriptors
+    (co_net_failsock.c) and is asked for a command on a remote: the warning
+    names the control socket, nothing is sent, and the player's own lights
+    go on at full rate. The next command after sockets open again reaches the
+    remote -- and the warning should come down, which it doesn't.
+
+    Coverage, not a red check: no fix is behind it."""
+    frames = unique_frames(1200, CHANNELS)
+    lookup = {f: i for i, f in enumerate(frames)}
+    flag = os.path.join(fppd.media, "tmp", "failsock")
+
+    def ask(name):
+        fppd.post("/command", {"command": "Set Variable", "multisyncCommand": True, "multisyncHosts": REMOTE,
+                               "args": [name, "Value", "1", "1", "0", "100", ""]})
+
+    def reached(name):
+        return [p for _, _, _, p in cap.snapshot() if p[4:5] == b"\x06" and name.encode() + b"\0" in p]
+
+    with DdpReceiver(CHANNELS) as rx, UdpCapture(PORT, REMOTE) as cap:
+        install(fppd, frames, step_ms=STEP_MS)
+        fppd.settings(MultiSyncRemotes=REMOTE)
+        fppd.start(preload=[shims.build("co_net_failsock.c")], extra_env={"CO_FAILSOCK_FLAG": flag})
+        fppd.command("Start Playlist", "Show", "false", "false")
+        assert rx.wait_frames(20), "the show never started"
+        assert not socket_warnings(fppd)
+        open(flag, "w").close()
+        since = time.monotonic()
+        ask("Lost")
+        fppd.wait_for(lambda: socket_warnings(fppd) == ["MultiSync: could not open control socket"],
+                      timeout=5, what="the warning about the control socket")
+        time.sleep(max(0.0, since + 3 - time.monotonic()))
+        os.unlink(flag)
+        ask("Found")
+        fppd.wait_for(lambda: reached("Found"), timeout=5, what="a command to reach the remote again")
+        time.sleep(1)
+        during = [(t, d) for t, d in rx.snapshot(since=since) if t < since + 4]
+    assert not reached("Lost"), "a command was sent with no socket to send it on"
+    assert_full_rate(during, lookup, 4)
+    if check == "warning_clears":
+        assert not socket_warnings(fppd), "the socket is open and in use, and the warning is still up"
