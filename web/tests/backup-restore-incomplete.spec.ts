@@ -51,3 +51,10 @@ test('a stored backup with parts missing is not restored', async ({ request }) =
   expect((await r.json()).Success).toBe(false);
   nothingRestored();
 });
+
+test('restoring a stored backup with parts missing says what is missing', async ({ request }) => {
+  test.fail(true, 'RestoreJsonBackup writes "data could not be decoded properly" over the reason (FUTURE.md)');
+  putFile(`${BACKUPS}/${NAME}`, BACKUP);
+  const r = await request.post(`/api/backups/configuration/restore/JsonBackups/${NAME}`, { data: 'settings' });
+  expect(JSON.stringify((await r.json()).Message)).toContain(MISSING);
+});
