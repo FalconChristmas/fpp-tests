@@ -731,7 +731,7 @@ def test_a_compressed_sequence_cut_while_it_plays_goes_dark_at_the_cut(fppd):
 def test_a_bad_block_table_still_plays_every_frame(fppd, damage):
     """A zstd sequence whose block table is all zeros, says there are no
     blocks, or starts its first block at frame 7: fppd reads the channel data
-    from its start, and every frame plays intact.
+    from its start, and every frame plays intact, in its own place.
 
     Coverage, not a red check: no fix is behind it."""
     pytest.importorskip("zstandard")
@@ -747,6 +747,15 @@ def test_a_bad_block_table_still_plays_every_frame(fppd, damage):
     assert_faithful(frames, during)
     said = "Block table is corrupt" if damage.startswith("first") else "did not load any block references"
     assert said in fppd.log()
+    # On the lights a frame may be late or missed; a conversion says exactly
+    # which frame the file's reader takes for which.
+    from test_fsequtils import fsequtils, read_fseq
+    out = os.path.join(fppd.media, "tmp", "out.fseq")
+    rc, _, err = fsequtils("-c", "none", "-o", out, os.path.join(fppd.media, "sequences", "Bad.fseq"))
+    assert rc == 0, err
+    _, got = read_fseq(out)
+    wrong = [i for i, f in enumerate(frames) if got[i:i + 1] != [f]]
+    assert not wrong and len(got) == len(frames), f"frames {wrong} of {len(got)} are read as another"
 
 
 def test_a_sequence_of_an_unknown_version_is_refused(fppd):
