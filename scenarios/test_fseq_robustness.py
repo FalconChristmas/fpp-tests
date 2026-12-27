@@ -8,6 +8,7 @@ so a crash, a sanitizer report, a wedge or a player left broken all fail.
 """
 
 import os
+import random
 import struct
 import subprocess
 import time
@@ -16,6 +17,7 @@ import urllib.error
 import pytest
 
 from ddp import DdpReceiver
+from frames import analyze
 from fseq import unique_frames, write_fseq_reference
 from show import CHANNELS, ddp_output, install, status
 from test_fseq_resources import assert_only_refusals, start_with_allocations_capped
@@ -585,3 +587,78 @@ def test_a_variable_header_longer_than_the_header_block(fppd):
     data = v2(unique_frames(20, CHANNELS), vheaders=bad)
     play_bad_then_good(fppd, data)
     assert "out of bounds data length" in fppd.log(), "the bad header was not refused"
+
+
+# --- damaged channel data and block tables -----------------------------------
+
+
+def noisy_frames(count):
+    """Frames that name their index in the first three channels, as
+    unique_frames() does, over a fill that doesn't compress: a block of them
+    is about as long as its channel data, so an offset into the file falls
+    where the scenario means it to."""
+    rnd = random.Random(1)
+    return [(i + 1).to_bytes(3, "big") + bytes(rnd.randrange(1, 256) for _ in range(CHANNELS - 3))
+            for i in range(count)]
+
+
+def block_offsets(data):
+    """Where each compression block of a v2 file starts, and the end of the last."""
+    offsets = [struct.unpack_from("<H", data, 4)[0]]
+    for i in range(((data[20] >> 4) << 8) | data[21]):
+        offsets.append(offsets[-1] + struct.unpack_from("<I", data, 32 + 8 * i + 4)[0])
+    return offsets
+
+
+def assert_only_frames(frames, received, want, cut=()):
+    """What was received is the frames numbered in `want`, intact and in
+    order, and black: nothing from any other frame, and nothing that is in no
+    frame at all. `cut` numbers the frames of a block the file ends inside
+    of: they may go out too, the last of them with its end missing (dark).
+    Returns the analysis."""
+    def ends_early(d):
+        i = int.from_bytes(d[:3], "big") - 1
+        return i in cut and frames[i].startswith(d.rstrip(b"\0"))
+    received = [(t, frames[int.from_bytes(d[:3], "big") - 1] if ends_early(d) else d) for t, d in received]
+    r = analyze(frames, received)
+    want, seen = set(want), set(r.indices)
+    assert r.unknown == 0, f"{r.unknown} frames that are neither the sequence's nor black: {r.summary()}"
+    assert not seen - want - set(cut), f"frames {sorted(seen - want - set(cut))} went out: {r.summary()}"
+    assert r.backwards == 0, f"earlier frames were shown again: {r.summary()}"
+    assert len(want - seen) <= 2, f"frames {sorted(want - seen)} never went out: {r.summary()}"
+    return r
+
+
+ZLIB_BUG = pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason="fpp bug: a zlib block that can't be decoded puts uninitialized memory on the lights")
+
+
+@pytest.mark.parametrize("compression, stream, intact", [
+    pytest.param("zstd", 0, 20, id="zstd"), pytest.param("zstd", 1, 30, id="zstd-halfway"),
+    pytest.param("zlib", 0, 20, id="zlib", marks=ZLIB_BUG)])
+def test_a_corrupt_block_is_dark_and_the_blocks_around_it_play(fppd, compression, stream, intact):
+    """The middle one of three 20-frame blocks is corrupt, from its start or
+    from its second half (blocks here are two compressed streams, back to
+    back). The frames before the damage and the whole last block play intact;
+    in between the lights are dark.
+
+    Coverage, not a red check: no fix is behind it."""
+    if compression == "zstd":
+        pytest.importorskip("zstandard")
+    frames = noisy_frames(60)
+    path = f"/tmp/fseq-robust-{os.getpid()}.fseq"
+    write_fseq_reference(path, frames, step_ms=STEP_MS, compression=compression, blocks=3,
+                         streams=2 if compression == "zstd" else 1)
+    with open(path, "rb") as f:
+        data = bytearray(f.read())
+    os.unlink(path)
+    at, end = block_offsets(data)[1:3]
+    if stream:
+        at = data.index(b"\x28\xb5\x2f\xfd", at + 4, end)  # the next stream's magic number
+    data[at:at + 4] = b"\xff" * 4
+    during = play_bad_then_good(fppd, data)
+    r = assert_only_frames(frames, during, [*range(intact), *range(40, 60)])
+    assert r.interior_black >= (40 - intact) - 2, f"the damaged frames were not dark: {r.summary()}"
+    if compression == "zstd":
+        assert f"Corrupt compressed data in sequence block 1 at frame {intact}" in fppd.log()
