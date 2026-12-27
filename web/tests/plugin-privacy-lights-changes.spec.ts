@@ -74,3 +74,17 @@ test('a part of the disclosure the author left out is shown as not disclosed, no
   await expect(box.locator('i.fa-circle')).toHaveCount(5);
   await expect(box.locator('i.fa-circle-question')).toHaveAttribute('title', /./);
 });
+
+test('tapping a light opens the full disclosure at its line', async ({ page }) => {
+  await open(page);
+  const box = await show(page, { ...NONE, sends: [HOST], systemChanges: [{ kind: 'service', what: 'fpp-tests service' }] });
+  const line = box.locator('#fpptests-fd-system');
+  await expect(line, 'the control: closed to begin with').toBeHidden();
+  await box.locator('[data-target="fpptests-fd-system"]').click();
+  await expect(line).toBeVisible();
+  await expect(line).toBeInViewport();
+  await expect(line).toContainText(/fpp-tests service/i);
+  // Bound once however often the dialog is drawn: a second tap leaves it open.
+  await box.locator('[data-target="fpptests-fd-system"]').click();
+  await expect(line).toBeVisible();
+});
