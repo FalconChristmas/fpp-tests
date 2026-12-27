@@ -613,25 +613,25 @@ www/commandPresets.php	(inline script)	0	24	288	test	web/tests/command-presets-s
 www/commandhelp.php	(inline script)	0	55	227	test	web/tests/command-help-tester.spec.ts web/tests/command-help-page.spec.ts	Not reached: PUT, DELETE and showTestInputs, copied from an API help page; every command here has GET and POST and its inputs are drawn already.
 www/commandsocket.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/commandsocket.php	SendCommand	15	23	51	test	web/tests/schedule-preview-edges.spec.ts	no answer from a hung fppd, and no socket of a stopped one. Left: the MacOS socket paths, the debug lines (always off) and an empty answer
-www/common.php	(top level)	0	1	6	todo		auto: not examined yet
-www/common.php	check	4	2	5	todo		auto: not examined yet
-www/common.php	GetFPPUserIds	29	1	4	todo		auto: not examined yet
-www/common.php	ScrubFile	90	1	18	todo		auto: not examined yet
-www/common.php	IsPipeWireBackend	141	1	6	todo		auto: not examined yet
-www/common.php	IsSimplePipeWireBackend	160	1	6	todo		auto: not examined yet
-www/common.php	MissingSetupSettings	192	1	14	todo		auto: not examined yet
+www/common.php	(top level)	0	1	6	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
+www/common.php	check	4	2	5	untestable		its warning needs $debug, which is off in the code
+www/common.php	GetFPPUserIds	29	1	4	untestable		the ids of the user fpp, which run-web.sh's container does not have
+www/common.php	ScrubFile	90	1	18	untestable		a file that is not there: its one caller has looked
+www/common.php	IsPipeWireBackend	141	1	6	untestable		called without settings, and every caller gives them
+www/common.php	IsSimplePipeWireBackend	160	1	6	untestable		called without settings, and every caller gives them
+www/common.php	MissingSetupSettings	192	1	14	untestable		a settings.json without its initialSetup-privacy group
 www/common.php	ReadSettingFromFile	247	0	21	test	web/tests/plugin-settings-file.spec.ts	empty plugin file and a missing one
 www/common.php	custom_parse_ini_file	295	0	15	test	web/tests/plugin-settings-file.spec.ts	; and # comments, stray lines, quoted value with =
 www/common.php	RepairConfigFileOwnership	345	8	10	test	web/tests/settings-file-ownership-repair.spec.ts	counts not refreshed since
-www/common.php	JsonForScript	389	1	4	todo		auto: not examined yet
+www/common.php	JsonForScript	389	1	4	skip		a damaged panel cape description in media/tmp, which fppcapedetect makes; commandPresets.json is checked before
 www/common.php	IsRemotePeerHost	414	0	15	test	web/tests/common-value-checks.spec.ts	empty/null, localhost names, loopback literal; a resolving name via the container host name
 www/common.php	RemotePeerPinnedAddresses	458	0	7	test	web/tests/common-value-checks.spec.ts	a name judged on first use (the container host name)
 www/common.php	RemotePeerPinCurl	478	0	13	test	web/tests/common-value-checks.spec.ts	refused host, IPv6 literal, a name pinned with CURLOPT_RESOLVE
 www/common.php	RemotePeerConnectHost	503	0	4	test	web/tests/common-value-checks.spec.ts	refused literal gives null; IPv6 bracketed
 www/common.php	RemotePeerAddressAllowed	513	0	9	test	web/tests/common-value-checks.spec.ts	IPv4/IPv6 loopback and unspecified, IPv4-mapped forms, a non-address
-www/common.php	RemotePeerResolve	541	12	23	todo		auto: not examined yet
-www/common.php	ListNetworkLinkNames	583	1	14	todo		auto: not examined yet
-www/common.php	RemotePlayerAction	618	3	22	todo		auto: not examined yet
+www/common.php	RemotePeerResolve	541	12	23	untestable		only on a system without getent or timeout, which every FPP image has; macOS takes it
+www/common.php	ListNetworkLinkNames	583	1	14	untestable		the ip command failing
+www/common.php	RemotePlayerAction	618	3	22	untestable		a remote whose name stops resolving between the check of it and the request
 www/common.php	RemotePlayerActionError	653	1	10	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	IsValidSettingValue	737	0	30	test	web/tests/common-value-checks.spec.ts	InstalledCape, screensaverTimeout, TetherInterface, email cases and a CR
 www/common.php	IsValidEmailList	783	0	6	test	web/tests/common-value-checks.spec.ts	blank list, plain list, pipe and :include: refused
@@ -644,11 +644,11 @@ www/common.php	NormalizeAudioOutputToCardId	1183	0	14	covered		auto: every line 
 www/common.php	EffectiveAudioOutput	1215	1	6	test	web/tests/common-php-boards.spec.ts	
 www/common.php	DeleteSettingFromFile	1226	8	29	test	web/tests/plugin-settings-file.spec.ts; web/tests/common-php-boards.spec.ts	left: a full disk in the middle of the write
 www/common.php	IfSettingEqualPrint	1274	2	12	test	web/tests/plugin-page-setting-groups.spec.ts	
-www/common.php	IfSettingInListPrint	1312	6	12	todo		auto: not examined yet
-www/common.php	LoadPluginSettingInfos	1344	1	11	todo		auto: not examined yet
-www/common.php	filterForPlatformControls	1370	7	7	todo		auto: not examined yet
-www/common.php	LoadTroubleShootingCommands	1406	1	9	todo		auto: not examined yet
-www/common.php	ParseBooleanValue	1482	1	1	todo		auto: not examined yet
+www/common.php	IfSettingInListPrint	1312	6	12	skip		the selected entries of a multi-select setting, and neither settings.json nor a page has one
+www/common.php	LoadPluginSettingInfos	1344	1	11	untestable		the settings not loaded yet, and config.php loads them on every page
+www/common.php	filterForPlatformControls	1370	7	7	untestable		dead code: its one call is commented out
+www/common.php	LoadTroubleShootingCommands	1406	1	9	untestable		troubleshoot-commands.json missing from the tree
+www/common.php	ParseBooleanValue	1482	1	1	untestable		dead code: nothing in the tree calls it
 www/common.php	GetFanThermalZones	1524	5	41	test	web/tests/settings-fan-trip-temperatures.spec.ts	on the shim's fake thermal zones
 www/common.php	PrintFanThermalSettings	1594	0	51	test	web/tests/settings-fan-trip-temperatures.spec.ts	on the shim's fake thermal zones
 www/common.php	ShouldPrintSetting	1659	5	60	test	web/tests/plugin-page-setting-groups.spec.ts	
@@ -661,41 +661,41 @@ www/common.php	PrintSettingSelectInternal	2276	8	88	test	web/tests/plugin-page-s
 www/common.php	PrintSettingText	2452	2	14	test	web/tests/plugin-page-setting-groups.spec.ts	left: a player setting drawn as a plain text box with no Save, which no page does
 www/common.php	PrintSettingPasswordSaved	2642	8	8	test	web/tests/plugin-page-setting-groups.spec.ts	
 www/common.php	PrintSettingSave	2665	4	18	test	web/tests/plugin-page-setting-groups.spec.ts	
-www/common.php	real_filesize	2713	4	7	todo		auto: not examined yet
-www/common.php	get_sequence_file_info	2734	4	52	todo		auto: not examined yet
-www/common.php	media_duration_cache	2893	1	28	todo		auto: not examined yet
+www/common.php	real_filesize	2713	4	7	untestable		a file over 2 GB with a 32-bit PHP; the container is 64-bit
+www/common.php	get_sequence_file_info	2734	4	52	skip		log lines for a sequence that goes away or ends inside its header while it is read, and a header naming a song that is only a slash
+www/common.php	media_duration_cache	2893	1	28	untestable		a cache file root cannot open
 www/common.php	sequence_fps_cache	2960	4	25	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	human_playtime	3031	1	4	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	get_server_memory_info	3074	6	37	test	web/tests/macos-system-info.spec.ts	
-www/common.php	file_cache_internal	3158	15	15	todo		auto: not examined yet
-www/common.php	fpp_exec_argv	3217	1	16	todo		auto: not examined yet
-www/common.php	get_cpu_stats	3360	1	17	todo		auto: not examined yet
+www/common.php	file_cache_internal	3158	15	15	untestable		dead code: nothing in the tree calls it
+www/common.php	fpp_exec_argv	3217	1	16	untestable		proc_open failing, as for a system out of processes
+www/common.php	get_cpu_stats	3360	1	17	untestable		a /proc/stat with no cpu line
 www/common.php	get_cpu_stats_raw	3395	2	4	test	web/tests/macos-system-info.spec.ts	
 www/common.php	get_server_uptime	3453	2	24	test	web/tests/common-php-boards.spec.ts	left: no /proc/uptime
-www/common.php	get_fpp_head_version	3495	10	10	todo		auto: not examined yet
-www/common.php	get_git_branch	3516	11	11	todo		auto: not examined yet
+www/common.php	get_fpp_head_version	3495	10	10	untestable		dead code: nothing in the tree calls it
+www/common.php	get_git_branch	3516	11	11	untestable		dead code: nothing in the tree calls it
 www/common.php	get_remote_git_version	3581	6	54	test	web/tests/common-php-outcomes.spec.ts	left: a branch named pr-N, which is asked for the same way, and git failing for origin too
 www/common.php	MatchesDeviceOSImage	3704	2	24	test	web/tests/os-image-other-boards.spec.ts	counts not refreshed since
 www/common.php	check_fppstats_updates	3782	2	80	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	getFPPVersionDisplay	3970	1	7	test	web/tests/common-php-boards.spec.ts	
-www/common.php	ReplaceIllegalCharacters	3987	5	5	todo		auto: not examined yet
+www/common.php	ReplaceIllegalCharacters	3987	5	5	untestable		dead code: nothing in the tree calls it
 www/common.php	ApplyEmailConfig	4020	5	79	test	web/tests/email-stored-values.spec.ts	the sender's default name is a test.fail; what is left can't be reached
-www/common.php	DisableOutputBuffering	4243	3	16	todo		auto: not examined yet
-www/common.php	PrintToolTip	4281	1	9	todo		auto: not examined yet
-www/common.php	PrintAwesomeFree	4299	5	5	todo		auto: not examined yet
+www/common.php	DisableOutputBuffering	4243	3	16	untestable		PHP inside Apache, where FPP uses php-fpm, and an output buffer that will not close
+www/common.php	PrintToolTip	4281	1	9	untestable		the settings not loaded yet, and config.php loads them on every page
+www/common.php	PrintAwesomeFree	4299	5	5	untestable		dead code: nothing in the tree calls it
 www/common.php	network_wifi_strength_obj	4312	0	65	test	web/tests/wifi-strength-bands.spec.ts	with macos-network-state.spec.ts, which calls it on its own for a Mac
 www/common.php	network_list_interfaces_array	4423	3	11	test	web/tests/macos-system-info.spec.ts	
 www/common.php	DefaultOutputInterface	4453	1	12	test	web/tests/common-php-outcomes.spec.ts	
-www/common.php	network_interface_is_hardware	4489	1	4	todo		auto: not examined yet
+www/common.php	network_interface_is_hardware	4489	1	4	untestable		a name that is no interface name: its callers have refused it
 www/common.php	ConfigPathIsCredential	4526	0	13	test	web/tests/common-value-checks.spec.ts	dotfiles at any depth, top-level interface.*, outside paths and a non-string
 www/common.php	network_list_interfaces_obj	4574	1	64	test	web/tests/macos-network-state.spec.ts	called on its own, for a Mac
 www/common.php	SanitizeDownloadFilename	4742	0	5	test	web/tests/common-value-checks.spec.ts	"..", empty, CR/LF and quotes, single quote kept
-www/common.php	is_valid_domain_name	4752	3	3	todo		auto: not examined yet
+www/common.php	is_valid_domain_name	4752	3	3	untestable		dead code: nothing in the tree calls it
 www/common.php	getSystemUUID	4841	2	15	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	getSystemUUIDSource	4906	3	16	test	web/tests/common-php-outcomes.spec.ts	left: a second call in the same request
 www/common.php	isValidSystemUUID	4954	1	22	test	web/tests/common-value-checks.spec.ts	non-strings, MAC:, BeagleBoard/GPB serial shape, denylist. Left: second denylist check (whitespace is refused first)
 www/common.php	GetSystemInfoJsonInternal	5041	11	91	test	web/tests/macos-system-info.spec.ts	left: the mode master, which config.php has turned into player by then
-www/common.php	read_directory_files	5187	2	22	todo		auto: not examined yet
+www/common.php	read_directory_files	5187	2	22	skip		the oldest first: every caller that sorts asks for the newest first
 www/common.php	IsBackupBlobRef	5292	0	5	test	web/tests/backup-blob-store.spec.ts	strict shape; no caller in FPP uses it yet
 www/common.php	ExtractBackupBlobs	5321	0	22	test	web/tests/backup-blob-store.spec.ts	stored once and reused; a store that cannot be made (a file in the way) or written (/proc) leaves the data inline
 www/common.php	BackupBlobRefsInJson	5382	0	5	covered		auto: every line reached
@@ -704,23 +704,23 @@ www/common.php	CollectUnreferencedBackupBlobs	5486	1	15	test	web/tests/backup-bl
 www/common.php	GetBackupBlobReferenceMap	5528	2	22	test	web/tests/backup-blob-delete-guard.spec.ts	references read from the backups, cached or rewritten
 www/common.php	DescribeBackupBlobDeletion	5587	3	32	test	web/tests/backup-blob-delete-guard.spec.ts	blob file and blob folder refusals, the unreferenced and non-blob deletes
 www/common.php	DescribeBackupList	5651	0	3	covered		auto: every line reached
-www/common.php	SaveBackupMetadataCache	5718	1	5	todo		auto: not examined yet
-www/common.php	RememberBackupMetadata	5741	1	14	todo		auto: not examined yet
-www/common.php	GenerateBackupViaAPI	5770	2	13	todo		auto: not examined yet
+www/common.php	SaveBackupMetadataCache	5718	1	5	untestable		a cache folder root cannot make
+www/common.php	RememberBackupMetadata	5741	1	14	untestable		a backup file that is gone the moment after it was written
+www/common.php	GenerateBackupViaAPI	5770	2	13	skip		the player's own web server not answering it: a line in the log, and the change it was backing up is saved all the same
 www/common.php	DoJsonBackupToUSB	5807	0	19	test	web/tests/backup-to-usb-drive.spec.ts	a drive that does not mount is not reported as copied
 www/common.php	GenerateBackupComment	5861	3	21	test	web/tests/common-php-outcomes.spec.ts	left: a backup made for a setting with no description
 www/common.php	GetAvailableBackupsDevices	5917	5	36	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	CheckIfDeviceIsUsable	5989	2	12	test	web/tests/common-php-outcomes.spec.ts	left: a swap partition
 www/common.php	GetFlashTargetDevices	6029	6	51	test	web/tests/common-php-outcomes.spec.ts	left: an empty line in what lsblk prints
-www/common.php	json_validate	6122	6	6	todo		auto: not examined yet
-www/common.php	json_array_validate	6151	1	6	todo		auto: not examined yet
-www/common.php	fetch_api_with_limit	6172	2	16	todo		auto: not examined yet
+www/common.php	json_validate	6122	6	6	untestable		dead code: nothing in the tree calls it
+www/common.php	json_array_validate	6151	1	6	untestable		a value that is no string: its one caller reads lines of the settings file
+www/common.php	fetch_api_with_limit	6172	2	16	skip		the player's own web server not answering the statistics: they go without the models' count
 www/common.php	fppUrlHost	6224	2	9	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	fppSendCacheValidators	6355	5	17	test	web/tests/common-php-outcomes.spec.ts	left: a file that goes away between the check that it is there and this
 www/common.php	fppSendFileCacheValidators	6423	3	14	test	web/tests/common-php-outcomes.spec.ts	left: a file that goes away between the check that it is there and this
 www/common.php	GPIOPinLabel	6487	1	4	test	web/tests/common-php-boards.spec.ts	
 www/common.php	SerialStableName	6512	2	7	test	web/tests/common-php-outcomes.spec.ts	
-www/common.php	GetSerialDevices	6539	10	39	todo		auto: not examined yet
+www/common.php	GetSerialDevices	6539	10	39	untestable		a USB serial adapter: it follows /sys/class/tty links with realpath(), and a container has no adapter and a read-only /sys
 www/common.php	PathIsWithin	6607	0	4	test	web/tests/common-value-checks.spec.ts	prefix that is not a parent, empty base, non-strings
 www/common.php	DeprecatedStateChangingGetRoute	6627	1	13	test	web/tests/deprecated-get-callers.spec.ts	
 www/common.php	NoteDeprecatedStateChangingGet	6660	1	22	test	web/tests/deprecated-get-callers.spec.ts	
