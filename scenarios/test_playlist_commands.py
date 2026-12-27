@@ -7,6 +7,7 @@ entries give each command a window to land in, so the order things ran in
 -- and roughly when -- is read back from /variables.
 """
 
+import contextlib
 import time
 
 import pytest
@@ -901,23 +902,45 @@ BAD_PLAYLISTS = {
 }
 
 
+@contextlib.contextmanager
+def started_with_mqtt(fppd, *topics):
+    """fppd started and connected to a broker; yields the list of what it
+    publishes on the topics, as "topic payload"."""
+    from test_mqtt_control import HOST, PORT, broker, publish
+    from test_mqtt_playlist_status_topics import _connected, _Subscriber
+    with broker():
+        fppd.settings(MQTTHost="127.0.0.1", MQTTPort=PORT, HostName=HOST)
+        fppd.start()
+        _connected(fppd)
+        with _Subscriber("set/probe", *topics) as s:
+            # mosquitto_sub misses what is published before it has subscribed.
+            fppd.wait_for(lambda: publish("set/probe", "1") or "set/probe 1" in s.got, timeout=10, what="the subscriber")
+            publish("set/probe", "last")
+            fppd.wait_for(lambda: "set/probe last" in s.got, timeout=5, what="the last probe")
+            yield s.got
+
+
 @pytest.mark.parametrize("bad", BAD_PLAYLISTS)
 def test_a_playlist_that_cannot_be_loaded_is_not_played(fppd, bad):
     """Start Playlist of a file fppd can't load: a warning names it, nothing
-    plays, and a good playlist started next plays as usual.
+    plays, MQTT has no playlist's name, and a good playlist started next plays
+    as usual.
 
     Coverage, not a red check: no fix is behind it."""
     text, warning = BAD_PLAYLISTS[bad]
     fppd.write("playlists/Bad.json", text)
     fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(1), step(2)]))
-    fppd.start()
-    start(fppd, "Bad")
-    warnings = fppd.wait_for(lambda: status(fppd).get("warnings"), timeout=5, what="a warning")
-    assert any(warning in w and "Bad" in w for w in warnings), warnings
-    assert status_name(fppd) == "idle"
-    start(fppd, "P")
-    wait_trace(fppd, "12")
-    wait_idle(fppd)
+    name = "playlist/name/status "
+    with started_with_mqtt(fppd, "playlist/name/status") as got:
+        start(fppd, "Bad")
+        warnings = fppd.wait_for(lambda: status(fppd).get("warnings"), timeout=5, what="a warning")
+        assert any(warning in w and "Bad" in w for w in warnings), warnings
+        assert status_name(fppd) == "idle"
+        fppd.wait_for(lambda: name + "Bad" in got and got[-1] == name, timeout=5,
+                      what="MQTT to say that no playlist plays")
+        start(fppd, "P")
+        wait_trace(fppd, "12")
+        wait_idle(fppd)
 
 
 @pytest.mark.parametrize("bad", BAD_PLAYLISTS)
