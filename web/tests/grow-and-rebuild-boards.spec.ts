@@ -44,3 +44,11 @@ test('Grow Filesystem expands the card of a Raspberry Pi, and of a BeagleBone wi
   expect(bbb.ran).toEqual(['BBB-grow_partition.sh']);
   expect(bbb.body).toContain('resizing');
 });
+
+test('Grow Filesystem on a PocketBeagle 2 runs something, or says it cannot', async ({ request }) => {
+  test.fail(true, 'growsd.php has no command for the platform "BeagleBone 64" and dies in system("") (FUTURE.md)');
+  // The control is the test above: the same request on the other boards.
+  const pb2 = await grow(request, 'BeagleBone 64');
+  expect(pb2.status, pb2.body).toBe(200);
+  expect(pb2.body).not.toMatch(/^Command: *$/m);
+});
