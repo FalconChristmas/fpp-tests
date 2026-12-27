@@ -491,26 +491,26 @@ www/api/controllers/settings.php	ResetFanThermalTrips	433	0	4	test	web/tests/set
 www/api/controllers/settings.php	UpdateJSONValueSetting	513	2	16	test	web/tests/settings-json-value-refused.spec.ts	
 www/api/controllers/stats.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/stats.php	stats_generate	10	2	11	test	web/tests/stats-helper-branches.spec.ts	a full payload written to a temp file runs every collector
-www/api/controllers/stats.php	stats_get_last_file	94	1	14	todo		auto: not examined yet
-www/api/controllers/stats.php	stats_network	125	13	53	todo		auto: not examined yet
+www/api/controllers/stats.php	stats_get_last_file	94	1	14	test	web/tests/stats-consent-and-inventory.spec.ts	
+www/api/controllers/stats.php	stats_network	125	13	53	test	web/tests/stats-consent-and-inventory.spec.ts	what is left is the built-in list used when www/networkInterfaceFields.json cannot be read
 www/api/controllers/stats.php	stats_memory	274	27	45	todo		auto: not examined yet
 www/api/controllers/stats.php	stats_significantSubset	371	1	23	todo		auto: not examined yet
-www/api/controllers/stats.php	stats_publish_stats_file	537	1	30	todo		auto: not examined yet
-www/api/controllers/stats.php	stats_getOutputProcessors	696	6	11	todo		auto: not examined yet
-www/api/controllers/stats.php	stats_getFiles	722	2	12	todo		auto: not examined yet
+www/api/controllers/stats.php	stats_publish_stats_file	537	1	30	test	web/tests/stats-consent-and-inventory.spec.ts	
+www/api/controllers/stats.php	stats_getOutputProcessors	696	6	11	test	web/tests/stats-consent-and-inventory.spec.ts	
+www/api/controllers/stats.php	stats_getFiles	722	2	12	test	web/tests/stats-consent-and-inventory.spec.ts	
 www/api/controllers/stats.php	stats_addressClass	754	0	12	test	web/tests/stats-helper-branches.spec.ts	scope classes by family, including link-local, ULA, loopback and unknown
 www/api/controllers/stats.php	stats_stackOf	781	0	10	test	web/tests/stats-helper-branches.spec.ts	v4, v6, dual and none derived from address classes
 www/api/controllers/stats.php	localPeerIdentity	810	0	1	test	web/tests/stats-helper-branches.spec.ts	a peer with no UUID and no MAC gets a salted derived identity
 www/api/controllers/stats.php	peerMacIdentity	830	1	4	todo		auto: not examined yet
 www/api/controllers/stats.php	addMultiSyncUUID	851	1	11	test	web/tests/stats-helper-branches.spec.ts	MAC and Failed identities replaced with non-address identifiers; left: data with no systems key
 www/api/controllers/stats.php	stats_multiSyncCollect	891	4	63	test	web/tests/stats-helper-branches.spec.ts	injected peers: deduplicated by uuid, address classes and stacks counted, identities derived
-www/api/controllers/stats.php	stats_getSchedule	1080	5	14	todo		auto: not examined yet
-www/api/controllers/stats.php	stats_getPlugins	1126	5	10	todo		auto: not examined yet
+www/api/controllers/stats.php	stats_getSchedule	1080	5	14	test	web/tests/stats-consent-and-inventory.spec.ts	
+www/api/controllers/stats.php	stats_getPlugins	1126	5	10	test	web/tests/stats-consent-and-inventory.spec.ts	
 www/api/controllers/stats.php	stats_getSequenceShape	1156	4	64	test	web/tests/stats-helper-branches.spec.ts	step/channel/version/compression/playlist buckets, >250 truncation and bad metas; left: localhost unreadable and the mediaDirectory fallback
 www/api/controllers/stats.php	stats_universeRowChannels	1481	0	4	test	web/tests/stats-helper-branches.spec.ts	flat DDP/Twinkly rows keep channelCount; other rows multiply by universes
 www/api/controllers/stats.php	stats_universeRowUniverses	1498	0	4	test	web/tests/stats-helper-branches.spec.ts	flat rows contribute zero universes; a missing count means one
 www/api/controllers/stats.php	stats_universe_in	1507	0	33	test	web/tests/stats-helper-branches.spec.ts	flat types, an inactive row, a missing count and a missing file
-www/api/controllers/stats.php	stats_multiSyncPeerLookup	1600	5	27	todo		auto: not examined yet
+www/api/controllers/stats.php	stats_multiSyncPeerLookup	1600	5	27	test	web/tests/stats-consent-and-inventory.spec.ts	
 www/api/controllers/stats.php	stats_addressForm	1673	0	11	test	web/tests/stats-helper-branches.spec.ts	unicast, broadcast, multicast, IPv6 and hostname forms
 www/api/controllers/stats.php	stats_universe_out	1703	1	87	test	web/tests/stats-helper-branches.spec.ts	two output blocks, flat rows, priority/deDupe/monitor and UDP target shapes; left: an entry with no universes
 www/api/controllers/stats.php	stats_panel_out	1938	0	12	test	web/tests/stats-helper-branches.spec.ts	panels counted from a crafted config; left: a config with no channelOutputs key
