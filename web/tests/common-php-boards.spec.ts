@@ -70,3 +70,19 @@ test('a PocketBeagle 2 shows the serial number from its EEPROM', () => {
     inPlayer('rm', '-f', DD);
   }
 });
+
+test('a setting that cannot be removed from the settings file is reported and stays', () => {
+  const got = JSON.parse(load({}, `
+$settings['fppTestsKept'] = 'kept';
+$settingsFile = '/proc/fpp-tests/settings';
+$r = array(DeleteSettingFromFile('fppTestsKept'), $settings['fppTestsKept'] ?? null);
+$settingsFile = '/tmp/fpp-tests-delete-setting';
+file_put_contents($settingsFile, "fppTestsKept = \\"kept\\"\\nfppTestsList = \\"[\\"a\\",\\"b\\"]\\"\\nfppTestsMap = {\\"a\\": 1}\\n");
+$r[] = DeleteSettingFromFile('fppTestsKept');
+$r[] = $settings['fppTestsKept'] ?? null;
+$r[] = file_get_contents($settingsFile);
+unlink($settingsFile);
+echo json_encode($r);`));
+  // The control: from a file that can be written it goes, and the others stay as they were.
+  expect(got).toEqual([false, 'kept', true, null, 'fppTestsList = "["a","b"]"\nfppTestsMap = {"a": 1}\n']);
+});
