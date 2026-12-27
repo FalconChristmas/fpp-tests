@@ -711,7 +711,7 @@ www/common.php	DoJsonBackupToUSB	5807	0	19	test	web/tests/backup-to-usb-drive.sp
 www/common.php	GenerateBackupComment	5861	3	21	todo		auto: not examined yet
 www/common.php	GetAvailableBackupsDevices	5917	5	36	todo		auto: not examined yet
 www/common.php	CheckIfDeviceIsUsable	5989	2	12	todo		auto: not examined yet
-www/common.php	GetFlashTargetDevices	6029	6	51	todo		auto: not examined yet
+www/common.php	GetFlashTargetDevices	6029	6	51	test	web/tests/common-php-outcomes.spec.ts	left: an empty line in what lsblk prints
 www/common.php	json_validate	6122	6	6	todo		auto: not examined yet
 www/common.php	json_array_validate	6151	1	6	todo		auto: not examined yet
 www/common.php	fetch_api_with_limit	6172	2	16	todo		auto: not examined yet
