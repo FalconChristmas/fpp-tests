@@ -728,10 +728,10 @@ www/common/audioNormalize.inc.php	(top level)	0	1	8	todo		auto: not examined yet
 www/common/audioNormalize.inc.php	AN_Available	65	4	4	todo		auto: not examined yet
 www/common/audioNormalize.inc.php	AN_Run	77	5	36	test	web/tests/normalize-refusals.spec.ts	what is left is proc_open or select failing
 www/common/audioNormalize.inc.php	AN_ParseEbur128Summary	154	2	11	test	web/tests/normalize-refusals.spec.ts	
-www/common/audioNormalize.inc.php	AN_Measure	199	1	22	todo		auto: not examined yet
+www/common/audioNormalize.inc.php	AN_Measure	199	1	22	test	web/tests/normalize-run-fallbacks.spec.ts	
 www/common/audioNormalize.inc.php	AN_SaveGains	311	2	8	test	web/tests/normalize-refusals.spec.ts	
 www/common/audioNormalize.inc.php	AN_SafeName	325	1	9	test	web/tests/normalize-refusals.spec.ts	
-www/common/audioNormalize.inc.php	AN_Process	349	1	30	todo		auto: not examined yet
+www/common/audioNormalize.inc.php	AN_Process	349	1	30	test	web/tests/normalize-run-fallbacks.spec.ts	
 www/common/audioNormalize.inc.php	AN_FileMoved	430	4	21	test	web/tests/normalize-refusals.spec.ts	
 www/common/audioNormalize.inc.php	AN_FileDeleted	462	2	14	test	web/tests/normalize-refusals.spec.ts	
 www/common/htmlMeta.inc	(top level)	0	2	16	test	web/tests/common-php-boards.spec.ts	
@@ -1365,7 +1365,7 @@ www/recurringtasks.php	(inline script)	0	89	445	test	web/tests/recurring-tasks-p
 www/resetConfig.php	(top level)	0	2	99	skip		A line saying the PipeWire services restarted, which systemctl in the player cannot; reset-config-audio-backend has the reset.
 www/restartRemoteFPPD.php	(top level)	0	1	64	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: a refused mode (502, no restart) and a refused restart after the mode was set
 www/runEventScript.php	(top level)	0	1	32	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
-www/run_normalize.php	(top level)	0	6	103	todo		auto: not examined yet
+www/run_normalize.php	(top level)	0	6	103	test	web/tests/normalize-run-fallbacks.spec.ts	
 www/scheduleCalendar.php	(top level)	0	2	12	test	web/tests/schedule-preview-edges.spec.ts	
 www/schedulePreview.php	(inline script)	0	3	64	skip		a few characters of a style attribute the page test cannot match; the rows are tested (schedule-preview-nested-table)
 www/schedulePreview.php	(top level)	0	10	134	test	web/tests/schedule-preview-edges.spec.ts	
