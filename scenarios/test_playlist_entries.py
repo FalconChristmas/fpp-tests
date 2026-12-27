@@ -1120,3 +1120,37 @@ def test_stopping_while_a_dynamic_entry_plays(fppd, how):
         assert r.last_index == len(frames) - 1, f"the sequence was cut short: {r.summary()}"
         assert trace(fppd) == "14"
     assert status(fppd).get("status_name") == "idle"
+
+
+@pytest.mark.parametrize("how", ["Stop Now", "Stop Gracefully"])
+def test_stopping_while_a_dynamic_entrys_url_loads(fppd, how):
+    """A dynamic entry waiting 2 s for its URL's answer is stopped. After Stop
+    Now the player is idle at once, and the answer, when it comes, starts
+    nothing. Stop Gracefully lets the current entry finish, which may be the
+    first of the entries it was waiting for, but no other: the lead-out
+    follows and the player is idle.
+
+    Coverage, not a red check: no fix is behind it."""
+    body = json.dumps({"mainPlaylist": [step(7), step(8)]})
+    answered = threading.Event()
+
+    def slow():
+        time.sleep(2)
+        answered.set()
+        return body
+    with http_server({"/slow": slow}) as (port, got):
+        fppd.write("playlists/P.json", playlist("P", main=[
+            step(1), dynamic("url", url=f"http://127.0.0.1:{port}/slow"), step(2)], lead_out=[step(4)]))
+        fppd.start()
+        fppd.command("Start Playlist", "P", "false", "false")
+        fppd.wait_for(lambda: got, what="the URL to be asked for")
+        assert trace(fppd) == "1"
+        fppd.command(how, *(["false"] if how == "Stop Gracefully" else []))
+        if how == "Stop Now":
+            assert status(fppd).get("status_name") == "idle", status(fppd)
+            assert not answered.is_set(), "the answer came before the stop"
+        fppd.wait_for(answered.is_set, what="the URL to answer")
+        time.sleep(1.5)
+        assert status(fppd).get("status_name") == "idle", status(fppd)
+        ran = trace(fppd)
+    assert ran in (("1",) if how == "Stop Now" else ("14", "174")), ran
