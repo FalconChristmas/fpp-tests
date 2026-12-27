@@ -90,3 +90,11 @@ test("a plugin setting's choices come from its command or its URL, and a saved c
   await expect(page.locator('#ftGone')).toHaveValue('new');
   await expect.poll(() => saved(request, 'ftGone')).toBe('new');
 });
+
+test('a plugin page naming a group or a setting that is not there says which', async ({ page }) => {
+  seed(`<?php PrintPluginSettingGroup('${NAME}', 'ftNoGroup'); PrintPluginSetting('${NAME}', 'ftNoSetting'); ?>\n<p id="ftEnd">end</p>\n`);
+  await page.goto(PAGE);
+  await expect(page.locator('body')).toContainText('ERROR: Invalid Setting Group: ftNoGroup');
+  await expect(page.locator('body')).toContainText('Invalid Setting: ftNoSetting');
+  await expect(page.locator('#ftEnd')).toBeVisible();
+});
