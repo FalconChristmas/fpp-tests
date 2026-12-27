@@ -72,3 +72,29 @@ test('pull requests without a number or a branch are left out, and an answer tha
   ] } });
   expect((await list()).map((p: any) => p.number), 'the bad answer was kept').toEqual([3004]);
 });
+
+test("the branches of the developer's fork are fetched with the token, and an odd remote name lists origin's", async ({ request }) => {
+  putFile('/tmp/fpp-tests-git.refs', ['origin/HEAD -> origin/master', 'origin/master', 'origin/v10.4', 'origin/v6.2', 'origin/dependabot/x',
+    'FppTestsDev/feature/y', 'FppTestsDev/v5.0'].map((l) => `  ${l}`).join('\n') + '\n');
+  // The remote is there already: it was switched to before.
+  standInCommand('git', `case "$*" in
+  *" branch -l --remotes"*) cat /tmp/fpp-tests-git.refs ;;
+  *" remote get-url "*) echo https://github.com/x/fpp.git ;;
+  *" fetch "*|*" remote "*) exit 0 ;;
+  *) exec /usr/bin/git "$@" ;;
+esac`);
+  setSettingInFile('gitHubUser', 'FppTestsDev');
+  setSettingInFile('gitHubPAT', 'ghp_fpp/tests');
+  const branches = async (remote: string) =>
+    (await request.get(`/api/git/branches?remote=${encodeURIComponent(remote)}`, { timeout: 60_000 })).json();
+  expect(await branches('fpptestsdev')).toEqual(['feature/y']);
+  const calls = commandLog('git').map((l) => l.replace(/^--git-dir=\S+ /, ''));
+  expect(calls).toContain('remote set-url FppTestsDev https://FppTestsDev:ghp_fpp%2Ftests@github.com/FppTestsDev/fpp.git');
+  expect(calls.indexOf('fetch FppTestsDev')).toBeGreaterThan(calls.findIndex((c) => c.startsWith('remote set-url')));
+
+  sh('rm -f /tmp/fpp-tests-git.log');
+  for (const odd of ['pull-requests', 'x; touch /tmp/fpp-tests-git.pwned', 'origin/v10.4']) {
+    expect(await branches(odd), odd).toEqual(['master', 'v10.4']);
+  }
+  expect(sh('ls /tmp/fpp-tests-git.pwned 2>/dev/null || true')).toBe('');
+});
