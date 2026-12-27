@@ -512,6 +512,28 @@ def test_increment_keeps_every_digit(fppd, start, amount, times, want):
     assert seen[-1] == want, f"{start} + {amount}, {times} times: {seen}"
 
 
+@pytest.mark.parametrize("start, amounts, want", [
+    ("20.3", ["0.4"], "20.7"),  # the control
+    ("20.3", ["-20"], "0.3"),
+    ("100.1", ["-100", "-0.1"], "0"),
+    ("0.1", ["-0.3", "0.2"], "0"),
+    ("-20.3", ["20"], "-0.3"),
+    ("0.001", ["0.002"], "0.003"),
+], ids=["no_noise", "larger_part_gone", "down_to_zero", "through_zero", "below_zero", "small_numbers"])
+def test_increment_stores_no_rounding_noise(fppd, start, amounts, want):
+    """A sum has the decimals of the numbers in it, so that a Check for it is
+    true: 20.3 - 20 is 0.3, and back at nothing it is 0.
+
+    Regression: 23355d044b (FalconChristmas/fpp#3330). With 15 digits stored,
+    20.3 - 20 was 0.300000000000001, and "equal to" compares text."""
+    fppd.start()
+    set_vars(fppd, Total=start)
+    for amount in amounts:
+        answer = fppd.command("Set Variable", "Total", "Increment", "", amount, "0", "100", "")
+    assert (float(answer), fppd.get("/variables")["Total"]["value"]) == (float(want), want)
+    assert check(fppd, leaf("Total", "equal to", want)) == "yes"
+
+
 LIMITS = [
     ("3", "1,5", "yes"),  # the controls: no sign and no formula
     ("9", "1,5", "no"),
@@ -547,6 +569,48 @@ def test_between_takes_each_limit_by_itself(fppd):
         if (got, shown) != (want, want == "yes"):
             wrong[(temp, limits)] = got, shown
     assert not wrong, f"wrong answers, as (If, preview): {wrong}"
+
+
+@pytest.mark.parametrize("temp, limits, want", [
+    ("4", "=Low-1,=Low+1", "yes"),  # the control: no space
+    ("4", "=Low-1, =Low+1", "yes"),
+    ("9", "=Low-1, =Low+1", "no"),
+    ("7", "5 ,10", "yes"),
+    ("7", " 5 , 10 ", "yes"),
+    ("7", "%%yard,temp%%,20", "yes"),
+    ("3", "%%yard,temp%%,20", "no"),
+])
+def test_between_with_spaces_and_a_comma_in_a_name(fppd, temp, limits, want):
+    """Spaces around the limits of a "between" don't count, and the comma in
+    a wrapped variable name isn't the one between the limits.
+
+    Regression: b1a400bf99 (FalconChristmas/fpp#3331). The space stayed with
+    its limit: "= =Low+1" does not compile, and "5 " is no number."""
+    fppd.start()
+    set_vars(fppd, Low="4", Temp=temp, **{"yard,temp": "5"})
+    shown = preview(fppd, source="Expression", name="Temp", comparator="between", value=limits)
+    assert (check(fppd, leaf("Temp", "between", limits)), shown["result"]) == (want, want == "yes"), shown
+
+
+def kind(fppd, text, comparator):
+    got = fppd.get("/variables?" + urllib.parse.urlencode(
+        {"validateExpression": text, "conditionExpr": "true", "comparator": comparator}))
+    return got["kind"], got["valid"]
+
+
+def test_the_editor_is_told_about_each_limit(fppd):
+    """What the If editor's badge says about a Value: with "between" each
+    limit is checked by itself, as the If evaluates it.
+
+    Regression: 8eebf9d971 (FalconChristmas/fpp#3331). The whole Value was
+    checked, so a formula in both limits was called invalid."""
+    fppd.start()
+    set_vars(fppd, Low="4")
+    assert kind(fppd, "Low", "equal to") == ("variable", True)
+    assert kind(fppd, "1,5", "between") == ("literal", True)
+    got = {limits: kind(fppd, limits, "between") for limits in ("=Low-1,=Low+1", "Low,100", "-10,nosuch-1")}
+    assert got == {"=Low-1,=Low+1": ("formula", True), "Low,100": ("variable", True),
+                   "-10,nosuch-1": ("formula", False)}
 
 
 DATES = [
@@ -585,3 +649,16 @@ def test_a_check_on_the_date(fppd):
     assert kinds == {"2026-12-24": "literal", "2026-12-01,2026-12-31": "literal",
                      "=2026-12-24": "formula", "2026-1": "formula", "12026-12-24": "formula"}
     assert evaluate(fppd, "=2026-12-24") == "1990"
+
+
+def test_a_subtraction_that_is_no_date_is_calculated(fppd):
+    """3600-60-10 has the digits of a date, but no month 60: it is 3530.
+
+    Regression: b810b1a349 (FalconChristmas/fpp#3332). Every number written
+    that way was a date, and so text."""
+    fppd.start()
+    set_vars(fppd, Left="3530")
+    assert check(fppd, leaf("Left", "equal to", "3600-60-10")) == "yes"
+    assert check(fppd, leaf("Left", "equal to", "3600-10-32")) == "no"
+    assert preview(fppd, source="Expression", name="Left", comparator="equal to",
+                   value="3600-10-32")["rhsValue"] == "3558"
