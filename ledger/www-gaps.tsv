@@ -1420,7 +1420,7 @@ www/variables.php	(inline script)	0	52	422	test	web/tests/variables-page-row-act
 www/vban-config.php	(inline script)	0	29	393	test	web/tests/pw-vban-page-edit.spec.ts	2026-12-24: add and edit every field, saved beside the others and reloaded, delete with confirm, test.fail deleting the last stream cannot be saved (FUTURE.md), a refused save, a failed apply; left: status badges and the live poll, the interface list (Save after a failed load: FUTURE.md, "Save before the config has loaded")
 www/virtualdisplay.php	(inline script)	0	50	279	test	web/tests/virtualdisplay-background-fit.spec.ts web/tests/virtualdisplay-frames.spec.ts	the same virtualdisplaybody.php script as virtualdisplaywrapper.php's, where these run it; the rest is the header script every page carries
 www/virtualdisplaybody.php	(top level)	0	0	71	covered		auto: every line reached
-www/virtualdisplaybody3d.php	(top level)	0	16	169	todo		auto: not examined yet
+www/virtualdisplaybody3d.php	(top level)	0	16	169	test	web/tests/virtualdisplay-3d-camera.spec.ts	what is left: $standalone unset, which the one page that includes it never leaves, and the lowest of several mesh objects, which is only logged
 www/virtualdisplaywrapper.php	(inline script)	0	26	338	test	web/tests/virtualdisplay-background-fit.spec.ts web/tests/virtualdisplay-frames.spec.ts	the rest is the header and menu script every page carries
 www/virtualdisplaywrapper3d.php	(inline script)	0	765	1966	todo		auto: not examined yet
 www/virtualdisplaywrapper3d.php	(top level)	0	2	42	todo		auto: not examined yet
