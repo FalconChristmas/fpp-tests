@@ -208,3 +208,25 @@ def test_repeat_over_mqtt_turns_repeating_on_and_off(fppd):
                           what="repeat to be published as off")
             fppd.wait_for(lambda: "status idle" in s.got[before:], timeout=15, what="the playlist to end")
     assert trace(fppd) == "114"
+
+
+@pytest.mark.parametrize("name", ["P", "ALLPLAYLISTS"])
+@pytest.mark.parametrize("how, state, want", [("graceful", "stopping gracefully", "14"),
+                                              ("afterloop", "stopping gracefully after loop", "124")])
+def test_a_graceful_stop_over_mqtt_plays_what_it_should(fppd, name, how, state, want):
+    """set/playlist/<name>/stop/graceful, for the playlist or for
+    ALLPLAYLISTS, lets a repeating playlist finish its current entry and play
+    its lead-out; .../stop/afterloop finishes the pass first. "status" is
+    then published as idle.
+
+    Coverage, not a red check: no fix is behind it."""
+    with broker():
+        _start_p(fppd, repeat="true", main=[step(1), pause(4), step(2)], lead_out=[step(4)])
+        with _Subscriber("status") as s:
+            fppd.wait_for(lambda: s.got == ["status playing"], what="the retained status; got " + str(s.got))
+            publish(f"set/playlist/{name}/stop/{how}")
+            fppd.wait_for(lambda: status(fppd).get("status_name") == state, timeout=3, interval=0.1,
+                          what=f"the player to be {state}")
+            assert trace(fppd) == "1", "the current entry was cut short"
+            fppd.wait_for(lambda: "status idle" in s.got, timeout=15, what="idle to be published")
+    assert trace(fppd) == want
