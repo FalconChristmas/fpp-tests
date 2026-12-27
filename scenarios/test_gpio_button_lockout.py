@@ -163,6 +163,37 @@ def test_a_button_that_starts_nothing_works_again_without_a_playlist(fppd, butto
     pressed(fppd, 2, "the button to come back with nothing played")
 
 
+@pytest.mark.parametrize("how, holds", [("held", 1), ("one_short_press", 0), ("two_short_presses", 0)])
+def test_hold_needs_one_press_as_long_as_the_hold_time(fppd, button, how, holds):
+    """Hold Time 2 s and a re-enable delay of 4 s: only a press of 2 s or more
+    runs the Hold commands, also when the button is down again 2 s after a
+    short press began.
+
+    Regression, two short presses: 639e41793c (fpp#3373). The release was
+    ignored in the lockout, the hold timer went on, and it found the button
+    down when it ran out."""
+    button(reEnableMode="timed", reEnableDelay=4000, holdTime=2000, hold=[count("Holds")])
+    start = time.monotonic()
+
+    def at(seconds):
+        time.sleep(max(0, start + seconds - time.monotonic()))
+
+    down()
+    if how != "held":
+        at(0.3)
+        up()
+    if how == "two_short_presses":
+        at(1.6)
+        down()
+        assert time.monotonic() - start < 1.9, "too slow to have the button down when the time ran out"
+    at(2.6)
+    if how != "one_short_press":
+        up()
+    at(3.3)
+    assert counted(fppd) == 1, "the first press runs its command, a second one is locked out"
+    assert counted(fppd, "Holds") == holds, f"{how}: Hold ran {counted(fppd, 'Holds')} times"
+
+
 @pytest.mark.parametrize("active_high", [True, False], ids=["active-high", "active-low"])
 def test_a_button_led_follows_the_button(fppd, button, active_high):
     """ledTriggerMode follow_input: lit while the button is down, dark again on
