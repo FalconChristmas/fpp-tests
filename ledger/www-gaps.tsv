@@ -762,7 +762,7 @@ www/common/packages.inc.php	(top level)	0	1	10	todo		auto: not examined yet
 www/common/packages.inc.php	WithUserPackagesLock	115	1	17	test	web/tests/user-packages-manifest.spec.ts	nested call, no config directory (unlocked, logged). Left: fopen succeeds but flock fails
 www/common/packages.inc.php	LoadUserPackages	157	0	35	test	web/tests/user-packages-manifest.spec.ts	legacy list (bad names dropped, rewritten as objects on save), hand edits, unreadable file
 www/common/packages.inc.php	SaveUserPackages	249	0	22	test	web/tests/user-packages-manifest.spec.ts	empty requesters dropped, via kept only for tracked parents, stuck .tmp falls back to a direct write
-www/common/packages.inc.php	AddPackageRequesters	312	1	16	todo		auto: not examined yet
+www/common/packages.inc.php	AddPackageRequesters	312	1	16	test	web/tests/packages-install-failures.spec.ts	
 www/common/packages.inc.php	PackagesInstalledVia	339	0	5	test	web/tests/packages-uninstall.spec.ts	Package Manager Uninstall: deps together, shared claims, rdeps keep user row, Inst refusal (user kept/plugin dropped), remove failure + retry
 www/common/packages.inc.php	PackagesNativeArch	371	4	4	todo		auto: not examined yet
 www/common/packages.inc.php	PackageIsForeignArch	382	1	3	todo		auto: not examined yet

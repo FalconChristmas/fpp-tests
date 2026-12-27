@@ -102,3 +102,16 @@ test('a package that fails to install or reinstall is reported and not recorded'
   expect(gone).toContain(`ERROR: no package named '${LIB}' is available; check the name.\n\nFailed`);
   expect(aptChanges()).toEqual([]);
 });
+
+test('a package is recorded with the dependencies apt installed for it, and they are removed with it', async ({ request }) => {
+  const out = await helper(request, 'install', TOOL, { available: [TOOL, LIB], pulls: { [TOOL]: [LIB] } });
+  expect(out).toContain(`Installed '${TOOL}' (with ${LIB}).`);
+  expect(claims()).toEqual(expect.arrayContaining([
+    { package: TOOL, requestedBy: ['user'] },
+    { package: LIB, requestedBy: ['user'], via: [TOOL] },
+  ]));
+  expect(claims()).toHaveLength(2);
+  expect(await helper(request, 'uninstall', TOOL)).toMatch(/\nCompleted$/);
+  expect(installed()).toEqual([]);
+  expect(claims()).toEqual([]);
+});
