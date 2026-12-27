@@ -518,12 +518,12 @@ www/api/controllers/stats.php	stats_other_out	1978	0	23	test	web/tests/stats-hel
 www/api/controllers/stats.php	stats_pixel_or_pi	2025	0	41	test	web/tests/stats-helper-branches.spec.ts	all six pixel buckets, virtual strings and protocols; left: a config with no channelOutputs key
 www/api/controllers/stats.php	stats_pwm_out	2142	0	21	test	web/tests/stats-helper-branches.spec.ts	LED and Servo counts and the frequency, plus both refusal statuses
 www/api/controllers/system.php	(top level)	0	1	4	todo		auto: not examined yet
-www/api/controllers/system.php	RebootDevice	19	3	8	todo		auto: not examined yet
-www/api/controllers/system.php	SystemShutdownOS	56	3	8	todo		auto: not examined yet
-www/api/controllers/system.php	StartFPPD	92	9	9	todo		auto: not examined yet
-www/api/controllers/system.php	StopFPPDNoStatus	113	9	9	todo		auto: not examined yet
-www/api/controllers/system.php	StopFPPD	148	3	3	todo		auto: not examined yet
-www/api/controllers/system.php	RestartFPPD	168	2	9	todo		auto: not examined yet
+www/api/controllers/system.php	RebootDevice	19	3	8	test	web/tests/fppd-start-stop-api.spec.ts	the container branch, on a second player (not in the coverage counts). Left: the macOS refusal, for an app that is not FPP on a device
+www/api/controllers/system.php	SystemShutdownOS	56	3	8	skip		left: the macOS refusal and the container line, the same two as RebootDevice's, whose container line fppd-start-stop-api.spec.ts runs
+www/api/controllers/system.php	StartFPPD	92	9	9	test	web/tests/fppd-start-stop-api.spec.ts	on a second player, so its lines stay out of the coverage counts. Left: launchctl (macOS)
+www/api/controllers/system.php	StopFPPDNoStatus	113	9	9	test	web/tests/fppd-start-stop-api.spec.ts	device (stand-in systemctl) and container, on a second player, so not in the coverage counts; two tests expected to fail: fppd_stop is looked for in www/api/scripts. Left: launchctl (macOS)
+www/api/controllers/system.php	StopFPPD	148	3	3	test	web/tests/fppd-start-stop-api.spec.ts	on a second player, so not in the coverage counts
+www/api/controllers/system.php	RestartFPPD	168	2	9	test	web/tests/fppd-start-stop-api.spec.ts	the full restart, on a second player, so not in the coverage counts
 www/api/controllers/system.php	GetUpdateStatus	249	68	117	skip		unreached lines are the ?test= UI simulation branches (fixed JSON); real path covered
 www/api/controllers/system.php	UpdateActivityLogFile	495	5	7	todo		auto: not examined yet
 www/api/controllers/system.php	UpdateActivityLockFile	529	1	7	todo		auto: not examined yet
@@ -542,7 +542,7 @@ www/api/controllers/system.php	SystemSetAudio	1259	1	23	todo		auto: not examined
 www/api/controllers/system.php	SystemParseVolumeTarget	1313	0	8	test	web/tests/api-volume-target-read.spec.ts	the flat key and the object form
 www/api/controllers/system.php	SystemGetTargetVolume	1336	0	54	test	web/tests/api-volume-target-read.spec.ts	slots, sinks (group, filter node, node target), input members and routing paths; unknown targets, missing and malformed config
 www/api/controllers/system.php	SystemSetTargetedAudio	1430	8	27	test	web/tests/api-volume-target-write.spec.ts	live PipeWire: sink targets flat and object form, adjust clamp, bad targets 400, master untouched; test.fail x2 no level is 75 (FUTURE.md)
-www/api/controllers/system.php	SystemGetAudio	1484	4	25	todo		auto: not examined yet
+www/api/controllers/system.php	SystemGetAudio	1484	4	25	test	web/tests/fppd-start-stop-api.spec.ts	the saved level with fppd stopped, on a second player, so not in the coverage counts
 www/api/controllers/system.php	SystemGetStatus	1556	5	95	todo		auto: not examined yet
 www/api/controllers/system.php	GetFPPDRestartBlocked	1775	9	45	todo		auto: not examined yet
 www/api/controllers/system.php	finalizeStatusJson	1878	9	44	todo		auto: not examined yet
