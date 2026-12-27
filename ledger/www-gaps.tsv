@@ -653,10 +653,10 @@ www/common.php	GetFanThermalZones	1524	5	41	test	web/tests/settings-fan-trip-tem
 www/common.php	PrintFanThermalSettings	1594	0	51	test	web/tests/settings-fan-trip-temperatures.spec.ts	on the shim's fake thermal zones
 www/common.php	ShouldPrintSetting	1659	5	60	todo		auto: not examined yet
 www/common.php	PrintSetting	1756	9	172	todo		auto: not examined yet
-www/common.php	PrintPluginSettingGroup	2012	2	2	todo		auto: not examined yet
+www/common.php	PrintPluginSettingGroup	2012	2	2	test	web/tests/plugin-page-setting-groups.spec.ts	
 www/common.php	PrintSettingGroup	2017	6	43	todo		auto: not examined yet
 www/common.php	PrintPluginSettingGroupTable	2101	2	2	todo		auto: not examined yet
-www/common.php	PrintSettingCheckbox	2175	1	47	todo		auto: not examined yet
+www/common.php	PrintSettingCheckbox	2175	1	47	test	web/tests/plugin-page-setting-groups.spec.ts	
 www/common.php	PrintSettingSelectInternal	2276	8	88	todo		auto: not examined yet
 www/common.php	PrintSettingText	2452	2	14	todo		auto: not examined yet
 www/common.php	PrintSettingPasswordSaved	2642	8	8	todo		auto: not examined yet
@@ -1346,7 +1346,7 @@ www/playlistDetails.php	(top level)	0	1	11	todo		auto: not examined yet
 www/playlistEditor.php	(inline script)	0	0	0	covered	web/tests/playlist-entry-editor.spec.ts	the script runs inside playlists.php, which includes this file, and www-gaps.py counts an inline script under the page served: its lines are in the playlists.php row. This row only sees direct visits to playlistEditor.php.
 www/playlistEditor.php	(top level)	0	1	11	todo		auto: not examined yet
 www/playlists.php	(inline script)	0	79	932	test	web/tests/playlists-rename-and-copy-to.spec.ts	partly done 2026-11-13: Rename Playlist (move, same/invalid name refusals), Copy Playlist, select mode Copy to... (section, empty target, refusals, load/save failures) (playlists-rename-and-copy-to.spec.ts); test.fail rename deletes the original after a failed save or on an empty name, rename/copy overwrite an existing playlist (FUTURE.md). Left: export summary text (210-290), LoadInitialPlaylist, history back
-www/plugin.php	(inline script)	0	43	201	todo		auto: not examined yet
+www/plugin.php	(inline script)	0	43	201	test	web/tests/plugin-page-setting-groups.spec.ts	left: stopping the status poll of a tab that is hidden, which plugin pages do not start
 www/plugin.php	(top level)	0	6	126	test	web/tests/plugin-file-containment.spec.ts web/tests/plugin-own-files.spec.ts	js/ and css/ of a plugin linked into its page, plugin.php as the main page, If-Modified-Since; left: an icon by iconURL only
 www/plugin.php	pluginRealPath	16	0	21	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: dot files, other characters, NUL, links out to a sibling, empty paths, arrays; as file= and page=
 www/pluginconfig.php	(top level)	0	1	17	todo		auto: not examined yet
