@@ -15,6 +15,7 @@ import pytest
 from audio import write_tone_wav
 from capture import UdpCapture
 from ddp import DdpReceiver
+from frames import analyze
 from fseq import unique_frames, write_fseq
 from multisync import PORT, parse_sync
 from show import CHANNELS, ddp_output, playlist, status
@@ -430,3 +431,40 @@ def test_a_media_file_started_directly_is_not_watched_for_changes(fppd, audio):
     assert not bad, bad[:3]
     fppd.command("Stop Now")
     fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", what="idle")
+
+
+@pytest.mark.parametrize("offset", ["0", "200"])
+@pytest.mark.parametrize("broken", ["missing", "unreadable"])
+def test_a_song_whose_sequence_cannot_start_is_stopped_and_the_next_one_plays(fppd, audio, broken, offset):
+    """A 12 s song whose sequence file is missing, or is of a version fppd
+    can't read, is stopped as soon as its sequence should start (with the
+    sound, or a media offset after it), and the next song plays whole, sound
+    and lights.
+
+    Coverage, not a red check: no fix is behind it."""
+    frames = song(fppd, 3)
+    write_tone_wav(os.path.join(fppd.media, "music", "Broken.wav"), 12)
+    if broken == "unreadable":
+        with open(os.path.join(fppd.media, "sequences", "Song.fseq"), "rb") as f:
+            data = bytearray(f.read())
+        data[7] = 9  # the major version
+        fppd.write("sequences/Broken.fseq", bytes(data))
+    fppd.settings(globalMediaOffset=offset)
+    fppd.write("playlists/Songs.json", playlist("Songs", [
+        both("Broken.fseq", "Broken.wav"), both("Song.fseq", "Song.wav")]))
+    playing = lambda: status(fppd).get("current_song")
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        rec = audio.record()
+        fppd.command("Start Playlist", "Songs", "false", "false")
+        began = time.monotonic()
+        fppd.wait_for(lambda: playing() == "Song.wav", timeout=20, what="the next song")
+        took = time.monotonic() - began
+        fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=20, what="the songs to end")
+        time.sleep(0.3)
+        heard = sounding_seconds(rec.stop())
+        got = analyze(frames, rx.snapshot())
+    assert took < 6, f"the song without a sequence held the playlist for {took:.1f} s"
+    assert 2.5 <= heard <= 6, f"heard {heard:.1f} s of sound for one 3 s song and the start of another"
+    assert got.unknown == 0 and got.backwards == 0, got.summary()
+    assert got.distinct >= 55, f"the next song's lights did not play whole: {got.summary()}"
