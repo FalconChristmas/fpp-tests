@@ -1398,8 +1398,8 @@ www/settings.php	(inline script)	0	57	718	test	web/tests/settings-search-edges.s
 www/settings.php	(top level)	0	9	94	untestable		Whether a Pi or BeagleBone running from an SD card has a larger disk to flash to: looked up in the machine's root device and /dev.
 www/shutdownRemoteFPP.php	(top level)	0	6	26	test	web/tests/multisync-remote-reboot-helper.spec.ts	asked once by POST, by GET when the remote has no POST route; a refused shutdown reported as done is a test.fail() (FUTURE.md)
 www/streamRemoteJobs.php	(top level)	0	1	50	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: each refusal (method, no jobs, bad or repeated id, unknown type), with no remote contacted
-www/system-stats.php	(inline script)	0	40	574	todo		auto: not examined yet
-www/system-stats.php	(top level)	0	17	131	todo		auto: not examined yet
+www/system-stats.php	(inline script)	0	40	574	test	web/tests/system-stats-readings.spec.ts	readings, restarts and the disk warning; the rest is the header and menu script every page carries, macOS CPU and unused statuses
+www/system-stats.php	(top level)	0	17	131	test	web/tests/system-stats-readings.spec.ts	media on its own drive; the memory gauge's colours need a player low on memory; uptime failing blanks the last boot
 www/system-stats.php	formatMemBytes	784	1	6	todo		auto: not examined yet
 www/testing.php	(inline script)	0	36	1008	test	web/tests/testing-page-channel-fader.spec.ts	Channel Testing (testing-page-patterns-and-strings, testing-page-custom-patterns-and-sequence), Channel Fader (testing-page-channel-fader): model pick, fader bytes, clamps, sine, takeover, failure
 www/testing.php	(top level)	0	8	82	skip		Dead: the labels and names it sets are used nowhere since the page's test code moved into fppd (b8ea269c2), and no page offers useRGBLabels.
