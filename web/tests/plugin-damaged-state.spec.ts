@@ -71,3 +71,20 @@ for (const [what, content] of [
     expect(now.plugins[PLUGIN], JSON.stringify(now)).toMatchObject({ updates: false, error: '' });
   });
 }
+
+test('a last check dated in the future does not hold off the next', async ({ request }) => {
+  // A player with no clock of its own, set back since.
+  repo.init();
+  expect((await installPlugin(request, repo.info())).Status).toBe('OK');
+  const day = 24 * 3600;
+  const now = Math.floor(Date.now() / 1000);
+  const record = (startedAt: number) => writeFile(UPDATES, JSON.stringify({
+    version: 1, plugins: {}, sweep: { startedAt, finishedAt: startedAt, retryAt: startedAt + 3 * 3600, result: 'ok' },
+  }));
+  record(now - 60);
+  expect((await status(request)).sweep.result, 'the control: one just made is not repeated').toBe('ok');
+  record(now + 30 * day);
+  await status(request);
+  await expect.poll(() => JSON.parse(readFile(UPDATES)).sweep.startedAt, { timeout: 30_000 }).toBeLessThan(now + day);
+  await swept(request);
+});
