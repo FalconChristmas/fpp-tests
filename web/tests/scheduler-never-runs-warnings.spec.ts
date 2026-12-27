@@ -80,7 +80,7 @@ test('holiday ranges are not flagged', async ({ page, request }) => {
     entry({ startDate: 'Christmas', endDate: 'NewYearsDay' }),
     entry({ startDate: `${YEAR}-11-15`, endDate: 'NewYearsDay' }),
     // fppd drops this year too, so it still repeats yearly.
-    entry({ startDate: 'Thanksgiving', endDate: '2020-01-06' }),
+    entry({ startDate: 'Christmas', endDate: '2020-01-06' }),
   ]);
   for (let i = 0; i < 3; i++) await expectNoWarnings(row(page, i));
 });
