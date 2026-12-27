@@ -226,8 +226,8 @@ www/api/controllers/pipewire.php	GetPipeWireAudioCards	1288	1	261	todo		auto: no
 www/api/controllers/pipewire.php	UsbFindTTOwner	1731	1	15	test	web/tests/pw-usb-check.spec.ts	php -r against a built sysfs tree (not counted by coverage), and 2026-12-25 through the API
 www/api/controllers/pipewire.php	GetUsbAudioBandwidthCheck	1767	3	64	test	web/tests/pw-usb-check.spec.ts	2026-12-25: topology from stand-in /proc/asound and /sys/bus/usb
 www/api/controllers/pipewire.php	SetPipeWireGroupVolume	1872	3	55	test	web/tests/pw-group-volume-persist.spec.ts	live PipeWire: member by fx node and nodeTarget, clamp, mute, refusals, unknown sink; test.fail non-numeric level is 0 (FUTURE.md)
-www/api/controllers/pipewire.php	UpdatePipeWireEQRealtime	1963	3	31	todo		auto: not examined yet
-www/api/controllers/pipewire.php	UpdatePipeWireDelayRealtime	2020	3	25	todo		auto: not examined yet
+www/api/controllers/pipewire.php	UpdatePipeWireEQRealtime	1963	3	31	test	web/tests/pw-realtime-refusals.spec.ts	
+www/api/controllers/pipewire.php	UpdatePipeWireDelayRealtime	2020	3	25	test	web/tests/pw-realtime-refusals.spec.ts	
 www/api/controllers/pipewire.php	GetSyncCalibrationSinkForGroup	2066	3	13	todo		auto: not examined yet
 www/api/controllers/pipewire.php	StartSyncCalibration	2094	1	18	test	web/tests/pw-calibration.spec.ts	2026-12-25: click track and library song to the chosen group, paths outside the library refused; left: a click track that cannot be written
 www/api/controllers/pipewire.php	StartSyncCalibrationPlayback	2177	3	27	test	web/tests/pw-calibration.spec.ts	2026-12-25: looped clicks, a song once; left: a shell that does not start
@@ -240,7 +240,7 @@ www/api/controllers/pipewire.php	RestoreInputGroupSendAndPathLevels	2815	3	34	to
 www/api/controllers/pipewire.php	PersistInputGroupMemberVolume	2883	3	17	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SetInputGroupMemberVolume	2917	2	67	test	web/tests/pw-input-member-volume-refusals.spec.ts	missing fields, no/invalid file, group/member not found, no PipeWire, no loopback, direct-to-bus stream; test.fail non-numeric index is member 0 (FUTURE.md)
 www/api/controllers/pipewire.php	SaveStreamSlotVolume	3052	1	9	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SetStreamSlotVolume	3092	4	24	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SetStreamSlotVolume	3092	4	24	test	web/tests/pw-realtime-refusals.spec.ts web/tests/pw-answers-without-fppd.spec.ts web/tests/pw-not-saved-answers.spec.ts	an unknown slot; fppd refusing it runs on a second player, which a coverage run does not count
 www/api/controllers/pipewire.php	PipeWireEntityStates	3197	2	60	test	web/tests/pw-control-group-lists.spec.ts	half-made groups; what is left skips a group with no member list and ends early with no input groups file
 www/api/controllers/pipewire.php	SetPipeWireAudioMeters	3302	1	13	test	web/tests/pw-meters.spec.ts	2026-12-25: against the real fppd; left: fppd not answering
 www/api/controllers/pipewire.php	GetPipeWireAudioPreview	3331	10	57	todo		auto: not examined yet
@@ -251,7 +251,7 @@ www/api/controllers/pipewire.php	GetRoutingMatrix	3646	1	58	todo		auto: not exam
 www/api/controllers/pipewire.php	SaveRoutingMatrix	3736	2	49	test	web/tests/pw-audio-routing-save-refusals.spec.ts	stored routes, clamp, untouched groups, refusals; test.fail x3 non-list routes, non-object route, no output group (FUTURE.md)
 www/api/controllers/pipewire.php	SetRoutingPathVolume	3820	7	66	test	web/tests/pw-route-fader-live.spec.ts web/tests/pw-not-saved-answers.spec.ts web/tests/pw-corrupt-config-levels.spec.ts	live level and mute; a file not saved is pw-not-saved-answers.spec.ts's; a pw-dump that is not JSON (3885) is defensive
 www/api/controllers/pipewire.php	SaveRoutingPreset	3987	1	46	test	web/tests/pw-route-fader-live.spec.ts web/tests/pw-corrupt-config-levels.spec.ts	
-www/api/controllers/pipewire.php	LoadRoutingPreset	4069	5	48	todo		auto: not examined yet
+www/api/controllers/pipewire.php	LoadRoutingPreset	4069	5	48	test	web/tests/pw-realtime-refusals.spec.ts	what is left needs the groups file to go bad between two reads
 www/api/controllers/pipewire.php	DeleteRoutingPreset	4153	2	12	todo		auto: not examined yet
 www/api/controllers/pipewire.php	pw_store_preset_video_routing	4180	1	18	todo		auto: not examined yet
 www/api/controllers/pipewire.php	pw_store_routing_preset	4212	1	15	todo		auto: not examined yet
