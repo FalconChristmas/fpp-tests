@@ -758,15 +758,15 @@ www/common/metadata.php	ProbeMediaWithGstDiscoverer	154	2	26	todo		auto: not exa
 www/common/metadata.php	MediaProbeFindBinary	214	1	7	todo		auto: not examined yet
 www/common/mqtthelp.php	(top level)	0	1	2	todo		auto: not examined yet
 www/common/oplog.inc.php	(top level)	0	1	2	todo		auto: not examined yet
-www/common/packages.inc.php	(top level)	0	1	10	todo		auto: not examined yet
+www/common/packages.inc.php	(top level)	0	1	10	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/common/packages.inc.php	WithUserPackagesLock	115	1	17	test	web/tests/user-packages-manifest.spec.ts	nested call, no config directory (unlocked, logged). Left: fopen succeeds but flock fails
 www/common/packages.inc.php	LoadUserPackages	157	0	35	test	web/tests/user-packages-manifest.spec.ts	legacy list (bad names dropped, rewritten as objects on save), hand edits, unreadable file
 www/common/packages.inc.php	SaveUserPackages	249	0	22	test	web/tests/user-packages-manifest.spec.ts	empty requesters dropped, via kept only for tracked parents, stuck .tmp falls back to a direct write
 www/common/packages.inc.php	AddPackageRequesters	312	1	16	test	web/tests/packages-install-failures.spec.ts	
 www/common/packages.inc.php	PackagesInstalledVia	339	0	5	test	web/tests/packages-uninstall.spec.ts	Package Manager Uninstall: deps together, shared claims, rdeps keep user row, Inst refusal (user kept/plugin dropped), remove failure + retry
-www/common/packages.inc.php	PackagesNativeArch	371	4	4	todo		auto: not examined yet
-www/common/packages.inc.php	PackageIsForeignArch	382	1	3	todo		auto: not examined yet
-www/common/packages.inc.php	InstalledReverseDependencies	404	1	13	todo		auto: not examined yet
+www/common/packages.inc.php	PackagesNativeArch	371	4	4	test	web/tests/packages-install-failures.spec.ts	
+www/common/packages.inc.php	PackageIsForeignArch	382	1	3	test	web/tests/packages-install-failures.spec.ts	
+www/common/packages.inc.php	InstalledReverseDependencies	404	1	13	skip		apt-cache rdepends itself failing counts as no dependents; the dry run of the removal, which is tested, still stops it taking anything else
 www/common/packages.inc.php	AptSimulate	443	2	17	test	web/tests/packages-install-failures.spec.ts	
 www/common/packages.inc.php	KeptConffiles	519	3	14	test	web/tests/packages-install-failures.spec.ts	
 www/common/packages.inc.php	RunAptStreaming	543	4	21	test	web/tests/packages-install-failures.spec.ts	left: proc_open or a pipe read failing
@@ -774,7 +774,7 @@ www/common/packages.inc.php	AptGetUpdate	578	5	9	test	web/tests/packages-install
 www/common/packages.inc.php	FinishInterruptedDpkg	603	7	11	test	web/tests/packages-install-failures.spec.ts	left: no apt at all, which its callers check first
 www/common/packages.inc.php	InstallSystemPackage	640	12	47	test	web/tests/packages-install-failures.spec.ts	
 www/common/packages.inc.php	ReinstallSystemPackage	726	10	20	test	web/tests/packages-install-failures.spec.ts	left: a name that is no package name, which api/system/packages refuses first
-www/common/packages.inc.php	RemoveSystemPackageRequester	758	2	2	todo		auto: not examined yet
+www/common/packages.inc.php	RemoveSystemPackageRequester	758	2	2	untestable		dead code: nothing in the tree calls it
 www/common/packages.inc.php	ReleasePackageClaims	774	14	87	test	web/tests/packages-uninstall.spec.ts	Package Manager Uninstall: deps together, shared claims, rdeps keep user row, Inst refusal (user kept/plugin dropped), remove failure + retry
 www/common/pluginhistory.inc.php	(top level)	0	1	3	todo		auto: not examined yet
 www/common/pluginhistory.inc.php	PluginHistoryURL	76	2	9	todo		auto: not examined yet

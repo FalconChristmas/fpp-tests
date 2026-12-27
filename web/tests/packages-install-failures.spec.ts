@@ -175,3 +175,24 @@ test("a plugin's package names that are apt options, removals or patterns are re
   expect(repo.installed()).toBe(true);
   expect(aptChanges()).toEqual([`apt-get install -y ${TOOL}`]);
 });
+
+test("another architecture's package is installed for a plugin but never recorded or removed", async ({ request }) => {
+  const native = sh('dpkg --print-architecture').trim();
+  const foreign = `${TOOL}:${native === 'armhf' ? 'arm64' : 'armhf'}`;
+  const repo = new PluginRepo('fpp-tests-pkgarch');
+  repos.push(repo);
+  const info = { dependencies: { packages: [foreign, `${LIB}:${native}`] } };
+  repo.init(info);
+  installFakeApt({ available: [TOOL, foreign, LIB, `${LIB}:${native}`] });
+  const out = await installPluginStreamed(request, repo.info(info));
+  expect(repo.installed(), out).toBe(true);
+  expect(aptChanges()).toEqual([`apt-get install -y ${foreign}`, `apt-get install -y ${LIB}:${native}`]);
+  expect(claims().filter((c) => c.requestedBy.includes(repo.name)).map((c) => c.package)).toEqual([LIB]);
+
+  // Already there, it is left as it is.
+  const again = await request.post(`/api/plugin/${repo.name}/upgrade?stream=true`, { timeout: 120_000 });
+  expect(await again.text()).toContain(
+    `Package '${foreign}' is already installed; leaving it as it is (another architecture's packages are not tracked).`);
+  await uninstallPlugin(request, repo.name);
+  expect(installed()).toContain(foreign);
+});
