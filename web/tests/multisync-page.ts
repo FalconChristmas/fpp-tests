@@ -82,3 +82,11 @@ export async function tickSystems(page: Page, ips: string[]) {
 export async function statusesIn(page: Page, ips: string[]) {
   await page.waitForFunction((want) => want.every((ip) => ip in (window as any).systemStatusCache), ips);
 }
+
+// Presses Refresh Stats and waits for the answer to its poll of one type (FPP,
+// WLED, ...).
+export async function refreshStats(page: Page, type: string) {
+  const polled = page.waitForResponse((r) => r.url().includes(`/api/system/status?type=${type}`) && r.url().includes('ip[]='));
+  await page.locator('#refreshStatsButton').click();
+  await (await polled).finished();
+}
