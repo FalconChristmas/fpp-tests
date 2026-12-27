@@ -230,3 +230,28 @@ def test_a_graceful_stop_over_mqtt_plays_what_it_should(fppd, name, how, state, 
             assert trace(fppd) == "1", "the current entry was cut short"
             fppd.wait_for(lambda: "status idle" in s.got, timeout=15, what="idle to be published")
     assert trace(fppd) == want
+
+
+def test_an_unknown_playlist_topic_changes_nothing(fppd):
+    """set/playlist/<name>/<something unknown>, and set/playlist/<word> with
+    nothing after it, are logged and ignored: the playlist stays where it is
+    and nothing is published. The next good topic works.
+
+    Coverage, not a red check: no fix is behind it."""
+    with broker():
+        _start_p(fppd, main=[step(1), pause(60), step(2), pause(60)])
+        with _Subscriber("status", "playlist/#") as s:
+            fppd.wait_for(lambda: "playlist/name/status P" in s.got, what="the retained status")
+            time.sleep(0.5)
+            before = len(s.got)
+            for topic in ("P/nonsense", "P/next/nonsense", "P/stop", "nonsense"):
+                publish("set/playlist/" + topic, "1")
+                fppd.wait_for(lambda: f"Ignoring Invalid playlist topic: playlist/{topic}\n" in fppd.log(), timeout=5,
+                              what=f"{topic} to be refused")
+            time.sleep(1)
+            assert s.got[before:] == [], "published after topics that mean nothing"
+            assert trace(fppd) == "1"
+            assert status(fppd).get("status_name") == "playing"
+            publish("set/playlist/P/next")
+            wait_in_pause(fppd, "12")
+        fppd.command("Stop Now")
