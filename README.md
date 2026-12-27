@@ -226,6 +226,7 @@ with "fppd is wedged" on a timeout), `wait_for`, and `log`. Helpers for the show
 | `fseq.py` | `write_fseq()` writes sequences with FPP's own `FSEQFile` writer (built from `tools/fseqgen.cpp` against the tree under test), so playing them tests the writer too; `write_fseq_reference()` is an independent writer for checking the reader; `unique_frames()` makes every frame identifiable |
 | `show.py` | `install()`: a sequence, a playlist and a DDP output to this machine in one call |
 | `ddp.py` | `DdpReceiver` rebuilds frames from DDP like a pixel controller, with arrival times |
+| `badoutput.py` | `check_refused_then_fixed()`: an output whose config can't be used is named in a warning, the DDP output beside it sends, and a corrected config takes the warning down and starts it |
 | `frames.py` | `analyze()` matches received frames to source frames: drops, repeats, reordering, corruption, black padding, cadence |
 | `udp.py` | `Listener` counts what arrives on a UDP port |
 | `capture.py` | `UdpCapture` sees packets fppd sends to a port it also holds (MultiSync), off the loopback interface |
