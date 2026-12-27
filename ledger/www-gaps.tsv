@@ -246,7 +246,7 @@ www/api/controllers/pipewire.php	SetPipeWireAudioMeters	3302	1	13	test	web/tests
 www/api/controllers/pipewire.php	GetPipeWireAudioPreview	3331	10	57	test	web/tests/pw-audio-preview-stop.spec.ts web/tests/pw-realtime-refusals.spec.ts	what is left is the shutdown cleanup, which runs after the coverage is saved, the two-minute limit, and proc_open failing
 www/api/controllers/pipewire.php	PipeWirePreviewKill	3477	2	8	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GetPipeWireVolumeTargets	3501	1	43	test	web/tests/pw-control-group-lists.spec.ts	
-www/api/controllers/pipewire.php	GetStreamSlotStatus	3572	9	43	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetStreamSlotStatus	3572	9	43	test	web/tests/pw-stream-status-playing.spec.ts	what is left reads media_filename, a key fppd does not send
 www/api/controllers/pipewire.php	GetRoutingMatrix	3646	1	58	test	web/tests/pw-half-made-groups.spec.ts	
 www/api/controllers/pipewire.php	SaveRoutingMatrix	3736	2	49	test	web/tests/pw-audio-routing-save-refusals.spec.ts	stored routes, clamp, untouched groups, refusals; test.fail x3 non-list routes, non-object route, no output group (FUTURE.md)
 www/api/controllers/pipewire.php	SetRoutingPathVolume	3820	7	66	test	web/tests/pw-route-fader-live.spec.ts web/tests/pw-not-saved-answers.spec.ts web/tests/pw-corrupt-config-levels.spec.ts	live level and mute; a file not saved is pw-not-saved-answers.spec.ts's; a pw-dump that is not JSON (3885) is defensive
