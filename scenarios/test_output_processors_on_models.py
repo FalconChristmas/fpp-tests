@@ -131,3 +131,38 @@ def test_a_processor_that_counts_nodes_stays_inside_its_model(fppd, type_, start
     assert not changed, (f"channels after the model were changed: {len(changed)} of them, "
                          f"{changed[0]}-{changed[-1]}")
     assert bool(warnings_with(fppd, "has room for 6 of its 8 nodes")) == (type_ == "Three to Four" and count == 8)
+
+
+@pytest.mark.parametrize("name, start, text", [("Span", 22, "has room for 0 of its 1 nodes"),
+                                               ("Gone", 1, "'Gone', which does not exist")],
+                         ids=["3 channels left", "model missing"])
+def test_a_three_to_four_that_can_do_nothing_says_so(fppd, name, start, text):
+    """A Three to Four of one node at the last 3 channels of model Span has
+    no room for it: the sequence goes out as it is, and a warning says so. A
+    missing model still gets one warning, not two.
+
+    Regression: 37dbd57169. It warned only if at least one node did fit."""
+    span_model(fppd)
+    with DdpReceiver(CHANNELS) as rx:
+        frames = run(fppd, [proc("Three to Four", model=name, start=start, count=1, algorithm=0, colorOrder=1234),
+                            MARKER])
+        wait_processed(fppd, rx, frames, per_channel(150, 1, lambda v: 7)(frames[0]), "a Three to Four without room")
+        got = warnings_with(fppd, f"'{name}'")
+        assert len(got) == 1 and text in got[0], f"warnings: {warnings_with(fppd, '')}"
+
+
+def test_the_warning_follows_a_missing_model_that_is_added_as_a_submodel(fppd):
+    """A processor's model is missing, and is then added as a submodel, which
+    has no channels of its own: the warning no longer says that the model
+    does not exist.
+
+    Regression: 7cd6c0aa7e. Both were remembered as "no channels", so the
+    processors were not loaded again."""
+    fppd.write("config/model-overlays.json", {"autoCreate": False, "models": [model()]})
+    with DdpReceiver(CHANNELS) as rx:
+        run(fppd, [proc("Set Value", model="Corner", start=1, count=6, value=200)])
+        latest(fppd, rx, what="the sequence")
+        fppd.wait_for(lambda: warnings_with(fppd, "'Corner', which does not exist"), what="the first warning")
+        post_models(fppd, [model(), submodel("Corner", "Span", 0, 0, 2, 1)])
+        fppd.wait_for(lambda: warnings_with(fppd, "'Corner', which has no channels of its own"), what="the new warning")
+        assert not warnings_with(fppd, "does not exist")
