@@ -186,3 +186,25 @@ def test_next_and_prev_over_mqtt_move_the_playlist(fppd):
                 except TimeoutError:
                     raise AssertionError(f"after {topic}, positions {list(positions)}: {s.got[before:]}") from None
         fppd.command("Stop Now")
+
+
+def test_repeat_over_mqtt_turns_repeating_on_and_off(fppd):
+    """set/playlist/<name>/repeat with 1 has the main section play again when
+    it ends, and with 0 it ends after the pass it is on;
+    playlist/repeat/status says which.
+
+    Coverage, not a red check: no fix is behind it."""
+    with broker():
+        _start_p(fppd, main=[step(1), pause(3)], lead_out=[step(4)])
+        with _Subscriber("playlist/repeat/status", "status") as s:
+            fppd.wait_for(lambda: "playlist/repeat/status 0" in s.got, what="the retained repeat status")
+            publish("set/playlist/P/repeat", "1")
+            fppd.wait_for(lambda: s.got[-1] == "playlist/repeat/status 1", timeout=5,
+                          what="repeat to be published as on")
+            wait_in_pause(fppd, "11")
+            before = len(s.got)
+            publish("set/playlist/P/repeat", "0")
+            fppd.wait_for(lambda: "playlist/repeat/status 0" in s.got[before:], timeout=5,
+                          what="repeat to be published as off")
+            fppd.wait_for(lambda: "status idle" in s.got[before:], timeout=15, what="the playlist to end")
+    assert trace(fppd) == "114"
