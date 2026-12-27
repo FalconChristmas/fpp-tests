@@ -61,3 +61,29 @@ test('each Raspberry Pi is known by its model', () => {
     expect(b.SubPlatform).not.toContain('\0');
   }
 });
+
+test('each Beagle is known by its model, and is offered the capes that fit it', () => {
+  const bbb: [string, string, string, string][] = [
+    ['TI AM335x BeagleBone Black', 'BeagleBone Black', 'BeagleBone Black', 'beagle_black.svg'],
+    ['TI AM335x BeagleBone Black Wireless', 'BeagleBone Black Wireless', 'BeagleBone Black', 'beagle_blackwifi.svg'],
+    ['TI AM335x BeagleBone Green', 'BeagleBone Green', 'BeagleBone Black', 'beagle_green.svg'],
+    ['TI AM335x BeagleBone Green Wireless', 'BeagleBone Green Wireless', 'BeagleBone Black', 'beagle_greenwifi.svg'],
+    ['SanCloud BeagleBone Enhanced', 'SanCloud BeagleBone Enhanced', 'BeagleBone Black', 'beagle_sancloud.svg'],
+    // Its own pins, so its own capes; and none for a board nobody knows.
+    ['TI AM335x PocketBeagle', 'PocketBeagle', 'PocketBeagle', 'beagle_pocket.svg'],
+    ['TI AM335x fpp-tests', 'UNKNOWN', 'UNKNOWN', 'beagle_logo.svg'],
+  ];
+  const got = boards(bbb.map(([model]) => ({ platform: 'BeagleBone Black', model })));
+  expect(got.map((b, i) => [bbb[i][0], b.Variant, b.CapeVariant, b.Logo])).toEqual(bbb);
+  for (const b of got) expect(b).toMatchObject({ OSImagePrefix: 'BBB', BeaglePlatform: true, logoThere: true });
+
+  // Both PocketBeagle 2 boards give one model: the one with eMMC is the Industrial.
+  const model = 'BeagleBoard.org PocketBeagle2';
+  const [plain, industrial] = boards([
+    { platform: 'BeagleBone 64', model },
+    { platform: 'BeagleBone 64', model, files: { '/dev/mmcblk0': '' } },
+  ]);
+  const both = { CapeVariant: 'PocketBeagle2', OSImagePrefix: 'BB64', BeaglePlatform: true, logoThere: true };
+  expect(plain).toMatchObject({ ...both, Variant: 'PocketBeagle 2', Logo: 'beagle_pocket_2.svg' });
+  expect(industrial).toMatchObject({ ...both, Variant: 'PocketBeagle 2 Industrial', Logo: 'beagle_pocket_2i.svg' });
+});
