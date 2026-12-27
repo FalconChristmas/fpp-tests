@@ -402,6 +402,8 @@ VALIDATE_VALUE = [
     ("Current Song", "", "Artist - Title.mp3", True, "literal"),
     ("Current Playlist", "", "12-24", True, "literal"),
     ("Expression", "fpp_current_song", "Finale (Remix).mp3", True, "literal"),
+    ("Expression", "fpp_current_sequence", "Artist - Title.fseq", True, "literal"),
+    ("Expression", "fpp_next_playlist", "Show-2", True, "literal"),
     ("Current Song", "", "Count", True, "variable"),
     ("Current Song", "", "=1+", False, "formula"),
     ("Expression", "Count", "Count+1", True, "formula"),

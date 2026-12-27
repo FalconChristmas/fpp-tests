@@ -243,6 +243,35 @@ test("a variable's name within a playlist's name is only text, and the editor sa
   await expect(warning).toBeHidden();
 });
 
+// Regression: 12e191a208. The hint took all up to the next space for the
+// variable's name: "fpp_next_playlist-2" was to be wrapped as a whole, and so
+// was "fpp_intro-1.mp3", which has no variable in it.
+test("the hint beside a playlist's name names only the variable in it", async ({ page, request }) => {
+  const dialog = await openIf(page, request, { op: 'AND', conditions: [{ source: 'Current Playlist', name: '', comparator: 'equal to', value: 'Finale fpp_next_playlist' }] });
+  const editor = await editLeaf(page, dialog.locator('.condListRow'));
+  const value = field(editor, 'Value').locator('textarea');
+  const warning = editor.locator('.text-warning');
+  // It goes by the names there are: wait for their list and for the hint a
+  // saved Check then gets by itself.
+  await page.waitForFunction(() => ((window as any).CONDITION_NAME_OPTIONS_CACHE.Variable ?? []).includes('fpp_next_playlist'));
+  await expect(warning.locator('code').last()).toHaveText('%%fpp_next_playlist%%');
+  const want: Record<string, string> = {
+    'fpp_next_playlist-2': '%%fpp_next_playlist%%',
+    'fpp_next_playlist(2)': '%%fpp_next_playlist%%',
+    '(fpp_next_playlist)': '%%fpp_next_playlist%%',
+    'fpp_day_of_week-Show': '%%fpp_day_of_week%%',
+    'fpp_intro-1.mp3': '',
+    'my_fpp_next_playlist': '',
+    fpp_next_playlist: '',
+  };
+  const got: Record<string, string> = {};
+  for (const text of Object.keys(want)) {
+    await value.fill(text);
+    got[text] = (await warning.isVisible()) ? await warning.locator('code').last().innerText() : '';
+  }
+  expect(got).toEqual(want);
+});
+
 test('the eye shows how the condition evaluates now, with each variable it uses', async ({ page, request }) => {
   await setVariable(request, VAR, '7');
   const dialog = await openIf(page, request, { op: 'AND', conditions: [{ source: 'Expression', name: VAR, comparator: 'greater than', value: '5' }] });
