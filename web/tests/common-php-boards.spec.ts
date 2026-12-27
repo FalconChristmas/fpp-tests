@@ -24,3 +24,14 @@ test('the time since the player was started is sent in the form MultiSync reads'
   expect(up(2 * 86400 + 7 * 3600 + 33 * 60 + 5)).toBe('2 days 7:33');
   expect(up(7 * 3600 + 3 * 60)).toBe('7:3');
 });
+
+test('the upgrade page names a release by its number and any other branch by its name', () => {
+  const VERSION = '/opt/fpp/www/fppversion.php';
+  const own = inPlayer('cat', VERSION);
+  const shown = (branch: string) => load({ [VERSION]: own.replace(/(function getFPPBranch\(\) \{\s*return )"[^"]*"/, `$1"${branch}"`) },
+    'echo getFPPBranch(), " = ", getFPPVersionDisplay();');
+  const major = /function getFPPMajorVersion\(\) \{\s*return "(\d+)"/.exec(own)![1];
+  expect(shown('master')).toBe(`master = FPP ${major}.x`);
+  expect(shown('v9.3')).toBe('v9.3 = FPP 9.3');
+  expect(shown('fpp-tests')).toBe(`fpp-tests = FPP ${major}.x (fpp-tests)`);
+});
