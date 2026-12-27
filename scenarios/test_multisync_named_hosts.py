@@ -2,6 +2,7 @@
 remotes entered by host name."""
 
 import os
+import subprocess
 import time
 
 import pytest
@@ -10,7 +11,7 @@ import shims
 from capture import UdpCapture
 from fseq import unique_frames
 from multisync import PORT, parse_sync, ping_packet
-from show import CHANNELS, ddp_output, install
+from show import CHANNELS, ddp_output, install, playlist
 from test_multisync import parse_fpp_command, variable
 from test_multisync_systems import interface, send, wait_listed
 
@@ -72,8 +73,13 @@ def test_a_command_reaches_every_host_it_names(fppd, mode, sent, reaches):
 
 @pytest.mark.parametrize("hosts", ["", "stray,peer-50"], ids=["every host", "a name nobody can look up"])
 def test_a_command_is_still_multicast(fppd, hosts):
-    """A control: with multicast on, a command for every host goes out that
-    way, and so does one for a host whose address can't be found."""
+    """With multicast on, a command for every host goes out that way, and so
+    does one for a host whose address can't be found. The second time, that is
+    not logged again.
+
+    Regression: the failed lookup was logged for every command, so a preset
+    that runs often filled the log. Fixed by 57c9ab7123. The rest is a control.
+    """
     fppd.write("config/co-universes.json", ddp_output(CHANNELS))
     fppd.settings(MultiSyncEnabled="1", MultiSyncMulticast="1", DisableFakeNetworkBridges="1")
     with interface("10.77.0.1"), UdpCapture(PORT, "239.70.80.80", iface="fpptest0") as wire:
@@ -82,30 +88,162 @@ def test_a_command_is_still_multicast(fppd, hosts):
         send(ping_packet(HOSTS[0], "peer-50", mode=PLAYER, uuid="M-50"))
         wait_listed(fppd, HOSTS[0])
         send_command(fppd, hosts)
+        send_command(fppd, hosts)
         time.sleep(1)
         named = [host.split(",")[0] for _, host in commands(wire)]
-    assert named == [hosts.split(",")[0]]
+        log = fppd.log()
+    assert named == [hosts.split(",")[0]] * 2
+    assert log.count("Could not look up the address of stray") == (1 if hosts else 0), "logged once, not for every command"
+
+
+@pytest.mark.parametrize("addresses, now", [
+    (["10.77.0.50", "10.77.0.60"], "10.77.0.60"),
+    (["192.0.2.50", "10.77.0.50"], "10.77.0.50"),
+    (["10.77.0.50", "192.0.2.50"], "10.77.0.50"),
+], ids=["a new address", "two networks, the other one first", "two networks, this one first"])
+def test_a_command_by_name_goes_to_an_address_the_host_can_be_reached_at(fppd, addresses, now):
+    """A system is listed at two addresses, as it has moved from one to the
+    other (a new DHCP lease), or is on two networks of which this player is on
+    one. A command that names it goes out once, to the new address, and to the
+    one on this player's network. The last case is the control.
+
+    Regression: the command went to the address listed first, and an old one
+    stays listed for up to two hours. Fixed by a65e9241e3.
+    """
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.settings(MultiSyncEnabled="1", DisableFakeNetworkBridges="1")
+    with interface("10.77.0.1"), UdpCapture(PORT, iface="") as wire:
+        fppd.start()
+        for address in addresses:
+            send(ping_packet(address, "peer", mode=PLAYER, uuid="M-peer"))
+            wait_listed(fppd, address)
+        send_command(fppd, "peer")
+        time.sleep(1)
+        got = commands(wire)
+    assert [dst for dst, _ in got] == [now]
+
+
+def set_variable(name, **kw):
+    return {"type": "command", "enabled": 1, "playOnce": 0, "command": "Set Variable",
+            "args": [name, *ARGS[1:]], **kw}
+
+
+@pytest.mark.parametrize("stall", [3, 60], ids=["found out later", "not before fppd stops"])
+def test_a_name_that_takes_long_to_look_up_holds_nobody_up(fppd, stall):
+    """A playlist gives a command for a host whose name takes seconds to look
+    up (no name server answers), for one that is known, and for this system.
+    The known one and this system get it at once and the playlist goes on. If
+    the lookup fails, the command is multicast for that host. fppd also stops
+    while the lookup is still going on.
+
+    Regression: all names were looked up first, one after the other and on the
+    main loop, before anyone got the command. Fixed by 57c9ab7123.
+    """
+    known = os.path.join(fppd.media, "tmp", "resolves-now")
+    os.makedirs(os.path.dirname(known), exist_ok=True)
+    open(known, "w").close()
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.write("playlists/Show.json", playlist("Show", [
+        set_variable("V", multisyncCommand=True, multisyncHosts="aaa-slow,peer-51,stage"),
+        set_variable("Next"), {"type": "pause", "enabled": 1, "playOnce": 0, "duration": 60}]))
+    fppd.settings(MultiSyncEnabled="1", MultiSyncMulticast="1", DisableFakeNetworkBridges="1", HostName="stage")
+    with interface("10.77.0.1"), UdpCapture(PORT, iface="fpptest0") as wire:
+        fppd.start(preload=[shims.build("lategai.c")],
+                   extra_env={"LATEGAI_FILE": known, "LATEGAI_STALLS": "aaa-slow", "LATEGAI_STALL_S": str(stall)})
+        send(ping_packet(HOSTS[1], "peer-51", mode=PLAYER, uuid="M-51"))
+        wait_listed(fppd, HOSTS[1])
+        began = time.monotonic()
+        fppd.command("Start Playlist", "Show", "false", "false")
+        fppd.wait_for(lambda: variable(fppd, "Next") == "x", timeout=30, interval=0.05, what="the playlist to go on")
+        took = time.monotonic() - began
+        assert took < 2, f"the playlist stood still for {took:.1f} s"
+        assert variable(fppd, "V") == "x", "the command ran here"
+        assert commands(wire) == [(HOSTS[1], "peer-51")]
+        if stall < 60:
+            fppd.wait_for(lambda: len(commands(wire)) > 1, timeout=10, interval=0.1, what="the command for the slow name")
+            assert commands(wire)[1:] == [("239.70.80.80", "aaa-slow")]
+
+
+@pytest.mark.parametrize("hosts, sent, ran", [
+    ("other.local", [HOSTS[0]], False),
+    ("other.local,10.77.0.50", [HOSTS[0]], False),
+    ("own.local", ["10.77.0.1"], True),
+    ("stage,own.local", [], True),
+], ids=["another system", "named by its address too", "this system", "this system, named twice"])
+def test_a_host_runs_a_command_that_names_it_as_dns_does(fppd, hosts, sent, ran):
+    """A name that can be looked up but isn't the HostName of the system it
+    leads to, as porch.local for porch: the packet names the address as well,
+    so that the system takes it for its own. Here fppd is the receiver too:
+    it runs a command it sent to another name of itself, once.
+
+    Regression: the packet had only the name as entered, and a system ignores
+    a command that names neither its HostName nor an address it has. Fixed by
+    57c9ab7123.
+    """
+    known = os.path.join(fppd.media, "tmp", "resolves-now")
+    os.makedirs(os.path.dirname(known), exist_ok=True)
+    open(known, "w").close()
+    name = hosts.replace("stage,", "").split(",")[0]
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.settings(MultiSyncEnabled="1", DisableFakeNetworkBridges="1", HostName="stage", LogLevel_Command="debug")
+    with interface("10.77.0.1"), UdpCapture(PORT, iface="") as wire:
+        fppd.start(preload=[shims.build("lategai.c")],
+                   extra_env={"LATEGAI_NAME": name, "LATEGAI_FILE": known,
+                              "LATEGAI_ADDRESS": HOSTS[0] if name == "other.local" else "10.77.0.1"})
+        send_command(fppd, hosts)
+        time.sleep(1.5)
+        got = commands(wire)
+        ran_here = variable(fppd, "V") == "x"
+    assert [dst for dst, _ in got] == sent, got
+    assert all(dst in host.split(",") for dst, host in got), f"packets name {[h for _, h in got]}, sent to {sent}"
+    assert ran_here == ran
+
+
+def test_a_command_that_cannot_be_sent_is_logged(fppd):
+    """There is no way to a host: the log says which one didn't get the
+    command, and the next one still does.
+
+    Regression: the result of the send was ignored. Fixed by 57c9ab7123.
+    """
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.settings(MultiSyncEnabled="1", DisableFakeNetworkBridges="1")
+    route = ["unreachable", "192.0.2.7/32"]
+    if subprocess.run(["ip", "route", "add", *route], capture_output=True).returncode:
+        pytest.skip("cannot add a route")
+    try:
+        with interface("10.77.0.1"), UdpCapture(PORT, iface="fpptest0") as wire:
+            fppd.start()
+            send_command(fppd, "192.0.2.7,10.77.0.51")
+            fppd.wait_for(lambda: commands(wire), timeout=5, interval=0.1, what="the command for the other host")
+            assert commands(wire) == [(HOSTS[1], HOSTS[1])]
+            assert 'FPP Command "Set Variable" not sent to 192.0.2.7' in fppd.log()
+    finally:
+        subprocess.run(["ip", "route", "del", *route], capture_output=True)
 
 
 NAME, OTHER = "late-remote", "127.0.0.3"
 ADDRESS = "127.0.0.2"
 
 
-@pytest.mark.parametrize("when", ["before fppd starts", "later"])
+@pytest.mark.parametrize("when", ["before fppd starts", "later", "later, but not another"])
 def test_a_remote_whose_name_resolves_late_gets_the_sync(fppd, when):
     """Two remotes are entered, one of them by a host name that can be looked
     up only some time after fppd has started (it was still booting, or the
     network was not up). It is synced once its name can be looked up, and the
-    other one all along. "before fppd starts" is the control.
+    other one all along. "before fppd starts" is the control. In the last case
+    a third one is entered whose name takes a minute to fail by then.
 
     The network address added with it empties the cache of failed lookups, so
     the test needn't wait for the 30 s one is kept.
 
     Regression: the name was looked up once, so that remote got no sync until
-    fppd was restarted. Fixed by 43cb4560d1.
+    fppd was restarted. Fixed by 43cb4560d1. That fix used what it had found
+    only once all names had been tried. Fixed by ddbc47d958.
     """
+    stalls = "zzz-slow" if when == "later, but not another" else ""
     install(fppd, unique_frames(60, CHANNELS), step_ms=50)
-    fppd.settings(MultiSyncEnabled="1", MultiSyncRemotes=f"{NAME},{OTHER}", MultiSyncUnicast="0")
+    fppd.settings(MultiSyncEnabled="1", MultiSyncRemotes=f"{NAME},{OTHER},{stalls}".rstrip(","),
+                  MultiSyncUnicast="0")
     known = os.path.join(fppd.media, "tmp", "resolves-now")
     os.makedirs(os.path.dirname(known), exist_ok=True)
     if when == "before fppd starts":
@@ -117,11 +255,12 @@ def test_a_remote_whose_name_resolves_late_gets_the_sync(fppd, when):
     everything = {"open", "start", "sync"}
     with UdpCapture(PORT, ADDRESS) as late, UdpCapture(PORT, OTHER) as other:
         fppd.start(preload=[shims.build("lategai.c")],
-                   extra_env={"LATEGAI_NAME": NAME, "LATEGAI_FILE": known, "LATEGAI_ADDRESS": ADDRESS})
+                   extra_env={"LATEGAI_NAME": NAME, "LATEGAI_FILE": known, "LATEGAI_ADDRESS": ADDRESS,
+                              "LATEGAI_STALLS": stalls, "LATEGAI_STALL_S": "60"})
         # 3 s, over and over
         fppd.command("Start Playlist", "Show", "true", "false")
         fppd.wait_for(lambda: synced(other, 0) >= everything, what="the other remote's sync")
-        if when == "later":
+        if when != "before fppd starts":
             assert f"Error looking up Remote hostname: {NAME}" in fppd.log()
             assert not synced(late, 0)
             open(known, "w").close()

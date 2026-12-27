@@ -13,6 +13,8 @@ PACKET_OUTGOING = 4
 
 
 class UdpCapture:
+    """`iface` is the interface to watch, or "" for all of them."""
+
     def __init__(self, dst_port, dst_ip=None, iface="lo"):
         self.dst_port = dst_port
         self.dst_ip = dst_ip
@@ -21,7 +23,8 @@ class UdpCapture:
         self.sports = []  # each packet's source port, in the same order
         self.lock = threading.Lock()
         self.sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(ETH_P_ALL))
-        self.sock.bind((iface, 0))
+        if iface:
+            self.sock.bind((iface, 0))
         self.sock.settimeout(0.2)
         self.running = True
         self.thread = threading.Thread(target=self._run, daemon=True)
@@ -37,7 +40,7 @@ class UdpCapture:
                 break
             # loopback shows each packet twice, leaving and arriving: keep one.
             # Elsewhere (a dummy interface) leaving is the only copy there is.
-            if addr[2] == PACKET_OUTGOING and self.iface == "lo":
+            if addr[2] == PACKET_OUTGOING and addr[0] == "lo":
                 continue
             ip = frame[14:]
             if len(ip) < 28 or ip[0] >> 4 != 4 or ip[9] != 17:
