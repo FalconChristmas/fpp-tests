@@ -370,6 +370,74 @@ def test_center_replaces_a_running_scroll(fppd):
         assert all(f == want for _, f in rx.snapshot(since)), "the scroll drew over the image"
 
 
+@pytest.mark.parametrize("before", [None, "Bars", "Image"], ids=["idle", "after-bars", "after-scroll"])
+def test_a_centred_image_stays_for_its_duration(fppd, before):
+    """An image centred for 2 seconds is up the whole time, whether the model
+    was idle or had an effect running, and is gone after it.
+
+    Regression: b5deb86796. The effect it replaced was ended with one more
+    update scheduled 25 ms later, which was then the image's own: it wiped
+    the image there and then, often before a single frame went out."""
+    still = flat(2, 2, (200, 30, 30))
+    setup(fppd, [matrix()])
+    write_png(fppd, "still.png", still)
+    write_png(fppd, "pic.png", distinct(4, 3))
+    want = place(still, 4, 1)
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        if before == "Bars":
+            effect(fppd, "M", "Bars")
+        elif before:
+            image_effect(fppd, "pic.png", "Right to Left", speed=2)
+        if before:
+            fppd.wait_for(lambda: rx.last() and any(rx.last()), what="the first effect on the wire")
+            assert running_effect(fppd, "M") == before
+        since = time.monotonic()
+        image_effect(fppd, "still.png", "Center", duration=2)
+        effect_done(fppd, "M", timeout=10)
+        shown = [t - since for t, f in rx.snapshot(since) if f == want]
+        assert shown, "the image was never on the wire"
+        up = shown[-1] - shown[0]
+        assert 1.5 < up < 3, f"the image was up for {up:.2f} s, not 2"
+        goes_dark(fppd, rx)
+
+
+@pytest.mark.parametrize("gap", [0.5, 0], ids=["later", "at-once"])
+@pytest.mark.parametrize("wipe", ["Clear", "Fill"])
+def test_a_scroll_after_a_wipe_keeps_its_speed(fppd, wipe, gap):
+    """A preset that clears (or fills) a model with an effect on it and then
+    scrolls an image over it at 10 pixels a second: the 14 steps take 1.4
+    seconds, however soon after the wipe the scroll starts.
+
+    Regression: b5deb86796. The wipe left the model scheduled for one more
+    update; a scroll set before that came was scheduled twice, and took 0.73
+    seconds."""
+    img, speed = distinct(4, 3), 10
+    want = (len(scroll_positions(img, "Right to Left")) - 1) / speed
+    setup(fppd, [matrix()])
+    write_png(fppd, "pic.png", img)
+    wipes = {"Clear": ["M"], "Fill": ["M", "Enabled", "#000000"]}
+    presets = [{"name": "Wipe", "command": "Overlay Model " + wipe, "args": wipes[wipe]},
+               {"name": "Scroll", "command": "Overlay Model Effect",
+                "args": ["M", "Enabled", "Image", "None", "Right to Left", str(speed), "0", "pic.png"]}]
+    fppd.write("config/commandPresets.json", {"commands": presets + [dict(p, name="Both") for p in presets]})
+    fppd.start()
+    fppd.command("Overlay Model State", "M", "Enabled")
+    image_effect(fppd, "pic.png", "Right to Left", speed=50)  # the first image loads slowly
+    effect_done(fppd, "M")
+    effect(fppd, "M", "Bars")
+    assert running_effect(fppd, "M") == "Bars"
+    if gap:
+        fppd.command("Trigger Command Preset", "Wipe")
+        time.sleep(gap)
+    since = time.monotonic()
+    fppd.command("Trigger Command Preset", "Scroll" if gap else "Both")
+    fppd.wait_for(lambda: running_effect(fppd, "M") == "Image", interval=0.01, what="the scroll")
+    fppd.wait_for(lambda: running_effect(fppd, "M") is None, interval=0.01, what="the scroll's end")
+    took = time.monotonic() - since
+    assert took > 0.8 * want, f"the scroll took {took:.2f} s, not {want}"
+
+
 def test_image_on_an_rgbw_model(fppd):
     """On a 4-channel (RGBW) model the effect's RGB pixels are spread to
     R, G, B with W 0, both for a centred image (setModelDataFromRGB) and for
