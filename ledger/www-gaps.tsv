@@ -68,10 +68,10 @@ www/api/controllers/audioaliases.php	LoadAudioCardAliases	22	0	16	test	web/tests
 www/api/controllers/audioaliases.php	ApplyAudioCardAlias	50	1	5	todo		auto: not examined yet
 www/api/controllers/audioaliases.php	GetAudioCardAliases	64	19	64	test	web/tests/audio-card-aliases-save.spec.ts	unconnected aliased card listed; rest needs real sound cards
 www/api/controllers/audioaliases.php	SaveAudioCardAliases	179	4	26	test	web/tests/audio-card-aliases-save.spec.ts	trim, 128 cut, empty removal, replace-all, bad JSON 400; test.fail x4 body without aliases clears them (FUTURE.md)
-www/api/controllers/backups.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/backups.php	(top level)	0	1	2	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/api/controllers/backups.php	ProxyBackupToRemote	18	0	24	test	web/tests/backup-remote-proxy.spec.ts	2026-12-24: an unmount for a remote reaches it as a POST, and an answer that is not JSON is a 502
 www/api/controllers/backups.php	GetAvailableBackupsFromDir	69	1	16	test	web/tests/backup-drive-listing-and-mount.spec.ts	folders of a folder
-www/api/controllers/backups.php	GetAvailableBackupsOnDevice	163	1	9	todo		auto: not examined yet
+www/api/controllers/backups.php	GetAvailableBackupsOnDevice	163	1	9	test	web/tests/file-api-edges.spec.ts	
 www/api/controllers/backups.php	DriveMountHelper	202	10	75	test	web/tests/backup-drive-listing-and-mount.spec.ts	btrfs, FAT and ext4 mount options. Left: a mount path outside /mnt (every caller gives one inside), a lock file nobody can open, and the first lock's release when the second is busy
 www/api/controllers/backups.php	MountDevice	369	6	29	test	web/tests/backup-drive-listing-and-mount.spec.ts	mounted, and refused places. Left: lines 421-422, unreachable (the condition above them is always true)
 www/api/controllers/backups.php	UnmountDevice	445	2	42	test	web/tests/backup-mount-refusals.spec.ts	2026-12-24: names that are no drive or mount point refused; left: umount itself failing, and the proxied call
@@ -80,7 +80,7 @@ www/api/controllers/backups.php	MakeJSONBackup	781	0	23	covered		auto: every lin
 www/api/controllers/backups.php	GetAvailableJSONBackupsOnDevice	870	9	9	test	web/tests/backup-drive-listing-and-mount.spec.ts	listed; a drive in use is a PHP fatal error (expected to fail)
 www/api/controllers/backups.php	RestoreJsonBackup	918	6	39	test	web/tests/backup-api-drive-download-restore.spec.ts web/tests/backup-restore-incomplete.spec.ts	from the backup drive, with no drive chosen, a missing or undecodable file, an unknown area and directory; a backup with parts missing restores nothing, and not saying what is missing is a test.fail() (FUTURE.md); left: an empty body restoring every area
 www/api/controllers/backups.php	DownloadJsonBackup	1041	5	41	test	web/tests/backup-api-drive-download-restore.spec.ts web/tests/backup-restore-incomplete.spec.ts	from the backup drive with its attachment header, not found on the drive and with no drive chosen; a backup whose out-of-line blobs cannot be rebuilt is refused (2026-12-27)
-www/api/controllers/backups.php	DeleteJsonBackup	1138	1	32	todo		auto: not examined yet
+www/api/controllers/backups.php	DeleteJsonBackup	1138	1	32	test	web/tests/file-api-edges.spec.ts	
 www/api/controllers/backups.php	MountReturnCodeMap	1229	7	17	test	web/tests/backup-drive-listing-and-mount.spec.ts	through a failed mount. Left: 64 and unknown codes, which mount does not give for one drive
 www/api/controllers/cape.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/cape.php	GetCapeDefaultSettings	84	2	28	test	web/tests/cape-signing-data-refusals.spec.ts	invalid regime 400
@@ -98,11 +98,11 @@ www/api/controllers/channel.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/channel.php	channel_input_get_stats	27	2	9	todo		auto: not examined yet
 www/api/controllers/channel.php	channel_input_delete_stats	55	0	11	test	web/tests/api-effects-all-and-input-stats.spec.ts	passed to fppd; the stats still read
 www/api/controllers/channel.php	channel_get_output	214	2	32	todo		auto: not examined yet
-www/api/controllers/configfile.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/configfile.php	(top level)	0	1	2	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/api/controllers/configfile.php	ConfigFileWithinBase	7	0	20	test	web/tests/configfile-delete-and-nested.spec.ts	folders made by an upload, and refused when an existing ancestor is a link out of the config directory
 www/api/controllers/configfile.php	GetConfigFileList	86	0	10	covered		auto: every line reached
 www/api/controllers/configfile.php	DownloadConfigFile	119	0	10	covered		auto: every line reached
-www/api/controllers/configfile.php	UploadConfigFile	166	4	27	todo		auto: not examined yet
+www/api/controllers/configfile.php	UploadConfigFile	166	4	27	test	web/tests/file-api-edges.spec.ts	left: an upload whose temporary file PHP cannot read back
 www/api/controllers/configfile.php	DeleteConfigFile	236	2	14	test	web/tests/configfile-delete-and-nested.spec.ts	deleted, not a regular file (gone, never there, a folder), refused through a link and for .htpasswd; left: unlink failing (the container's PHP is root)
 www/api/controllers/crashes.php	(top level)	0	1	6	todo		auto: not examined yet
 www/api/controllers/crashes.php	CrashReportPath	58	2	21	test	web/tests/crash-report-names.spec.ts	bad names, path cut to basename, not-found, symlink out of the folder
@@ -128,33 +128,33 @@ www/api/controllers/events.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/events.php	events_list	20	0	11	test	web/tests/events-api-read.spec.ts	list, with an unparsable file and a non-event file
 www/api/controllers/events.php	event_get	58	0	21	test	web/tests/events-api-read.spec.ts	ids, one event, missing and outside names; test.fail: the 404 names the folder path
 www/api/controllers/events.php	event_trigger	110	2	18	test	web/tests/events-api-read.spec.ts	preset gone, no name, bad id
-www/api/controllers/files.php	(top level)	0	1	3	todo		auto: not examined yet
+www/api/controllers/files.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/api/controllers/files.php	MapExtention	12	0	24	test	web/tests/files-path-helpers.spec.ts	extension map; test.fail: fseq/mp3/video map to nothing (FUTURE.md)
 www/api/controllers/files.php	FilesValidatePathOrFail	77	0	21	test	web/tests/files-path-helpers.spec.ts	missing parent allowed or not, link out of the base under a missing directory
 www/api/controllers/files.php	files_copy	126	0	22	test	web/tests/filemanager-rename-copy-existing.spec.ts	refusals and the failure answer, through the page's Copy button; test.fail: an existing destination is replaced
 www/api/controllers/files.php	files_rename	183	0	22	test	web/tests/filemanager-rename-copy-existing.spec.ts	refusals and the failure answer, through the page's Rename button; test.fail: an existing destination is replaced
-www/api/controllers/files.php	GetFilesHelper	232	6	74	todo		auto: not examined yet
-www/api/controllers/files.php	GetFiles	403	1	12	todo		auto: not examined yet
-www/api/controllers/files.php	GetSequenceFPS	446	1	27	todo		auto: not examined yet
-www/api/controllers/files.php	GetPluginFileInfo	505	2	22	todo		auto: not examined yet
-www/api/controllers/files.php	MovePluginFile	612	3	29	todo		auto: not examined yet
-www/api/controllers/files.php	GetFileImpl	726	2	60	todo		auto: not examined yet
-www/api/controllers/files.php	ServeFileRange	870	5	55	todo		auto: not examined yet
+www/api/controllers/files.php	GetFilesHelper	232	6	74	test	web/tests/file-api-edges.spec.ts	left: a prefix, which no caller passes, and sizes over 2 GB on 32-bit PHP
+www/api/controllers/files.php	GetFiles	403	1	12	test	web/tests/file-api-edges.spec.ts	
+www/api/controllers/files.php	GetSequenceFPS	446	1	27	untestable		a file with an empty name: find prints none
+www/api/controllers/files.php	GetPluginFileInfo	505	2	22	test	web/tests/file-api-edges.spec.ts	
+www/api/controllers/files.php	MovePluginFile	612	3	29	test	web/tests/file-api-edges.spec.ts	
+www/api/controllers/files.php	GetFileImpl	726	2	60	test	web/tests/file-api-edges.spec.ts	expected to fail: an unknown directory answers an empty 200
+www/api/controllers/files.php	ServeFileRange	870	5	55	test	web/tests/file-api-edges.spec.ts	a file the browser has already. Left: 32-bit PHP, and a file that vanishes or stops reading part way
 www/api/controllers/files.php	findFile	969	0	14	test	web/tests/files-path-helpers.spec.ts	Latin-1 name, URL-encoded name, decoded separator refused
 www/api/controllers/files.php	MoveFile	1009	16	58	test	upload-move-destinations.spec.ts	every destination, fseq.gz unpack, script CRLF, eeprom; rename-failure branches untested
 www/api/controllers/files.php	GetZipDir	1129	4	32	skip		zip downloads are being deprecated (user, 2026-11-12): no new tests
-www/api/controllers/files.php	ZipLogs	1203	1	28	todo		auto: not examined yet
-www/api/controllers/files.php	ZipConfigs	1300	1	14	todo		auto: not examined yet
+www/api/controllers/files.php	ZipLogs	1203	1	28	untestable		a system log PHP cannot read: it runs as root in the player
+www/api/controllers/files.php	ZipConfigs	1300	1	14	test	web/tests/file-api-edges.spec.ts	
 www/api/controllers/files.php	DeleteFile	1416	3	38	test	web/tests/backup-blob-delete-guard.spec.ts	the blob refusal; an unlink that fails cannot be staged as root
 www/api/controllers/files.php	emulated_fseek_for_big_files	1495	11	14	test	web/tests/file-upload-blocks.spec.ts	the under-PHP_INT_MAX seek; the loop past it runs only on a 32-bit PHP (offsets over 2 GB), which no test player is
 www/api/controllers/files.php	PatchFile	1543	6	39	test	web/tests/chunked-upload.spec.ts	2026-12-24: a chunk that cannot be stored is a 500, the old file is kept and a retry completes; left: the lock file failing, a Latin-1 name
 www/api/controllers/files.php	PatchFileReceiveChunk	1615	6	24	test	web/tests/chunked-upload.spec.ts	2026-12-24: a chunk file that cannot be created; left: a read or write failing part way
-www/api/controllers/files.php	PatchFileAddChunk	1663	2	29	todo		auto: not examined yet
+www/api/controllers/files.php	PatchFileAddChunk	1663	2	29	skip		rename() of an upload's part failing within one folder: a full disk does not make it
 www/api/controllers/files.php	PatchFileAssemble	1726	12	50	test	web/tests/chunked-upload-locked-file.spec.ts	locked non-sequence target refused and untouched, retry after the lock assembles (chunked-upload-locked-file.spec.ts); the .replace path is fseq-upload-while-playing.spec.ts. Left: read/write/disk-full errors (cannot be staged as root)
 www/api/controllers/files.php	PostFile	1821	0	36	test	web/tests/file-upload-blocks.spec.ts	blocks by sb/bs in any order, whole-file replace; 5 test.fail (unchecked sb/bs, locked file emptied before the lock)
-www/api/controllers/files.php	GetFileInfo	1886	4	16	todo		auto: not examined yet
-www/api/controllers/files.php	CreateDir	1928	2	17	todo		auto: not examined yet
-www/api/controllers/files.php	DeleteDir	1970	3	16	todo		auto: not examined yet
+www/api/controllers/files.php	GetFileInfo	1886	4	16	untestable		the length of a song: its only caller lists /var/log files
+www/api/controllers/files.php	CreateDir	1928	2	17	test	web/tests/file-api-edges.spec.ts	left: mkdir() failing for root
+www/api/controllers/files.php	DeleteDir	1970	3	16	test	web/tests/file-api-edges.spec.ts	
 www/api/controllers/files.php	TailFollowFile	2023	9	85	test	web/tests/tail-follow-refusals.spec.ts	link out of the folder, folder, missing, var/log prefix, line counts that are not counts; a tail that will not start cannot be staged
 www/api/controllers/geoip.php	(top level)	0	1	3	todo		auto: not examined yet
 www/api/controllers/geoip.php	GetGeoIP	51	0	34	test	web/tests/geoip-proxy.spec.ts	the 400s for a bad country or time zone, the 502, a supplied country with and without nolookup
@@ -342,9 +342,9 @@ www/api/controllers/pipewire_control.php	pwctl_apply_routing_volume	1280	7	36	te
 www/api/controllers/pipewire_control.php	pwctl_persist_routing	1332	0	14	test	web/tests/pw-control-setters.spec.ts	a new path, an existing one, the other group's left alone
 www/api/controllers/pipewire_control.php	PWCtl_SetRoutingVolume	1367	1	25	test	web/tests/pw-control-setters.spec.ts	saved and clamped, 400; unknown groups answered as saved is a test.fail() (FUTURE.md)
 www/api/controllers/pipewire_control.php	PWCtl_SetRoutingMute	1419	3	31	test	web/tests/pw-control-setters.spec.ts	set, toggle, level kept, 400
-www/api/controllers/playlist.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/playlist.php	(top level)	0	1	2	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/api/controllers/playlist.php	validatePlaylistReference	117	0	11	test	playlist-validate-entries.spec.ts	sub-playlist checks, loop, depth, disabled, entry kinds, unreadable file
-www/api/controllers/playlist.php	validationVideoOutputExists	146	2	23	todo		auto: not examined yet
+www/api/controllers/playlist.php	validationVideoOutputExists	146	2	23	untestable		HDMI outputs on a system with no DRM, or with that connector: /sys is the test host's own; the answers for names are tested (playlist-video-output-validate)
 www/api/controllers/playlist.php	validatePlaylistEntry	187	1	88	test	playlist-validate-entries.spec.ts	sub-playlist checks, loop, depth, disabled, entry kinds, unreadable file
 www/api/controllers/playlist.php	validatePlaylistByName	326	1	25	test	playlist-validate-entries.spec.ts	sub-playlist checks, loop, depth, disabled, entry kinds, unreadable file
 www/api/controllers/playlist.php	playlistIssueText	376	0	4	covered		auto: every line reached
@@ -353,12 +353,12 @@ www/api/controllers/playlist.php	playlist_playable	493	0	17	covered		auto: every
 www/api/controllers/playlist.php	playlist_insert	599	5	20	test	web/tests/playlist-save-refusals.spec.ts	name refusals, missing playlist; 4 test.fail (an empty or malformed save empties the playlist or is a fatal); write failures cannot be staged as root
 www/api/controllers/playlist.php	LoadSubPlaylist	644	0	20	test	playlist-merge-subs.spec.ts	mergeSubs merge; test.fail loop recursion
 www/api/controllers/playlist.php	LoadPlayListDetails	691	0	30	test	playlist-merge-subs.spec.ts	mergeSubs merge; test.fail loop recursion
-www/api/controllers/playlist.php	GetPlaylist	752	1	5	todo		auto: not examined yet
-www/api/controllers/playlist.php	playlist_get	794	2	12	todo		auto: not examined yet
+www/api/controllers/playlist.php	GetPlaylist	752	1	5	skip		a name with a slash: LoadPlayListDetails() has refused it before
+www/api/controllers/playlist.php	playlist_get	794	2	12	test	web/tests/file-api-edges.spec.ts	
 www/api/controllers/playlist.php	playlist_update	843	3	36	test	web/tests/playlist-save-refusals.spec.ts	name refusals, missing playlist; 4 test.fail (an empty or malformed save empties the playlist or is a fatal); write failures cannot be staged as root
 www/api/controllers/playlist.php	playlist_delete	923	0	19	test	web/tests/playlist-save-refusals.spec.ts	name refusals, missing playlist; 4 test.fail (an empty or malformed save empties the playlist or is a fatal); write failures cannot be staged as root
 www/api/controllers/playlist.php	PlaylistSectionInsertItem	970	2	32	test	web/tests/playlist-item-insert-refusals.spec.ts	new section, missing playlist, bad name; 8 test.fail (any key is a section, any body an item, an unparsable file is replaced); the write-failure branch cannot be staged as root
-www/api/controllers/playlist.php	playlist_repeat	1193	2	14	todo		auto: not examined yet
+www/api/controllers/playlist.php	playlist_repeat	1193	2	14	test	web/tests/file-api-edges.spec.ts	
 www/api/controllers/plugin.php	(top level)	0	1	49	todo		auto: not examined yet
 www/api/controllers/plugin.php	DepsRequirePackages	54	0	6	test	web/tests/plugin-helper-branches.spec.ts	no block, empty, blank strings and a real package
 www/api/controllers/plugin.php	DepsRequirePython	68	0	6	test	web/tests/plugin-helper-branches.spec.ts	non-array, blank strings and a real pip package
@@ -462,18 +462,18 @@ www/api/controllers/pluginHeaders.php	GetPluginHeaderIndicators	26	3	44	todo		au
 www/api/controllers/pluginHeaders.php	ReadPluginHeaderIndicatorCache	116	1	7	todo		auto: not examined yet
 www/api/controllers/privacy.php	(top level)	0	1	3	todo		auto: not examined yet
 www/api/controllers/privacy.php	RecordConsent	30	2	10	todo		auto: not examined yet
-www/api/controllers/proxies.php	(top level)	0	1	3	todo		auto: not examined yet
-www/api/controllers/proxies.php	remoteAction	22	1	28	todo		auto: not examined yet
-www/api/controllers/proxies.php	proxyCleanDescription	225	1	5	todo		auto: not examined yet
-www/api/controllers/proxies.php	PostProxies	256	1	20	todo		auto: not examined yet
-www/api/controllers/proxies.php	WriteProxyFile	299	3	30	todo		auto: not examined yet
+www/api/controllers/proxies.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
+www/api/controllers/proxies.php	remoteAction	22	1	28	test	web/tests/file-api-edges.spec.ts	
+www/api/controllers/proxies.php	proxyCleanDescription	225	1	5	test	web/tests/file-api-edges.spec.ts	
+www/api/controllers/proxies.php	PostProxies	256	1	20	test	web/tests/file-api-edges.spec.ts	
+www/api/controllers/proxies.php	WriteProxyFile	299	3	30	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	left: a stored host that is no host, which GET and POST have filtered before
 www/api/controllers/proxies.php	AddProxy	386	0	18	test	web/tests/api-proxies-single.spec.ts	an already-listed host and a refused one leave the config as it was
 www/api/controllers/proxies.php	DeleteProxy	423	0	9	test	web/tests/api-proxies-single.spec.ts	one host deleted, a prefix or unlisted host deletes nothing, the last one
 www/api/controllers/proxies.php	GetRemotes	461	11	46	todo		auto: not examined yet
 www/api/controllers/proxies.php	GetProxiedURL	554	0	19	test	web/tests/api-proxy-url.spec.ts	fetch via 127.0.0.1, text/plain, bad IP and path refused, 502 on failure; any IPv4 host is fetched (by design, noted)
-www/api/controllers/schedule.php	(top level)	0	1	3	todo		auto: not examined yet
+www/api/controllers/schedule.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/api/controllers/schedule.php	SaveSchedule	70	2	11	test	web/tests/config-save-unwritable.spec.ts	2026-12-24: a schedule that cannot be written is a 500 and the saved one stays
-www/api/controllers/schedule.php	ReloadSchedule	112	2	7	todo		auto: not examined yet
+www/api/controllers/schedule.php	ReloadSchedule	112	2	7	test	web/tests/schedule-preview-edges.spec.ts	
 www/api/controllers/scripts.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/scripts.php	script_save	81	0	27	test	web/tests/script-save-body.spec.ts	text stored as sent, backup made, missing script, bad names, write failure; test.fail x7 non-string body empties or rewrites the script (FUTURE.md)
 www/api/controllers/sequence.php	(top level)	0	1	2	todo		auto: not examined yet
@@ -517,7 +517,7 @@ www/api/controllers/stats.php	stats_panel_out	1938	0	12	test	web/tests/stats-hel
 www/api/controllers/stats.php	stats_other_out	1978	0	23	test	web/tests/stats-helper-branches.spec.ts	enabled types and their channel counts, plus both refusal statuses
 www/api/controllers/stats.php	stats_pixel_or_pi	2025	0	41	test	web/tests/stats-helper-branches.spec.ts	all six pixel buckets, virtual strings and protocols; left: a config with no channelOutputs key
 www/api/controllers/stats.php	stats_pwm_out	2142	0	21	test	web/tests/stats-helper-branches.spec.ts	LED and Servo counts and the frequency, plus both refusal statuses
-www/api/controllers/system.php	(top level)	0	1	4	todo		auto: not examined yet
+www/api/controllers/system.php	(top level)	0	1	4	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/api/controllers/system.php	RebootDevice	19	3	8	test	web/tests/fppd-start-stop-api.spec.ts	the container branch, on a second player (not in the coverage counts). Left: the macOS refusal, for an app that is not FPP on a device
 www/api/controllers/system.php	SystemShutdownOS	56	3	8	skip		left: the macOS refusal and the container line, the same two as RebootDevice's, whose container line fppd-start-stop-api.spec.ts runs
 www/api/controllers/system.php	StartFPPD	92	9	9	test	web/tests/fppd-start-stop-api.spec.ts	on a second player, so its lines stay out of the coverage counts. Left: launchctl (macOS)
@@ -525,31 +525,31 @@ www/api/controllers/system.php	StopFPPDNoStatus	113	9	9	test	web/tests/fppd-star
 www/api/controllers/system.php	StopFPPD	148	3	3	test	web/tests/fppd-start-stop-api.spec.ts	on a second player, so not in the coverage counts
 www/api/controllers/system.php	RestartFPPD	168	2	9	test	web/tests/fppd-start-stop-api.spec.ts	the full restart, on a second player, so not in the coverage counts
 www/api/controllers/system.php	GetUpdateStatus	249	68	117	skip		unreached lines are the ?test= UI simulation branches (fixed JSON); real path covered
-www/api/controllers/system.php	UpdateActivityLogFile	495	5	7	todo		auto: not examined yet
-www/api/controllers/system.php	UpdateActivityLockFile	529	1	7	todo		auto: not examined yet
-www/api/controllers/system.php	UpdateActivityLockHolder	566	2	16	todo		auto: not examined yet
+www/api/controllers/system.php	UpdateActivityLogFile	495	5	7	untestable		fallbacks for no log directory: config.php always sets $logDirectory
+www/api/controllers/system.php	UpdateActivityLockFile	529	1	7	untestable		fallback for no media directory setting: config.php always sets it
+www/api/controllers/system.php	UpdateActivityLockHolder	566	2	16	untestable		no flock(), or a lock file that is there and cannot be opened: PHP has flock() and runs as the file's owner
 www/api/controllers/system.php	UpdateActivityRequestedLines	593	0	8	test	web/tests/update-activity-log-tail.spec.ts	the default and the 1..500 clamp
-www/api/controllers/system.php	UpdateActivityWorkersActive	615	4	14	todo		auto: not examined yet
-www/api/controllers/system.php	UpdateActivityAnyAlive	684	1	3	todo		auto: not examined yet
-www/api/controllers/system.php	UpdateActivityReadTail	696	2	20	todo		auto: not examined yet
+www/api/controllers/system.php	UpdateActivityWorkersActive	615	4	14	test	web/tests/status-and-update-activity-edges.spec.ts	
+www/api/controllers/system.php	UpdateActivityAnyAlive	684	1	3	test	web/tests/status-and-update-activity-edges.spec.ts	
+www/api/controllers/system.php	UpdateActivityReadTail	696	2	20	test	web/tests/status-and-update-activity-edges.spec.ts	an empty log and one longer than the lines read
 www/api/controllers/system.php	UpdateActivityLastLines	737	8	35	test	web/tests/update-activity-log-tail.spec.ts	the last N lines exact: a multi-megabyte log, the 1 MB cap, CRLF, trailing blank lines, no final line break; left: an unreadable file
-www/api/controllers/system.php	UpdateActivityReadCache	809	4	16	todo		auto: not examined yet
-www/api/controllers/system.php	UpdateActivityWriteCache	837	2	11	todo		auto: not examined yet
+www/api/controllers/system.php	UpdateActivityReadCache	809	4	16	test	web/tests/status-and-update-activity-edges.spec.ts	
+www/api/controllers/system.php	UpdateActivityWriteCache	837	2	11	skip		refuses an update in progress, which no caller passes it, and data json_encode() cannot take
 www/api/controllers/system.php	GetUpdateActivityInternal	870	7	163	test	web/tests/update-activity.spec.ts web/tests/update-activity-finalizing.spec.ts web/tests/update-activity-log-tail.spec.ts	runs from the log, failure, the idle cache, the finishing request; the log tail trimmed to the run, a continuation's first START; left: the 4 MB retry when START is outside the 512 KB window, stale runs
-www/api/controllers/system.php	GetUpdateActivity	1213	7	12	todo		auto: not examined yet
-www/api/controllers/system.php	SystemVolumeAdjustLock	1236	1	5	todo		auto: not examined yet
-www/api/controllers/system.php	SystemSetAudio	1259	1	23	todo		auto: not examined yet
+www/api/controllers/system.php	GetUpdateActivity	1213	7	12	skip		?test=inprogress, a developer's switch to see the banner; nothing in FPP sends it
+www/api/controllers/system.php	SystemVolumeAdjustLock	1236	1	5	skip		a log line after 15 s of waiting for the volume lock; it then goes on as without it
+www/api/controllers/system.php	SystemSetAudio	1259	1	23	test	web/tests/status-and-update-activity-edges.spec.ts	
 www/api/controllers/system.php	SystemParseVolumeTarget	1313	0	8	test	web/tests/api-volume-target-read.spec.ts	the flat key and the object form
 www/api/controllers/system.php	SystemGetTargetVolume	1336	0	54	test	web/tests/api-volume-target-read.spec.ts	slots, sinks (group, filter node, node target), input members and routing paths; unknown targets, missing and malformed config
 www/api/controllers/system.php	SystemSetTargetedAudio	1430	8	27	test	web/tests/api-volume-target-write.spec.ts	live PipeWire: sink targets flat and object form, adjust clamp, bad targets 400, master untouched; test.fail x2 no level is 75 (FUTURE.md)
 www/api/controllers/system.php	SystemGetAudio	1484	4	25	test	web/tests/fppd-start-stop-api.spec.ts	the saved level with fppd stopped, on a second player, so not in the coverage counts
-www/api/controllers/system.php	SystemGetStatus	1556	5	95	todo		auto: not examined yet
-www/api/controllers/system.php	GetFPPDRestartBlocked	1775	9	45	todo		auto: not examined yet
-www/api/controllers/system.php	finalizeStatusJson	1878	9	44	todo		auto: not examined yet
-www/api/controllers/system.php	ReadPackageNamesFrom	1980	1	10	todo		auto: not examined yet
-www/api/controllers/system.php	CollectOSPackageNames	2022	3	6	todo		auto: not examined yet
-www/api/controllers/testmode.php	(top level)	0	1	3	todo		auto: not examined yet
-www/api/controllers/testmode.php	testMode_Set	50	1	5	todo		auto: not examined yet
+www/api/controllers/system.php	SystemGetStatus	1556	5	95	test	web/tests/status-and-update-activity-edges.spec.ts	
+www/api/controllers/system.php	GetFPPDRestartBlocked	1775	9	45	test	web/tests/fppd-restart-limit.spec.ts	
+www/api/controllers/system.php	finalizeStatusJson	1878	9	44	test	web/tests/status-and-update-activity-edges.spec.ts	left: the flags' defaults, which config.php has set already
+www/api/controllers/system.php	ReadPackageNamesFrom	1980	1	10	untestable		popen() failing, which needs a system out of processes
+www/api/controllers/system.php	CollectOSPackageNames	2022	3	6	test	web/tests/status-and-update-activity-edges.spec.ts	
+www/api/controllers/testmode.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
+www/api/controllers/testmode.php	testMode_Set	50	1	5	test	web/tests/status-and-update-activity-edges.spec.ts	
 www/api/controllers/validate.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/validate.php	validationFileExists	92	1	4	todo		auto: not examined yet
 www/api/controllers/validate.php	validationMediaExists	105	0	4	covered		auto: every line reached
@@ -611,8 +611,8 @@ www/co-pwm.php	outputPortRow	25	1	21	test	web/tests/pwm-led-servo-ports.spec.ts	
 www/co-universes.php	(top level)	0	1	17	todo		auto: not examined yet
 www/commandPresets.php	(inline script)	0	24	288	test	web/tests/command-presets-save-before-load.spec.ts	LoadCommands' return on an answer with no commands, SaveCommands with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
 www/commandhelp.php	(inline script)	0	55	227	todo		auto: not examined yet
-www/commandsocket.php	(top level)	0	1	3	todo		auto: not examined yet
-www/commandsocket.php	SendCommand	15	23	51	todo		auto: not examined yet
+www/commandsocket.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
+www/commandsocket.php	SendCommand	15	23	51	test	web/tests/schedule-preview-edges.spec.ts	no answer from a hung fppd, and no socket of a stopped one. Left: the MacOS socket paths, the debug lines (always off) and an empty answer
 www/common.php	(top level)	0	1	6	todo		auto: not examined yet
 www/common.php	check	4	2	5	todo		auto: not examined yet
 www/common.php	GetFPPUserIds	29	1	4	todo		auto: not examined yet
@@ -828,8 +828,8 @@ www/credits.php	(inline script)	0	18	124	todo		auto: not examined yet
 www/currentmonitor.php	(inline script)	0	19	208	todo		auto: not examined yet
 www/currentmonitor.php	(top level)	0	1	19	todo		auto: not examined yet
 www/disableKiosk.php	(top level)	0	1	19	todo		auto: not examined yet
-www/effects.php	(inline script)	0	21	223	todo		auto: not examined yet
-www/effects.php	PrintEffectRows	149	2	13	todo		auto: not examined yet
+www/effects.php	(inline script)	0	21	223	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	
+www/effects.php	PrintEffectRows	149	2	13	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	
 www/filemanager.php	(inline script)	0	35	370	todo		auto: not examined yet
 www/filemanager.php	(top level)	0	1	83	todo		auto: not examined yet
 www/flash-storage.php	(top level)	0	2	33	test	web/tests/storage-format-flash.spec.ts	2026-12-24: failure text, --btrfs and --reboot; left: the reboot flag on a recovery.bin
@@ -919,17 +919,17 @@ www/index.php	(top level)	0	0	52	covered		auto: every line reached
 www/initialSetup.php	(inline script)	0	136	880	test	web/tests/initial-setup-step-checks-and-save-failure.spec.ts	partly done 2026-11-13 (15 older initial-setup-*.spec.ts; stale count): per-step refusals (privacy rules, lat/lon, host name, UI password choice and mismatch), Back keeps values, a failed setting save stops Finish before initialSetup-02 and the UI password (initial-setup-step-checks-and-save-failure.spec.ts, no fault). Left: restore drag-drop and upload errors (311-384), USB/remote restore refusals (439-464), SSH keys save; 2026-12-24: a File Copy folder with "&" in its name (initial-setup-file-copy-restore.spec.ts)
 www/initialSetup.php	(top level)	0	16	154	test	web/tests/initial-setup-restore-incomplete.spec.ts	2026-12-24: a backup whose blobs are missing is refused whole; left: upload and disk errors, a restore that fails, a restored player's already configured path
 www/installKiosk.php	(top level)	0	1	14	test	web/tests/settings-progress-pages.spec.ts	run from the CLI with a stand-in sudo first on PATH: checks it hands sudo SD/FPP_Kiosk.sh and prints its banner; the script itself never runs (it installs the kiosk packages)
-www/jqupload.php	(top level)	0	8	23	todo		auto: not examined yet
-www/jqupload.php	isUploadBlockedExtension	34	2	12	todo		auto: not examined yet
-www/jqupload.php	sanitizeUploadFilename	60	1	3	todo		auto: not examined yet
+www/jqupload.php	(top level)	0	8	23	test	web/tests/file-api-edges.spec.ts	
+www/jqupload.php	isUploadBlockedExtension	34	2	12	test	web/tests/file-api-edges.spec.ts	
+www/jqupload.php	sanitizeUploadFilename	60	1	3	skip		a name that is an array inside an array: PHP does not build one from an upload
 www/js/fpp-backup-filecopy.js	(top level)	0	19	308	test	web/tests/file-copy-usb-folders.spec.ts	2026-12-24: a restore from USB: drives with and without a vendor, the picked drive's folders, a list that fails, names with "&" and an apostrophe; left: folders on a remote's drive, failed drive list and rsync lookup, closing mid-copy, the no-data warning of the fallback log
 www/js/fpp-bootstrap-table.js	(top level)	0	0	114	covered		auto: every line reached
-www/js/fpp-bootstrap-table.js	makeFileTableOptions	75	1	31	todo		auto: not examined yet
-www/js/fpp-bootstrap-table.js	metricSorter	171	11	13	todo		auto: not examined yet
-www/js/fpp-bootstrap-table.js	numericSorter	187	5	7	todo		auto: not examined yet
-www/js/fpp-bootstrap-table.js	GetBootstrapTableSelectedItems	255	5	5	todo		auto: not examined yet
-www/js/fpp-bootstrap-table.js	ClearBootstrapTableSelection	266	5	5	todo		auto: not examined yet
-www/js/fpp-bootstrap-table.js	RefreshBootstrapTable	278	6	6	todo		auto: not examined yet
+www/js/fpp-bootstrap-table.js	makeFileTableOptions	75	1	31	skip		the item count after a filter; every table that has a filter brings its own (filemanager-filter-sort)
+www/js/fpp-bootstrap-table.js	metricSorter	171	11	13	test	web/tests/filemanager-size-sort.spec.ts	
+www/js/fpp-bootstrap-table.js	numericSorter	187	5	7	test	web/tests/filemanager-size-sort.spec.ts	
+www/js/fpp-bootstrap-table.js	GetBootstrapTableSelectedItems	255	5	5	untestable		dead code: nothing in FPP calls it
+www/js/fpp-bootstrap-table.js	ClearBootstrapTableSelection	266	5	5	untestable		dead code: nothing in FPP calls it
+www/js/fpp-bootstrap-table.js	RefreshBootstrapTable	278	6	6	untestable		dead code: nothing in FPP calls it
 www/js/fpp-filemanager.js	IsFppOwnLog	96	3	3	todo		auto: not examined yet
 www/js/fpp-filemanager.js	GetFiles	143	2	155	todo		auto: not examined yet
 www/js/fpp-filemanager.js	next	430	0	24	covered		auto: every line reached
@@ -1265,8 +1265,8 @@ www/js/fpp.js	finished	17800	0	21	covered		auto: every line reached
 www/js/fpp.js	requestPluginUpdateCheck	17860	4	18	todo		auto: not examined yet
 www/js/fpp.js	applyPluginUpdateStatus	17894	0	24	covered		auto: every line reached
 www/js/fpp.js	pluginUpdateCheckedAgo	17934	0	14	covered		auto: every line reached
-www/js/jquery4-compat.js	(top level)	0	31	101	todo		auto: not examined yet
-www/js/jquery4-compat.js	proxy	79	6	6	todo		auto: not examined yet
+www/js/jquery4-compat.js	(top level)	0	31	101	test	web/tests/jquery-compat-shim.spec.ts	
+www/js/jquery4-compat.js	proxy	79	6	6	test	web/tests/jquery-compat-shim.spec.ts	
 www/js/pipewire-mixer.js	PWMixerSectionOpen	41	1	16	test	web/tests/pw-mixer-writes.spec.ts	the stored layout read; the localStorage failure catch is left
 www/js/pipewire-mixer.js	PWMixerToggleSection	60	1	9	test	web/tests/pw-mixer-writes.spec.ts	a closed section opened and remembered
 www/js/pipewire-mixer.js	OpenPipeWireMixer	75	0	28	test	web/tests/pw-mixer-dialog.spec.ts	2026-12-25: opened from the Status page on the levels as they are; polling, preview and meters end when it is closed
@@ -1358,7 +1358,7 @@ www/privacyConsent.inc	PrivacyConsentDrift	181	2	12	todo		auto: not examined yet
 www/privacyConsent.inc	PrivacyConsentFor	209	1	9	todo		auto: not examined yet
 www/privacyDisclosures.inc	(top level)	0	1	3	todo		auto: not examined yet
 www/privacyTable.inc	(top level)	0	1	3	todo		auto: not examined yet
-www/proxies.php	(inline script)	0	21	291	todo		auto: not examined yet
+www/proxies.php	(inline script)	0	21	291	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	
 www/rebootRemoteFPP.php	(top level)	0	5	46	test	web/tests/multisync-remote-reboot-helper.spec.ts	the reboot request, the 20 second wait and the status polls until the remote answers; a refused reboot reported as done is a test.fail() (FUTURE.md); left: the 180 second timeout message (too slow to wait for)
 www/rebuildfpp.php	(top level)	0	5	51	todo		auto: not examined yet
 www/recurringtasks.php	(inline script)	0	89	445	test	web/tests/recurring-tasks-page.spec.ts	save, refusals, unreadable file guard and reload failure are tested (recurring-tasks-page.spec.ts, recurring-tasks-presets.spec.ts). Left: Test Run popup and the result Variable viewer (241-388), low value
@@ -1366,12 +1366,12 @@ www/resetConfig.php	(top level)	0	2	99	todo		auto: not examined yet
 www/restartRemoteFPPD.php	(top level)	0	1	64	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: a refused mode (502, no restart) and a refused restart after the mode was set
 www/runEventScript.php	(top level)	0	1	32	todo		auto: not examined yet
 www/run_normalize.php	(top level)	0	6	103	todo		auto: not examined yet
-www/scheduleCalendar.php	(top level)	0	2	12	todo		auto: not examined yet
-www/schedulePreview.php	(inline script)	0	3	64	todo		auto: not examined yet
-www/schedulePreview.php	(top level)	0	10	134	todo		auto: not examined yet
-www/schedulePreview.php	checkIfHoliday	79	1	27	todo		auto: not examined yet
-www/schedulePreview.php	getItemInfo	129	3	34	todo		auto: not examined yet
-www/schedulePreview.php	showPlaylistEnds	188	3	31	todo		auto: not examined yet
+www/scheduleCalendar.php	(top level)	0	2	12	test	web/tests/schedule-preview-edges.spec.ts	
+www/schedulePreview.php	(inline script)	0	3	64	skip		a few characters of a style attribute the page test cannot match; the rows are tested (schedule-preview-nested-table)
+www/schedulePreview.php	(top level)	0	10	134	test	web/tests/schedule-preview-edges.spec.ts	
+www/schedulePreview.php	checkIfHoliday	79	1	27	test	web/tests/schedule-preview-edges.spec.ts	
+www/schedulePreview.php	getItemInfo	129	3	34	test	web/tests/schedule-preview-edges.spec.ts	left: an item whose entry is gone, which fppd never sends: both come from one answer
+www/schedulePreview.php	showPlaylistEnds	188	3	31	test	web/tests/schedule-preview-edges.spec.ts	
 www/scheduleentry.php	(top level)	0	2	2	skip		dead: nothing includes scheduleentry.php (the ScheduleEntry class is unused since the JSON schedule)
 www/scheduleentry.php	__construct	17	14	14	skip		dead: nothing includes scheduleentry.php (the ScheduleEntry class is unused since the JSON schedule)
 www/scheduler.php	(inline script)	0	46	950	todo	web/tests/scheduler-holiday-rename-and-save-failures.spec.ts; web/tests/scheduler-command-multisync-hosts.spec.ts	partly done 2026-11-12: holiday rename/delete/save failure, schedule save failure, Specify Date swap. 2026-11-30: a MultiSync command's host list through Save (970-973). Left: datepicker Holidays button (381), playlist-problem marker (424), sunrise/sunset and day-mask presets (100-167); the Immediate-repeat reset for commands (960) is unreachable from the UI, which never offers Immediate for a command
