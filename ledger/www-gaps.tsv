@@ -117,7 +117,7 @@ www/api/controllers/docs.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/docs.php	ServeApiDocs	8	1	5	todo		auto: not examined yet
 www/api/controllers/docs.php	ServeApiHtml	15	4	4	todo		auto: not examined yet
 www/api/controllers/docs.php	ServeOpenApiSpec	21	1	19	todo		auto: not examined yet
-www/api/controllers/docs.php	MergePluginApiDocs	112	3	38	todo		auto: not examined yet
+www/api/controllers/docs.php	MergePluginApiDocs	112	3	38	test	web/tests/api-odd-inputs.spec.ts	left: a player with no plugins folder
 www/api/controllers/docs.php	MergeUndocumentedFppdRoutes	193	3	42	todo		auto: not examined yet
 www/api/controllers/effects.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/effects.php	effects_list_ALL	44	0	15	test	web/tests/api-effects-all-and-input-stats.spec.ts	effects and sequences by name, sorted
