@@ -172,3 +172,41 @@ test('pushing files names one that is missing, and one the remote could not file
     sh(names.map((n) => `rm -f '${MEDIA}/upload/${n}'`).join(';'));
   }
 });
+
+test('a file pushed to an FPP older than 10.3 is filed there by its GET', async ({ request }) => {
+  // Its POST takes "move" for the name of a directory to upload to, answers
+  // that there is none, and has done nothing.
+  const image = docker('inspect', '-f', '{{.Config.Image}}', container).trim();
+  const name = `fpp-tests-standin-old-${process.pid}`;
+  const file = 'fpp-tests-push-old.txt';
+  writeFile(`${MEDIA}/upload/${file}`, 'fpp-tests\n');
+  docker('run', '-d', '--rm', '--network', playerAddress().network, '--name', name, image, 'python3', '-c', `
+import http.server, json
+class H(http.server.BaseHTTPRequestHandler):
+    def do(self):
+        self.rfile.read(int(self.headers.get('Content-Length') or 0))
+        print(self.command, self.path, flush=True)
+        a = {'status': 'OK'}
+        if self.command == 'POST' and '/move/' in self.path:
+            a = {'status': 'Invalid Directory', 'dir': 'move'}
+        b = json.dumps(a).encode()
+        self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    do_GET = do_POST = do
+    def log_message(self, *a): pass
+http.server.HTTPServer(('0.0.0.0', 80), H).serve_forever()
+`);
+  try {
+    const ip = docker('inspect', '-f', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', name).trim();
+    let r!: Result;
+    await expect(async () => {
+      r = await run(request, [{ id: 'p', type: 'pushFiles', ip, dir: 'uploads', files: [file] }]);
+      expect(r.out('p')).toContain('File Copy Complete');
+    }).toPass({ timeout: 30_000 });
+    expect(r.ok('p')).toBe(true);
+    expect(docker('logs', name).trim().split('\n').slice(-3)).toEqual(
+      ['POST /jqupload.php', `POST /api/file/move/${file}`, `GET /api/file/move/${file}`]);
+  } finally {
+    docker('rm', '-f', name);
+    sh(`rm -f '${MEDIA}/upload/${file}'`);
+  }
+});
