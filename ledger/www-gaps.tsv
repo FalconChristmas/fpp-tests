@@ -767,7 +767,7 @@ www/common/packages.inc.php	PackagesInstalledVia	339	0	5	test	web/tests/packages
 www/common/packages.inc.php	PackagesNativeArch	371	4	4	todo		auto: not examined yet
 www/common/packages.inc.php	PackageIsForeignArch	382	1	3	todo		auto: not examined yet
 www/common/packages.inc.php	InstalledReverseDependencies	404	1	13	todo		auto: not examined yet
-www/common/packages.inc.php	AptSimulate	443	2	17	todo		auto: not examined yet
+www/common/packages.inc.php	AptSimulate	443	2	17	test	web/tests/packages-install-failures.spec.ts	
 www/common/packages.inc.php	KeptConffiles	519	3	14	test	web/tests/packages-install-failures.spec.ts	
 www/common/packages.inc.php	RunAptStreaming	543	4	21	test	web/tests/packages-install-failures.spec.ts	left: proc_open or a pipe read failing
 www/common/packages.inc.php	AptGetUpdate	578	5	9	test	web/tests/packages-install-failures.spec.ts	left: no apt at all, which its callers check first

@@ -125,3 +125,14 @@ test('a config file the install kept in the user\'s version is named', async ({ 
   }
   expect(out).toMatch(/\nCompleted$/);
 });
+
+test('a package whose removal apt cannot work out stays installed, and stays in the list', async ({ request }) => {
+  await helper(request, 'install', TOOL, { available: [TOOL] });
+  const before = claims();
+  expect(before).toHaveLength(1);
+  const out = await helper(request, 'uninstall', TOOL, { installed: { [TOOL]: {} }, simulateFails: true });
+  expect(out).toContain(`Warning: could not simulate removing ${TOOL}; leaving installed.`);
+  expect(out).toMatch(/\nNothing removed$/);
+  expect(aptChanges()).toEqual([]);
+  expect(claims()).toEqual(before);
+});
