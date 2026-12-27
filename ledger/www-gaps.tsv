@@ -269,8 +269,8 @@ www/api/controllers/pipewire.php	SyncBootGraphClock	5768	2	38	test	web/tests/pw-
 www/api/controllers/pipewire.php	GeneratePipeWireGroupsConfig	5823	19	576	test	web/tests/pw-output-group-conf.spec.ts	2026-12-25: boot-declared, shared, playing and unplugged cards, all-None maps, member EQ of several bands; the rest in the other pw-output-group specs
 www/api/controllers/pipewire.php	RestorePipeWireGroupVolumes	6933	1	32	test	web/tests/pw-half-made-groups.spec.ts	
 www/api/controllers/pipewire.php	SaveAES67Instances	7020	0	54	test	web/tests/aes67-save-refusals.spec.ts	defaults filled in, PTP domain/role refusals, bad bodies; test.fail x5 unchecked streams (FUTURE.md)
-www/api/controllers/pipewire.php	RebuildAudioGraphForSenderChange	7131	2	20	todo		auto: not examined yet
-www/api/controllers/pipewire.php	InputGroupsConfigChanged	7173	1	10	todo		auto: not examined yet
+www/api/controllers/pipewire.php	RebuildAudioGraphForSenderChange	7131	2	20	test	web/tests/pw-unreadable-files.spec.ts	what is left is a config that came out empty
+www/api/controllers/pipewire.php	InputGroupsConfigChanged	7173	1	10	test	web/tests/pw-unreadable-files.spec.ts	
 www/api/controllers/pipewire.php	SignalFPPDCommand	7210	2	18	test	web/tests/pw-answers-without-fppd.spec.ts	fppd stopped; runs on a second player, which a coverage run does not count
 www/api/controllers/pipewire.php	GetAES67Status	7285	2	7	test	web/tests/pw-answers-without-fppd.spec.ts	fppd stopped; runs on a second player, which a coverage run does not count
 www/api/controllers/pipewire.php	AES67FetchSDP	7328	2	7	test	web/tests/pw-answers-without-fppd.spec.ts	fppd stopped; runs on a second player, which a coverage run does not count
@@ -292,11 +292,11 @@ www/api/controllers/pipewire.php	GetVBANStatus	8125	4	39	test	web/tests/pw-vban-
 www/api/controllers/pipewire.php	GetPipeWireNodeMap	8189	9	17	test	web/tests/pw-vban-status.spec.ts	an empty graph; what is left is the second call in one request, answered from memory
 www/api/controllers/pipewire.php	GetPipeWireGraph	8230	1	505	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GetVideoConnectors	9078	1	45	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetVideoOverlayModels	9148	4	19	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireVideoGroups	9191	1	7	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetVideoOverlayModels	9148	4	19	test	web/tests/pw-unreadable-files.spec.ts	
+www/api/controllers/pipewire.php	GetPipeWireVideoGroups	9191	1	7	test	web/tests/pw-unreadable-files.spec.ts	
 www/api/controllers/pipewire.php	SavePipeWireVideoGroups	9210	1	25	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
 www/api/controllers/pipewire.php	ApplyPipeWireVideoGroups	9315	1	162	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireVideoInputSources	9584	1	14	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireVideoInputSources	9584	1	14	test	web/tests/pw-unreadable-files.spec.ts	
 www/api/controllers/pipewire.php	SavePipeWireVideoInputSources	9615	0	22	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
 www/api/controllers/pipewire.php	GetV4L2Devices	9801	1	39	test	web/tests/pw-v4l2-device-list.spec.ts	stand-in v4l2-ctl and /dev/video9x: capture nodes only, name, bus, flicker, exposure
 www/api/controllers/pipewire.php	GetV4L2DeviceModes	9885	1	27	test	web/tests/pw-v4l2-device-list.spec.ts	sizes and rates parsed; test.fail last size of a format lost at the next format (FUTURE.md)
