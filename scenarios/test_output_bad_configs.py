@@ -30,7 +30,8 @@ def sent(pty):
     pytest.param("Relay8", "{pty}", [REFUSED], id="unknown-type"),
     pytest.param(None, "{pty}", [REFUSED], id="no-type"),
     pytest.param("Bit", None, [REFUSED, "Invalid Config.  Unknown device."], id="no-port"),
-    pytest.param("Bit", "ttyUSB77", [REFUSED, "Bit-ttyUSB77: could not open /dev/ttyUSB77"], id="port-not-there"),
+    pytest.param("Bit", "ttyUSB77", [REFUSED, "Bit-ttyUSB77: could not open /dev/ttyUSB77",
+                                      "/dev/ttyUSB77: could not open serial port"], id="port-not-there"),
 ])
 def test_a_usb_relay_that_cannot_be_used_is_refused_until_it_is_fixed(fppd, kind, device, says):
     """A USB relay with an unknown type, no type, no port, or a port that
