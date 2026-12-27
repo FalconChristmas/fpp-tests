@@ -136,3 +136,20 @@ test('a package whose removal apt cannot work out stays installed, and stays in 
   expect(aptChanges()).toEqual([]);
   expect(claims()).toEqual(before);
 });
+
+test('a player without apt says so instead of failing in it', async ({ request }) => {
+  installFakeApt({ installed: { [LIB]: {} } });
+  const apt = '/usr/bin/apt-get';
+  try {
+    // What a system FPP runs on that is not a Debian has (Fedora, macOS).
+    sh(`mv ${apt} ${apt}.fpp-tests`);
+    expect(await helper(request, 'install', TOOL)).toContain(
+      `ERROR: cannot install package '${TOOL}' -- this platform does not support system packages.`);
+    expect(await helper(request, 'reinstall', LIB)).toContain(
+      `ERROR: cannot reinstall package '${LIB}' -- this platform does not support system packages.`);
+    expect(aptChanges()).toEqual([]);
+    expect(claims()).toEqual([]);
+  } finally {
+    sh(`mv ${apt}.fpp-tests ${apt}`);
+  }
+});
