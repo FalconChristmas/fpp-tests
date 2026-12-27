@@ -1157,15 +1157,16 @@ def test_stopping_while_a_dynamic_entrys_url_loads(fppd, how):
 
 
 @pytest.mark.parametrize("data, warning", [
-    ({"mainPlaylist": [step(5), {"type": "nonsense", "enabled": 1}]}, "invalid entry type: nonsense"),
-    ({"mainPlaylist": [step(5), {"type": "sequence", "enabled": 1}]}, "failed to initialize: sequence"),
+    ({"mainPlaylist": [step(5), {"type": "nonsense", "enabled": 1}, step(6)]}, "invalid entry type: nonsense"),
+    ({"mainPlaylist": [step(5), {"type": "sequence", "enabled": 1}, step(6)]}, "failed to initialize: sequence"),
     ({"mainPlaylist": {"0": step(5)}}, "not valid JSON"),
     ({"playlistEntries": "Show"}, "not valid JSON"),
 ], ids=["unknown type", "entry without its file", "object for the list", "text for the list"])
 def test_dynamic_entry_with_unusable_data_is_skipped_with_a_warning(fppd, data, warning):
     """A dynamic entry whose data has an entry of an unknown type, a sequence
     entry naming no sequence, or something other than a list of entries is
-    skipped whole with a warning that says why, and the next entry plays.
+    skipped whole, the good entries before and after the bad one too, with a
+    warning that says why, and the next entry plays.
 
     Coverage, not a red check: no fix is behind it."""
     path = fppd.write("tmp/dyn.json", data)
