@@ -736,19 +736,19 @@ www/common/audioNormalize.inc.php	AN_FileMoved	430	4	21	test	web/tests/normalize
 www/common/audioNormalize.inc.php	AN_FileDeleted	462	2	14	test	web/tests/normalize-refusals.spec.ts	
 www/common/htmlMeta.inc	(top level)	0	2	16	test	web/tests/common-php-boards.spec.ts	
 www/common/mediaDiagnose.inc.php	(top level)	0	1	2	todo		auto: not examined yet
-www/common/mediaDiagnose.inc.php	MediaDiagnoseUnescapeMount	27	1	3	todo		auto: not examined yet
-www/common/mediaDiagnose.inc.php	MediaDriveName	35	1	8	todo		auto: not examined yet
-www/common/mediaDiagnose.inc.php	MediaDiagnoseDescribe	81	1	5	todo		auto: not examined yet
+www/common/mediaDiagnose.inc.php	MediaDiagnoseUnescapeMount	27	1	3	test	web/tests/media-dir-details.spec.ts	
+www/common/mediaDiagnose.inc.php	MediaDriveName	35	1	8	test	web/tests/media-dir-details.spec.ts	
+www/common/mediaDiagnose.inc.php	MediaDiagnoseDescribe	81	1	5	test	web/tests/media-dir-details.spec.ts	
 www/common/mediaDiagnose.inc.php	MediaDiagnoseWho	93	2	11	todo		auto: not examined yet
 www/common/mediaDiagnose.inc.php	MediaDiagnoseLookupError	113	8	12	todo		auto: not examined yet
 www/common/mediaDiagnose.inc.php	MediaDiagnoseMountLine	149	1	6	todo		auto: not examined yet
 www/common/mediaDiagnose.inc.php	MediaDiagnoseStatfs	164	6	13	todo		auto: not examined yet
 www/common/mediaDiagnose.inc.php	MediaDiagnoseSpaceLine	195	1	7	todo		auto: not examined yet
-www/common/mediaDiagnose.inc.php	MediaDiagnoseUnpartitioned	209	23	25	todo		auto: not examined yet
-www/common/mediaDiagnose.inc.php	MediaDiagnoseNearMatches	247	2	15	todo		auto: not examined yet
-www/common/mediaDiagnose.inc.php	MediaDiagnoseFolderContents	273	5	12	todo		auto: not examined yet
+www/common/mediaDiagnose.inc.php	MediaDiagnoseUnpartitioned	209	23	25	test	web/tests/media-dir-details.spec.ts	a device lsblk does not know (218) gives no text
+www/common/mediaDiagnose.inc.php	MediaDiagnoseNearMatches	247	2	15	test	web/tests/media-dir-details.spec.ts	
+www/common/mediaDiagnose.inc.php	MediaDiagnoseFolderContents	273	5	12	test	web/tests/media-dir-details.spec.ts	
 www/common/mediaDiagnose.inc.php	MediaDirectoryProblem	297	9	112	test	web/tests/media-dir-banners.spec.ts	media_root.txt empty, a folder, unreadable (fakedeny); a dangling symlink onto an unmounted /etc/fstab mount point; a folder it cannot enter (fakedeny access X_OK); relative symlinks through . and .., capped at eight; a lookup error (ENAMETOOLONG); healthy controls. Left: a mount point that is not responding (needs CAP_SYS_ADMIN to stack mounts), an unreadable symlink (root reads any), the macOS privacy branch, and "found nothing wrong" (a race)
-www/common/mediaDiagnose.inc.php	MediaSpaceProblem	469	1	21	todo		auto: not examined yet
+www/common/mediaDiagnose.inc.php	MediaSpaceProblem	469	1	21	test	web/tests/media-dir-details.spec.ts	the unpartitioned-room text itself is tested; 495 only adds it to the list
 www/common/mediaDiagnose.inc.php	MediaMountProblem	506	1	24	todo		auto: not examined yet
 www/common/menuHead.inc	(top level)	0	6	68	test	web/tests/page-user-custom-files.spec.ts	Not reached: 33, for a page that includes the head without common.php; none does. Line 1 is the opening tag.
 www/common/metadata.php	(top level)	0	1	2	todo		auto: not examined yet
