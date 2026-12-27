@@ -115,3 +115,13 @@ test('a package is recorded with the dependencies apt installed for it, and they
   expect(installed()).toEqual([]);
   expect(claims()).toEqual([]);
 });
+
+test('a config file the install kept in the user\'s version is named', async ({ request }) => {
+  const out = await helper(request, 'install', TOOL, { available: [TOOL],
+    keepsConfig: { [TOOL]: { '/etc/fpp-tests-a.conf': true, '/etc/fpp-tests-b.conf': false } } });
+  for (const f of ['a', 'b']) {
+    expect(out).toContain(`NOTE: kept your version of /etc/fpp-tests-${f}.conf; ` +
+      `the package's version is in /etc/fpp-tests-${f}.conf.dpkg-dist.`);
+  }
+  expect(out).toMatch(/\nCompleted$/);
+});
