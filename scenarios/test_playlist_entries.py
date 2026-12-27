@@ -1244,8 +1244,8 @@ def test_dynamic_entry_plays_each_type_of_entry(fppd, audio):
 @pytest.mark.parametrize("fails", ["prepNextItem", "loadNextItem"])
 def test_dynamic_entry_whose_plugin_does_not_answer_is_skipped(fppd, fails):
     """A plugin's dynamic entry whose callback drops the connection, at either
-    of the two requests that fetch the entries, is skipped and the next entry
-    plays.
+    of the two requests that fetch the entries, is skipped at once, not after
+    the 15 s a plugin may take, and the next entry plays.
 
     Coverage, not a red check: no fix is behind it."""
     calls = []
@@ -1271,10 +1271,13 @@ def test_dynamic_entry_whose_plugin_does_not_answer_is_skipped(fppd, fails):
             step(1), dynamic("plugin", pluginName="fake", pluginHost=f"127.0.0.1:{srv.server_address[1]}"),
             step(2)]))
         fppd.start()
+        began = time.monotonic()
         try:
             assert run(fppd, "P") == "12"
         finally:
             srv.shutdown()
+        took = time.monotonic() - began
+    assert took < 10, f"the entry held the playlist: it took {took:.1f} s"
     assert calls[-1] == fails, calls
 
 
