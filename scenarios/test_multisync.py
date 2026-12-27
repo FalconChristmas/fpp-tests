@@ -565,3 +565,51 @@ def test_a_send_buffer_that_never_drains_does_not_stall_the_show(fppd):
     gaps = [b - a for a, b in zip(times, times[1:])]
     assert len(times) >= 60, f"only {len(times)} frames in 6 s of a 20 fps show"
     assert max(gaps) < 0.25, f"the show stopped for {max(gaps):.2f} s"
+
+
+@pytest.mark.parametrize("bad", ["fpp-test-gone.invalid", "127.0.0.999"], ids=["unknown_host", "bad_address"])
+def test_a_remote_that_cannot_be_resolved_costs_the_others_no_sync(fppd, bad):
+    """A remote list with one entry that leads nowhere, a host name that
+    doesn't resolve or a mistyped address, between two good ones: both good
+    remotes get every sync packet once, from the open to the stop, and
+    nothing goes to 255.255.255.255, which is what a failed address lookup
+    reads as. (countgai.c fails the name's lookup at once, so nothing waits
+    for a real resolver.)
+
+    Coverage, not a red check: no fix is behind it."""
+    import contextlib
+    import os
+
+    import shims
+    good = ["127.0.0.2", "localhost"]  # the list is kept sorted: the bad one is between them
+    assert sorted([*good, bad])[1] == bad
+    install(fppd, unique_frames(60, CHANNELS), step_ms=STEP_MS)
+    fppd.settings(MultiSyncEnabled="1", MultiSyncRemotes=",".join([good[0], bad, good[1]]))
+    with contextlib.ExitStack() as stack:
+        caps = [stack.enter_context(UdpCapture(PORT))]
+        if os.path.exists("/sys/class/net/eth0"):  # where a broadcast would leave, in Docker
+            caps.append(stack.enter_context(UdpCapture(PORT, iface="eth0")))
+        fppd.start(preload=[shims.build("countgai.c")],
+                   extra_env={"COUNTGAI_NAME": "fpp-test-gone.invalid",
+                              "COUNTGAI_FILE": os.path.join(fppd.media, "tmp", "countgai.log")})
+        fppd.command("Start Playlist", "Show", "false", "false")
+
+        def sent():
+            got = {}
+            for t, _, dst, p in (pkt for cap in caps for pkt in cap.snapshot()):
+                s = parse_sync(t, p)
+                if s:
+                    got.setdefault(dst, []).append((s.action, s.frame))
+            return got
+        fppd.wait_for(lambda: ("stop", 0) in [(a, 0) for a, _ in sent().get(good[0], [])],
+                      timeout=15, what="the sequence's stop to be announced")
+        time.sleep(0.5)
+        got = sent()
+    assert bad in fppd.log(), "the bad entry was never tried, so this proves nothing"
+    assert set(got) == {"127.0.0.2", "127.0.0.1"}, f"sync packets went to {sorted(got)}"
+    assert got["127.0.0.1"] == got["127.0.0.2"], f"the good remotes were sent different packets: {got}"
+    actions = [a for a, _ in got["127.0.0.2"]]
+    beats = [f for a, f in got["127.0.0.2"] if a == "sync"]
+    assert actions[:2] == ["open", "start"] and actions[-1] == "stop", actions
+    assert beats[0] <= 10 and beats[-1] >= 45 and all(0 < b - a <= 10 for a, b in zip(beats, beats[1:])), \
+        f"sync frames of a 60-frame show: {beats}"
