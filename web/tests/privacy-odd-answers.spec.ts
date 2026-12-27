@@ -74,3 +74,13 @@ test('without its list of jurisdictions a player asks before it sends anything',
     inPlayer('mv', `${LIST}.fpp-tests`, LIST);
   }
 });
+
+test('Lookup leaves alone what it cannot tell from the country, and takes the EU from the service for one it does not list', () => {
+  const got = JSON.parse(php(`require_once 'api/controllers/geoip.php';
+    echo json_encode(array_map('GeoIPSuggestedSettings', array(
+      array('city' => 'fpp-tests'), array('country_code' => 'us'), array('country_code' => 'ZZ'), array('country_code' => 'ZZ', 'in_eu' => true))));`));
+  expect(got[0]).toEqual([]);
+  expect(got[1], 'the control').toMatchObject({ LegalJurisdiction: 'US', WifiRegulatoryDomain: 'US' });
+  expect(got[2]).toEqual([]);
+  expect(got[3]).toEqual({ LegalJurisdiction: 'EU' });
+});
