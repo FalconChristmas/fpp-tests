@@ -726,14 +726,14 @@ www/common.php	DeprecatedStateChangingGetRoute	6627	1	13	test	web/tests/deprecat
 www/common.php	NoteDeprecatedStateChangingGet	6660	1	22	test	web/tests/deprecated-get-callers.spec.ts	
 www/common/audioNormalize.inc.php	(top level)	0	1	8	todo		auto: not examined yet
 www/common/audioNormalize.inc.php	AN_Available	65	4	4	todo		auto: not examined yet
-www/common/audioNormalize.inc.php	AN_Run	77	5	36	todo		auto: not examined yet
-www/common/audioNormalize.inc.php	AN_ParseEbur128Summary	154	2	11	todo		auto: not examined yet
+www/common/audioNormalize.inc.php	AN_Run	77	5	36	test	web/tests/normalize-refusals.spec.ts	what is left is proc_open or select failing
+www/common/audioNormalize.inc.php	AN_ParseEbur128Summary	154	2	11	test	web/tests/normalize-refusals.spec.ts	
 www/common/audioNormalize.inc.php	AN_Measure	199	1	22	todo		auto: not examined yet
-www/common/audioNormalize.inc.php	AN_SaveGains	311	2	8	todo		auto: not examined yet
-www/common/audioNormalize.inc.php	AN_SafeName	325	1	9	todo		auto: not examined yet
+www/common/audioNormalize.inc.php	AN_SaveGains	311	2	8	test	web/tests/normalize-refusals.spec.ts	
+www/common/audioNormalize.inc.php	AN_SafeName	325	1	9	test	web/tests/normalize-refusals.spec.ts	
 www/common/audioNormalize.inc.php	AN_Process	349	1	30	todo		auto: not examined yet
-www/common/audioNormalize.inc.php	AN_FileMoved	430	4	21	todo		auto: not examined yet
-www/common/audioNormalize.inc.php	AN_FileDeleted	462	2	14	todo		auto: not examined yet
+www/common/audioNormalize.inc.php	AN_FileMoved	430	4	21	test	web/tests/normalize-refusals.spec.ts	
+www/common/audioNormalize.inc.php	AN_FileDeleted	462	2	14	test	web/tests/normalize-refusals.spec.ts	
 www/common/htmlMeta.inc	(top level)	0	2	16	test	web/tests/common-php-boards.spec.ts	
 www/common/mediaDiagnose.inc.php	(top level)	0	1	2	todo		auto: not examined yet
 www/common/mediaDiagnose.inc.php	MediaDiagnoseUnescapeMount	27	1	3	todo		auto: not examined yet
