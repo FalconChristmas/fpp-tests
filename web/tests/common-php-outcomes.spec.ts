@@ -38,3 +38,27 @@ test('FPP can be flashed to a SATA, plain or second eMMC disk, but not to the on
     noDisks();
   }
 });
+
+test('the drives offered for backups leave out the ones that are mounted', async ({ request }) => {
+  // sdz1 is mounted by lsblk's word; sdz2 only by findmnt's.
+  const names = ['sdz1', 'sdz2', 'sdz3', 'nvme8n1p1'];
+  const here = names.map((n) => `/dev/${n}`).join(' ');
+  try {
+    sh(`touch ${here}`);
+    disks('findmnt', names.map((n) => [`-n -o TARGET -- /dev/${n}`, n === 'sdz2' ? '/mnt/fpp-tests' : '']));
+    disks('lsblk', [
+      ...names.map((n): [string, string] => [`-bno SIZE /dev/${n}`, '32212254720']),
+      ...names.map((n): [string, string] => [`-nro MOUNTPOINTS /dev/${n}`, n === 'sdz1' ? '/home/fpp/media' : '']),
+      ['-dno MODEL /dev/nvme8n1', 'fpp-tests-nvme'], ['-dno VENDOR /dev/nvme8n1', 'fpp-tests'],
+      ['-dno MODEL /dev/sdz', 'fpp-tests-stick'], ['-dno VENDOR /dev/sdz', ''],
+    ]);
+    const r = await request.get('/api/backups/devices');
+    expect((await r.json()).filter((d: any) => names.includes(d.name))).toEqual([
+      { name: 'nvme8n1p1', size: 30, model: 'fpp-tests-nvme', vendor: 'fpp-tests' },
+      { name: 'sdz3', size: 30, model: 'fpp-tests-stick', vendor: '' },
+    ]);
+  } finally {
+    sh(`rm -f ${here}`);
+    noDisks();
+  }
+});
