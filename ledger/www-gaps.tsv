@@ -724,8 +724,8 @@ www/common.php	GetSerialDevices	6539	10	39	todo		auto: not examined yet
 www/common.php	PathIsWithin	6607	0	4	test	web/tests/common-value-checks.spec.ts	prefix that is not a parent, empty base, non-strings
 www/common.php	DeprecatedStateChangingGetRoute	6627	1	13	test	web/tests/deprecated-get-callers.spec.ts	
 www/common.php	NoteDeprecatedStateChangingGet	6660	1	22	test	web/tests/deprecated-get-callers.spec.ts	
-www/common/audioNormalize.inc.php	(top level)	0	1	8	todo		auto: not examined yet
-www/common/audioNormalize.inc.php	AN_Available	65	4	4	todo		auto: not examined yet
+www/common/audioNormalize.inc.php	(top level)	0	1	8	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
+www/common/audioNormalize.inc.php	AN_Available	65	4	4	skip		dead: nothing calls it
 www/common/audioNormalize.inc.php	AN_Run	77	5	36	test	web/tests/normalize-refusals.spec.ts	what is left is proc_open or select failing
 www/common/audioNormalize.inc.php	AN_ParseEbur128Summary	154	2	11	test	web/tests/normalize-refusals.spec.ts	
 www/common/audioNormalize.inc.php	AN_Measure	199	1	22	test	web/tests/normalize-run-fallbacks.spec.ts	
@@ -735,27 +735,27 @@ www/common/audioNormalize.inc.php	AN_Process	349	1	30	test	web/tests/normalize-r
 www/common/audioNormalize.inc.php	AN_FileMoved	430	4	21	test	web/tests/normalize-refusals.spec.ts	
 www/common/audioNormalize.inc.php	AN_FileDeleted	462	2	14	test	web/tests/normalize-refusals.spec.ts	
 www/common/htmlMeta.inc	(top level)	0	2	16	test	web/tests/common-php-boards.spec.ts	
-www/common/mediaDiagnose.inc.php	(top level)	0	1	2	todo		auto: not examined yet
+www/common/mediaDiagnose.inc.php	(top level)	0	1	2	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/common/mediaDiagnose.inc.php	MediaDiagnoseUnescapeMount	27	1	3	test	web/tests/media-dir-details.spec.ts	
 www/common/mediaDiagnose.inc.php	MediaDriveName	35	1	8	test	web/tests/media-dir-details.spec.ts	
 www/common/mediaDiagnose.inc.php	MediaDiagnoseDescribe	81	1	5	test	web/tests/media-dir-details.spec.ts	
-www/common/mediaDiagnose.inc.php	MediaDiagnoseWho	93	2	11	todo		auto: not examined yet
-www/common/mediaDiagnose.inc.php	MediaDiagnoseLookupError	113	8	12	todo		auto: not examined yet
-www/common/mediaDiagnose.inc.php	MediaDiagnoseMountLine	149	1	6	todo		auto: not examined yet
-www/common/mediaDiagnose.inc.php	MediaDiagnoseStatfs	164	6	13	todo		auto: not examined yet
-www/common/mediaDiagnose.inc.php	MediaDiagnoseSpaceLine	195	1	7	todo		auto: not examined yet
+www/common/mediaDiagnose.inc.php	MediaDiagnoseWho	93	2	11	skip		needs PHP without the posix extension or with open_basedir set; FPP's has neither
+www/common/mediaDiagnose.inc.php	MediaDiagnoseLookupError	113	8	12	skip		no error for a path that is there, and the way round for PHP without posix, which FPP's has
+www/common/mediaDiagnose.inc.php	MediaDiagnoseMountLine	149	1	6	skip		no mount found for the folder: / always is one
+www/common/mediaDiagnose.inc.php	MediaDiagnoseStatfs	164	6	13	untestable		the part left is macOS only
+www/common/mediaDiagnose.inc.php	MediaDiagnoseSpaceLine	195	1	7	skip		stat -f failing on a folder that was there a moment before
 www/common/mediaDiagnose.inc.php	MediaDiagnoseUnpartitioned	209	23	25	test	web/tests/media-dir-details.spec.ts	a device lsblk does not know (218) gives no text
 www/common/mediaDiagnose.inc.php	MediaDiagnoseNearMatches	247	2	15	test	web/tests/media-dir-details.spec.ts	
 www/common/mediaDiagnose.inc.php	MediaDiagnoseFolderContents	273	5	12	test	web/tests/media-dir-details.spec.ts	
 www/common/mediaDiagnose.inc.php	MediaDirectoryProblem	297	9	112	test	web/tests/media-dir-banners.spec.ts	media_root.txt empty, a folder, unreadable (fakedeny); a dangling symlink onto an unmounted /etc/fstab mount point; a folder it cannot enter (fakedeny access X_OK); relative symlinks through . and .., capped at eight; a lookup error (ENAMETOOLONG); healthy controls. Left: a mount point that is not responding (needs CAP_SYS_ADMIN to stack mounts), an unreadable symlink (root reads any), the macOS privacy branch, and "found nothing wrong" (a race)
 www/common/mediaDiagnose.inc.php	MediaSpaceProblem	469	1	21	test	web/tests/media-dir-details.spec.ts	the unpartitioned-room text itself is tested; 495 only adds it to the list
-www/common/mediaDiagnose.inc.php	MediaMountProblem	506	1	24	todo		auto: not examined yet
+www/common/mediaDiagnose.inc.php	MediaMountProblem	506	1	24	skip		a media folder in /etc/fstab that is mounted is no problem: the answer when all is well on a player with a media drive
 www/common/menuHead.inc	(top level)	0	6	68	test	web/tests/page-user-custom-files.spec.ts	Not reached: 33, for a page that includes the head without common.php; none does. Line 1 is the opening tag.
-www/common/metadata.php	(top level)	0	1	2	todo		auto: not examined yet
+www/common/metadata.php	(top level)	0	1	2	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/common/metadata.php	getMediaDurationInfo	11	7	38	test	web/tests/media-duration-video-cache.spec.ts	what is left is for a caller that asks for the length as text (none does), and a sequence with no duration
 www/common/metadata.php	GetMetaDataFromFFProbe	97	3	13	test	web/tests/media-duration-video-cache.spec.ts	
-www/common/metadata.php	ProbeMediaWithGstDiscoverer	154	2	26	todo		auto: not examined yet
-www/common/metadata.php	MediaProbeFindBinary	214	1	7	todo		auto: not examined yet
+www/common/metadata.php	ProbeMediaWithGstDiscoverer	154	2	26	skip		gst-discoverer missing or saying nothing gives no details; its real output is media-duration-gst-discoverer.spec.ts's
+www/common/metadata.php	MediaProbeFindBinary	214	1	7	skip		a program outside PATH but in /usr/bin or the like
 www/common/mqtthelp.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/common/oplog.inc.php	(top level)	0	1	2	todo		auto: not examined yet
 www/common/packages.inc.php	(top level)	0	1	10	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
