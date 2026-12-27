@@ -1066,11 +1066,11 @@ www/js/fpp.js	EditPlaylistEntry	4872	6	16	test	web/tests/playlist-entry-bool-arg
 www/js/fpp.js	LoadPlaylistEntryIntoForm	4890	10	69	todo		auto: not examined yet
 www/js/fpp.js	RevealAdvancedArgsWithValues	4982	1	17	todo		auto: not examined yet
 www/js/fpp.js	RemovePlaylistEntry	5003	6	14	todo		auto: not examined yet
-www/js/fpp.js	PingIP	5023	1	23	todo		auto: not examined yet
+www/js/fpp.js	PingIP	5023	1	23	test	web/tests/ui-failed-requests.spec.ts	
 www/js/fpp.js	PingE131IP	5054	4	4	todo		auto: not examined yet
 www/js/fpp.js	OpenE131IP	5064	35	35	test	web/tests/e131-open-button.spec.ts	2026-12-24: tested since 2026-11-30; the nightly's coverage does not count it
 www/js/fpp.js	go	5087	8	8	todo		auto: not examined yet
-www/js/fpp.js	ViewReleaseNotes	5112	1	26	todo		auto: not examined yet
+www/js/fpp.js	ViewReleaseNotes	5112	1	26	test	web/tests/ui-failed-requests.spec.ts	
 www/js/fpp.js	VersionUpgradeDone	5143	3	3	todo		auto: not examined yet
 www/js/fpp.js	UpgradeFPPVersion	5146	11	62	test	web/tests/upgrade-version-ref.spec.ts	2026-12-24: refused while an OS upgrade runs; left: the Mac's dialog buttons and the Reboot button
 www/js/fpp.js	ChangeGitBranch	5222	30	47	skip		2026-12-24: the unreached half is its pull request branch, which cannot run: settings-developer.php, the only page with the picker, replaces the function with one that handles pull requests itself
@@ -1123,15 +1123,15 @@ www/js/fpp.js	StartPlaylistNow	8640	4	22	test	web/tests/status-start-at-entry.sp
 www/js/fpp.js	StopEffect	8668	0	14	test	web/tests/effects-running-list-failures.spec.ts	counts not refreshed since
 www/js/fpp.js	GetRunningEffects	8687	7	56	test	web/tests/effects-running-list-failures.spec.ts	left: the selected row redrawn
 www/js/fpp.js	GetRunningOverlayEffects	8746	0	59	test	web/tests/effects-running-list-failures.spec.ts	counts not refreshed since
-www/js/fpp.js	RebootFPP	8852	6	25	todo		auto: not examined yet
+www/js/fpp.js	RebootFPP	8852	6	25	test	web/tests/ui-failed-requests.spec.ts	
 www/js/fpp.js	ShutdownFPP	8914	0	18	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
 www/js/fpp.js	UpgradePlaylist	8934	0	113	test	playlist-upgrade-old-entries.spec.ts	branch compInfo/branchType, dynamic data, mqtt, volume, Overlay Model Text conversions saved; AutoEnable bug test.fail
 www/js/fpp.js	PopulatePlaylistDetails	9111	6	117	todo		auto: not examined yet
 www/js/fpp.js	PopulatePlaylistDetailsEntries	9254	2	24	todo		auto: not examined yet
 www/js/fpp.js	SetVolume	9283	0	25	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	SetFPPDmode	9325	1	10	todo		auto: not examined yet
+www/js/fpp.js	SetFPPDmode	9325	1	10	test	web/tests/ui-failed-requests.spec.ts	
 www/js/fpp.js	GetFPPDmodeLocal	9362	4	9	todo		auto: not examined yet
-www/js/fpp.js	GetFPPDmode	9373	3	28	todo		auto: not examined yet
+www/js/fpp.js	GetFPPDmode	9373	3	28	test	web/tests/ui-failed-requests.spec.ts	Not reached: 9381, the old Master mode.
 www/js/fpp.js	DisplayHelp	9410	0	52	covered		auto: every line reached
 www/js/fpp.js	ErUpdateNextBtn	9520	6	34	todo		auto: not examined yet
 www/js/fpp.js	ErGoToStep	9593	0	4	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
@@ -1262,7 +1262,7 @@ www/js/fpp.js	CreateSelect	17480	0	43	covered		auto: every line reached
 www/js/fpp.js	checkForFppUpdate	17606	0	133	test	web/tests/update-check-retries.spec.ts	counts not refreshed since
 www/js/fpp.js	checkForPluginUpdates	17790	2	40	test	web/tests/plugin-update-icon-polls.spec.ts	counts not refreshed since
 www/js/fpp.js	finished	17800	0	21	covered		auto: every line reached
-www/js/fpp.js	requestPluginUpdateCheck	17860	4	18	todo		auto: not examined yet
+www/js/fpp.js	requestPluginUpdateCheck	17860	4	18	test	web/tests/ui-failed-requests.spec.ts	Not reached: 17865, what the Plugin Manager does with a check that started.
 www/js/fpp.js	applyPluginUpdateStatus	17894	0	24	covered		auto: every line reached
 www/js/fpp.js	pluginUpdateCheckedAgo	17934	0	14	covered		auto: every line reached
 www/js/jquery4-compat.js	(top level)	0	31	101	test	web/tests/jquery-compat-shim.spec.ts	
