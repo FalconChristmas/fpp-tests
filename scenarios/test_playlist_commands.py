@@ -888,3 +888,31 @@ def test_insert_with_its_end_before_its_start_plays_to_the_end(fppd, command):
     fppd.command(command, "Q", "3", "2", "false")
     wait_idle(fppd)
     assert trace(fppd) == "1892"
+
+
+BAD_PLAYLISTS = {
+    # "repeat" of the wrong type; a save cut off half way
+    "wrong-type": ('{"name": "Bad", "repeat": "1", "leadIn": [], "leadOut": [], "mainPlaylist": '
+                   '[{"type": "pause", "enabled": 1, "playOnce": 0, "duration": 30}]}', "Playlist Bad is invalid"),
+    "cut-off": ('{"name": "Bad", "repeat": 0, "leadIn": [], "mainPlaylist": [{"type": "pau',
+                "Could not load playlist"),
+}
+
+
+@pytest.mark.parametrize("bad", BAD_PLAYLISTS)
+def test_a_playlist_that_cannot_be_loaded_is_not_played(fppd, bad):
+    """Start Playlist of a file fppd can't load: a warning names it, nothing
+    plays, and a good playlist started next plays as usual.
+
+    Coverage, not a red check: no fix is behind it."""
+    text, warning = BAD_PLAYLISTS[bad]
+    fppd.write("playlists/Bad.json", text)
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(1), step(2)]))
+    fppd.start()
+    start(fppd, "Bad")
+    warnings = fppd.wait_for(lambda: status(fppd).get("warnings"), timeout=5, what="a warning")
+    assert any(warning in w and "Bad" in w for w in warnings), warnings
+    assert status_name(fppd) == "idle"
+    start(fppd, "P")
+    wait_trace(fppd, "12")
+    wait_idle(fppd)
