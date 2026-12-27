@@ -1422,8 +1422,8 @@ www/virtualdisplay.php	(inline script)	0	50	279	test	web/tests/virtualdisplay-ba
 www/virtualdisplaybody.php	(top level)	0	0	71	covered		auto: every line reached
 www/virtualdisplaybody3d.php	(top level)	0	16	169	test	web/tests/virtualdisplay-3d-camera.spec.ts	what is left: $standalone unset, which the one page that includes it never leaves, and the lowest of several mesh objects, which is only logged
 www/virtualdisplaywrapper.php	(inline script)	0	26	338	test	web/tests/virtualdisplay-background-fit.spec.ts web/tests/virtualdisplay-frames.spec.ts	the rest is the header and menu script every page carries
-www/virtualdisplaywrapper3d.php	(inline script)	0	765	1966	todo		auto: not examined yet
-www/virtualdisplaywrapper3d.php	(top level)	0	2	42	todo		auto: not examined yet
+www/virtualdisplaywrapper3d.php	(inline script)	0	765	1966	test	web/tests/virtualdisplay-3d-controls.spec.ts web/tests/virtualdisplay-3d-camera.spec.ts web/tests/virtualdisplay-3d.spec.ts	the jump to 1,966 lines is real: virtualdisplay-3d.spec.ts was the first to open the page with a pixel map, which is when virtualdisplaybody3d.php's script is sent. What is left is mostly fallbacks for old browsers, Three.js not loading, slow or stale streams, and console messages
+www/virtualdisplaywrapper3d.php	(top level)	0	2	42	test	web/tests/virtualdisplay-3d-controls.spec.ts	
 www/warningHelper.php	(top level)	0	1	3	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/win/index.php	(top level)	0	1	47	test	web/tests/wled-json.spec.ts	the XML frame and its headers; T=0, 1 and 2 by GET and POST; a running effect counts as on
 www/wled/index.php	(inline script)	0	107	512	test	web/tests/wled-overlay-controls.spec.ts	controls, colours, presets and power; what is left: a second tap on a colour slot, a palette search with no match, and the page inside a frame
