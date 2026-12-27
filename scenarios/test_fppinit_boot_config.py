@@ -10,6 +10,8 @@ import os
 import re
 import time
 
+import pytest
+
 from fppinit import MEDIA, fppinit  # noqa: F401 -- the fixture
 from test_fppinit import assert_clean
 from test_fppinit_audio_cards import set_setting
@@ -206,15 +208,17 @@ def test_a_wifi_interface_with_no_ssid_gets_no_network_file(fppinit):
     assert "Name=wlan0" in (fppinit.written("/etc/systemd/network/10-wlan0.network") or "")
 
 
-def test_a_kiosk_url_cleared_in_the_ui_falls_back_to_the_local_page(fppinit):
+@pytest.mark.parametrize("cleared", ["", '""'], ids=["empty", "a_pair_of_quotes"])
+def test_a_kiosk_url_cleared_in_the_ui_falls_back_to_the_local_page(fppinit, cleared):
     """The kiosk's Chromium policy opens KioskUrl, and http://localhost/
-    when the UI has cleared it (it stores a pair of quotes, not nothing).
+    when the UI has cleared it (saved as "", or, in an old settings file, as a
+    pair of quotes inside the quotes).
 
     Regression: 314f22d12 (#2165). The policy opened a page named \"\".
     Also 1e0b29306, which made the page KioskUrl (it was always
     localhost), and 9a320d35a, which made the policy's directories (a
     fresh image has none, and the policy was never written)."""
-    fppinit.settings(Kiosk="1", KioskUrl='""')
+    fppinit.settings(Kiosk="1", KioskUrl=cleared)
     fppinit.root_file("/opt/fpp/SD/FPP_Kiosk.sh", "#!/bin/sh\nexit 0\n")
     assert_clean(fppinit.run("installKiosk"))
     policy = fppinit.written("/etc/chromium/policies/managed/policy.json") or ""
