@@ -1238,3 +1238,40 @@ def test_dynamic_entry_plays_each_type_of_entry(fppd, audio):
     assert ran == [False], f"the URL was requested {len(ran)} times, or after the script"
     assert 3.4 <= heard <= 4.6, f"heard {heard:.1f} s of two 2 s files"
     assert len(set(lit) & remapped) >= 36, f"{len(set(lit) & remapped)} of 40 frames went out remapped"
+
+
+@pytest.mark.parametrize("fails", ["prepNextItem", "loadNextItem"])
+def test_dynamic_entry_whose_plugin_does_not_answer_is_skipped(fppd, fails):
+    """A plugin's dynamic entry whose callback drops the connection, at either
+    of the two requests that fetch the entries, is skipped and the next entry
+    plays.
+
+    Coverage, not a red check: no fix is behind it."""
+    calls = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            cmd = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)["command"][0]
+            calls.append(cmd)
+            if cmd == fails:
+                self.close_connection = True
+                return  # no answer at all
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, *a):
+            pass
+    with socketserver.ThreadingTCPServer(("127.0.0.1", 0), Handler) as srv:
+        srv.daemon_threads = True
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        fppd.write("playlists/P.json", playlist("P", main=[
+            step(1), dynamic("plugin", pluginName="fake", pluginHost=f"127.0.0.1:{srv.server_address[1]}"),
+            step(2)]))
+        fppd.start()
+        try:
+            assert run(fppd, "P") == "12"
+        finally:
+            srv.shutdown()
+    assert calls[-1] == fails, calls
