@@ -63,3 +63,27 @@ test('while one request collects the header icons of the plugins, the others get
     sh(`rm -f /tmp/fpp-tests-hold /tmp/fpp-tests-held ${CACHE}`);
   }
 });
+
+test('a pluginInfo.json from GitHub that is a web page is said to be, with how it begins', async ({ request }) => {
+  const raw = '/fpp-tests/x/master';
+  const fake = new FakeHttps(['raw.githubusercontent.com']);
+  const fetchInfo = async (file: string) => (await request.post('/api/plugin/fetchInfo', {
+    data: { url: `https://raw.githubusercontent.com${raw}/${file}` }, timeout: 60_000 })).json();
+  try {
+    fake.start();
+    fake.routes({
+      [`${raw}/good.json`]: { json: { repoName: 'fpp-tests-x' } },
+      [`${raw}/page.json`]: { body: `<!DOCTYPE html>${'y'.repeat(500)}` },
+      [`${raw}/large.json`]: { body: JSON.stringify({ description: 'x'.repeat(1_100_000) }) },
+    });
+    expect(await fetchInfo('good.json'), 'the control').toEqual({ repoName: 'fpp-tests-x' });
+    const page = await fetchInfo('page.json');
+    expect(page.Message).toContain('was not valid JSON. First bytes: <!DOCTYPE html>yyy');
+    expect(page.Message.length).toBeLessThan(400);
+    for (const f of ['large.json', 'missing.json']) {
+      expect(await fetchInfo(f), f).toEqual({ Status: 'Error', Message: `Failed to fetch pluginInfo.json from https://raw.githubusercontent.com${raw}/${f}` });
+    }
+  } finally {
+    fake.stop();
+  }
+});

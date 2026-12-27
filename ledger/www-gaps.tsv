@@ -363,7 +363,7 @@ www/api/controllers/plugin.php	(top level)	0	1	49	todo		auto: not examined yet
 www/api/controllers/plugin.php	DepsRequirePackages	54	0	6	test	web/tests/plugin-helper-branches.spec.ts	no block, empty, blank strings and a real package
 www/api/controllers/plugin.php	DepsRequirePython	68	0	6	test	web/tests/plugin-helper-branches.spec.ts	non-array, blank strings and a real pip package
 www/api/controllers/plugin.php	IsOfficialPluginSrcURL	102	1	8	test	web/tests/plugin-helper-branches.spec.ts web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
-www/api/controllers/plugin.php	PluginBoundedFetch	154	1	12	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginBoundedFetch	154	1	12	test	web/tests/api-odd-inputs.spec.ts	
 www/api/controllers/plugin.php	GetListedPluginInfo	269	2	12	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginRepoSlugFromURL	388	0	14	test	web/tests/plugin-helper-branches.spec.ts	github and raw URLs, .git, other hosts, short and non-string values
 www/api/controllers/plugin.php	PluginSrcURLIsListed	433	1	7	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
@@ -434,7 +434,7 @@ www/api/controllers/plugin.php	PluginReleaseNotesGitLog	4642	2	13	test	web/tests
 www/api/controllers/plugin.php	PluginScriptEnv	4714	1	8	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginRunScriptBounded	4741	4	54	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginReleaseNotesFromScript	4825	2	22	test	web/tests/plugin-release-notes-page.spec.ts	counts not refreshed since
-www/api/controllers/plugin.php	FetchPluginInfoProxy	4885	3	26	todo		auto: not examined yet
+www/api/controllers/plugin.php	FetchPluginInfoProxy	4885	3	26	test	web/tests/api-odd-inputs.spec.ts	
 www/api/controllers/plugin.php	PluginUpdateVerdict	4953	2	29	test	web/tests/plugin-update-answers.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginPinnedVerdict	5016	1	11	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginGitUpdateVerdict	5058	1	19	test	web/tests/plugin-fetch-verdict.spec.ts	local checkouts with a hand-set origin/master: no .git, detached HEAD, never fetched, behind and up to date; left: git log failing, and a pinned versions[] entry (PluginPinnedVerdict)
