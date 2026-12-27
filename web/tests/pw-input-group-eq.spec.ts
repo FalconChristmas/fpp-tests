@@ -62,13 +62,11 @@ test('an EQ band move sets that band on each of the group\'s channels and saves 
   expect(await r.json()).toMatchObject({ status: 'OK', message: 'EQ band 1 updated' });
 
   const calls = commandLog('pw-cli');
-  const expected: string[] = [];
-  for (const ch of ['l', 'r', 'c', 'lfe']) {
-    expected.push(`set-param 57 Props { "eq_${ch}_1:Freq": 2500 }`,
-      `set-param 57 Props { "eq_${ch}_1:Gain": -4.5 }`,
-      `set-param 57 Props { "eq_${ch}_1:Q": 0.7 }`);
-  }
-  expect(calls).toEqual(expected);
+  // In a list of params, all in one call: PipeWire ignores them as Props keys
+  // (fixed in d905645a51; pw-live-eq-and-routes.spec.ts has it on a real one).
+  const params = ['l', 'r', 'c', 'lfe'].map((ch) =>
+    `"eq_${ch}_1:Freq" 2500 "eq_${ch}_1:Gain" -4.5 "eq_${ch}_1:Q" 0.7`).join(' ');
+  expect(calls).toEqual([`set-param 57 Props { params = [ ${params} ] }`]);
 
   const [other, surround] = inputGroups();
   expect(surround.effects.eq.bands).toEqual([band(100), { type: 'peaking', freq: 2500, gain: -4.5, q: 0.7 }]);
@@ -83,8 +81,7 @@ test('an EQ band move sets only what it is given, and says so when pw-cli fails'
   const r = await request.post('/api/pipewire/audio/input-groups/eq/update', { data: { groupId: 5, band: 0, gain: 2 } });
   expect(await r.json()).toMatchObject({ status: 'error', message: 'Some EQ params failed to update' });
   expect(commandLog('pw-cli')).toEqual([
-    'set-param 60 Props { "eq_l_0:Gain": 2 }',
-    'set-param 60 Props { "eq_r_0:Gain": 2 }',
+    'set-param 60 Props { params = [ "eq_l_0:Gain" 2 "eq_r_0:Gain" 2 ] }',
   ]);
 });
 

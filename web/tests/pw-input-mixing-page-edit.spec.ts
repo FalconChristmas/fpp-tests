@@ -216,7 +216,8 @@ test('Save & Apply saves, then applies; a refused apply or save says why', async
     : r.continue());
   const applies = live.apply;
   await page.locator('button[onclick="ApplyInputGroups()"]').first().click();
-  await expect(page.locator('.jGrowl-message', { hasText: 'fpp-tests save refusal' })).toBeVisible();
+  // In a dialog since 85a26e84af, a notice before it.
+  await expect(page.locator('.jGrowl-message, .modal.show', { hasText: 'fpp-tests save refusal' })).toBeVisible();
   expect(live.apply).toBe(applies);
 });
 

@@ -94,16 +94,13 @@ test('a preset that keeps the topology sets its levels and EQ on the running nod
     message: "Preset 'Live' live-applied (2 groups, 2 volume changes, 2 EQ updates, 1 video source change(s) applied)",
   });
 
-  const eqCalls = (band: number, f: number, g: number, q: number) => ['l', 'r'].flatMap((ch) => [
-    `set-param 70 Props { "eq_${ch}_${band}:Freq": ${f} }`,
-    `set-param 70 Props { "eq_${ch}_${band}:Gain": ${g} }`,
-    `set-param 70 Props { "eq_${ch}_${band}:Q": ${q} }`,
-  ]);
+  const eqParams = (band: number, f: number, g: number, q: number) => ['l', 'r'].map((ch) =>
+    `"eq_${ch}_${band}:Freq" ${f} "eq_${ch}_${band}:Gain" ${g} "eq_${ch}_${band}:Q" ${q}`).join(' ');
   expect(commandLog('pw-cli')).toEqual([
     'set-param 72 Props { channelVolumes: [ 0, 0 ] }',            // Side, muted
     'set-param 71 Props { channelVolumes: [ 0.4, 0.4, 0.4, 0.4 ] }', // Out, on all four channels
-    ...eqCalls(0, 2000, -6, 0.5),
-    ...eqCalls(1, 1000, 0, 1),                                    // a band with nothing set
+    // The second band has nothing set.
+    `set-param 70 Props { params = [ ${eqParams(0, 2000, -6, 0.5)} ${eqParams(1, 1000, 0, 1)} ] }`,
     'set-param 73 Props { channelVolumes: [ 1, 1 ] }',
   ]);
 
