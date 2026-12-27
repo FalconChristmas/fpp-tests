@@ -120,3 +120,28 @@ PrintSettingText('ftOther', 0, 0, 32, 32, '${NAME}', ''); PrintSettingPasswordSa
   await page.locator('#ftKey_showHideButton').click();
   await expect(key).toHaveAttribute('type', 'password');
 });
+
+test('a setting is left out where its cape hides it, its platform excludes it or a file it needs is not there', () => {
+  const out = JSON.parse(php(`
+$settings['uiLevel'] = 3; $settings['Platform'] = 'fpp-tests board'; $settings['Variant'] = 'v2';
+$settings['cape-info'] = array('hide' => array('settings' => array('hidden')));
+$has = function ($s) { return ShouldPrintSetting($s + array('name' => 'x')); };
+$r = array();
+$r['plain'] = $has(array());
+$r['cape'] = $has(array('name' => 'hidden'));
+$r['variant'] = $has(array('variants' => array('fpp-tests board' => array('v2'))));
+$r['otherVariant'] = $has(array('variants' => array('fpp-tests board' => array('v1'))));
+$r['notVariant'] = $has(array('variants' => array('fpp-tests board' => array('!v2'))));
+$r['allVariants'] = $has(array('variants' => array('fpp-tests board' => array('ALL'))));
+$r['file'] = $has(array('checkFile' => array('/etc/passwd')));
+$r['noFile'] = $has(array('checkFile' => array('/fpp-tests-missing')));
+$r['notFile'] = $has(array('checkFile' => array('!/fpp-tests-missing')));
+$r['notThisFile'] = $has(array('checkFile' => array('!/etc/passwd')));
+$settings['showAllOptions'] = 1;
+$r['capeShowAll'] = $has(array('name' => 'hidden'));
+echo json_encode($r);`));
+  expect(out).toEqual({
+    plain: true, cape: false, variant: true, otherVariant: false, notVariant: false, allVariants: true,
+    file: true, noFile: false, notFile: true, notThisFile: false, capeShowAll: true,
+  });
+});

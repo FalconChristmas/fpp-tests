@@ -643,7 +643,7 @@ www/common.php	SetAudioOutput	1116	5	33	test	web/tests/audio-output-pi-onboard.s
 www/common.php	NormalizeAudioOutputToCardId	1183	0	14	covered		auto: every line reached
 www/common.php	EffectiveAudioOutput	1215	1	6	todo		auto: not examined yet
 www/common.php	DeleteSettingFromFile	1226	8	29	todo	web/tests/plugin-settings-file.spec.ts	plugin file path reached and checked. Left: open/write failures, which need a writer other than root or a full disk
-www/common.php	IfSettingEqualPrint	1274	2	12	todo		auto: not examined yet
+www/common.php	IfSettingEqualPrint	1274	2	12	test	web/tests/plugin-page-setting-groups.spec.ts	
 www/common.php	IfSettingInListPrint	1312	6	12	todo		auto: not examined yet
 www/common.php	LoadPluginSettingInfos	1344	1	11	todo		auto: not examined yet
 www/common.php	filterForPlatformControls	1370	7	7	todo		auto: not examined yet
@@ -651,7 +651,7 @@ www/common.php	LoadTroubleShootingCommands	1406	1	9	todo		auto: not examined yet
 www/common.php	ParseBooleanValue	1482	1	1	todo		auto: not examined yet
 www/common.php	GetFanThermalZones	1524	5	41	test	web/tests/settings-fan-trip-temperatures.spec.ts	on the shim's fake thermal zones
 www/common.php	PrintFanThermalSettings	1594	0	51	test	web/tests/settings-fan-trip-temperatures.spec.ts	on the shim's fake thermal zones
-www/common.php	ShouldPrintSetting	1659	5	60	todo		auto: not examined yet
+www/common.php	ShouldPrintSetting	1659	5	60	test	web/tests/plugin-page-setting-groups.spec.ts	
 www/common.php	PrintSetting	1756	9	172	test	web/tests/plugin-page-setting-groups.spec.ts	left: a setting type settings.json does not have, and modalOnClose, which no setting uses
 www/common.php	PrintPluginSettingGroup	2012	2	2	test	web/tests/plugin-page-setting-groups.spec.ts	
 www/common.php	PrintSettingGroup	2017	6	43	test	web/tests/plugin-page-setting-groups.spec.ts	
