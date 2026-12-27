@@ -106,3 +106,27 @@ test('a search with nothing on this tab says what it found on the other', async 
   await expect(page.locator('#noInstalledCrossRef')).toHaveText(/Found 1 plugin that match on the Available list\./);
   await expect(page.locator('#noInstalledCrossRef')).toBeVisible();
 });
+
+test('a plugin loaded by URL with the GitHub credentials is marked Private and is all the page lists', async ({ page, request, baseURL }) => {
+  const m = await majorOf(request);
+  const url = 'https://raw.githubusercontent.com/fpp-tests/fpp-tests-secret/master/pluginInfo.json';
+  await routePluginsPage(page, baseURL!, [plugin('fpp-tests-offered', m),
+    plugin('fpp-tests-tooold', m, { versions: [{ minFPPVersion: '1.0', maxFPPVersion: '2.0', branch: 'master', sha: '' }] })]);
+  await routeInstalled(page, [plugin('fpp-tests-inplace', m)]);
+  await page.route(url, (r) => r.fulfill({ status: 404, headers: CORS, body: '404: Not Found' }));
+  const asked: unknown[] = [];
+  await page.route('**/api/plugin/fetchInfo', (r) => {
+    asked.push(r.request().postDataJSON());
+    return r.fulfill({ json: plugin('fpp-tests-secret', m) });
+  });
+  await setUiLevel(request, '3');
+  await open(page, ['fpp-tests-offered', 'fpp-tests-inplace', 'fpp-tests-tooold']);
+  await expect(card(page, 'fpp-tests-tooold')).toBeAttached();
+  await page.locator('#pluginInput').fill(url);
+  await expect(card(page, 'fpp-tests-secret')).toBeVisible({ timeout: 15_000 });
+  expect(asked).toEqual([{ url, useCredentials: 1 }]);
+  await expect(card(page, 'fpp-tests-secret')).toContainText('Private');
+  for (const other of ['fpp-tests-offered', 'fpp-tests-tooold']) await expect(card(page, other)).toBeHidden();
+  await tab(page, 'installed').click();
+  await expect(card(page, 'fpp-tests-inplace')).toBeHidden();
+});
