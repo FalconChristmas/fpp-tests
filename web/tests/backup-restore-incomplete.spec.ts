@@ -44,3 +44,10 @@ test('the Backup page refuses an uploaded backup with parts missing, says so, an
   await expect(page.locator('#restoreSuccessFlag')).toHaveCount(0);
   nothingRestored();
 });
+
+test('a stored backup with parts missing is not restored', async ({ request }) => {
+  putFile(`${BACKUPS}/${NAME}`, BACKUP);
+  const r = await request.post(`/api/backups/configuration/restore/JsonBackups/${NAME}`, { data: 'settings' });
+  expect((await r.json()).Success).toBe(false);
+  nothingRestored();
+});
