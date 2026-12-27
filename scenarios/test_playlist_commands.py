@@ -948,7 +948,8 @@ def test_a_playlist_that_cannot_be_loaded_is_not_played(fppd, bad):
 def test_the_show_goes_on_past_an_insert_that_cannot_be_loaded(fppd, command, bad):
     """An insert of a file fppd can't load, made while an inserted playlist is
     on its last entry: a warning names the file, that entry plays out, and the
-    first playlist carries on where it was.
+    first playlist carries on where it was. MQTT names a playlist that plays
+    again at once, and says idle only when the first playlist has ended.
 
     Coverage, not a red check: no fix is behind it."""
     text, warning = BAD_PLAYLISTS[bad]
@@ -956,14 +957,23 @@ def test_the_show_goes_on_past_an_insert_that_cannot_be_loaded(fppd, command, ba
     fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(2), step(2), pause(1), step(3)]))
     fppd.write("playlists/Q.json", {"name": "Q", "repeat": 0, "loopCount": 0, "leadIn": [],
                                     "mainPlaylist": [step(7), pause(2)], "leadOut": []})
-    fppd.start()
-    start(fppd, "P")
-    wait_in_pause(fppd, "1")
-    fppd.command("Insert Playlist Immediate", "Q", "0", "0", "false")
-    wait_in_pause(fppd, "17")
-    fppd.command(command, "Bad", "0", "0", "false")
-    wait_trace(fppd, "1723", timeout=15)
-    wait_idle(fppd)
+    with started_with_mqtt(fppd, "status", "playlist/name/status") as got:
+        start(fppd, "P")
+        wait_in_pause(fppd, "1")
+        fppd.command("Insert Playlist Immediate", "Q", "0", "0", "false")
+        wait_in_pause(fppd, "17")
+        fppd.wait_for(lambda: "playlist/name/status Q" in got, timeout=5, what="Q to be published")
+        before = len(got)
+        fppd.command(command, "Bad", "0", "0", "false")
+        wait_trace(fppd, "1723", timeout=15)
+        wait_idle(fppd)
+        time.sleep(1)
+        said = got[before:]
     assert trace(fppd) == "1723"
+    names = [m.split(" ", 1)[1] for m in said if m.startswith("playlist/name/status ")]
+    # At once the entry it interrupted resumes; else it was that one's turn to end.
+    resumed = "Q" if command == "Insert Playlist Immediate" else "P"
+    assert "Bad" in names and names[names.index("Bad") + 1] == resumed, said
+    assert said.count("status idle") == 1, said
     warnings = status(fppd).get("warnings", [])
     assert any(warning in w and "Bad" in w for w in warnings), warnings
