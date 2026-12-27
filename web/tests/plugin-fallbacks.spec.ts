@@ -138,3 +138,34 @@ test('a dependency plugin is installed from the version entry for this platform'
     listed.stop();
   }
 });
+
+test.describe('with fppd not running', () => {
+  // As far as the web server can tell: its connections to fppd are refused,
+  // as they are with fppd stopped.  The suite's fppd itself keeps running.
+  test.beforeEach(() => {
+    sh('nft add table inet fpptests; nft add chain inet fpptests out "{ type filter hook output priority 0; }"; ' +
+      'nft add rule inet fpptests out tcp dport 32322 reject with tcp reset');
+  });
+  test.afterEach(() => { sh('nft delete table inet fpptests 2>/dev/null || true'); });
+
+  test('a plugin is installed, and says fppd did not load it', async ({ request }) => {
+    const repo = newRepo('fpp-tests-nofppd');
+    repo.init();
+    const out = await installPluginStreamed(request, repo.info());
+    expect(repo.installed(), out).toBe(true);
+    expect(out).toMatch(/Installed, but FPPD did not load it \(.+\)\. Restart FPPD to enable it\./);
+  });
+
+  test('updating a plugin does not ask for a restart of an fppd that will load it when it starts', async ({ request }) => {
+    test.fail(true, "Apache's 503 for a stopped fppd is taken for fppd refusing the plugin (FUTURE.md)");
+    const repo = newRepo('fpp-tests-nofppdup');
+    repo.init();
+    await installPluginStreamed(request, repo.info());
+    if (!repo.installed()) throw new Error('the control: the plugin was not installed');
+    const v2 = repo.commit('v2', { 'v.txt': '2\n' });
+    sh(`sed -i '/^restartFlag /d' ${MEDIA}/settings`);
+    const r = await (await request.post(`/api/plugin/${repo.name}/upgrade`, { timeout: 120_000 })).json();
+    if (repo.installedHead() !== v2) throw new Error(`the control: not updated: ${JSON.stringify(r)}`);
+    expect(settingInFile('restartFlag') ?? '0').toBe('0');
+  });
+});
