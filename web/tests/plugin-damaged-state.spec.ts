@@ -53,3 +53,21 @@ test('with the record of accepted disclosures cut short, an update asks again, a
   expect(JSON.parse(readFile(ACCEPTED)).plugins[PLUGIN].privacy).toEqual(blockB);
   expect(readFile(`${ACCEPTED}.bad.bak`)).toBe(cut);
 });
+
+for (const [what, content] of [
+  ['cut short', '{"version": 1, "plugins": {"fpp-tests-damaged": {"upd'],
+  ['of another layout', JSON.stringify({ version: 99, plugins: { [PLUGIN]: { updates: true, checkedAt: Math.floor(Date.now() / 1000), error: '' } }, sweep: {} })],
+  ['with no record of the last check', JSON.stringify({ version: 1, plugins: {} })],
+] as [string, string][]) {
+  test(`a plugin update record ${what} is started again by the next check`, async ({ request }) => {
+    repo.init();
+    expect((await installPlugin(request, repo.info())).Status).toBe('OK');
+    writeFile(UPDATES, content);
+    const s = await status(request);
+    expect(s.plugins ?? [], 'an update was announced from it').toEqual([]);
+    await swept(request);
+    const now = JSON.parse(readFile(UPDATES));
+    expect(now.version).toBe(1);
+    expect(now.plugins[PLUGIN], JSON.stringify(now)).toMatchObject({ updates: false, error: '' });
+  });
+}
