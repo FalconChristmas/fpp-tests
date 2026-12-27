@@ -1,5 +1,7 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
+import { keepingFile } from './privacy-helpers';
+import { putFile } from './settings-file';
 
 // A backup says which FPP wrote it.  Before fpp 91706a6fd ("feat(backup):
 // record the FPP build and config version a backup came from") the only
@@ -27,4 +29,19 @@ test('a backup carries the FPP build and config version that wrote it', async ({
   } else {
     expect(backup.fpp_config_version, 'a config version was made up').toBeUndefined();
   }
+});
+
+test('the upgrade level is recorded as a number, and left out when the file holds something else', async ({ request }) => {
+  // The player of this suite has no config_version of its own.
+  const FILE = '/etc/fpp/config_version';
+  const recorded = async () => {
+    const r = await request.post('/backup.php', { form: { btnDownloadConfig: '1', backuparea: 'settings' } });
+    return JSON.parse(await r.text()).fpp_config_version;
+  };
+  await keepingFile(FILE, async () => {
+    putFile(FILE, '171\n');
+    expect(await recorded()).toBe(171);
+    putFile(FILE, 'fpp-tests\n');
+    expect(await recorded()).toBeUndefined();
+  });
 });
