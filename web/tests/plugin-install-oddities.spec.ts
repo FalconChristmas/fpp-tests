@@ -145,3 +145,23 @@ test("a plugin whose upgrade script fetched a new library is reloaded though its
     sh(`rm -f ${LIB} /tmp/fpp-tests-odd-commands`);
   }
 });
+
+test('a plugin is installed and removed though its history cannot be written, and a line cut short costs only itself', async ({ request }) => {
+  const repo = newRepo('fpp-tests-odd-history');
+  repo.init();
+  sh(`[ ! -e ${HISTORY} ] || mv ${HISTORY} ${HISTORY}.fpp-tests; mkdir ${HISTORY}`);
+  try {
+    const done = await installPlugin(request, repo.info());
+    expect(done.Status, JSON.stringify(done)).toBe('OK');
+    expect((await uninstallPlugin(request, repo.name)).Status).toBe('OK');
+    expect(exists(repo.dir)).toBe(false);
+
+    // What a power cut leaves: half a line, no line end.
+    sh(`rmdir ${HISTORY}; printf '{"at":"2026-01-01T00:00:00+00:00","action":"inst' > ${HISTORY}`);
+    expect((await installPlugin(request, repo.info())).Status).toBe('OK');
+    expect(historyOf(repo.name).map((e) => e.action)).toEqual(['install']);
+    expect(readFile(HISTORY).split('\n')[0]).toMatch(/"inst$/);
+  } finally {
+    sh(`rm -rf ${HISTORY}; [ ! -e ${HISTORY}.fpp-tests ] || mv ${HISTORY}.fpp-tests ${HISTORY}`);
+  }
+});

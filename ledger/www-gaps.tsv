@@ -778,7 +778,7 @@ www/common/packages.inc.php	RemoveSystemPackageRequester	758	2	2	untestable		dea
 www/common/packages.inc.php	ReleasePackageClaims	774	14	87	test	web/tests/packages-uninstall.spec.ts	Package Manager Uninstall: deps together, shared claims, rdeps keep user row, Inst refusal (user kept/plugin dropped), remove failure + retry
 www/common/pluginhistory.inc.php	(top level)	0	1	3	todo		auto: not examined yet
 www/common/pluginhistory.inc.php	PluginHistoryURL	76	2	9	todo		auto: not examined yet
-www/common/pluginhistory.inc.php	AppendPluginHistory	97	6	27	todo		auto: not examined yet
+www/common/pluginhistory.inc.php	AppendPluginHistory	97	6	27	test	web/tests/plugin-install-oddities.spec.ts	left: an entry that is no JSON, which its flags rule out, and a disk that fills up in the middle of the line
 www/common/remoteJobs.inc.php	(top level)	0	1	16	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/common/remoteJobs.inc.php	run	103	0	23	covered		auto: every line reached
 www/common/remoteJobs.inc.php	startReady	152	8	32	test	web/tests/remote-jobs-outcomes.spec.ts	left: a job throwing as it starts, which none can
