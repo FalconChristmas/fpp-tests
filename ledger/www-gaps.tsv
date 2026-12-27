@@ -23,10 +23,10 @@ scripts/generateEEPROM	SanityCheckOptions	206	2	16	skip		CLI (scripts/generateEE
 scripts/generateEEPROM	GetOptions	235	2	11	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 scripts/generateEEPROM	UsageJSON	272	0	17	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 scripts/generateEEPROM	Usage	291	1	53	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-scripts/handle_boot_actions	(top level)	0	6	25	todo		auto: not examined yet
+scripts/handle_boot_actions	(top level)	0	6	25	skip		Run at boot, not from the web: scenarios/test_boot_actions.py has the restore that is tried once more (125-129). 130-131 grow the filesystem and reboot at once; line 1 is the #! line.
 scripts/handle_boot_actions	HandleSettings	15	10	35	test	scenarios/test_boot_actions.py	2026-12-24: password off when the setting is gone, screensaver, NTP server, services, broker; a scenario, which web coverage does not count; left: Force HDMI, Kiosk, BBB HDMI, OS password
 scripts/handle_boot_actions	HandleExpandFS	62	8	8	skip		2026-12-24: grows the real partition, then /sbin/reboot -f
-scripts/handle_boot_actions	RunSettings	91	1	5	todo		auto: not examined yet
+scripts/handle_boot_actions	RunSettings	91	1	5	skip		Run at boot, not from the web: scenarios/test_boot_actions.py has a restore cut short by its time limit.
 scripts/media_report.php	(top level)	0	3	278	test	web/tests/media-report-video-images.spec.ts	videos, images, cover art, unreadable files, rates above/below configured, --summary, --budget, missing folder, bad option. Left: line 1, the non-CLI die, SCRIPT_NAME already set
 scripts/media_report.php	audioRates	118	0	11	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
 scripts/media_report.php	rateGroup	147	0	10	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
@@ -60,9 +60,9 @@ www/CSP_regeneration_script.php	(top level)	0	1	7	todo		auto: not examined yet
 www/about.php	(inline script)	0	76	1016	test	web/tests/git-origin-log-escaped.spec.ts	partly done 2026-11-13: pending Git changes dialog (buildGitLogTableHtml, GetGitOriginLog) (git-origin-log-escaped.spec.ts); test.fail author/msg written as HTML (FUTURE.md). Left: OS image download (1314-1331), release notes fallbacks (1340-1432), in-progress refusals (1056, 1091, 1253)
 www/about.php	(top level)	0	10	93	test	web/tests/common-php-boards.spec.ts	left: an EEPROM that cannot be read, macOS, and the remotes MultiSync knows offered as upgrade sources
 www/aes67-config.php	(inline script)	0	40	668	test	web/tests/aes67-page-edit.spec.ts	2026-11-13: Add, every stream field, PTP enable/interface/domain/role and fallbacks, channels vs ptime, delete with confirm (last one too), Save & Apply and refused save / failed apply / restart dialogs, idle notice both wordings, status line and PTP detail, SDP dialog (stale fields, disabled, download bytes, not applied) (aes67-page-edit.spec.ts); test.fail failed load then Save wipes the instances, non-ASCII badge slug, two names on one node (FUTURE.md)
-www/api/api.html	(inline script)	0	1	20	todo		auto: not examined yet
-www/api/api.php	(top level)	0	2	15	todo		auto: not examined yet
-www/api/commandhelp.php	(top level)	0	8	19	todo		auto: not examined yet
+www/api/api.html	(inline script)	0	1	20	skip		The catch for a browser whose execCommand throws; api-docs has the copy buttons working without a clipboard API.
+www/api/api.php	(top level)	0	2	15	skip		Lets the API page be read before the setup wizard is finished: one assignment; line 1 is the opening tag.
+www/api/commandhelp.php	(top level)	0	8	19	skip		The head and foot for opening this file on its own; the Help menu's commandhelp.php includes it wrapped (command-help-page, command-help-tester), and nothing links to it bare.
 www/api/controllers/audioaliases.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/audioaliases.php	LoadAudioCardAliases	22	0	16	test	web/tests/audio-card-aliases-save.spec.ts	unreadable alias file is no aliases
 www/api/controllers/audioaliases.php	ApplyAudioCardAlias	50	1	5	todo		auto: not examined yet
@@ -179,14 +179,14 @@ www/api/controllers/help.php	help_help	12	41	41	skip		dead: no route calls it (/
 www/api/controllers/media.php	(top level)	0	1	3	todo		auto: not examined yet
 www/api/controllers/media.php	GetMediaDuration	58	1	7	todo		auto: not examined yet
 www/api/controllers/network.php	(top level)	0	1	3	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
-www/api/controllers/network.php	network_wifi_scan_cache_save	383	1	6	todo		auto: not examined yet
-www/api/controllers/network.php	WifiHotspotIsActive	571	1	10	todo		auto: not examined yet
+www/api/controllers/network.php	network_wifi_scan_cache_save	383	1	6	test	web/tests/wifi-scan-security.spec.ts	
+www/api/controllers/network.php	WifiHotspotIsActive	571	1	10	skip		A hotspot on another adapter than the one asked about answers as no hotspot does; needs two WiFi adapters.
 www/api/controllers/network.php	network_wifi_status	588	1	118	test	web/tests/wifi-status-joining.spec.ts	
 www/api/controllers/network.php	network_save_dns	944	0	13	test	web/tests/network-save-unwritable.spec.ts	2026-12-24: an address that is not one is refused and the saved servers stay; one that cannot be written is not said to be saved
 www/api/controllers/network.php	network_save_gateway	1025	0	11	test	web/tests/network-save-unwritable.spec.ts	2026-12-24: an address that is not one is refused and the saved gateway stays; one that cannot be written is not said to be saved
 www/api/controllers/network.php	network_is_valid_wpa_key	1090	0	4	test	web/tests/network-helper-branches.spec.ts	lengths, 64 hex, null and non-strings
-www/api/controllers/network.php	network_get_interface	1127	1	73	todo		auto: not examined yet
-www/api/controllers/network.php	network_add_interface	1269	1	11	todo		auto: not examined yet
+www/api/controllers/network.php	network_get_interface	1127	1	73	skip		Passes over a DHCP lease networkd gives in a shape it does not use.
+www/api/controllers/network.php	network_add_interface	1269	1	11	untestable		The config directory refusing a new file: PHP runs as its owner, and Apache's other files there would fail too.
 www/api/controllers/network.php	network_delete_interface	1318	2	28	test	web/tests/network-delete-hardware.spec.ts	left: the file that cannot be removed
 www/api/controllers/network.php	network_write_file_atomically	1382	0	9	test	web/tests/network-helper-branches.spec.ts	missing directory, rename onto a directory, no temp left, mode 0644
 www/api/controllers/network.php	network_set_interface	1417	3	88	test	web/tests/config-save-unwritable.spec.ts	2026-12-24: an interface file, or only its leases, that cannot be written is said and the old one stays; left: a saved file that does not parse
@@ -469,7 +469,7 @@ www/api/controllers/proxies.php	PostProxies	256	1	20	test	web/tests/file-api-edg
 www/api/controllers/proxies.php	WriteProxyFile	299	3	30	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	left: a stored host that is no host, which GET and POST have filtered before
 www/api/controllers/proxies.php	AddProxy	386	0	18	test	web/tests/api-proxies-single.spec.ts	an already-listed host and a refused one leave the config as it was
 www/api/controllers/proxies.php	DeleteProxy	423	0	9	test	web/tests/api-proxies-single.spec.ts	one host deleted, a prefix or unlisted host deletes nothing, the last one
-www/api/controllers/proxies.php	GetRemotes	461	11	46	todo		auto: not examined yet
+www/api/controllers/proxies.php	GetRemotes	461	11	46	skip		remotes-list has the addresses kept and dropped. The rest: a system with no UUID, of which fppd itself keeps one address per hostname (tried with pings), and entries without an address, which fppd does not list.
 www/api/controllers/proxies.php	GetProxiedURL	554	0	19	test	web/tests/api-proxy-url.spec.ts	fetch via 127.0.0.1, text/plain, bad IP and path refused, 502 on failure; any IPv4 host is fetched (by design, noted)
 www/api/controllers/schedule.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/api/controllers/schedule.php	SaveSchedule	70	2	11	test	web/tests/config-save-unwritable.spec.ts	2026-12-24: a schedule that cannot be written is a 500 and the saved one stays
@@ -485,7 +485,7 @@ www/api/controllers/sequence.php	GetSequenceStart	308	1	14	todo		auto: not exami
 www/api/controllers/sequence.php	GetSequenceStep	349	3	3	test	web/tests/sequence-step-method.spec.ts	2026-11-13: FAULT step is GET-only, missed by 77efc7561 (FUTURE.md); togglePause control
 www/api/controllers/sequence.php	FSeqOrEseqDirectory	409	1	5	test	web/tests/sequence-api-upload.spec.ts	eseq branch
 www/api/controllers/settings.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
-www/api/controllers/settings.php	GetSetting	41	3	35	todo		auto: not examined yet
+www/api/controllers/settings.php	GetSetting	41	3	35	skip		72-73: a remote answering with something other than JSON gets the same 502 as one that does not answer (remote-helper-targets). 98: no setting in settings.json has an optionsURL that is a file.
 www/api/controllers/settings.php	PutSetting	122	11	142	test	web/tests/settings-put-applies.spec.ts	EnableRouting into sysctl.conf (one line, rest kept, nothing but 0 or 1), skipApply, EnableTethering's default name and key, refused names; the 'scheduling' branch is dead (fppd has no EnableScheduling command; DisableScheduler is the setting); left: storageDevice on a Beagle, the no-curl backup fallback, Simple PipeWire re-apply
 www/api/controllers/settings.php	ResetFanThermalTrips	433	0	4	test	web/tests/settings-fan-trip-temperatures.spec.ts	counts not refreshed since
 www/api/controllers/settings.php	UpdateJSONValueSetting	513	2	16	test	web/tests/settings-json-value-refused.spec.ts	
@@ -555,7 +555,7 @@ www/api/controllers/validate.php	validationFileExists	92	1	4	todo		auto: not exa
 www/api/controllers/validate.php	validationMediaExists	105	0	4	covered		auto: every line reached
 www/api/controllers/validate.php	validateFPPCommand	124	2	67	test	web/tests/command-validation-files.spec.ts	sequence, effect, script, media and playlist args found/missing, skipped args, multisync hosts; test.fail a path outside the folder counts as found (FUTURE.md)
 www/api/controllers/validate.php	validate_commands	242	0	8	covered		auto: every line reached
-www/api/index.php	(inline script)	0	25	67	todo		auto: not examined yet
+www/api/index.php	(inline script)	0	25	67	test	web/tests/api-docs.spec.ts	All but the script every page's head has is the copy fallback, reached there.
 www/api/index.php	(top level)	0	1	315	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/audio-card-aliases.php	(inline script)	0	25	211	test	web/tests/audio-card-aliases-save.spec.ts	2026-12-25: saved, reloaded, cleared, refused, and a list that does not load
 www/backup.php	(inline script)	0	113	634	test	web/tests/backup-page-old-and-wifi.spec.ts web/tests/backup-page-list-actions.spec.ts web/tests/backup-file-copy-refusals.spec.ts web/tests/backup-storage-location-failures.spec.ts	the lists, their actions, File Copy and its flags. Left: seven one-line wrappers nothing calls (GetBackupDeviceDirectories to CopyTimeoutError; StreamURL gets that one by name for a request that dies), the plugin-page help address (this is no plugin page), and Delete for a name with a slash, which no backup has
@@ -610,7 +610,7 @@ www/co-pwm.php	outputTypeSelect	3	0	14	test	web/tests/pwm-led-servo-ports.spec.t
 www/co-pwm.php	outputPortRow	25	1	21	test	web/tests/pwm-led-servo-ports.spec.ts	label, no label (Port N), supports16bit false hides the 16 bit box, description
 www/co-universes.php	(top level)	0	1	17	todo		auto: not examined yet
 www/commandPresets.php	(inline script)	0	24	288	test	web/tests/command-presets-save-before-load.spec.ts	LoadCommands' return on an answer with no commands, SaveCommands with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
-www/commandhelp.php	(inline script)	0	55	227	todo		auto: not examined yet
+www/commandhelp.php	(inline script)	0	55	227	test	web/tests/command-help-tester.spec.ts web/tests/command-help-page.spec.ts	Not reached: PUT, DELETE and showTestInputs, copied from an API help page; every command here has GET and POST and its inputs are drawn already.
 www/commandsocket.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/commandsocket.php	SendCommand	15	23	51	test	web/tests/schedule-preview-edges.spec.ts	no answer from a hung fppd, and no socket of a stopped one. Left: the MacOS socket paths, the debug lines (always off) and an empty answer
 www/common.php	(top level)	0	1	6	todo		auto: not examined yet
@@ -814,7 +814,7 @@ www/common/settings.php	SetGPIOFanProperties	385	1	24	skip		a player with no con
 www/common/settings.php	SetupLocalMQTTBroker	458	2	25	skip		a log line when mosquitto_passwd fails; the broker's setup is tested (settings-mqtt-broker-service)
 www/common/settings.php	SetupScreenBlanking	495	10	10	test	web/tests/settings-apply-system.spec.ts	three tests expected to fail: minutes written as seconds, a second save's copy left behind, a changed time not applied
 www/common/settings.php	ApplySetting	517	16	86	test	web/tests/settings-apply-system.spec.ts	
-www/common/settings.php	setVolume	637	7	23	todo		auto: not examined yet
+www/common/settings.php	setVolume	637	7	23	skip		643 and 646: its one caller has limited the volume already. 666-669 ask a sound card for its mixer, of which the player has none; 673 is the old Pi headphone jack.
 www/common/updateLock.inc.php	(top level)	0	1	2	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/common/updateLock.inc.php	UpdateLockFile	42	3	9	untestable		the fallbacks for no media directory: config.php always sets one
 www/common/updateLock.inc.php	UpdateLockAcquireOrConflict	71	4	34	test	web/tests/update-lock-unavailable.spec.ts	left: a second call in one request, which none makes, and no flock
@@ -877,7 +877,7 @@ www/hdmi_table.json.php	(top level)	0	2	22	todo		auto: not examined yet
 www/healthCheck.php	(inline script)	0	18	130	todo		auto: not examined yet
 www/healthCheckHelper.php	(top level)	0	1	6	todo		auto: not examined yet
 www/healthCheckSSE.php	(top level)	0	1	10	todo		auto: not examined yet
-www/help.php	(inline script)	0	20	125	todo		auto: not examined yet
+www/help.php	(inline script)	0	20	125	test	web/tests/help-pages.spec.ts	What is left is the script every page's head has.
 www/help/about.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on about.php
 www/help/backup.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on backup.php
 www/help/channelinputs.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on channelinputs.php
@@ -1326,7 +1326,7 @@ www/menu.inc	list_plugin_entries	33	2	32	test	web/tests/page-user-custom-files.s
 www/multisync.php	(inline script)	0	184	2659	test	web/tests/multisync-batch-power-mode-copy.spec.ts; web/tests/multisync-os-files-refusals.spec.ts; web/tests/multisync-upgrade-waits-for-origin.spec.ts; web/tests/multisync-ticked-settings.spec.ts; web/tests/multisync-unicast-list.spec.ts; web/tests/multisync-copy-address.spec.ts; web/tests/multisync-espixelstick.spec.ts; web/tests/multisync-channel-io.spec.ts; web/tests/multisync-display-order.spec.ts; web/tests/multisync-kinds.spec.ts; web/tests/multisync-known-details.spec.ts; web/tests/multisync-row-states.spec.ts	partly done 2026-11-13 (60+ older multisync-*.spec.ts cover most of the page; stale count): Reboot, Shutdown, Remote/Player mode and Copy Files on ticked systems reach only those, filtered-out rows left alone, nothing ticked / no action (multisync-batch-power-mode-copy.spec.ts, no fault). 2026-12-25: Copy OS Upgrade Files by platform and free space, its refusals, Upgrade OS's file list and platform check (multisync-os-files-refusals.spec.ts). Upgrade waits for a ticked origin, Retry does not. the Hide-network and Copy settings ticked on the page. the unicast list stored, cleared (falls back to multicast) and refused. Which address of a remote files are copied to. A 3.x ESPixelStick over its WebSocket. Remotes too old to report their inputs and outputs are asked for the configs. Clearing the saved order. The Platform filter and Refresh Stats over one of each kind of device. What fppd's systems list says of a remote that answers no poll. What a remote plays, by its status, and its update log while it restarts
 www/multisync.php	(top level)	0	1	65	test	web/tests/multisync-display-order.spec.ts	The JSON order an older FPP saved is converted. Left: 4598, the origin default for a player with no git remote
 www/networkconfig.php	(inline script)	0	112	1090	test	web/tests/network-interface-advanced-fields-kept.spec.ts	partly done 2026-11-13: also route metric / IP forwarding / DHCP server shown, sent and written at Advanced level, DHCP/Static switch keeps the typed address (network-interface-advanced-fields-kept.spec.ts); test.fail Basic-level Update drops DHCP server/metric/forwarding, WEP key never stored (FUTURE.md). setHostName/setHostDescription (1778-1835) are dead: no caller. Left: scan list signal/security badges (1575-1691), No Interface Selected
-www/networkconfig.php	(top level)	0	2	52	todo		auto: not examined yet
+www/networkconfig.php	(top level)	0	2	52	skip		Two paragraphs of text about USB tethering on a BeagleBone and on a Pi.
 www/newpartitionsd.php	(top level)	0	1	11	test	web/tests/settings-progress-pages.spec.ts	run from the CLI with a stand-in sudo first on PATH: checks it hands sudo SD/newpartition.sh; the script itself never runs (it repartitions the SD card)
 www/opus-rtp-config.php	(inline script)	0	67	454	test	web/tests/pw-opus-rtp-page-edit.spec.ts	2026-12-24: add and edit every field but the interface, saved beside the others and reloaded, delete with confirm, the last one too, a failed save and apply, the notice on a sender no enabled output group feeds; left: fppd's status lines and the held-idle poll, the multicast-over-WiFi warning, Restart FPPD (Save after a failed load: FUTURE.md, "Save before the config has loaded")
 www/outputprocessors.php	(inline script)	0	20	403	test	web/tests/output-processors-save-before-load.spec.ts	GetOutputProcessors' .fail and a load that throws, SetOutputProcessors with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
@@ -1362,7 +1362,7 @@ www/proxies.php	(inline script)	0	21	291	test	web/tests/effects-and-proxies-page
 www/rebootRemoteFPP.php	(top level)	0	5	46	test	web/tests/multisync-remote-reboot-helper.spec.ts	the reboot request, the 20 second wait and the status polls until the remote answers; a refused reboot reported as done is a test.fail() (FUTURE.md); left: the 180 second timeout message (too slow to wait for)
 www/rebuildfpp.php	(top level)	0	5	51	todo		auto: not examined yet
 www/recurringtasks.php	(inline script)	0	89	445	test	web/tests/recurring-tasks-page.spec.ts	save, refusals, unreadable file guard and reload failure are tested (recurring-tasks-page.spec.ts, recurring-tasks-presets.spec.ts). Left: Test Run popup and the result Variable viewer (241-388), low value
-www/resetConfig.php	(top level)	0	2	99	todo		auto: not examined yet
+www/resetConfig.php	(top level)	0	2	99	skip		A line saying the PipeWire services restarted, which systemctl in the player cannot; reset-config-audio-backend has the reset.
 www/restartRemoteFPPD.php	(top level)	0	1	64	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: a refused mode (502, no restart) and a refused restart after the mode was set
 www/runEventScript.php	(top level)	0	1	32	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/run_normalize.php	(top level)	0	6	103	todo		auto: not examined yet
@@ -1374,10 +1374,10 @@ www/schedulePreview.php	getItemInfo	129	3	34	test	web/tests/schedule-preview-edg
 www/schedulePreview.php	showPlaylistEnds	188	3	31	test	web/tests/schedule-preview-edges.spec.ts	
 www/scheduleentry.php	(top level)	0	2	2	skip		dead: nothing includes scheduleentry.php (the ScheduleEntry class is unused since the JSON schedule)
 www/scheduleentry.php	__construct	17	14	14	skip		dead: nothing includes scheduleentry.php (the ScheduleEntry class is unused since the JSON schedule)
-www/scheduler.php	(inline script)	0	46	950	test	web/tests/scheduler-new-entries.spec.ts web/tests/scheduler-day-mask-sun-times.spec.ts web/tests/scheduler-page-entries.spec.ts	The last two reach 115, 119, 172 and 182. Not reached: 22-32 is for .default-value fields, of which the page has none; 1010 a command with no repeat list; 1142-1143 undo a scroll offset for dragging that only Firefox gets.
+www/scheduler.php	(inline script)	0	46	950	test	web/tests/scheduler-new-entries.spec.ts web/tests/scheduler-day-mask-sun-times.spec.ts web/tests/scheduler-page-entries.spec.ts	The last two reach 115, 119, 172 and 182. Not reached: 22-32 is for .default-value fields, of which the page has none; 1010 a command set to repeat at once, which its repeat list does not offer; 1142-1143 undo a scroll offset for dragging that only Firefox gets.
 www/scriptbrowser.php	(inline script)	0	18	113	skip		deprecated page (says so; scripts live in File Manager > Scripts); script-repository.spec.ts covers the notice
 www/settings-all.php	(top level)	0	28	62	test	web/tests/settings-all-complete.spec.ts web/tests/settings-all-tabs.spec.ts	95-139 are what comes after the Time tab, where the page stops (test.fail, for FUTURE.md). Not reached besides: 13-32, a larger disk to flash to, looked for only on a Pi or BeagleBone; no page links here.
-www/settings-av.php	(top level)	0	9	39	todo		auto: not examined yet
+www/settings-av.php	(top level)	0	9	39	skip		A mixer name for a player that has none set, held only while the page is drawn; on a BeagleBone asked of its sound card.
 www/settings-developer.php	(top level)	0	13	40	test	web/tests/developer-fork-saved.spec.ts	Not reached: 7-21, the current branch's remote, needs FPP's git checkout, which the web image has not.
 www/settings-developer.php	filterBranch	24	1	10	test	web/tests/developer-fork-saved.spec.ts	
 www/settings-developer.php	PrintGitBranchOptions	42	44	82	test	web/tests/developer-fork-saved.spec.ts	Not reached: 51, 97-99 and 181 need FPP's git checkout, which the web image has not; 62 and 69-71 other Upgrade Sources; 113 a system without flock.
@@ -1389,20 +1389,20 @@ www/settings-mqtt.php	(top level)	0	1	6	skip		Only line 1 is listed, the opening
 www/settings-output.php	(top level)	0	1	7	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/settings-playback.php	(top level)	0	1	8	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/settings-privacy.php	(top level)	0	1	12	test	web/tests/settings-privacy-save-failures.spec.ts	2026-11-13: failed PUT (message, no consent, re-sent next change), consent POST failure message; FAULT partial failure leaves a saved withdrawal unstamped (FUTURE.md)
-www/settings-services.php	(top level)	0	2	16	todo		auto: not examined yet
+www/settings-services.php	(top level)	0	2	16	skip		Disable Kiosk in place of Enable Kiosk, on a Pi with the kiosk installed.
 www/settings-storage.php	(top level)	0	14	96	test	web/tests/settings-storage-force-unmount.spec.ts	2026-12-24: Mounted USB Device Actions: name, place, open files, Force Unmount; left: New Partition button, BTRFS on eMMC, Pi 5 USB power note
-www/settings-storage.php	PrintStorageDeviceSelect	113	2	80	todo		auto: not examined yet
+www/settings-storage.php	PrintStorageDeviceSelect	113	2	80	untestable		The free space of a second disk that is mounted: the list comes from the machine's own block devices.
 www/settings-system.php	(top level)	0	1	28	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/settings-ui.php	(top level)	0	1	26	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/settings.php	(inline script)	0	57	718	test	web/tests/settings-search-edges.spec.ts	Not reached: other places a tip's text may be (434-435), bare text beside a match (461), the fallback for a tab number out of range (658), which PHP has checked already.
-www/settings.php	(top level)	0	9	94	todo		auto: not examined yet
+www/settings.php	(top level)	0	9	94	untestable		Whether a Pi or BeagleBone running from an SD card has a larger disk to flash to: looked up in the machine's root device and /dev.
 www/shutdownRemoteFPP.php	(top level)	0	6	26	test	web/tests/multisync-remote-reboot-helper.spec.ts	asked once by POST, by GET when the remote has no POST route; a refused shutdown reported as done is a test.fail() (FUTURE.md)
 www/streamRemoteJobs.php	(top level)	0	1	50	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: each refusal (method, no jobs, bad or repeated id, unknown type), with no remote contacted
 www/system-stats.php	(inline script)	0	40	574	todo		auto: not examined yet
 www/system-stats.php	(top level)	0	17	131	todo		auto: not examined yet
 www/system-stats.php	formatMemBytes	784	1	6	todo		auto: not examined yet
 www/testing.php	(inline script)	0	36	1008	test	web/tests/testing-page-channel-fader.spec.ts	Channel Testing (testing-page-patterns-and-strings, testing-page-custom-patterns-and-sequence), Channel Fader (testing-page-channel-fader): model pick, fader bytes, clamps, sine, takeover, failure
-www/testing.php	(top level)	0	8	82	todo		auto: not examined yet
+www/testing.php	(top level)	0	8	82	skip		Dead: the labels and names it sets are used nowhere since the page's test code moved into fppd (b8ea269c2), and no page offers useRGBLabels.
 www/troubleshooting.php	(inline script)	0	44	637	todo		auto: not examined yet
 www/troubleshootingHelper.php	(top level)	0	3	43	todo		auto: not examined yet
 www/troubleshootingText.php	(top level)	0	11	67	todo		auto: not examined yet
