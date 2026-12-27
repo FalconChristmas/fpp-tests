@@ -241,11 +241,11 @@ www/api/controllers/pipewire.php	PersistInputGroupMemberVolume	2883	3	17	todo		a
 www/api/controllers/pipewire.php	SetInputGroupMemberVolume	2917	2	67	test	web/tests/pw-input-member-volume-refusals.spec.ts	missing fields, no/invalid file, group/member not found, no PipeWire, no loopback, direct-to-bus stream; test.fail non-numeric index is member 0 (FUTURE.md)
 www/api/controllers/pipewire.php	SaveStreamSlotVolume	3052	1	9	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SetStreamSlotVolume	3092	4	24	todo		auto: not examined yet
-www/api/controllers/pipewire.php	PipeWireEntityStates	3197	2	60	todo		auto: not examined yet
+www/api/controllers/pipewire.php	PipeWireEntityStates	3197	2	60	test	web/tests/pw-control-group-lists.spec.ts	half-made groups; what is left skips a group with no member list and ends early with no input groups file
 www/api/controllers/pipewire.php	SetPipeWireAudioMeters	3302	1	13	test	web/tests/pw-meters.spec.ts	2026-12-25: against the real fppd; left: fppd not answering
 www/api/controllers/pipewire.php	GetPipeWireAudioPreview	3331	10	57	todo		auto: not examined yet
 www/api/controllers/pipewire.php	PipeWirePreviewKill	3477	2	8	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireVolumeTargets	3501	1	43	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireVolumeTargets	3501	1	43	test	web/tests/pw-control-group-lists.spec.ts	
 www/api/controllers/pipewire.php	GetStreamSlotStatus	3572	9	43	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GetRoutingMatrix	3646	1	58	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SaveRoutingMatrix	3736	2	49	test	web/tests/pw-audio-routing-save-refusals.spec.ts	stored routes, clamp, untouched groups, refusals; test.fail x3 non-list routes, non-object route, no output group (FUTURE.md)
@@ -319,14 +319,14 @@ www/api/controllers/pipewire_control.php	pwctl_set_channelmix_volume	257	2	20	te
 www/api/controllers/pipewire_control.php	pwctl_persist_output_groups	287	5	5	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	pwctl_persist_input_groups	295	5	5	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	pwctl_update_output_groups	305	1	5	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	pwctl_update_input_groups	314	1	5	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	pwctl_save_output_group_fields	324	3	18	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	pwctl_mute_output_locked	355	3	22	todo		auto: not examined yet
+www/api/controllers/pipewire_control.php	pwctl_update_input_groups	314	1	5	test	web/tests/pw-control-group-lists.spec.ts	
+www/api/controllers/pipewire_control.php	pwctl_save_output_group_fields	324	3	18	test	web/tests/pw-control-group-lists.spec.ts	what is left needs the group to go between two reads of the file, or a group with no member list
+www/api/controllers/pipewire_control.php	pwctl_mute_output_locked	355	3	22	test	web/tests/pw-control-group-lists.spec.ts	what is left needs the group to go between two reads of the file, or a group with no member list
 www/api/controllers/pipewire_control.php	pwctl_save_input_member_fields	407	1	9	todo		auto: not examined yet
 www/api/controllers/pipewire_control.php	pwctl_not_pipewire_response	420	0	4	test	web/tests/pw-control-setters.spec.ts	the 409 from all six setters
-www/api/controllers/pipewire_control.php	PWCtl_GetStatus	443	2	26	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	PWCtl_GetGroups	544	1	6	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	PWCtl_GetGroup	568	2	7	todo		auto: not examined yet
+www/api/controllers/pipewire_control.php	PWCtl_GetStatus	443	2	26	test	web/tests/pw-control-group-lists.spec.ts	
+www/api/controllers/pipewire_control.php	PWCtl_GetGroups	544	1	6	test	web/tests/pw-control-group-lists.spec.ts	
+www/api/controllers/pipewire_control.php	PWCtl_GetGroup	568	2	7	test	web/tests/pw-control-group-lists.spec.ts	
 www/api/controllers/pipewire_control.php	PWCtl_SetGroupVolume	598	1	32	test	web/tests/pw-control-setters.spec.ts	2026-12-24: a missing level and another backend are refused; left: a config that cannot be written
 www/api/controllers/pipewire_control.php	PWCtl_SetGroupMute	660	2	35	test	web/tests/pw-control-setters.spec.ts	set, toggle, a sink not running, 400, 404, against a real PipeWire
 www/api/controllers/pipewire_control.php	PWCtl_SetMemberVolume	727	1	40	test	web/tests/pw-control-setters.spec.ts	applied to the card's sink, clamped to 0-150, a card with no sink, 400, 404s
