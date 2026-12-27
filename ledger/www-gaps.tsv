@@ -306,23 +306,23 @@ www/api/controllers/pipewire.php	SaveVideoRoutingMatrix	10212	2	30	test	web/test
 www/api/controllers/pipewire.php	ResolveAlsaCardNumberToId	10288	7	7	skip		no caller in www or scripts at 0ddf9720
 www/api/controllers/pipewire.php	BuildSimpleVideoGroupsData	10339	0	15	test	web/tests/pw-media-backend.spec.ts	2026-12-25
 www/api/controllers/pipewire.php	ApplyPipeWireSimpleConfig	10385	1	22	untestable		the line left is macOS only
-www/api/controllers/pipewire_control.php	(top level)	0	1	3	todo		auto: not examined yet
+www/api/controllers/pipewire_control.php	(top level)	0	1	3	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/api/controllers/pipewire_control.php	pwctl_load_output_groups	87	1	7	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse is no groups
 www/api/controllers/pipewire_control.php	pwctl_load_input_groups	98	1	7	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse is no groups
-www/api/controllers/pipewire_control.php	pwctl_backend_mode	109	5	8	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	pwctl_live_sinks	133	1	27	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	pwctl_live_node_names	172	2	14	todo		auto: not examined yet
+www/api/controllers/pipewire_control.php	pwctl_backend_mode	109	5	8	skip		reads the settings file itself when MediaBackend is not in $settings; common.php always puts a saved one there
+www/api/controllers/pipewire_control.php	pwctl_live_sinks	133	1	27	skip		a block of pactl's list with no Name line
+www/api/controllers/pipewire_control.php	pwctl_live_node_names	172	2	14	skip		a pw-dump that is not JSON, and objects that are not nodes
 www/api/controllers/pipewire_control.php	pwctl_clamp	192	0	6	covered		auto: every line reached
 www/api/controllers/pipewire_control.php	pwctl_resolve_mute	210	0	5	covered		auto: every line reached
-www/api/controllers/pipewire_control.php	pwctl_set_channelmix_param	242	1	6	todo		auto: not examined yet
+www/api/controllers/pipewire_control.php	pwctl_set_channelmix_param	242	1	6	skip		pw-cli hanging for 5 s
 www/api/controllers/pipewire_control.php	pwctl_set_channelmix_volume	257	2	20	test	web/tests/pw-control-setters.spec.ts	no graph, and a running loopback (where it changes nothing: FUTURE.md)
-www/api/controllers/pipewire_control.php	pwctl_persist_output_groups	287	5	5	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	pwctl_persist_input_groups	295	5	5	todo		auto: not examined yet
-www/api/controllers/pipewire_control.php	pwctl_update_output_groups	305	1	5	todo		auto: not examined yet
+www/api/controllers/pipewire_control.php	pwctl_persist_output_groups	287	5	5	skip		kept for plugins: FPP itself does not call it, and what it wraps has tests
+www/api/controllers/pipewire_control.php	pwctl_persist_input_groups	295	5	5	skip		kept for plugins: FPP itself does not call it, and what it wraps has tests
+www/api/controllers/pipewire_control.php	pwctl_update_output_groups	305	1	5	skip		needs the groups file to go bad between two reads in one request
 www/api/controllers/pipewire_control.php	pwctl_update_input_groups	314	1	5	test	web/tests/pw-control-group-lists.spec.ts	
 www/api/controllers/pipewire_control.php	pwctl_save_output_group_fields	324	3	18	test	web/tests/pw-control-group-lists.spec.ts	what is left needs the group to go between two reads of the file, or a group with no member list
 www/api/controllers/pipewire_control.php	pwctl_mute_output_locked	355	3	22	test	web/tests/pw-control-group-lists.spec.ts	what is left needs the group to go between two reads of the file, or a group with no member list
-www/api/controllers/pipewire_control.php	pwctl_save_input_member_fields	407	1	9	todo		auto: not examined yet
+www/api/controllers/pipewire_control.php	pwctl_save_input_member_fields	407	1	9	skip		needs the member to be replaced between two reads in one request
 www/api/controllers/pipewire_control.php	pwctl_not_pipewire_response	420	0	4	test	web/tests/pw-control-setters.spec.ts	the 409 from all six setters
 www/api/controllers/pipewire_control.php	PWCtl_GetStatus	443	2	26	test	web/tests/pw-control-group-lists.spec.ts	
 www/api/controllers/pipewire_control.php	PWCtl_GetGroups	544	1	6	test	web/tests/pw-control-group-lists.spec.ts	
