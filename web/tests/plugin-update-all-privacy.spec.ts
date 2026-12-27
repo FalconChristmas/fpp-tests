@@ -1,13 +1,14 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { container } from './container';
-import { PluginRepo } from './plugin-backfill';
+import { PluginRepo, sh } from './plugin-backfill';
 import { privacyRecord, restoreState, saveState } from './plugin-repo';
 import { blockA, blockB, button, growl, installAccepted, openInstalled, progressDone } from './plugin-page-flow';
 
 // Update All with updates that change what a plugin discloses about privacy:
 // each is asked about before any update runs, and one that is not accepted
-// stays at the version whose disclosure was.  (The single Update's question is
+// stays at the version whose disclosure was.  And an update that did not land
+// is not counted among those that did.  (The single Update's question is
 // plugin-page-install-privacy.spec.ts's, Update All's report of a failed
 // script plugins-page.spec.ts's.)  The receiving end is the commit each
 // plugin's directory is at.
@@ -137,4 +138,27 @@ test('Update All with one update, refused, says there is nothing to update and l
   expect(log).toContain('Nothing to update.');
   expect(repo.installedHead()).toBe(was);
   expect(privacyRecord(repo.name)?.privacy).toEqual(blockA);
+});
+
+test('Update All counts an update git could not apply as not done, and names it', async ({ page, request, baseURL }) => {
+  test.setTimeout(180_000);
+  const stuck = newRepo('fpp-tests-upall-stuck');
+  const fine = newRepo('fpp-tests-upall-fine');
+  const was = await installAccepted(request, stuck);
+  await installAccepted(request, fine);
+  stuck.commit('v2', { 'v.txt': '2\n' });
+  const now = fine.commit('v2', { 'v.txt': '2\n' });
+  await openInstalled(page, baseURL!, [stuck.name, fine.name]);
+  const confirm = await updateAll(page);
+  // What a power cut in the middle of an update leaves behind.
+  sh(`touch ${stuck.dir}/.git/index.lock`);
+  await button(confirm, 'Update All').click();
+
+  const log = await progressDone(page);
+  expect(log).toContain('===== Update complete: 1 of 2 plugin(s) updated successfully =====');
+  expect(log).toContain(`Still reporting an available update (may have failed): ${stuck.name}\n`);
+  await expect(page.locator('#pluginsProgressPopup .modal-title')).toHaveText('Update All — 1 with problems, 1 of 2 ok');
+  await expect(growl(page, '1 plugin(s) may not have updated')).toBeVisible();
+  expect(stuck.installedHead()).toBe(was);
+  expect(fine.installedHead(), log).toBe(now);
 });
