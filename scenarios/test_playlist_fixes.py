@@ -321,3 +321,29 @@ def test_branch_back(fppd, to, again):
         assert passes >= 2 and final == "123" + again * passes, final
     else:
         assert final == "123", final
+
+
+@pytest.mark.parametrize("entry, expect", [
+    (jump(trueNextSection="main", trueNextItem="4"), "13"),
+    (dict(jump(trueNextSection="main", trueNextItem=4), trueNextBranchType="Row"), "13"),
+    ({"type": "branch", "enabled": 1, "playOnce": 0, "branchType": "Loop", "iterationStart": 1,
+      "iterationCount": 1, "trueNextBranchType": "Index", "falseNextBranchType": "None",
+      "trueNextSection": "main", "trueNextItem": 4}, "13"),
+    (branch("Moon", true_type="None", false_type="Index", falseNextSection="main", falseNextItem=4), "13"),
+    (branch("MQTT", true_type="None", false_type="Index", falseNextSection="main", falseNextItem=4), "13"),
+    (branch("Loop", false_type="Playlist", falseBranchPlaylist="Other", iterationStart=9), "1523"),
+    (dict(jump(trueNextSection="main", trueNextItem=4), enabled=0), "123"),
+], ids=["row as text", "unknown destination type", "old test key", "unknown test", "no MQTT broker",
+        "false side playlist", "disabled"])
+def test_branch_fields(fppd, entry, expect):
+    """Rows: step 1, the branch, step 2, step 3; the playlist Other is step 5.
+    A row number written as text counts, a destination of an unknown type is
+    a row, "branchType" is the test's old name, a test fppd doesn't know (or an
+    MQTT one with no broker set up) is false, the false side can be a playlist
+    too, and a disabled branch jumps nowhere.
+
+    Coverage, not a red check: no fix is behind it."""
+    fppd.write("playlists/Other.json", show_playlist("Other", [step(5)]))
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), entry, step(2), step(3)]))
+    fppd.start()
+    assert run(fppd, "P") == expect
