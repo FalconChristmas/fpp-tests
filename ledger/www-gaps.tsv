@@ -1067,9 +1067,9 @@ www/js/fpp.js	LoadPlaylistEntryIntoForm	4890	10	69	todo		auto: not examined yet
 www/js/fpp.js	RevealAdvancedArgsWithValues	4982	1	17	todo		auto: not examined yet
 www/js/fpp.js	RemovePlaylistEntry	5003	6	14	todo		auto: not examined yet
 www/js/fpp.js	PingIP	5023	1	23	test	web/tests/ui-failed-requests.spec.ts	
-www/js/fpp.js	PingE131IP	5054	4	4	todo		auto: not examined yet
+www/js/fpp.js	PingE131IP	5054	4	4	test	web/tests/e131-ping-and-blocked-popup.spec.ts	
 www/js/fpp.js	OpenE131IP	5064	35	35	test	web/tests/e131-open-button.spec.ts	2026-12-24: tested since 2026-11-30; the nightly's coverage does not count it
-www/js/fpp.js	go	5087	8	8	todo		auto: not examined yet
+www/js/fpp.js	go	5087	8	8	test	web/tests/e131-ping-and-blocked-popup.spec.ts web/tests/e131-open-button.spec.ts	The second is a tab that is not blocked.
 www/js/fpp.js	ViewReleaseNotes	5112	1	26	test	web/tests/ui-failed-requests.spec.ts	
 www/js/fpp.js	VersionUpgradeDone	5143	3	3	todo		auto: not examined yet
 www/js/fpp.js	UpgradeFPPVersion	5146	11	62	test	web/tests/upgrade-version-ref.spec.ts	2026-12-24: refused while an OS upgrade runs; left: the Mac's dialog buttons and the Reboot button
