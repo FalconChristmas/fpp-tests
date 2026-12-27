@@ -16,7 +16,7 @@ import { container, docker, inPlayer, playerAddress } from './container';
 // it which branches exist.
 
 const SERVER = `
-import http.server, json, socket, ssl, sys
+import base64, http.server, json, socket, ssl, sys, time
 bind, port, routes, log = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
 cert = sys.argv[5] if len(sys.argv) > 5 else ''
 class H(http.server.BaseHTTPRequestHandler):
@@ -34,6 +34,17 @@ class H(http.server.BaseHTTPRequestHandler):
         r = table.get(self.path) or table.get(self.path.split('?')[0])
         if r is None:
             r = {'status': 404, 'json': {'message': 'Not Found'}}
+        if 'chunks' in r:
+            self.send_response(r.get('status', 200))
+            self.send_header('Content-Type', r.get('contentType', 'text/plain'))
+            if r.get('drop'):
+                self.send_header('Content-Length', '1000000')
+            self.end_headers()
+            for c in r['chunks']:
+                self.wfile.write(base64.b64decode(c))
+                self.wfile.flush()
+                time.sleep(r.get('pause', 0))
+            return
         if 'json' in r:
             data, ctype = json.dumps(r['json']).encode(), 'application/json'
         else:
@@ -56,7 +67,12 @@ if cert:
 srv.serve_forever()
 `;
 
-export type Route = { status?: number; json?: unknown; body?: string; contentType?: string };
+// chunks: the body in pieces (base64), sent $pause seconds apart; drop: closed
+// before the length it said, as a host that goes down does.
+export type Route = {
+  status?: number; json?: unknown; body?: string; contentType?: string;
+  chunks?: string[]; pause?: number; drop?: boolean;
+};
 export type Logged = { method: string; host: string; path: string; body: string; auth?: string };
 
 function writeIn(where: string, path: string, content: string) {

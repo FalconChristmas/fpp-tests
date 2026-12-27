@@ -791,10 +791,10 @@ www/common/remoteJobs.inc.php	readCommands	321	1	13	todo		auto: not examined yet
 www/common/remoteJobs.inc.php	wait	342	1	16	todo		auto: not examined yet
 www/common/remoteJobs.inc.php	RemoteJobUtf8CompleteLength	401	1	8	todo		auto: not examined yet
 www/common/remoteJobs.inc.php	RemoteJobURL	420	0	1	covered		auto: every line reached
-www/common/remoteJobs.inc.php	RemoteJobStreamPage	488	3	33	todo		auto: not examined yet
+www/common/remoteJobs.inc.php	RemoteJobStreamPage	488	3	33	test	web/tests/remote-jobs-outcomes.spec.ts	
 www/common/remoteJobs.inc.php	RemoteJobUpgradeFinished	550	2	22	todo		auto: not examined yet
 www/common/remoteJobs.inc.php	RemoteJobStreamPageAnyHost	582	2	10	todo		auto: not examined yet
-www/common/remoteJobs.inc.php	RemoteJobUpgradeOS	604	2	5	todo		auto: not examined yet
+www/common/remoteJobs.inc.php	RemoteJobUpgradeOS	604	2	5	test	web/tests/remote-jobs-outcomes.spec.ts	
 www/common/remoteJobs.inc.php	MultiSyncCopyDirs	615	1	8	todo		auto: not examined yet
 www/common/remoteJobs.inc.php	RemoteJobCopyFiles	640	5	29	todo		auto: not examined yet
 www/common/remoteJobs.inc.php	RemoteJobPushFiles	687	12	55	todo		auto: not examined yet
