@@ -12,26 +12,18 @@ September, Easter by the anonymous Gregorian algorithm), not taken from fppd.
 Two code paths resolve an offset, and both are checked:
 
 - the live schedule (GET /fppd/schedule): pushStartEndTimes, for the days
-  from fppd's (faked) clock on. Since e5995bf2b9 it resolves the holiday and its
-  offset for each day's own year, as the calendar does; before, for the
-  clock's year, rolling forward to next year once the offset date had passed;
-- the calendar (GET /fppd/schedule/range): GetDateRangeForYear, which
-  re-resolves the holiday and its offset for each year it walks.
+  from fppd's (faked) clock on;
+- the calendar (GET /fppd/schedule/range): GetOccurrencesOnDate, for any days.
 
-Holidays resolve to a yearless month and day, which DateInRange matches in
-any year and wraps across December 31. So an offset that carries a date
-into the next or previous year (Christmas +10, New Year's Day -3) stands for
-that month and day: in a year's walk, "Christmas +10" is January 4 of that
-same year.
+Since e5995bf2b9 both take the holiday where it falls in the year of the day
+that is looked at; before, the live schedule took the clock's year, rolling
+forward to next year once the offset date had passed. Since 21f75334f3 both
+ask ScheduleEntry::DateRangeIncludes(), which also knows the year an offset
+date lands in: "Thanksgiving +40" in January is that of the Thanksgiving
+before.
 
-Left out, as fpp gets it wrong (PROBLEMS.md #21 and #12):
+Left out, as fpp gets it wrong (PROBLEMS.md #12):
 
-- A floating holiday whose offset crosses the year boundary is resolved
-  against the wrong year's holiday on the far side of it: "Thanksgiving +40"
-  from Thanksgiving 2027 (November 25) should run to January 4, 2028, but in
-  January 2028 both paths compute it from Thanksgiving 2028 (November 23)
-  and stop on January 2. Only fixed holidays (Christmas, New Year's Day)
-  are used here across the year boundary.
 - Diwali, the commit's own roll-forward example, is not used: its date comes
   only from fppd's lookup table, and a lunar holiday that has passed rolls
   to next year's yearless month and day, which this year also matches
@@ -40,6 +32,8 @@ Left out, as fpp gets it wrong (PROBLEMS.md #21 and #12):
 """
 
 import datetime
+import os
+import re
 
 import pytest
 
@@ -157,11 +151,11 @@ def on_day(name, offset, start="19:00:00", end="20:00:00", **extra):
 
 
 def expected_in(year, holiday, offset):
-    """The day in `year` an entry on `holiday` + `offset` runs on. The
-    offset is applied in that year (so leap days count) and the result is
-    a month and day, which matches in whatever year it is checked in."""
-    d = holiday(year) + datetime.timedelta(days=offset)
-    return datetime.date(year, d.month, d.day)
+    """The days in `year` an entry on `holiday` + `offset` runs on: those of
+    the holidays of that year and the ones around it that land in it. Next to
+    a leap year that can be none or two for an offset of 366 days."""
+    days = {holiday(y) + offset * DAY for y in range(year - 2, year + 3)}
+    return {d for d in days if d.year == year}
 
 
 def local_midnight(day):
@@ -220,7 +214,8 @@ def test_holiday_with_an_offset_runs_on_the_shifted_day(fppd, year):
     1 of that year, scheduling a year ahead; checked through November) and
     in the calendar's walk of the whole year. The years include a leap
     year, where New Year's Day + 59 is February 29 and the +-366 bounds
-    land a day apart from other years. A literal YYYY-MM-DD date ignores
+    land a day apart from other years (counted from the year before or after
+    since 21f75334f3; before, from the same year). A literal YYYY-MM-DD date ignores
     its offset, and the offsets are echoed back in the schedule's entries.
 
     Feature: 3db2b02d6.
@@ -241,7 +236,7 @@ def test_holiday_with_an_offset_runs_on_the_shifted_day(fppd, year):
     fppd.write("config/schedule.json", schedule)
     fppd.start(fake_time=f"{year}-01-01 12:00:00", tz=ZONE)
 
-    want = {i: {expected_in(year, holiday, offset)} for i, (_, holiday, offset) in enumerate(CASES)}
+    want = {i: expected_in(year, holiday, offset) for i, (_, holiday, offset) in enumerate(CASES)}
     want[len(CASES)] = {literal}
     # The live schedule reaches about a year ahead, depending on the weekday,
     # so it is compared up to the end of November.
@@ -254,7 +249,7 @@ def test_holiday_with_an_offset_runs_on_the_shifted_day(fppd, year):
         assert live.get(i, set()) == lw, \
             f"live schedule {year} to {live_end}: {name} {offset:+d} should run on {sorted(lw)}; " \
             f"runs on {sorted(live.get(i, ()))}"
-        assert cal.get(i) == w, \
+        assert cal.get(i, set()) == w, \
             f"calendar {year}: {name} {offset:+d} should run on {sorted(w)}; runs on {sorted(cal.get(i, ()))}"
 
     got = entries(fppd)
@@ -459,3 +454,82 @@ def test_a_range_that_starts_a_day_after_a_holiday_has_no_gap(fppd, offset):
     missing = sorted(want - scheduled_days(fppd))
     assert want <= range_days(fppd, today, today + 20 * DAY)[0], "the calendar"
     assert missing == [], f"{today}: not scheduled on {[str(d) for d in missing]}"
+
+
+def test_the_log_marks_an_entry_outside_its_range_only(fppd):
+    """The schedule table fppd logs has a "!" for an entry outside its dates
+    (Thanksgiving to Christmas, in spring), and none for one that runs today
+    (from the day after Easter to Memorial Day).
+
+    Regression: 21f75334f3. The mark went by next year's Easter, which is
+    later in the calendar, once this year's had passed."""
+    today = easter(later_next_year(easter, 1)) + 4 * DAY
+    days = scheduled(fppd, [
+        entry(7, "19:00:00", "20:00:00", startDate="Easter", startDateOffset=1, endDate="MemorialDay"),
+        entry(7, "19:00:00", "20:00:00", startDate="Thanksgiving", endDate="Christmas")], today)
+    assert today in days
+    with open(os.path.join(fppd.media, "logs", "fppd.log")) as f:
+        marks = re.findall(r"Scheduler\.cpp:\d+: \+(.)\*. \d{4}-", f.read())
+    assert marks[:2] == [" ", "!"], marks
+
+
+def first_year(fits):
+    """The first year from YEAR that fits."""
+    return next(y for y in range(YEAR, YEAR + 12) if fits(y))
+
+
+def new_year_cases():
+    """(now, entry dates, the days it runs in the 20 days from now) for
+    holidays whose offset carries them over New Year, on both sides of it."""
+    def start(y):
+        return easter(y) - 100 * DAY  # December 22 to January 16
+
+    def end(y):
+        return thanksgiving(y) + 40 * DAY  # January 1 to 7
+
+    def days(first, last, now):
+        return {now + n * DAY for n in range(20) if first <= now + n * DAY <= last}
+
+    before_easter = dict(startDate="Easter", startDateOffset=-100, endDate="Easter")
+    after_thanksgiving = dict(startDate="Thanksgiving", endDate="Thanksgiving", endDateOffset=40)
+    # Next year's start is in this December, this year's was in January
+    y = first_year(lambda y: start(y).year == y and start(y + 1).year == y)
+    for now in (datetime.date(y, 12, 20), datetime.date(y, 12, 29), datetime.date(y + 1, 1, 3)):
+        yield pytest.param(now, before_easter, days(start(y + 1), easter(y + 1), now),
+                           id=f"easter_minus_100_starts_{start(y + 1)}_on_{now}")
+    # The other way round: this year's start was last December
+    y = first_year(lambda y: start(y).year == y - 1 and start(y + 1).year == y + 1)
+    for now in (datetime.date(y, 12, 20), datetime.date(y + 1, 1, 3)):
+        yield pytest.param(now, before_easter, days(start(y + 1), easter(y + 1), now),
+                           id=f"easter_minus_100_starts_{start(y + 1)}_on_{now}")
+    # The end is later, and earlier, in January than the one a year on
+    for later in (True, False):
+        y = first_year(lambda y: (end(y) - datetime.date(y + 1, 1, 1) >
+                                  end(y + 1) - datetime.date(y + 2, 1, 1)) == later)
+        for now in (datetime.date(y, 12, 29), datetime.date(y + 1, 1, 1)):
+            yield pytest.param(now, after_thanksgiving, days(thanksgiving(y), end(y), now),
+                               id=f"thanksgiving_plus_40_ends_{end(y)}_on_{now}")
+
+
+@pytest.mark.parametrize("shown_by", ["live_schedule", "calendar"])
+@pytest.mark.parametrize("now, dates, want", new_year_cases())
+def test_an_offset_that_crosses_new_year_goes_with_its_holiday(fppd, now, dates, want, shown_by):
+    """From 100 days before Easter to Easter, and from Thanksgiving to 40 days
+    after it: around New Year the days are those of the holiday the offset is
+    counted from, though it is in the next or the last year, in the live
+    schedule and in the calendar.
+
+    Regression: 21f75334f3. In December both counted from this year's Easter,
+    and in January from the coming Thanksgiving, so days were missing or too
+    many. The live schedule had the December ones right until e5995bf2b9
+    (fpp#3307)."""
+    show(fppd)
+    fppd.settings(Locale="USA")
+    fppd.write("config/schedule.json", [entry(7, "19:00:00", "20:00:00", **dates)])
+    fppd.start(fake_time=f"{now} 12:00:00", tz=ZONE)
+    last = now + 19 * DAY
+    if shown_by == "calendar":
+        got = range_days(fppd, now, last).get(0, set())
+    else:
+        got = {d for d in scheduled_days(fppd) if d <= last}
+    assert [str(d) for d in sorted(got)] == [str(d) for d in sorted(want)]
