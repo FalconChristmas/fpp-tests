@@ -64,3 +64,21 @@ test('a plugin whose changed disclosure cannot be read is left installed by Rein
   expect(fine.installed(), log).toBe(true);
   expect(exists(stray(fine))).toBe(false);
 });
+
+test('a plugin whose info does not say what to install is left installed by Reinstall All', async ({ page, request, baseURL }) => {
+  const bare = newRepo('fpp-tests-la-bare');
+  const fine = newRepo('fpp-tests-la-fine');
+  await installAccepted(request, bare);
+  await installAccepted(request, fine);
+  bare.setInfo({ versions: [] }, 'no versions');
+  sh(`git -c safe.directory='*' -C ${bare.dir} pull -q`);
+  for (const r of [bare, fine]) sh(`echo stray > ${stray(r)}`);
+  setSettingInFile('pluginReinstallNeededAfterOS', `${fine.name},${bare.name}`);
+  await openInstalled(page, baseURL!, [bare.name, fine.name], [], '/plugins.php?action=reinstallAll');
+  await button(page.locator('#reinstallAllPluginsDialog'), 'Reinstall All').click();
+  const log = await progressDone(page, 240_000);
+  expect(log).toContain(`Skipped (no plugin info, left installed): ${bare.name}`);
+  expect(exists(stray(bare)), log).toBe(true);
+  expect(fine.installed(), log).toBe(true);
+  expect(exists(stray(fine))).toBe(false);
+});
