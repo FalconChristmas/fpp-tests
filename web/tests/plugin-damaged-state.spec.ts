@@ -113,3 +113,12 @@ test('Check for Updates says when the check could not be started', async ({ page
   expect(await (await request.post('/api/plugin/updateStatus/refresh')).json()).toMatchObject({ status: 'OK' });
   await swept(request);
 });
+
+test('with no plugins installed there is nothing to check', async ({ request }) => {
+  const names = await (await request.get('/api/plugin')).json();
+  test.skip(names.length > 0, `this player has plugins: ${names}`);
+  const before = exists(UPDATES) ? readFile(UPDATES) : '';
+  expect(await (await request.post('/api/plugin/updateStatus/refresh')).json())
+    .toEqual({ status: 'OK', started: false, message: 'no plugins installed' });
+  expect(exists(UPDATES) ? readFile(UPDATES) : '').toBe(before);
+});
