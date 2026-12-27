@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from test_playlist_entries import TRACE, pause, playlist, reset, status, step, trace
+from test_playlist_entries import TRACE, pause, playlist, status, step, trace
 
 
 def start(fppd, name, repeat=False):
@@ -848,8 +848,10 @@ def test_a_playlist_with_only_a_lead_out_plays_it_once(fppd, repeat):
 
     Coverage, not a red check: no fix is behind it."""
     fppd.write("playlists/P.json", {"name": "P", "repeat": 0, "loopCount": 0, "leadIn": [], "mainPlaylist": [],
-                                    "leadOut": [reset(), step(1), pause(2), step(2)]})
+                                    "leadOut": [step(1), pause(2), step(2)]})
     fppd.start()
+    # Not by the playlist: a second pass must show in the trace.
+    fppd.command("Set Variable", "trace", "Value", "0")
     start(fppd, "P", repeat=repeat)
     wait_in_pause(fppd, "1")
     assert status(fppd)["current_playlist"]["playlist"] == "P"
