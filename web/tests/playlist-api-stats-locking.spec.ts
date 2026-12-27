@@ -127,4 +127,34 @@ test.describe('file locking', () => {
     expect((await (await add).json()).Status).toBe('OK');
     expect(JSON.parse(inPlayer('cat', FILE)).mainPlaylist).toHaveLength(2);
   });
+
+  // Each item added makes a configuration backup before it is answered, in a
+  // second PHP worker, so eight at a time stay well inside php-fpm's 25.
+  const N = 8;
+  for (const together of [false, true]) {
+    test(`${N} items added ${together ? 'at the same time' : 'one after another (the control)'} are all in the playlist`, async ({ request }) => {
+      // Regression: 12d14547ab.  Only the write took the lock: requests that
+      // had read the same version each wrote their own, and the last one won,
+      // though all were answered OK.
+      test.setTimeout(90_000);
+      expect((await request.post(`/api/playlist/${NAME}`, { data: playlist() })).ok()).toBe(true);
+      const add = async (i: number) => {
+        const r = await request.post(`/api/playlist/${NAME}/mainPlaylist/item`, { data: pause(i), timeout: 60_000 });
+        return { i, said: `${r.status()} ${(await r.json()).Status}` };
+      };
+      // A reader with the file locked for a moment makes the requests overlap
+      // every time rather than now and then.
+      docker('exec', '-d', container, 'flock', '-s', FILE, 'sleep', '2');
+      await expect.poll(() => {
+        try { inPlayer('flock', '-n', '-x', FILE, 'true'); return 'free'; } catch { return 'held'; }
+      }).toBe('held');
+      const all = Array.from({ length: N }, (_, i) => i + 1);
+      const answers = [];
+      if (together) answers.push(...await Promise.all(all.map(add)));
+      else for (const i of all) answers.push(await add(i));
+      expect(answers).toEqual(all.map((i) => ({ i, said: '200 OK' })));
+      const stored = JSON.parse(inPlayer('cat', FILE)).mainPlaylist.map((e: { duration: number }) => e.duration);
+      expect(stored.sort((a: number, b: number) => a - b), 'the items in the playlist').toEqual(all);
+    });
+  }
 });
