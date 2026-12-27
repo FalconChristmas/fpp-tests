@@ -5,8 +5,8 @@ here against values computed independently, with exact fractions, from the
 standard RGB to HSV/HSI formulas.
 
 A topic carries one message per change of the output's own channels: the
-output remembers the last values it published (all zero to begin with) and
-publishes only when they differ.
+output publishes its first values, whatever they are, and after that only
+when they differ from the last ones it published.
 """
 
 import contextlib
@@ -16,6 +16,8 @@ import subprocess
 import threading
 import time
 from fractions import Fraction
+
+import pytest
 
 from fseq import write_fseq
 from show import playlist, sequence_entry, status
@@ -176,11 +178,11 @@ def all_tokens(r, g, b, w=0):
 
 
 def published(values, render):
-    """What a topic should carry for a run of channel values: one message
-    per change, starting from all zero."""
+    """What a topic should carry for a run of channel values: the first ones
+    and then one message per change."""
     out, last = [], None
     for v in values:
-        if v != last and (last is not None or any(v)):
+        if v != last:
             out.append(render(*v))
         last = v
     return out
@@ -294,9 +296,9 @@ def test_mqtt_output_payload_tokens(fppd):
 def test_mqtt_output_reconfigured_while_playing(fppd):
     """co-other.json rewritten while a sequence plays: fppd closes the MQTT
     output and starts one from the new config. The new output, on its new
-    topic, publishes the color already showing (it starts from all zero, as
-    the first one did); the old one publishes nothing more, even when the
-    channels change after the reload (the playlist stopped: back to 0)."""
+    topic, publishes the color already showing; the old one publishes nothing
+    more, even when the channels change after the reload (the playlist
+    stopped: back to 0)."""
     color = (12, 34, 56)
     frames = [bytes(color) + bytes([noise(i)]) for i in range(1200)]  # 60 s
     with broker_and_subscriber() as sub:
@@ -312,8 +314,37 @@ def test_mqtt_output_reconfigured_while_playing(fppd):
                       what="the blank after the stop on the new topic")
         time.sleep(1)  # anything late or extra would be here by now
         before, after = sub.on(f"{PREFIX}/before"), sub.on(f"{PREFIX}/after")
+    if before[0] == "0,0,0":  # before the show, if the broker was connected by then
+        before = before[1:]
     assert before == ["12,34,56"], f"the old output: {before}"
     assert after == ["12,34,56", "0,0,0"], f"the new output: {after}"
+
+
+@pytest.mark.parametrize("after, says", [(100, "100,100,100"), (0, "0,0,0")], ids=["dimmed", "off"])
+def test_an_mqtt_light_is_set_after_a_crash(fppd, after, says):
+    """fppd dies while the light is at 200. Started again, it plays a
+    sequence that has the light at 100, or off: the light is told so.
+
+    Regression: ef32c78967. The output took "all zero" as the last values it
+    had published, so a light that had to be off was told nothing and
+    stayed on until its color next changed."""
+    def show_of(value):
+        return [bytes([value] * 3 + [i % 256] * (CHANNELS - 3)) for i in range(400)]
+
+    topic = f"{PREFIX}/porch"
+    with broker_and_subscriber() as sub:
+        start_show(fppd, show_of(200), [mqtt_output(topic, 1)])
+        fppd.command("Start Playlist", "Show", "false", "false")
+        fppd.wait_for(lambda: sub.on(topic)[-1:] == ["200,200,200"], what="the light at 200")
+        fppd.kill()
+        start_show(fppd, show_of(after), [mqtt_output(topic, 1)])
+        fppd.command("Start Playlist", "Show", "false", "false")
+        fppd.wait_for(lambda: status(fppd).get("status_name") == "playing", what="playing")
+        deadline = time.monotonic() + 8
+        while sub.on(topic)[-1] != says and time.monotonic() < deadline:
+            time.sleep(0.1)
+        got = sub.on(topic)
+    assert got[-1] == says, f"the light was last told {got[-1]} (all messages: {got})"
 
 
 def output_warnings(fppd):
@@ -335,7 +366,7 @@ def test_mqtt_output_refuses_a_wildcard_topic(fppd):
                                   mqtt_output(f"{PREFIX}/ok", 1)])
         warnings = output_warnings(fppd)
         fppd.command("Start Playlist", "Show", "false", "false")
-        fppd.wait_for(lambda: len(sub.on(f"{PREFIX}/ok")) >= 4, timeout=30, interval=0.2,
+        fppd.wait_for(lambda: len(sub.on(f"{PREFIX}/ok")) >= 5, timeout=30, interval=0.2,
                       what="the four colors on the good output")
         fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=30,
                       interval=0.2, what="the sequence to end")
@@ -346,7 +377,7 @@ def test_mqtt_output_refuses_a_wildcard_topic(fppd):
     for topic in (f"{PREFIX}/+/plus", f"{PREFIX}/hash/#"):
         assert f"MQTT Output topic '{topic}' contains a wildcard" in log, f"{topic} was not refused"
     assert "Error running mosquitto_publish" not in log
-    assert ok == ["10,10,10", "20,20,20", "30,30,30", "40,40,40", "0,0,0"], ok
+    assert ok == ["0,0,0", "10,10,10", "20,20,20", "30,30,30", "40,40,40", "0,0,0"], ok
 
 
 def test_mqtt_output_needs_a_broker(fppd):
