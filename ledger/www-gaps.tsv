@@ -965,23 +965,23 @@ www/js/fpp-privacy-lights.js	detailsHtml	1204	0	21	test	web/tests/plugin-privacy
 www/js/fpp-privacy-lights.js	bind	1228	6	22	todo		auto: not examined yet
 www/js/fpp-privacy-table.js	(top level)	0	9	130	todo		auto: not examined yet
 www/js/fpp-update.js	UpdateActivityBusySide	76	0	9	covered		auto: every line reached
-www/js/fpp-update.js	FPPUpdate_ClearCompleted	194	1	9	todo		auto: not examined yet
+www/js/fpp-update.js	FPPUpdate_ClearCompleted	194	1	9	skip		a browser with storage turned off: the outcome is shown again on the next page, nothing more
 www/js/fpp-update.js	FPPUpdate_OnCompleted	218	10	34	test	web/tests/update-outcome-elsewhere.spec.ts	left: only a catch or a guard against something the pages always have
 www/js/fpp-update.js	FPPUpdate_RefreshHeaderVersion	267	8	38	test	web/tests/update-outcome-elsewhere.spec.ts	left: only a catch or a guard against something the pages always have
-www/js/fpp-update.js	FPPUpdate_ShowToast	311	2	9	todo		auto: not examined yet
-www/js/fpp-update.js	FPPUpdate_GetDismissedRunId	347	2	7	todo		auto: not examined yet
-www/js/fpp-update.js	FPPUpdate_SetDismissedRunId	355	1	8	todo		auto: not examined yet
-www/js/fpp-update.js	FPPUpdate_SetBannerMode	373	2	13	todo		auto: not examined yet
+www/js/fpp-update.js	FPPUpdate_ShowToast	311	2	9	untestable		jGrowl missing: every page with this script loads it
+www/js/fpp-update.js	FPPUpdate_GetDismissedRunId	347	2	7	skip		a browser with storage turned off: the banner comes back on the next page, nothing more
+www/js/fpp-update.js	FPPUpdate_SetDismissedRunId	355	1	8	skip		a browser with storage turned off: the banner comes back on the next page, nothing more
+www/js/fpp-update.js	FPPUpdate_SetBannerMode	373	2	13	untestable		a page with this script and no banner: menu.inc draws both
 www/js/fpp-update.js	FPPUpdate_Title	388	8	16	test	web/tests/update-outcome-elsewhere.spec.ts	left: no update recorded at all, and one that is over, for which the banner has its own words
 www/js/fpp-update.js	FPPUpdate_FetchModalState	653	1	18	test	web/tests/update-progress-window.spec.ts	the window's logTail=1 poll; left: its error handler (a failed poll keeps the window open)
 www/js/fpp-update.js	FPPUpdate_UpdateModal	688	2	32	test	web/tests/update-progress-window.spec.ts	log text, stage title, Close disabled while running and enabled with the verdict once FINISH lands; left: the race-grace wait for a window opened before the worker's START (715)
 www/js/fpp-update.js	openUpdateProgress	733	4	29	test	web/tests/update-progress-window.spec.ts	View progress and the header spinner open it on the running log; opened with no run it shows the last run, closeable. Left: the guard for a page with no progress dialog (735), reopening while the poll timer still runs (757)
 www/js/fpp-update.js	tick	759	0	3	test	web/tests/update-progress-window.spec.ts	polled every 3 s while the window is open
 www/js/fpp-update.js	FPPUpdate_HideModal	770	1	13	test	web/tests/update-progress-window.spec.ts	Hide closes the window, stops its log poll and leaves the update and banner; left: the catch for a dialog already gone
-www/js/fpp-update.js	FPPUpdate_Acknowledge	793	6	15	todo		auto: not examined yet
+www/js/fpp-update.js	FPPUpdate_Acknowledge	793	6	15	test	web/tests/update-outcome-elsewhere.spec.ts	left: Close on a run that was over when the page was opened
 www/js/fpp-update.js	FPPUpdate_AcknowledgeOnClose	818	0	13	covered		auto: every line reached
-www/js/fpp-update.js	FPPUpdate_AddHideButton	836	8	17	todo		auto: not examined yet
-www/js/fpp-update.js	FPPUpdate_Init	869	1	26	todo		auto: not examined yet
+www/js/fpp-update.js	FPPUpdate_AddHideButton	836	8	17	test	web/tests/update-outcome-elsewhere.spec.ts	left: only a catch or a guard against something the pages always have
+www/js/fpp-update.js	FPPUpdate_Init	869	1	26	skip		one side of the choice of run that Dismiss acts on; dismissing is tested in update-progress-window
 www/js/fpp.js	(top level)	0	77	1183	todo		auto: not examined yet
 www/js/fpp.js	buildHttpURL	205	2	9	todo		auto: not examined yet
 www/js/fpp.js	CopyTextToClipboard	225	2	6	todo		auto: not examined yet

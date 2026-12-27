@@ -87,3 +87,45 @@ test('the version in the header follows the update, with the branch only when th
   // The branch the update check compares with moves too.
   expect(await page.evaluate('FPP_BRANCH')).toBe('v10');
 });
+
+test('Hide on the dialog that started an update leaves it running; Close before the page knows it ended still counts as seen', async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  await page.route((url) => url.origin !== origin, (route) => route.abort());
+  await page.route('**/manualUpdate.php*', (route) => route.fulfill({ contentType: 'text/plain', body: 'fpp-tests\n' }));
+  sh(`mv ${FPPD} ${SAVED}`);
+  await page.goto('/index.php');
+  const dialog = page.locator('#rebuildFPP');
+  const running = async () => {
+    append('===== fpp-update START: master =====', '===== Building FPP =====');
+    await expect.poll(() => page.evaluate(() => (window as any).fppUpdateActivity?.runId), { timeout: 20_000 }).toMatch(/^[0-9a-f]{32}$/);
+  };
+  await page.locator('input[name=btnRebuild]').click();
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#rebuildFPPHideButton')).toHaveCount(1);
+  await running();
+  await page.locator('#rebuildFPPHideButton').click();
+  await expect(dialog).toBeHidden();
+  await expect(flag(page), 'hidden, the update has no way back to it').toBeVisible();
+  // The control: hidden is not seen, so how it ended is told.
+  append('===== fpp-update FINISH: master (rc=0) =====');
+  await expect(flagText(page)).toHaveText('FPP Update complete', { timeout: 15_000 });
+  await expect(flag(page)).toBeVisible();
+
+  // Again, to the end this time.  The page asks how the run is going every
+  // 5 s; Close is pressed before it has heard that this one is over.
+  await page.locator('input[name=btnRebuild]').click();
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#rebuildFPPHideButton'), 'a second Hide button').toHaveCount(1);
+  await running();
+  // What Close does after that, reloading the page, is left out.
+  await page.evaluate(() => { (window as any).CloseModalDialog = () => {}; });
+  const close = page.locator('#rebuildFPPCloseButton');
+  await expect(close).toBeEnabled({ timeout: 15_000 });
+  await close.evaluate((b) => {
+    b.addEventListener('click', (e) => { e.stopImmediatePropagation(); e.preventDefault(); }, true);
+  });
+  await close.click();
+  append('===== fpp-update FINISH: master (rc=0) =====');
+  await expect.poll(() => page.evaluate(() => (window as any).fppUpdateActivity?.inProgress), { timeout: 15_000 }).toBe(false);
+  await expect(flag(page), 'the run closed in its dialog is announced').toBeHidden();
+});
