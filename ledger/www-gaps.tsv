@@ -218,7 +218,7 @@ www/api/controllers/pipewire.php	ApplyPipeWireAudioGroups	566	10	188	test	web/te
 www/api/controllers/pipewire.php	GetPipeWireSinks	930	0	14	covered		auto: every line reached
 www/api/controllers/pipewire.php	AudioFormatSettingRate	1050	3	8	test	web/tests/audio-format-options.spec.ts	
 www/api/controllers/pipewire.php	QueryAlsaCardBestRate	1070	0	6	test	web/tests/pipewire-helper-branches.spec.ts	discrete list, continuous range, single rate, graph-clock preference and fallback
-www/api/controllers/pipewire.php	DetectAlsaCardMaxChannels	1089	4	21	todo		auto: not examined yet
+www/api/controllers/pipewire.php	DetectAlsaCardMaxChannels	1089	4	21	test	web/tests/pw-card-channel-counts.spec.ts	
 www/api/controllers/pipewire.php	PipeWireProbeFormatRate	1157	0	14	test	web/tests/pipewire-helper-branches.spec.ts	unknown format, exact rate, refinement, refusal and default rate/channels
 www/api/controllers/pipewire.php	PipeWireBestFormatForRate	1198	0	23	test	web/tests/pipewire-helper-branches.spec.ts	with a stand-in aplay: free widen, costly widen, no S16 baseline, no S16 at all and the advertised fallback
 www/api/controllers/pipewire.php	PipeWireCardHwParams	1240	0	18	test	web/tests/pipewire-helper-branches.spec.ts	aplay HW params and a dead card; left: the /proc synthesised busy-card path, which needs an open device
