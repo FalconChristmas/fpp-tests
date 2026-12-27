@@ -47,3 +47,17 @@ test('an OS image the Upgrade Source has as well as GitHub is listed once, to co
     mirror.stop();
   }
 });
+
+test('an answer from GitHub that is no answer gives an error, not empty release notes or an image size', async ({ request }) => {
+  gh.routes({
+    [`${RELEASES}/tags/10.5`]: { body: '<html>Sign in to this WiFi</html>' },
+    [RELEASES]: { status: 502, json: {} },
+  });
+  const notes = await request.get('/api/git/releases/notes/10.5');
+  expect(notes.status()).toBe(502);
+  expect(await notes.json()).toEqual({ status: 'ERROR', message: 'Invalid response from GitHub' });
+  // upgradeOS-part1.sh reads "<image>,<bytes>" lines out of this.
+  const sizes = await (await request.get('/api/git/releases/sizes')).text();
+  expect(sizes).toMatch(/^Error: /);
+  expect(sizes).not.toContain('fppos');
+});

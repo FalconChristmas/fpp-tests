@@ -168,8 +168,8 @@ www/api/controllers/geoip.php	ZoneTabCoordinates	379	1	13	todo		auto: not examin
 www/api/controllers/geoip.php	SettingOptions	408	2	7	todo		auto: not examined yet
 www/api/controllers/git.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/git.php	GitOSReleases	144	3	79	test	web/tests/git-lists-odd-answers.spec.ts	
-www/api/controllers/git.php	GitOSReleaseNotes	278	2	22	todo		auto: not examined yet
-www/api/controllers/git.php	GitOSReleaseSizes	328	1	20	todo		auto: not examined yet
+www/api/controllers/git.php	GitOSReleaseNotes	278	2	22	test	web/tests/git-lists-odd-answers.spec.ts	
+www/api/controllers/git.php	GitOSReleaseSizes	328	1	20	test	web/tests/git-lists-odd-answers.spec.ts	
 www/api/controllers/git.php	GitHubForkBranchNames	372	4	37	todo		auto: not examined yet
 www/api/controllers/git.php	GitBranches	434	7	51	todo		auto: not examined yet
 www/api/controllers/git.php	GitForkBranches	553	0	118	test	web/tests/git-fork-branches-fallbacks.spec.ts	the three local-checkout fallbacks (GitHub out of reach, 404, branches refused), the hidden branches, a bad user name, a token with a carriage return; a line feed in the token cannot reach the guard (the settings file is line based)
