@@ -10,6 +10,8 @@ from ddp import DdpReceiver
 from show import CHANNELS
 from test_output_processors import (MODEL_PIXELS, MODEL_START, latest, per_channel, proc, run, span_model,
                                     wait_processed, write_processors)
+from test_overlay_geometry import grid_submodel
+from test_overlay_model_groups_api import group, groups_file
 from test_overlay_model_reload import post_models
 from test_overlays import submodel
 
@@ -166,3 +168,77 @@ def test_the_warning_follows_a_missing_model_that_is_added_as_a_submodel(fppd):
         post_models(fppd, [model(), submodel("Corner", "Span", 0, 0, 2, 1)])
         fppd.wait_for(lambda: warnings_with(fppd, "'Corner', which has no channels of its own"), what="the new warning")
         assert not warnings_with(fppd, "does not exist")
+
+
+def test_a_three_to_four_past_the_last_channel_gets_one_warning(fppd):
+    """A Three to Four with a start channel instead of a model, and far too
+    many nodes: one warning, that its channels are out of range. None speaks
+    of a model.
+
+    Regression: c874e8c9db. The second one said that "on model ''" there is
+    room for 8388609 of its nodes."""
+    with DdpReceiver(CHANNELS) as rx:
+        run(fppd, [proc("Three to Four", model="<Use Start Channel>", start=1, count=9999999, algorithm=0,
+                        colorOrder=1234), MARKER])
+        latest(fppd, rx, lambda f: f[149] == 7, "the sequence through the processor after it")
+        assert len(warnings_with(fppd, "outside 1-8388608")) == 1, f"warnings: {warnings_with(fppd, '')}"
+        assert not warnings_with(fppd, "Three to Four")
+
+
+def add_submodels_file(fppd):
+    fppd.write("config/xlights-submodels.json", {"source": "xlights", "version": 1, "submodels": [
+        grid_submodel("Late", "1,4", 2, 1, parent="Span", parent_start=MODEL_START)]})
+
+
+def add_groups_file(fppd):
+    groups_file(fppd, [group("Late", "31&34", 1)])
+
+
+@pytest.mark.parametrize("add, gone", [(add_submodels_file, "xlights-submodels.json"),
+                                       (add_groups_file, "xlights-modelgroups.json")],
+                         ids=["submodel", "group"])
+def test_the_warning_follows_an_xlights_file(fppd, add, gone):
+    """A processor's model is missing, and then comes as an xLights submodel or
+    group, whose file is written while fppd runs: the warning no longer says
+    that it does not exist, but that it has no channels of its own. With an
+    empty file it is missing again. The sequence goes out as it is all along.
+
+    Regression: c874e8c9db. Only a change to model-overlays.json made the
+    processors look their models up again."""
+    span_model(fppd)
+    missing, no_channels = "'Late', which does not exist", "'Late', which has no channels of its own"
+    with DdpReceiver(CHANNELS) as rx:
+        frames = run(fppd, [proc("Set Value", model="Late", start=1, count=6, value=200)])
+        latest(fppd, rx, what="the sequence")
+        fppd.wait_for(lambda: warnings_with(fppd, missing), what="the first warning")
+        time.sleep(1.1)
+        add(fppd)
+        fppd.wait_for(lambda: warnings_with(fppd, no_channels), what="the new warning")
+        assert not warnings_with(fppd, missing)
+        time.sleep(1.1)
+        fppd.write(f"config/{gone}", {"submodels": [], "modelgroups": []})
+        fppd.wait_for(lambda: warnings_with(fppd, missing), what="the first warning again")
+        assert not warnings_with(fppd, no_channels)
+        assert rx.last() == frames[0]
+
+
+@pytest.mark.parametrize("subtype", ["VirtualDisplay", "VirtualMatrix"])
+def test_the_warning_follows_a_framebuffer_that_an_output_adds(fppd, subtype):
+    """A processor's model is missing, and an output that is saved then creates
+    it, as a framebuffer: the warning now says that it has no channels of its
+    own.
+
+    Regression: c874e8c9db. These two outputs did not say that they added a
+    model."""
+    span_model(fppd)
+    fppd.write("config/virtualdisplaymap", "20,10\n2,2,0,3,RGB\n")  # a Virtual Display needs one
+    with DdpReceiver(CHANNELS) as rx:
+        run(fppd, [proc("Set Value", model="FB - fb9", start=1, count=6, value=200)])
+        latest(fppd, rx, what="the sequence")
+        fppd.wait_for(lambda: warnings_with(fppd, "'FB - fb9', which does not exist"), what="the first warning")
+        fppd.write("config/co-other.json", {"channelOutputs": [
+            {"enabled": 1, "type": subtype, "startChannel": 1, "channelCount": 600, "device": "fb9",
+             "width": 20, "height": 10}]})
+        fppd.wait_for(lambda: warnings_with(fppd, "'FB - fb9', which has no channels of its own"),
+                      what="the new warning")
+        assert not warnings_with(fppd, "'FB - fb9', which does not exist")
