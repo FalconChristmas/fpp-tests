@@ -51,10 +51,15 @@ def start_show(fppd, schedule, now):
     fppd.wait_for(lambda: playing(fppd), timeout=15, what="the scheduled playlist to start")
 
 
+def clock_now(fppd):
+    """fppd's own clock, as its status tells it."""
+    return status(fppd)["scheduler"]["currentPlaylist"]["currentTime"]
+
+
 def wait_clock(fppd, when, timeout=30):
-    """Wait until fppd's own clock, as its status tells it, reads `when`."""
+    """Wait until fppd's own clock reads `when`."""
     t = datetime.datetime.strptime(when, "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ).timestamp()
-    fppd.wait_for(lambda: status(fppd)["scheduler"]["currentPlaylist"]["currentTime"] >= t,
+    fppd.wait_for(lambda: clock_now(fppd) >= t,
                   timeout=timeout, interval=0.2, what=f"fppd's clock to reach {when}")
 
 
@@ -85,24 +90,27 @@ def runs_at(fppd, when):
     ("3600", "nothing"), ("3600", "reload"), ("16", "reload"), ("3600", "second_extend"),
 ], ids=["nothing", "reload", "reload_after_the_limit", "second_extend"])
 def test_a_moved_command_runs_at_its_new_time(fppd, limit, between):
-    """A command due at 12:00:20 and moved to 12:00:35 runs then, also when
+    """A command due at 12:00:20 and moved to 12:00:40 runs then, also when
     the schedule is loaded again between the two: by a save, before or after
     the extension's limit is over, or by a second extension, which moves it
-    on to 12:00:40. It does not run at its old time.
+    on to 12:00:45. It does not run at its old time.
 
     Regression, but for "nothing": b501bca726 (fpp#3306). Each load worked
     the move out again from the configured time, and only while that was
     ahead: a load after it put the command back at 12:00:20, where it was
     taken for one that had run."""
     start_show(fppd, [entry(7, "12:00:00", "13:00:00"), command_entry("12:00:20")], f"{DAY} 12:00:05")
-    extend(fppd, 15, limit, 1, f"{DAY} 12:00:35")
-    # After its old time, and after a limit of 16 s from 12:00:05 to 12:00:10
-    wait_clock(fppd, f"{DAY} 12:00:27")
-    moved_to = f"{DAY} 12:00:35"
+    extend(fppd, 20, limit, 1, f"{DAY} 12:00:40")
+    extended = clock_now(fppd)
+    wait_clock(fppd, f"{DAY} 12:00:27")  # after its old time
+    moved_to = f"{DAY} 12:00:40"
     if between == "reload":
+        if limit == "16":
+            fppd.wait_for(lambda: clock_now(fppd) > extended + 16, timeout=30, interval=0.2,
+                          what="the limit to be over")
         reload_schedule(fppd)
     elif between == "second_extend":
-        moved_to = f"{DAY} 12:00:40"
+        moved_to = f"{DAY} 12:00:45"
         extend(fppd, 5, limit, 1, moved_to)
     runs_at(fppd, moved_to)
 
@@ -129,7 +137,7 @@ def test_a_moved_playlist_waits_for_its_new_time(fppd):
     Regression: b501bca726 (fpp#3306). That load put its start back at
     12:00:20, which had passed, so it started at once."""
     start_show(fppd, [entry(7, "12:00:20", "12:30:00", playlist="Late", stopType=1),
-                              entry(7, "12:00:00", "13:00:00", stopType=1)], f"{DAY} 12:00:05")
+                      entry(7, "12:00:00", "13:00:00", stopType=1)], f"{DAY} 12:00:05")
     extend(fppd, 15, 600, 0, f"{DAY} 12:00:35")
     wait_clock(fppd, f"{DAY} 12:00:23")
     reload_schedule(fppd)
@@ -162,3 +170,42 @@ def test_an_extension_whose_limit_is_over_is_not_added_to_the_next(fppd, first, 
     assert fppd.command("Extend Schedule", "120", "3600") == "Schedule Updated"
     time.sleep(4)  # loaded on the scheduler's next pass
     assert starts(fppd, 1)[0] == f"{DAY} {want}:00"
+
+
+def test_a_second_extension_leaves_what_the_first_one_moved_past_its_limit(fppd):
+    """A 12:10 playlist that Extend Schedule moved to 13:10 is not due any more
+    in the 50 minutes a second Extend Schedule covers: that one moves the
+    12:40 command, and not the playlist's start or end.
+
+    Regression: 264bb0fc0d (fpp#3326). The second one went by the playlist's
+    configured times, and moved it on to 13:15."""
+    start_show(fppd, [entry(7, "12:00:00", "13:00:00"), entry(7, "12:10:00", "12:12:00"),
+                      command_entry("12:40:00")], f"{DAY} 12:00:05")
+
+    def first_item():
+        i = next(i for i in fppd.get("/fppd/schedule")["schedule"]["items"] if i["id"] == 1)
+        return [datetime.datetime.fromtimestamp(i[k], TZ).strftime("%H:%M") for k in ("startTime", "endTime")]
+
+    extend(fppd, 3600, 900, 1, f"{DAY} 13:10:00")
+    assert first_item() == ["13:10", "13:12"]
+    assert starts(fppd, 2)[0] == f"{DAY} 12:40:00", "past the first one's limit"
+    extend(fppd, 300, 3000, 2, f"{DAY} 12:45:00")
+    assert first_item() == ["13:10", "13:12"]
+
+
+def test_the_running_playlist_ends_when_the_schedule_says(fppd):
+    """Extending the running playlist twice moves its end in the schedule as
+    the player moves its own stop time, though the first extension has put it
+    past the second one's limit."""
+    start_show(fppd, [entry(7, "12:00:00", "12:10:00")], f"{DAY} 12:00:05")
+
+    def ends():
+        fppd_status = status(fppd)["scheduler"]["currentPlaylist"]
+        item = next(i for i in fppd.get("/fppd/schedule")["schedule"]["items"] if i["id"] == 0)
+        return [datetime.datetime.fromtimestamp(t, TZ).strftime("%H:%M")
+                for t in (fppd_status["actualEndTime"], item["endTime"])]
+
+    for seconds, want in ((3600, "13:10"), (300, "13:15")):
+        assert fppd.command("Extend Schedule", str(seconds), "900") == "Schedule Updated"
+        fppd.wait_for(lambda: ends() == [want, want], timeout=6, interval=0.2,
+                      what=f"both ends to be {want}")
