@@ -438,8 +438,9 @@ def test_a_media_file_started_directly_is_not_watched_for_changes(fppd, audio):
 def test_a_song_whose_sequence_cannot_start_is_stopped_and_the_next_one_plays(fppd, audio, broken, offset):
     """A 12 s song whose sequence file is missing, or is of a version fppd
     can't read, is stopped as soon as its sequence should start (with the
-    sound, or a media offset after it), and the next song plays whole, sound
-    and lights.
+    sound, or a media offset after it): nothing of it is heard in the pause
+    that follows, or, played again, after it with the next song, which plays
+    whole, sound and lights.
 
     Coverage, not a red check: no fix is behind it."""
     frames = song(fppd, 3)
@@ -451,12 +452,23 @@ def test_a_song_whose_sequence_cannot_start_is_stopped_and_the_next_one_plays(fp
         fppd.write("sequences/Broken.fseq", bytes(data))
     fppd.settings(globalMediaOffset=offset)
     fppd.write("playlists/Songs.json", playlist("Songs", [
+        both("Broken.fseq", "Broken.wav"), {"type": "pause", "enabled": 1, "playOnce": 0, "duration": 5},
         both("Broken.fseq", "Broken.wav"), both("Song.fseq", "Song.wav")]))
     playing = lambda: status(fppd).get("current_song")
+    item = lambda: status(fppd).get("current_playlist", {}).get("type")
     with DdpReceiver(CHANNELS) as rx:
         fppd.start()
-        rec = audio.record()
         fppd.command("Start Playlist", "Songs", "false", "false")
+        # No other media takes the song's place here: only its stop ends it.
+        fppd.wait_for(lambda: item() == "pause", timeout=6, interval=0.05, what="the pause after the first song")
+        time.sleep(1)
+        rec = audio.record()
+        time.sleep(2)
+        left = sounding_seconds(rec.stop())
+        assert item() == "pause", "precondition: recorded within the pause"
+        assert left == 0, f"{left:.1f} s of the stopped song heard in the 2 s after it"
+        rec = audio.record()
+        fppd.wait_for(lambda: item() == "both", timeout=10, interval=0.05, what="the pause to end")
         began = time.monotonic()
         fppd.wait_for(lambda: playing() == "Song.wav", timeout=20, what="the next song")
         took = time.monotonic() - began
