@@ -245,8 +245,10 @@ test("a variable's name within a playlist's name is only text, and the editor sa
 
 // Regression: 12e191a208. The hint took all up to the next space for the
 // variable's name: "fpp_next_playlist-2" was to be wrapped as a whole, and so
-// was "fpp_intro-1.mp3", which has no variable in it.
+// was "fpp_intro-1.mp3", which has no variable in it.  And 7df6a3b6df: a
+// known "mqtt-house" was named within "mqtt-house/door", another topic.
 test("the hint beside a playlist's name names only the variable in it", async ({ page, request }) => {
+  await page.route((url) => url.pathname === '/api/variables' && url.search === '?mqtt=true', (r) => r.fulfill({ json: { 'mqtt-house': { value: '1' } } }));
   const dialog = await openIf(page, request, { op: 'AND', conditions: [{ source: 'Current Playlist', name: '', comparator: 'equal to', value: 'Finale fpp_next_playlist' }] });
   const editor = await editLeaf(page, dialog.locator('.condListRow'));
   const value = field(editor, 'Value').locator('textarea');
@@ -263,6 +265,8 @@ test("the hint beside a playlist's name names only the variable in it", async ({
     'fpp_intro-1.mp3': '',
     'my_fpp_next_playlist': '',
     fpp_next_playlist: '',
+    'Show mqtt-house': '%%mqtt-house%%',
+    'Show mqtt-house/door': '',
   };
   const got: Record<string, string> = {};
   for (const text of Object.keys(want)) {
@@ -270,6 +274,49 @@ test("the hint beside a playlist's name names only the variable in it", async ({
     got[text] = (await warning.isVisible()) ? await warning.locator('code').last().innerText() : '';
   }
   expect(got).toEqual(want);
+});
+
+// The requests for the variables' names (set by hand, by FPP, by MQTT), not the
+// one that asks what a Value is.
+const namesAsked = (page: Page) => {
+  const asked: string[] = [];
+  page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname === '/api/variables' && !u.searchParams.has('validateExpression')) asked.push(u.search); });
+  return asked;
+};
+
+// Regression: 7df6a3b6df.  A failed request left an empty list behind, and
+// neither the hint nor the insert-variable field's list came back until the
+// page was reloaded.
+test("the hint and the insert-variable list come once the variables' names can be fetched again", async ({ page, request }) => {
+  const dialog = await openIf(page, request, { op: 'AND', conditions: [{ source: 'Current Playlist', name: '', comparator: 'equal to', value: 'Status: fpp_mode_name' }] });
+  // As while fppd restarts: one of the three fails.
+  let down = true;
+  await page.route((url) => url.pathname === '/api/variables' && url.search === '?fpp=true', (r) => (down ? r.fulfill({ status: 500, body: 'no' }) : r.fallback()));
+  const failed = page.waitForResponse((r) => r.url().endsWith('/api/variables?fpp=true') && r.status() === 500);
+  const editor = await editLeaf(page, dialog.locator('.condListRow'));
+  await failed;
+  await page.waitForFunction(() => (window as any).jQuery.active === 0);
+  const warning = editor.locator('.text-warning');
+  await expect(warning).toBeHidden();
+  down = false;
+  await field(editor, 'Value').locator('textarea').fill('Status now: fpp_mode_name');
+  await expect.soft(warning.locator('code').last()).toHaveText('%%fpp_mode_name%%');
+  // The list is filled for the next field that has it.
+  await field(editor, 'Source').locator('select').selectOption('Current Song');
+  await expect(page.locator('#variableInsertHelperDatalist option[value="fpp_mode_name"]')).toHaveCount(1);
+});
+
+// Regression: 7df6a3b6df.  The hint and the insert-variable field each sent all
+// three.
+test("an editor's fields share the requests for the variables' names", async ({ page, request }) => {
+  const dialog = await openIf(page, request, { op: 'AND', conditions: [{ source: 'Current Playlist', name: '', comparator: 'equal to', value: 'Status: fpp_mode_name' }] });
+  const asked = namesAsked(page);
+  const editor = await editLeaf(page, dialog.locator('.condListRow'));
+  await expect(editor.locator('.text-warning code').last()).toHaveText('%%fpp_mode_name%%');
+  await field(editor, 'Value').locator('textarea').fill('Now: fpp_mode_name');
+  await field(editor, 'Source').locator('select').selectOption('Current Song');
+  await expect(page.locator('#variableInsertHelperDatalist option[value="fpp_mode_name"]')).toHaveCount(1);
+  expect(asked.sort()).toEqual(['', '?fpp=true', '?mqtt=true']);
 });
 
 test('the eye shows how the condition evaluates now, with each variable it uses', async ({ page, request }) => {
