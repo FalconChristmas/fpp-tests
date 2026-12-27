@@ -105,3 +105,16 @@ test('remotes that are each set to update from the other are reported, not waite
   expect([r.ok('c'), r.ok('d')], 'the others were not upgraded').toEqual([true, true]);
   expect(paths(remote).filter((p) => p === `POST ${UPGRADE}`)).toHaveLength(2);
 });
+
+test('output is passed on whole when a character arrives in two pieces', async ({ request }) => {
+  const text = Buffer.from('Größe ✓ 🎄 fertig\nUpgrade Complete\n');
+  const tick = text.indexOf(Buffer.from('✓'));
+  const tree = text.indexOf(Buffer.from('🎄'));
+  // Cut two bytes into the three of the tick, and three into the tree's four.
+  const cuts = [0, tick + 2, tree + 3, text.length];
+  const chunks = cuts.slice(1).map((c, i) => text.subarray(cuts[i], c).toString('base64'));
+  remote.routes({ [UPGRADE]: { chunks, pause: 0.7 } });
+  const r = await run(request, [{ id: 'a', type: 'upgrade', ip: remote.address }]);
+  expect(r.out('a')).toContain('Größe ✓ 🎄 fertig\nUpgrade Complete\n');
+  expect(r.events.filter((e) => e.out).length, 'the control: it did arrive in pieces').toBeGreaterThan(2);
+});
