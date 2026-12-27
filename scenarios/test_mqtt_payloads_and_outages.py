@@ -11,7 +11,7 @@ import pytest
 
 from show import status
 from test_conditions import set_variable, variable
-from test_mqtt_broker_state import BASE, connected, through_relay
+from test_mqtt_broker_state import BASE, connected, retained, through_relay
 from test_mqtt_control import HOST, PORT, broker, publish
 from test_mqtt_playlist_status_topics import _connected
 from test_playlist_entries import pause, playlist
@@ -74,7 +74,7 @@ def test_an_outage_is_not_replayed(fppd):
             one()
             time.sleep(1)
         relay.restore()
-        # The retries are up to 32 s apart by now.
+        # The next retry can be 25 s away by now (1, 4, 9, 16 and 25 s).
         back = fppd.wait_for(lambda: connected(fppd) and time.monotonic(), timeout=60, interval=0.1,
                              what="fppd to reconnect")
         time.sleep(3)
@@ -95,23 +95,104 @@ def test_an_outage_is_not_replayed(fppd):
     assert recent <= events, f"events {sorted(recent - events)} of the last 30 s were lost"
 
 
-def test_a_message_sent_in_a_short_drop_arrives(fppd):
-    """A control: what an MQTT command sends while the connection is briefly
-    down goes out when it is back, the newest one for its topic last."""
+def test_messages_sent_in_a_short_drop_arrive(fppd):
+    """What MQTT commands send while the connection is briefly down goes out
+    when it is back: every event (not retained), in order, and of a retained
+    topic the newest. "bell" and "lamp" are the controls.
+
+    Regression: only the newest message of each topic was kept, so the first
+    of two events was lost, and an event also deleted the state its topic
+    had. Fixed by 3a58d8a125.
+    """
     with through_relay(fppd) as relay:
         relay.cut()
         fppd.wait_for(lambda: not connected(fppd), timeout=15, what="fppd to see the drop")
-        got = _Recorder("lamp", "bell")
-        fppd.command("MQTT", f"{BASE}/lamp", "ON", "true")
-        fppd.command("MQTT", f"{BASE}/lamp", "OFF", "true")
-        fppd.command("MQTT", f"{BASE}/bell", "ring", "false")
-        time.sleep(1)
+        got = _Recorder("lamp", "bell", "wled", "door")
+        for topic, message, retain in [
+                ("lamp", "ON", "true"), ("lamp", "OFF", "true"), ("bell", "ring", "false"),
+                ("wled", "FX=1", "false"), ("wled", "A=128", "false"),
+                ("door", "open", "true"), ("door", "knock", "false")]:
+            fppd.command("MQTT", f"{BASE}/{topic}", message, retain)
+        fppd.command("MQTT", "lights/#", "x", "false")  # not a topic to publish to
         relay.restore()
         fppd.wait_for(lambda: connected(fppd), timeout=30, interval=0.2, what="fppd to reconnect")
         time.sleep(1)
-        heard = got.stop()
-    assert [p for _, topic, p in heard if topic == "lamp"][-1:] == ["OFF"]
-    assert [p for _, topic, p in heard if topic == "bell"] == ["ring"]
+        log = fppd.log()
+        heard = {}
+        for _, topic, p in got.stop():
+            heard.setdefault(topic, []).append(p)
+    assert heard["bell"] == ["ring"]
+    assert heard["lamp"][-1] == "OFF"
+    assert heard["wled"] == ["FX=1", "A=128"]
+    assert heard["door"] == ["open", "knock"]
+    assert "Error running mosquitto_publish" in log, "the message to lights/# vanished"
+
+
+def test_the_number_of_events_kept_in_an_outage_is_limited(fppd):
+    """Of 520 events (messages not retained) sent while the broker is away,
+    the last 500 go out once it is back.
+
+    Regression: only the newest of a topic was kept, and before e1a4e8058c
+    all of them, without a limit. Fixed by 3a58d8a125.
+    """
+    with through_relay(fppd) as relay:
+        relay.cut()
+        fppd.wait_for(lambda: not connected(fppd), timeout=15, what="fppd to see the drop")
+        got = _Recorder("tick")
+        for n in range(520):
+            fppd.command("MQTT", f"{BASE}/tick", str(n), "false")
+        relay.restore()
+        fppd.wait_for(lambda: connected(fppd), timeout=60, interval=0.2, what="fppd to reconnect")
+        fppd.wait_for(lambda: got.got and got.got[-1][2] == "519", timeout=10, what="the last event")
+        ticks = [int(p) for _, _, p in got.stop()]
+    # Fewer when it took over 30 s: those older than that are dropped.
+    assert 1 < len(ticks) <= 500, f"{len(ticks)} events"
+    assert ticks == list(range(520 - len(ticks), 520))
+
+
+@pytest.mark.parametrize("noticed", ["when it is closed", "by the keepalive"])
+def test_an_older_state_does_not_replace_a_newer_one(fppd, noticed):
+    """The network stops passing data without closing the connection. One
+    change of a retained state is sent before fppd notices, so libmosquitto
+    has it and no answer to it, and one after. Once the broker is back, it
+    ends up with the newer one. The keepalive took 95 s to notice here.
+
+    Regression: the messages FPP held went out from inside the connect
+    callback, and libmosquitto sends again what was never answered right
+    after it, so the broker kept the older state. Fixed by 8f77e343b9.
+    """
+    with through_relay(fppd) as relay:
+        got = _Recorder("lamp")
+        relay.stall()
+        stalled = time.monotonic()
+        fppd.command("MQTT", f"{BASE}/lamp", "ON", "true")
+        assert connected(fppd), "control: fppd has not noticed yet"
+        if noticed == "when it is closed":
+            relay.cut()
+        fppd.wait_for(lambda: not connected(fppd), timeout=200, what="fppd to see the drop")
+        print(f"seen after {time.monotonic() - stalled:.0f} s")
+        fppd.command("MQTT", f"{BASE}/lamp", "OFF", "true")
+        relay.restore()
+        fppd.wait_for(lambda: connected(fppd), timeout=30, interval=0.2, what="fppd to reconnect")
+        fppd.wait_for(lambda: len(got.got) >= 2, timeout=10, what="both messages")
+        time.sleep(1)
+        heard = [p for _, _, p in got.stop()]
+        assert heard == ["ON", "OFF"], heard
+        assert retained("lamp") == "OFF"
+
+
+def test_the_mqtt_command_works_with_a_prefix_that_is_not_a_topic(fppd):
+    """A control: with "#" in MQTTPrefix fppd can't subscribe to anything, so
+    no answer of the broker tells it to send what it holds. An MQTT command
+    to another topic still arrives."""
+    fppd.settings(MQTTHost="127.0.0.1", MQTTPort=PORT, HostName=HOST, MQTTPrefix="a#")
+    with broker():
+        got = _Recorder("lamp")
+        fppd.start()
+        fppd.wait_for(lambda: connected(fppd), timeout=20, what="fppd to connect to the broker")
+        fppd.command("MQTT", f"{BASE}/lamp", "ON", "true")
+        fppd.wait_for(lambda: got.got, timeout=10, what="the message")
+        assert [p for _, _, p in got.stop()] == ["ON"]
 
 
 def volume(fppd):
@@ -157,8 +238,13 @@ def test_start_playlist_over_mqtt_with_a_list(fppd):
 
 
 def test_payloads_that_are_not_a_list_stay_one_argument(fppd):
-    """A control: a payload that only looks like a list, a JSON object, and a
-    list next to arguments in the topic are each one plain argument."""
+    """A payload that only looks like a list, a JSON object, and a list next to
+    arguments in the topic are each one plain argument. All but "[2024]
+    Christmas" are controls.
+
+    Regression: what follows a list was ignored, so "[2024] Christmas" ran
+    the command with 2024. Fixed by c08e591d5e.
+    """
     fppd.settings(MQTTHost="127.0.0.1", MQTTPort=PORT, HostName=HOST)
     with broker():
         fppd.start()
@@ -166,12 +252,15 @@ def test_payloads_that_are_not_a_list_stay_one_argument(fppd):
         got = _Recorder("command/run")
         time.sleep(0.5)
         publish("set/command/All Lights Off", "[draft] one")
+        publish("set/command/All Lights Off", "[2024] Christmas")
         publish("set/command/All Lights Off", '{"a": 1}')
         publish("set/command/All Lights Off/first", '["a","b"]')
         publish("set/command/All Lights Off/{Payload}/last", '["a","b"]')
-        fppd.wait_for(lambda: len(got.got) >= 4, timeout=5, what="the four commands")
+        fppd.wait_for(lambda: len(got.got) >= 5, timeout=5, what="the five commands")
         ran = [json.loads(p)["args"] for _, _, p in got.stop()]
-    assert ran == [["[draft] one"], ['{"a": 1}'], ["first", '["a","b"]'], ['["a","b"]', "last"]]
+        log = fppd.log()
+    assert ran == [["[draft] one"], ["[2024] Christmas"], ['{"a": 1}'], ["first", '["a","b"]'], ['["a","b"]', "last"]]
+    assert "Error parsing JSON" not in log
 
 
 def playing(fppd):

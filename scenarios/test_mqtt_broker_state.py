@@ -28,11 +28,15 @@ class Relay:
     """A TCP relay from RELAY_PORT to the broker. cut() closes every
     connection through it and stops listening (a cable pulled: the broker
     sees fppd's socket close without an MQTT DISCONNECT, fppd sees its
-    connection drop and its reconnects refused); restore() listens again."""
+    connection drop and its reconnects refused); restore() listens again.
+    stall() closes nothing, but what is sent from then on over the
+    connections there are gets lost, and there are no new ones (a cable
+    pulled behind a switch: neither side is told)."""
 
     def __init__(self):
         self.lock = threading.Lock()
         self.socks = []
+        self.stalled = set()
         self.listener = None
         self.restore()
 
@@ -55,32 +59,41 @@ class Relay:
             except OSError:
                 c.close()
                 continue
+            b.settimeout(None)  # the 5 s were for connecting, not for a quiet broker
             with self.lock:
                 self.socks += [c, b]
             for src, dst in ((c, b), (b, c)):
                 threading.Thread(target=self._pump, args=(src, dst), daemon=True).start()
 
-    @staticmethod
-    def _pump(src, dst):
+    def _pump(self, src, dst):
         try:
             while True:
                 data = src.recv(65536)
                 if not data:
                     break
-                dst.sendall(data)
+                if src not in self.stalled:
+                    dst.sendall(data)
         except OSError:
             pass
         for s in (src, dst):
             with contextlib.suppress(OSError):
                 s.shutdown(socket.SHUT_RDWR)
 
-    def cut(self):
+    def _stop_listening(self):
         # close() alone leaves the socket listening while the accept thread
         # is blocked in it; shutdown() wakes that accept.
         with contextlib.suppress(OSError):
             self.listener.shutdown(socket.SHUT_RDWR)
         with contextlib.suppress(OSError):
             self.listener.close()
+
+    def stall(self):
+        self._stop_listening()
+        with self.lock:
+            self.stalled.update(self.socks)
+
+    def cut(self):
+        self._stop_listening()
         with self.lock:
             socks, self.socks = self.socks, []
         for s in socks:
