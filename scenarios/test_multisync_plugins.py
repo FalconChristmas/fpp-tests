@@ -176,3 +176,28 @@ def test_a_timecode_plugin_asking_the_playlist_position_while_media_plays(fppd, 
     fppd.check_alive()
     assert fppd.get("/fppd/status", timeout=5).get("fppd") == "running"
     fppd.command("Stop Now")
+
+
+def test_removing_a_hook_waits_for_the_call_inside_it(fppd):
+    """Once removeMultiSyncPlugin() returns, the output thread is not inside
+    the removed hook, so unloading a plugin while a sequence plays can delete
+    it. A hook that removes itself from its own call isn't held up.
+
+    Regression: 44c2baf6f. The walks called a copy of the hook list
+    with no lock and nothing counted the calls, so removal returned while one
+    was still running, and the unload then deleted the plugin and unmapped its
+    library under it.
+    """
+    install_plugin(fppd)
+    install(fppd, unique_frames(400, CHANNELS), step_ms=25)
+    fppd.settings(MultiSyncEnabled="1", MultiSyncRemotes=REMOTE)
+    fppd.start()
+    fppd.command("Start Playlist", "Show", "true", "false")
+    time.sleep(1)
+    for _ in range(3):
+        assert str(fppd.command("MultiSync Test Plugin Remove Slow", timeout=15)) == "ended"
+    calls, ms = str(fppd.command("MultiSync Test Plugin Remove Self", timeout=15)).split()
+    assert int(calls) == 1, f"a hook that removed itself was called {calls} times"
+    assert 0 <= int(ms) < 1000, f"removing itself took a hook {ms} ms"
+    fppd.check_alive()
+    fppd.command("Stop Now")

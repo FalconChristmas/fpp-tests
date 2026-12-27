@@ -17,10 +17,21 @@
 //                                       the playlist's info too
 //   "MultiSync Test Plugin Timecodes"   "<media calls> <last position in ms>
 //                                       <sequence calls> <info calls>"
+//   "MultiSync Test Plugin Remove Slow" registers a hook whose sequence sync
+//                                       call takes 1 s, waits until the output
+//                                       thread is inside it and removes it, as
+//                                       an unload does before it deletes the
+//                                       plugin: "ended", or "inside" if the
+//                                       call was still running when
+//                                       removeMultiSyncPlugin() returned
+//   "MultiSync Test Plugin Remove Self" registers a hook that removes itself
+//                                       from its own sequence sync call:
+//                                       "<calls> <ms the removal took>"
 
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <functional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -44,8 +55,8 @@ public:
     std::function<std::string(const std::vector<std::string>&)> fn;
 };
 
-// Never freed: a sender can still hold it in a copy of the list after it is
-// removed.
+// Never freed: before removeMultiSyncPlugin() waited, a sender could still hold
+// it in a copy of the list after it was removed.
 static std::atomic<int> churnSyncs{ 0 };
 class ChurnSyncPlugin : public MultiSyncPlugin {
 public:
@@ -84,6 +95,38 @@ public:
     }
 };
 static TimecodePlugin* timecodePlugin = nullptr;
+
+// Never freed, so that a removal which doesn't wait fails the test's assertion
+// rather than crashing.
+static std::atomic<bool> slowInside{ false };
+class SlowSyncPlugin : public MultiSyncPlugin {
+public:
+    void SendSeqSyncPacket(const std::string& filename, int frames, float seconds) override {
+        slowInside = true;
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        slowInside = false;
+    }
+};
+static std::atomic<int> selfCalls{ 0 };
+static std::atomic<int> selfRemoveMS{ -1 };
+class SelfRemovingPlugin : public MultiSyncPlugin {
+public:
+    void SendSeqSyncPacket(const std::string& filename, int frames, float seconds) override {
+        selfCalls++;
+        auto start = std::chrono::steady_clock::now();
+        MultiSync::INSTANCE.removeMultiSyncPlugin(this);
+        selfRemoveMS = (int)std::chrono::duration_cast<std::chrono::milliseconds>(
+                           std::chrono::steady_clock::now() - start)
+                           .count();
+    }
+};
+// Up to 5 s for the show's next sync packet to get there.
+static bool waitUntil(const std::function<bool()>& cond) {
+    for (int i = 0; i < 5000 && !cond(); i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return cond();
+}
 
 // Logs what MultiSync hands a plugin when it receives control packets (a
 // remote), one line each, to $MS_RECV_LOG: test_multisync_plugins.py.
@@ -171,6 +214,19 @@ public:
         timecodes("MultiSync Test Plugin Timecodes", [](const std::vector<std::string>&) {
             return std::to_string(timecodeCalls.load()) + " " + std::to_string(timecodeLastMS.load()) + " " +
                    std::to_string(timecodeSeqCalls.load()) + " " + std::to_string(timecodeInfoCalls.load());
+        }),
+        removeSlow("MultiSync Test Plugin Remove Slow", [](const std::vector<std::string>&) {
+            auto* p = new SlowSyncPlugin();
+            MultiSync::INSTANCE.addMultiSyncPlugin(p);
+            bool entered = waitUntil([]() { return slowInside.load(); });
+            MultiSync::INSTANCE.removeMultiSyncPlugin(p);
+            return std::string(!entered ? "never called" : slowInside ? "inside" : "ended");
+        }),
+        removeSelf("MultiSync Test Plugin Remove Self", [](const std::vector<std::string>&) {
+            MultiSync::INSTANCE.addMultiSyncPlugin(new SelfRemovingPlugin());
+            waitUntil([]() { return selfRemoveMS >= 0; });
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            return std::to_string(selfCalls.load()) + " " + std::to_string(selfRemoveMS.load());
         }) {
         for (auto*& p : churnPlugins) {
             if (!p) {
@@ -184,6 +240,8 @@ public:
         CommandManager::INSTANCE.addCommand(&done);
         CommandManager::INSTANCE.addCommand(&timecode);
         CommandManager::INSTANCE.addCommand(&timecodes);
+        CommandManager::INSTANCE.addCommand(&removeSlow);
+        CommandManager::INSTANCE.addCommand(&removeSelf);
     }
     virtual ~MultiSyncTestPlugin() {
         MultiSync::INSTANCE.removeMultiSyncPlugin(recvPlugin);
@@ -198,12 +256,16 @@ public:
         CommandManager::INSTANCE.removeCommand(&done);
         CommandManager::INSTANCE.removeCommand(&timecode);
         CommandManager::INSTANCE.removeCommand(&timecodes);
+        CommandManager::INSTANCE.removeCommand(&removeSlow);
+        CommandManager::INSTANCE.removeCommand(&removeSelf);
     }
     FnCommand data;
     FnCommand churn;
     FnCommand done;
     FnCommand timecode;
     FnCommand timecodes;
+    FnCommand removeSlow;
+    FnCommand removeSelf;
     std::thread churner;
     std::atomic<bool> churned{ false };
 };
