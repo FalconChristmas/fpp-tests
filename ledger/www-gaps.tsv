@@ -983,7 +983,7 @@ www/js/fpp-update.js	FPPUpdate_AcknowledgeOnClose	818	0	13	covered		auto: every 
 www/js/fpp-update.js	FPPUpdate_AddHideButton	836	8	17	test	web/tests/update-outcome-elsewhere.spec.ts	left: only a catch or a guard against something the pages always have
 www/js/fpp-update.js	FPPUpdate_Init	869	1	26	skip		one side of the choice of run that Dismiss acts on; dismissing is tested in update-progress-window
 www/js/fpp.js	(top level)	0	77	1183	todo		auto: not examined yet
-www/js/fpp.js	buildHttpURL	205	2	9	todo		auto: not examined yet
+www/js/fpp.js	buildHttpURL	205	2	9	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	CopyTextToClipboard	225	2	6	todo		auto: not examined yet
 www/js/fpp.js	fallback	226	2	12	todo		auto: not examined yet
 www/js/fpp.js	common_PageLoad_PostDOMLoad_ActionsSetup	371	2	82	test	web/tests/header-swipe-and-resize.spec.ts	
@@ -999,14 +999,14 @@ www/js/fpp.js	KeyBindingsGetCustomBindings	1447	4	11	test	web/tests/keyboard-sho
 www/js/fpp.js	KeyBindingsIsTypingTarget	1459	2	9	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	
 www/js/fpp.js	KeyBindingsRunBinding	1476	2	12	skip		Guard against a missing binding; both callers pass one they have just found.
 www/js/fpp.js	KeyBindingsHandleEvent	1490	4	29	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	Not reached: the return for a key that makes no combo (1497).
-www/js/fpp.js	versionToNumber	1678	4	23	todo		auto: not examined yet
+www/js/fpp.js	versionToNumber	1678	4	23	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	ValidatePassword	1752	0	10	test	web/tests/os-password-confirm.spec.ts	counts not refreshed since
 www/js/fpp.js	CheckPassword	1765	4	13	todo		auto: not examined yet
 www/js/fpp.js	CheckPasswordVerify	1780	0	13	covered		auto: every line reached
 www/js/fpp.js	CheckOSPassword	1817	3	12	test	web/tests/os-password-confirm.spec.ts	counts not refreshed since
 www/js/fpp.js	CheckOSPasswordVerify	1834	0	12	test	web/tests/os-password-confirm.spec.ts	counts not refreshed since
 www/js/fpp.js	RegexCheckData	1851	4	17	todo		auto: not examined yet
-www/js/fpp.js	CompareFPPVersions	1872	1	12	todo		auto: not examined yet
+www/js/fpp.js	CompareFPPVersions	1872	1	12	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	Convert24HToUIFormat	1888	0	36	covered		auto: every line reached
 www/js/fpp.js	Convert24HFromUIFormat	1938	0	40	test	web/tests/scheduler-12-hour-times.spec.ts	2026-12-24: 12-hour times with seconds
 www/js/fpp.js	HandleTableRowMouseClick	2047	0	38	test	web/tests/command-presets-page.spec.ts	2026-12-24: Shift-click up, down and between two selections, then Delete
@@ -1100,7 +1100,7 @@ www/js/fpp.js	changeTemperatureUnit	6837	10	10	todo		auto: not examined yet
 www/js/fpp.js	GetFPPStatus	6847	18	106	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: the boot delay in the banner, timed and on Auto; left: the page while FPP is updating, and a volume that cannot be read with fppd stopped
 www/js/fpp.js	isSafeFixUrl	7005	4	10	todo		auto: not examined yet
 www/js/fpp.js	updateWarnings	7024	10	134	todo		auto: not examined yet
-www/js/fpp.js	modeToString	7258	3	13	todo		auto: not examined yet
+www/js/fpp.js	modeToString	7258	3	13	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	updateSensorStatus	7294	8	60	todo		auto: not examined yet
 www/js/fpp.js	parseStatus	7356	26	299	test	web/tests/status-paused-playlist.spec.ts	every line reached; a paused playlist's Paused text, held time and Stop buttons now checked against fppd. A paused solo sequence is a test.fail (fppd says playing, and this branch assigns the name over 'Paused ', FUTURE.md)
 www/js/fpp.js	ResetMultiSyncStats	7787	0	5	test	web/tests/status-page-stat-resets.spec.ts	counts not refreshed since
@@ -1162,7 +1162,7 @@ www/js/fpp.js	DeleteUploadedCrashReport	10905	2	19	test	crash-upload-delivery.sp
 www/js/fpp.js	ReportCrashUploadResults	10925	0	53	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
 www/js/fpp.js	SetupSelectableTableRow	10980	8	50	todo		auto: not examined yet
 www/js/fpp.js	handleVisibilityChange	11114	0	15	test	web/tests/status-socket-client.spec.ts	socket closed by fppd / hidden tab / held snapshot drawn when shown
-www/js/fpp.js	syntaxHighlight	11139	3	24	todo		auto: not examined yet
+www/js/fpp.js	syntaxHighlight	11139	3	24	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	CommandToJSON	11164	18	70	skip		2026-12-24: what is left needs an adjustable argument, and nothing passes configAdjustable=true to the command editor
 www/js/fpp.js	UpdateChildVisibility	11333	2	37	todo		auto: not examined yet
 www/js/fpp.js	UpdateGenericArgChildVisibility	11378	2	22	todo		auto: not examined yet
@@ -1255,9 +1255,9 @@ www/js/fpp.js	BuildPluginHeaderIndicator	16763	2	41	todo		auto: not examined yet
 www/js/fpp.js	InitHeaderPlayerTooltip	16829	11	29	todo		auto: not examined yet
 www/js/fpp.js	RefreshHeaderBar	16899	2	446	todo		auto: not examined yet
 www/js/fpp.js	PreviewStatistics	17398	0	15	test	web/tests/statistics-preview.spec.ts	counts not refreshed since
-www/js/fpp.js	isValidIpAddress	17415	2	8	todo		auto: not examined yet
-www/js/fpp.js	isValidHostname	17426	4	24	todo		auto: not examined yet
-www/js/fpp.js	bytesToHuman	17459	2	20	todo		auto: not examined yet
+www/js/fpp.js	isValidIpAddress	17415	2	8	test	web/tests/fpp-js-value-helpers.spec.ts	
+www/js/fpp.js	isValidHostname	17426	4	24	test	web/tests/fpp-js-value-helpers.spec.ts	Not reached: 17439, a name over 253 characters.
+www/js/fpp.js	bytesToHuman	17459	2	20	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	CreateSelect	17480	0	43	covered		auto: every line reached
 www/js/fpp.js	checkForFppUpdate	17606	0	133	test	web/tests/update-check-retries.spec.ts	counts not refreshed since
 www/js/fpp.js	checkForPluginUpdates	17790	2	40	test	web/tests/plugin-update-icon-polls.spec.ts	counts not refreshed since
