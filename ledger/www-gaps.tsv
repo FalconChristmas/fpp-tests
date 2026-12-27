@@ -1133,11 +1133,11 @@ www/js/fpp.js	SetFPPDmode	9325	1	10	test	web/tests/ui-failed-requests.spec.ts
 www/js/fpp.js	GetFPPDmodeLocal	9362	4	9	todo		auto: not examined yet
 www/js/fpp.js	GetFPPDmode	9373	3	28	test	web/tests/ui-failed-requests.spec.ts	Not reached: 9381, the old Master mode.
 www/js/fpp.js	DisplayHelp	9410	0	52	covered		auto: every line reached
-www/js/fpp.js	ErUpdateNextBtn	9520	6	34	todo		auto: not examined yet
+www/js/fpp.js	ErUpdateNextBtn	9520	6	34	test	web/tests/diagnostic-report-after-send.spec.ts	
 www/js/fpp.js	ErGoToStep	9593	0	4	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
-www/js/fpp.js	ErNext	9609	2	16	todo		auto: not examined yet
+www/js/fpp.js	ErNext	9609	2	16	test	web/tests/diagnostic-report-after-send.spec.ts	
 www/js/fpp.js	DisplayErrorReportDialog	9677	16	138	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
-www/js/fpp.js	close	9726	1	3	todo		auto: not examined yet
+www/js/fpp.js	close	9726	1	3	test	web/tests/diagnostic-report-after-send.spec.ts	
 www/js/fpp.js	ErBuildCrashReport	9836	11	58	test	diagnostics-privacy.spec.ts diagnostic-report-send-step.spec.ts	build, busy/rate-limited/build-failed/unavailable wording, fppd not running
 www/js/fpp.js	showError	9844	0	6	covered		auto: every line reached
 www/js/fpp.js	ErSendCrashReport	9902	3	62	test	diagnostic-report-send-step.spec.ts	sent/not deleted/cancelled/unconfirmed/refused/missing outcomes on the wizard
