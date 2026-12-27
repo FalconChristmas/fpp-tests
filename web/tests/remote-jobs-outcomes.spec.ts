@@ -141,3 +141,34 @@ test('a job for this player itself, or with a file name or branch it must not se
   }
   expect(remote.requests()).toEqual([]);
 });
+
+test('pushing files names one that is missing, and one the remote could not file, and sends the rest', async ({ request }) => {
+  const names = ['fpp-tests-push-a.txt', 'fpp-tests-push-b.txt'];
+  for (const n of names) writeFile(`${MEDIA}/upload/${n}`, 'fpp-tests\n');
+  const push = (files: string[]) => run(request, [{ id: 'p', type: 'pushFiles', ip: remote.address, dir: 'uploads', files }]);
+  const move = (n: string) => `/api/file/move/${n}`;
+  try {
+    remote.routes({
+      '/jqupload.php': { body: 'OK' },
+      [move(names[0])]: { json: { status: 'Cannot move, disk full' } },
+      [move(names[1])]: { json: { status: 'OK' } },
+    });
+    let r = await push(['fpp-tests-push-none.txt', ...names]);
+    expect(r.ok('p')).toBe(false);
+    expect(r.out('p')).toMatch(/ERROR: file not found - .*\/fpp-tests-push-none\.txt\n/);
+    expect(r.out('p')).toContain('ERROR finalizing copied file on remote: Cannot move, disk full\n');
+    expect(r.out('p').match(/File Copy Complete/g), 'the good file was not copied').toHaveLength(1);
+    expect(paths(remote).filter((p) => p === 'POST /jqupload.php')).toHaveLength(2);
+
+    remote.routes({ '/jqupload.php': { body: 'OK' }, [move(names[0])]: { status: 500, body: '' } });
+    r = await push([names[0]]);
+    expect(r.ok('p')).toBe(false);
+    expect(r.out('p')).toContain('ERROR finalizing copied file on remote\n');
+
+    // The control: all of it taken.
+    remote.routes({ '/jqupload.php': { body: 'OK' }, [move(names[0])]: { json: { status: 'OK' } } });
+    expect((await push([names[0]])).ok('p')).toBe(true);
+  } finally {
+    sh(names.map((n) => `rm -f '${MEDIA}/upload/${n}'`).join(';'));
+  }
+});
