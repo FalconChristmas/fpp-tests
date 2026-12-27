@@ -130,3 +130,36 @@ test('a plugin loaded by URL with the GitHub credentials is marked Private and i
   await tab(page, 'installed').click();
   await expect(card(page, 'fpp-tests-inplace')).toBeHidden();
 });
+
+test("an installed plugin's window opens its page, and backing out of Uninstall leaves it", async ({ page, request, baseURL }) => {
+  const m = await majorOf(request);
+  await routePluginsPage(page, baseURL!, []);
+  await routeInstalled(page, [plugin('fpp-tests-inplace', m, { hasIcon: true, pageUrl: 'plugin.php?plugin=fpp-tests-inplace&page=x.php' }),
+    plugin('fpp-tests-nopage', m, { hasIcon: false, pageUrl: 'javascript:alert(1)' })]);
+  await page.route(/\/api\/plugin\/fpp-tests-inplace\/icon/, (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
+  const deletes: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'DELETE') deletes.push(r.url()); });
+  await open(page, ['fpp-tests-inplace', 'fpp-tests-nopage']);
+  const show = (n: string) => page.evaluate((x) => (window as any).ShowPluginDetail(x), n);
+
+  await show('fpp-tests-nopage');
+  await expect(detail(page).getByRole('button', { name: 'Uninstall' })).toBeVisible();
+  await expect(detail(page).getByRole('button', { name: 'Open' }), 'a script address is offered to open').toHaveCount(0);
+  await expect(detail(page).locator('.modal-title .pluginIconFallback')).toBeVisible();
+  await detail(page).getByRole('button', { name: 'Uninstall' }).click();
+  const popup = page.locator('#uninstallPluginDialog');
+  await expect(popup).toContainText('uninstall the fpp-tests-nopage plugin');
+  await popup.getByRole('button', { name: 'Abort' }).click();
+  await expect(popup).toBeHidden();
+  expect(deletes).toEqual([]);
+
+  await show('fpp-tests-inplace');
+  await expect(detail(page).locator('.modal-title img.pluginIcon')).toBeVisible();
+  const [opened] = await Promise.all([
+    page.context().waitForEvent('page'),
+    detail(page).getByRole('button', { name: 'Open' }).click(),
+  ]);
+  expect(opened.url()).toContain('plugin.php?plugin=fpp-tests-inplace&page=x.php');
+  await opened.close();
+  await expect(detail(page)).toBeHidden();
+});
