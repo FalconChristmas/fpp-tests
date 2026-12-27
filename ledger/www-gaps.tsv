@@ -752,8 +752,8 @@ www/common/mediaDiagnose.inc.php	MediaSpaceProblem	469	1	21	test	web/tests/media
 www/common/mediaDiagnose.inc.php	MediaMountProblem	506	1	24	todo		auto: not examined yet
 www/common/menuHead.inc	(top level)	0	6	68	test	web/tests/page-user-custom-files.spec.ts	Not reached: 33, for a page that includes the head without common.php; none does. Line 1 is the opening tag.
 www/common/metadata.php	(top level)	0	1	2	todo		auto: not examined yet
-www/common/metadata.php	getMediaDurationInfo	11	7	38	todo		auto: not examined yet
-www/common/metadata.php	GetMetaDataFromFFProbe	97	3	13	todo		auto: not examined yet
+www/common/metadata.php	getMediaDurationInfo	11	7	38	test	web/tests/media-duration-video-cache.spec.ts	what is left is for a caller that asks for the length as text (none does), and a sequence with no duration
+www/common/metadata.php	GetMetaDataFromFFProbe	97	3	13	test	web/tests/media-duration-video-cache.spec.ts	
 www/common/metadata.php	ProbeMediaWithGstDiscoverer	154	2	26	todo		auto: not examined yet
 www/common/metadata.php	MediaProbeFindBinary	214	1	7	todo		auto: not examined yet
 www/common/mqtthelp.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
