@@ -116,3 +116,25 @@ test('a plugin picture is served for one that is listed but not installed, and f
     sh(`rm -f ${cache} ${MEDIA}/cache/cache_plugin_info_${NAME}* /tmp/cache_plugin_info_${NAME}*`);
   }
 });
+
+test('a dependency plugin is installed from the version entry for this platform', async ({ request }) => {
+  const dep = newRepo('fpp-tests-platdep');
+  dep.init({}, { 'which.txt': 'master\n' });
+  sh(`cd ${dep.src} && git push -q origin master:here master:elsewhere`);
+  const platform = (await (await request.get('/api/system/info')).json()).Platform;
+  const entry = (branch: string, platforms: string[]) => ({ minFPPVersion: '0', maxFPPVersion: '99.0', branch, platforms });
+  // The last entry that fits is taken: the last one here is another platform's.
+  const listed = new ListedPlugins({ [dep.name]: { ...dep.info(), versions: [
+    entry('here', ['BeagleBone Black', platform]), entry('elsewhere', ['fpp-tests platform']),
+  ] } });
+  listed.start();
+  try {
+    const repo = newRepo('fpp-tests-platowner');
+    repo.init({ dependencies: { plugins: [dep.name] } });
+    const out = await installPluginStreamed(request, repo.info({ dependencies: { plugins: [dep.name] } }));
+    expect(repo.installed(), out).toBe(true);
+    expect(sh(`git -c safe.directory='*' -C ${dep.dir} rev-parse --abbrev-ref HEAD`).trim(), out).toBe('here');
+  } finally {
+    listed.stop();
+  }
+});
