@@ -2,7 +2,8 @@
  * demand.  While the file $CO_FAILSOCK_FLAG exists, socket(AF_INET,
  * SOCK_DGRAM, 0) on a thread whose name (prctl PR_GET_NAME) starts with
  * $CO_FAILSOCK_THREAD (any thread when unset) fails with EMFILE, as it does
- * when fppd has run out of file descriptors.
+ * when fppd has run out of file descriptors.  $CO_FAILSOCK_SKIP lets that many
+ * of those calls through first.
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -24,7 +25,10 @@ int socket(int domain, int type, int protocol) {
         const char* want = getenv("CO_FAILSOCK_THREAD");
         char name[17] = { 0 };
         prctl(PR_GET_NAME, name);
-        if (!want || strncmp(name, want, strlen(want)) == 0) {
+        const char* skip = getenv("CO_FAILSOCK_SKIP");
+        static int seen;
+        if ((!want || strncmp(name, want, strlen(want)) == 0) &&
+            __atomic_fetch_add(&seen, 1, __ATOMIC_RELAXED) >= (skip ? atoi(skip) : 0)) {
             errno = EMFILE;
             return -1;
         }

@@ -279,3 +279,51 @@ def test_a_playlist_sync_with_no_control_socket_still_plays_here(fppd, audio):
     for action, name in (("stop", "B.fseq"), ("open", "A.fseq"), ("start", "A.fseq"),
                          ("stop", "B.wav"), ("open", "A.wav"), ("start", "A.wav"), ("sync", "A.wav")):
         assert (action, name) in got, f"{action} {name} never reached the remote: {sorted(got)}"
+
+
+@pytest.mark.parametrize("which", [None, *(pytest.param(w, marks=pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason="fpp bug: fppd exits at startup when a MultiSync socket can't be opened"))
+    for w in ("receive", "broadcast", "control"))])
+def test_a_multisync_socket_that_cannot_open_at_startup_does_not_stop_the_show(fppd, which):
+    """The player's own show runs, with a warning that names the socket, when
+    one of MultiSync's three sockets can't be opened as fppd starts
+    (co_net_failsock.c fails that one: they open in this order). None: they
+    all open, the show runs and there is no warning.
+
+    Today fppd exits with status 1, and systemd starts it again into the
+    same failure, five times. (test_startup.py's
+    test_failed_startup_exits_cleanly uses that exit, by holding the port, to
+    check that a startup that gives up ends cleanly; a fix here means it
+    needs another way to make startup fail.)
+
+    Coverage, not a red check: no fix is behind it."""
+    frames = unique_frames(400, CHANNELS)
+    lookup = {f: i for i, f in enumerate(frames)}
+    env = {}
+    if which:
+        flag = os.path.join(fppd.media, "tmp", "failsock")
+        open(flag, "w").close()
+        env = {"CO_FAILSOCK_FLAG": flag, "CO_FAILSOCK_THREAD": "fppd",
+               "CO_FAILSOCK_SKIP": str(("receive", "broadcast", "control").index(which))}
+    install(fppd, frames, step_ms=STEP_MS)
+    fppd.settings(MultiSyncEnabled="1", MultiSyncRemotes=REMOTE)
+    with DdpReceiver(CHANNELS) as rx:
+        try:
+            fppd.start(preload=[shims.build("co_net_failsock.c")], extra_env=env)
+        except AssertionError:
+            fppd.exit_expected = True  # it is gone: nothing left for the fixture to stop
+            log_name = {"receive": "Error opening Receive socket", "control": "Error opening MultiSync socket",
+                        "broadcast": "Error opening MultiSync broadcast socket"}
+            if log_name.get(which, "?") not in fppd.log() or fppd.proc.returncode != 1 or fppd.sanitizer_reports():
+                raise RuntimeError("fppd died of something else:\n" + fppd.tail())
+            raise
+        if which:
+            os.unlink(flag)
+        assert socket_warnings(fppd) == ([f"MultiSync: could not open {which} socket"] if which else [])
+        fppd.command("Start Playlist", "Show", "false", "false")
+        assert rx.wait_frames(20), "the show never started"
+        since = time.monotonic()
+        time.sleep(3)
+        during = [(t, d) for t, d in rx.snapshot(since=since) if t < since + 3]
+    assert_full_rate(during, lookup, 3)
