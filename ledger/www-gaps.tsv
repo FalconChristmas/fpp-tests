@@ -776,8 +776,8 @@ www/common/packages.inc.php	InstallSystemPackage	640	12	47	test	web/tests/packag
 www/common/packages.inc.php	ReinstallSystemPackage	726	10	20	test	web/tests/packages-install-failures.spec.ts	left: a name that is no package name, which api/system/packages refuses first
 www/common/packages.inc.php	RemoveSystemPackageRequester	758	2	2	untestable		dead code: nothing in the tree calls it
 www/common/packages.inc.php	ReleasePackageClaims	774	14	87	test	web/tests/packages-uninstall.spec.ts	Package Manager Uninstall: deps together, shared claims, rdeps keep user row, Inst refusal (user kept/plugin dropped), remove failure + retry
-www/common/pluginhistory.inc.php	(top level)	0	1	3	todo		auto: not examined yet
-www/common/pluginhistory.inc.php	PluginHistoryURL	76	2	9	todo		auto: not examined yet
+www/common/pluginhistory.inc.php	(top level)	0	1	3	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
+www/common/pluginhistory.inc.php	PluginHistoryURL	76	2	9	test	web/tests/plugin-install-oddities.spec.ts	
 www/common/pluginhistory.inc.php	AppendPluginHistory	97	6	27	test	web/tests/plugin-install-oddities.spec.ts	left: an entry that is no JSON, which its flags rule out, and a disk that fills up in the middle of the line
 www/common/remoteJobs.inc.php	(top level)	0	1	16	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/common/remoteJobs.inc.php	run	103	0	23	covered		auto: every line reached

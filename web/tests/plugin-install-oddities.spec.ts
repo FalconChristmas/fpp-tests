@@ -165,3 +165,18 @@ test('a plugin is installed and removed though its history cannot be written, an
     sh(`rm -rf ${HISTORY}; [ ! -e ${HISTORY}.fpp-tests ] || mv ${HISTORY}.fpp-tests ${HISTORY}`);
   }
 });
+
+test('the history never keeps the password in a clone address, however it is written', () => {
+  const urls = [
+    'https://user:fpp-tests-secret@github.com/a/b.git?token=fpp-tests-secret#x',
+    'user:fpp-tests-secret@example.invalid:a/b.git',
+    'git@example.invalid:a/b.git?token=fpp-tests-secret',
+    'https://user:fpp-tests-secret@example.invalid:99999/a/b.git?token=fpp-tests-secret',
+    '/home/fpp/a@b.git', '',
+  ];
+  const got = JSON.parse(php(`require_once 'common/pluginhistory.inc.php';
+    echo json_encode(array_map('PluginHistoryURL', json_decode(file_get_contents('php://stdin'))), JSON_UNESCAPED_SLASHES);`, JSON.stringify(urls)));
+  expect(got).toEqual([
+    'https://github.com/a/b.git', 'example.invalid:a/b.git', 'example.invalid:a/b.git', 'https://example.invalid:99999/a/b.git', '/home/fpp/a@b.git', '',
+  ]);
+});
