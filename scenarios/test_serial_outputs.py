@@ -350,8 +350,8 @@ def test_lor_switches_every_circuit_off_after_a_stop(fppd, channels):
     circuits fit the two frames after the stop, 512 need 1.6 s of line.
 
     Regression: 2e76c5070e. What didn't fit those frames was left for a later
-    one, and none came: 15 of 48 and 479 of 512 circuits stayed on until
-    the next sequence.
+    one, and none came: about 15 of 48 and 480 of 512 circuits stayed on
+    until the next sequence (the count varies a little from run to run).
     """
     def levels():
         return {(u, c): level for u, level, c in lor_commands(pty)}
