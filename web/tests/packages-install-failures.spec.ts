@@ -57,3 +57,12 @@ for (const [action, state] of [
     expect(again).toMatch(/\nCompleted$/);
   });
 }
+
+test('an interrupted install that cannot be finished is named, and the package is not recorded', async ({ request }) => {
+  const out = await helper(request, 'install', TOOL, { available: [TOOL], interrupted: ['fpp-tests-pkg-half'], configureFails: true });
+  expect(out).toContain("Warning: 'dpkg --configure -a' exited 1; package operations may fail until this is resolved.");
+  expect(out).toContain('error processing package fpp-tests-pkg-half');
+  expect(out).toContain(`ERROR: failed to install '${TOOL}' (apt exit 100).`);
+  expect(out).toMatch(/\nFailed$/);
+  expect(claims()).toEqual([]);
+});
