@@ -70,18 +70,18 @@ www/api/controllers/audioaliases.php	GetAudioCardAliases	64	19	64	test	web/tests
 www/api/controllers/audioaliases.php	SaveAudioCardAliases	179	4	26	test	web/tests/audio-card-aliases-save.spec.ts	trim, 128 cut, empty removal, replace-all, bad JSON 400; test.fail x4 body without aliases clears them (FUTURE.md)
 www/api/controllers/backups.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/backups.php	ProxyBackupToRemote	18	0	24	test	web/tests/backup-remote-proxy.spec.ts	2026-12-24: an unmount for a remote reaches it as a POST, and an answer that is not JSON is a 502
-www/api/controllers/backups.php	GetAvailableBackupsFromDir	69	1	16	todo		auto: not examined yet
+www/api/controllers/backups.php	GetAvailableBackupsFromDir	69	1	16	test	web/tests/backup-drive-listing-and-mount.spec.ts	folders of a folder
 www/api/controllers/backups.php	GetAvailableBackupsOnDevice	163	1	9	todo		auto: not examined yet
-www/api/controllers/backups.php	DriveMountHelper	202	10	75	todo		auto: not examined yet
-www/api/controllers/backups.php	MountDevice	369	6	29	todo		auto: not examined yet
+www/api/controllers/backups.php	DriveMountHelper	202	10	75	test	web/tests/backup-drive-listing-and-mount.spec.ts	btrfs, FAT and ext4 mount options. Left: a mount path outside /mnt (every caller gives one inside), a lock file nobody can open, and the first lock's release when the second is busy
+www/api/controllers/backups.php	MountDevice	369	6	29	test	web/tests/backup-drive-listing-and-mount.spec.ts	mounted, and refused places. Left: lines 421-422, unreachable (the condition above them is always true)
 www/api/controllers/backups.php	UnmountDevice	445	2	42	test	web/tests/backup-mount-refusals.spec.ts	2026-12-24: names that are no drive or mount point refused; left: umount itself failing, and the proxied call
 www/api/controllers/backups.php	process_jsonbackup_file_data_helper	597	0	81	covered		auto: every line reached
 www/api/controllers/backups.php	MakeJSONBackup	781	0	23	covered		auto: every line reached
-www/api/controllers/backups.php	GetAvailableJSONBackupsOnDevice	870	9	9	todo		auto: not examined yet
+www/api/controllers/backups.php	GetAvailableJSONBackupsOnDevice	870	9	9	test	web/tests/backup-drive-listing-and-mount.spec.ts	listed; a drive in use is a PHP fatal error (expected to fail)
 www/api/controllers/backups.php	RestoreJsonBackup	918	6	39	test	web/tests/backup-api-drive-download-restore.spec.ts web/tests/backup-restore-incomplete.spec.ts	from the backup drive, with no drive chosen, a missing or undecodable file, an unknown area and directory; a backup with parts missing restores nothing, and not saying what is missing is a test.fail() (FUTURE.md); left: an empty body restoring every area
 www/api/controllers/backups.php	DownloadJsonBackup	1041	5	41	test	web/tests/backup-api-drive-download-restore.spec.ts web/tests/backup-restore-incomplete.spec.ts	from the backup drive with its attachment header, not found on the drive and with no drive chosen; a backup whose out-of-line blobs cannot be rebuilt is refused (2026-12-27)
 www/api/controllers/backups.php	DeleteJsonBackup	1138	1	32	todo		auto: not examined yet
-www/api/controllers/backups.php	MountReturnCodeMap	1229	7	17	todo		auto: not examined yet
+www/api/controllers/backups.php	MountReturnCodeMap	1229	7	17	test	web/tests/backup-drive-listing-and-mount.spec.ts	through a failed mount. Left: 64 and unknown codes, which mount does not give for one drive
 www/api/controllers/cape.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/cape.php	GetCapeDefaultSettings	84	2	28	test	web/tests/cape-signing-data-refusals.spec.ts	invalid regime 400
 www/api/controllers/cape.php	GetEEPROMVendorLists	166	1	56	todo		auto: not examined yet
