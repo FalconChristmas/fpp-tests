@@ -1068,3 +1068,55 @@ def test_a_playlist_branching_to_itself_stops_nesting_with_a_warning(fppd):
     v = fppd.get("/variables")
     played = [int(float(v[n]["value"])) for n in ("Before", "After")]
     assert played == [10, 10], played
+
+
+# --- dynamic entries: stopped, and given bad data ----------------------------
+
+
+def lit_show(fppd, seconds):
+    """Show.fseq, `seconds` long, and a DDP output for it. Returns its frames."""
+    from fseq import unique_frames
+    from show import CHANNELS, install
+    frames = unique_frames(seconds * 20, CHANNELS)
+    install(fppd, frames)
+    return frames
+
+
+@pytest.mark.parametrize("how", ["Stop Now", "Stop Gracefully"])
+def test_stopping_while_a_dynamic_entry_plays(fppd, how):
+    """A dynamic entry playing a 4 s sequence, with a step after it, is
+    stopped a second in. Stop Now ends the sequence there and nothing else
+    runs. Stop Gracefully plays the sequence to its end, then the lead-out,
+    but neither the dynamic entry's next step nor the playlist's. Either way
+    the player ends up idle and dark, and stays so.
+
+    Coverage, not a red check: no fix is behind it."""
+    from ddp import DdpReceiver
+    from frames import analyze
+    from show import CHANNELS, sequence_entry
+    frames = lit_show(fppd, 4)
+    path = fppd.write("tmp/dyn.json", {"mainPlaylist": [sequence_entry("Show.fseq"), step(6)]})
+    fppd.write("playlists/P.json", playlist("P", main=[
+        step(1), dynamic("file", dataFile=path), step(2)], lead_out=[step(4)]))
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        fppd.command("Start Playlist", "P", "false", "false")
+        fppd.wait_for(lambda: rx.last() and any(rx.last()), what="the sequence's lights")
+        time.sleep(1)
+        fppd.command(how, *(["false"] if how == "Stop Gracefully" else []))
+        fppd.wait_for(lambda: status(fppd).get("status_name") == "idle",
+                      timeout=2 if how == "Stop Now" else 8, what="the player to stop")
+        time.sleep(0.5)
+        r = analyze(frames, rx.snapshot())
+        assert not any(rx.last()), "the lights were left on"
+        after = rx.count()
+        time.sleep(2)
+        assert not any(rx.last()), f"lit again {rx.count() - after} frames later"
+    assert r.unknown == 0 and r.backwards == 0, r.summary()
+    if how == "Stop Now":
+        assert r.last_index < 60, f"the sequence played on: {r.summary()}"
+        assert trace(fppd) == "1"
+    else:
+        assert r.last_index == len(frames) - 1, f"the sequence was cut short: {r.summary()}"
+        assert trace(fppd) == "14"
+    assert status(fppd).get("status_name") == "idle"
