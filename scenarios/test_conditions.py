@@ -484,3 +484,104 @@ def test_an_expression_that_does_not_compile_sets_nothing(fppd, expr):
     except Exception as e:  # noqa: BLE001 -- refused is right
         print(f"{expr!r} answered: {e}")
     assert variable(fppd, "Target") == "before"
+
+
+@pytest.mark.parametrize("start, amount, times, want", [
+    ("999996", "1", 3, "999999"),  # the control: six digits
+    ("999999", "1", 3, "1000002"),
+    ("1234567", "1", 1, "1234568"),
+    ("-999999", "-1", 2, "-1000001"),
+    ("12345.67", "0.01", 1, "12345.68"),
+    ("0.1", "0.2", 5, "1.1"),
+], ids=["six_digits", "past_a_million", "seven_digits", "counting_down", "cents", "no_rounding_error"])
+def test_increment_keeps_every_digit(fppd, start, amount, times, want):
+    """Set Variable's Increment stores the sum with all its digits, and
+    answers with the same number.
+
+    Regression: b97a6e092b (FalconChristmas/fpp#3330). The sum was written
+    with six digits: 999999 + 1 became "1e+06", which 1 more never changed,
+    and 12345.67 + 0.01 became 12345.7."""
+    fppd.start()
+    set_vars(fppd, Total=start)
+    seen = []
+    for _ in range(times):
+        answer = fppd.command("Set Variable", "Total", "Increment", "", amount, "0", "100", "")
+        # The stored text: GET /variables/Total comes back as a JSON number.
+        seen.append(fppd.get("/variables")["Total"]["value"])
+        assert float(answer) == float(seen[-1])
+    assert seen[-1] == want, f"{start} + {amount}, {times} times: {seen}"
+
+
+LIMITS = [
+    ("3", "1,5", "yes"),  # the controls: no sign and no formula
+    ("9", "1,5", "no"),
+    ("-30", "-10,5", "no"),
+    ("-3", "-10,5", "yes"),
+    ("3", "-10,5", "yes"),
+    ("-3", "-1, -10", "yes"),  # a reversed range, with a space
+    ("-0.5", "-1.5,0", "yes"),
+    ("10", "5,8*2", "yes"),
+    ("10", "Low,Low*3", "yes"),
+    ("2", "pow(2,3),9", "no"),  # the comma in the brackets belongs to pow
+    ("8", "pow(2,3),9", "yes"),
+    ("3", "Both", "yes"),  # one variable with both limits in it
+    ("9", "Both", "no"),
+    ("3", "-10,nosuch-1", "no"),  # a limit that doesn't compile
+]
+
+
+def test_between_takes_each_limit_by_itself(fppd):
+    """"between" with a limit below zero, as for an outside temperature, or
+    with a formula as a limit, in the If and in the editor's preview.
+
+    Regression: a3ba9d5d43 (FalconChristmas/fpp#3331). "-10,5" was evaluated
+    as one formula, which gives its last number, so "between" was left with
+    one limit and was false for every value."""
+    fppd.start()
+    set_vars(fppd, Low="4", Both="1,5")
+    wrong = {}
+    for temp, limits, want in LIMITS:
+        set_vars(fppd, Temp=temp)
+        got = check(fppd, leaf("Temp", "between", limits))
+        shown = preview(fppd, source="Expression", name="Temp", comparator="between", value=limits)["result"]
+        if (got, shown) != (want, want == "yes"):
+            wrong[(temp, limits)] = got, shown
+    assert not wrong, f"wrong answers, as (If, preview): {wrong}"
+
+
+DATES = [
+    ("equal to", "2026-12-24", "yes"), ("equal to", "2026-12-25", "no"),
+    ("less than", "2026-12-26", "yes"), ("greater than", "2026-12-26", "no"),
+    ("greater than", "2026-12-01", "yes"), ("less than", "2026-12-01", "no"),
+]
+DATE_RANGES = [
+    ("2026-12-01,2026-12-24", "yes"), ("2026-12-24, 2027-01-06", "yes"), ("2026-12-31,2026-12-01", "yes"),
+    ("2026-12-01,2026-12-23", "no"), ("2026-12-01,LastDay", "yes"),
+]
+
+
+def test_a_check_on_the_date(fppd):
+    """fpp_current_date (YYYY-MM-DD) compared with a date typed as Value, and
+    with a range of them. The same dates without dashes are the control.
+    Typed after "=", a date is still the formula it looks like.
+
+    Regression: 82661fda31 (FalconChristmas/fpp#3332). The dashes made the
+    typed date a formula, so the date was compared with "1990"."""
+    fppd.start(fake_time="2026-12-24 12:00:00", tz="America/Denver")
+    assert variable(fppd, "fpp_current_date") == "2026-12-24"
+    # A variable whose name is in the date must not make it a formula again.
+    set_vars(fppd, Compact="20261224", LastDay="2026-12-31", **{"12": "x"})
+    for c, d, want in DATES:
+        assert check(fppd, leaf("Compact", c, d.replace("-", ""))) == want, f"the control: {c} {d}"
+    wrong = {}
+    for c, d, want in DATES + [("between", r, w) for r, w in DATE_RANGES]:
+        got = check(fppd, leaf("fpp_current_date", c, d))
+        if got != want:
+            wrong[(c, d)] = got
+    assert not wrong, f"on 2026-12-24, wrong answers: {wrong}"
+    kinds = {text: fppd.get("/variables?" + urllib.parse.urlencode(
+        {"validateExpression": text, "conditionExpr": "true"}))["kind"]
+        for text in ("2026-12-24", "2026-12-01,2026-12-31", "=2026-12-24", "2026-1", "12026-12-24")}
+    assert kinds == {"2026-12-24": "literal", "2026-12-01,2026-12-31": "literal",
+                     "=2026-12-24": "formula", "2026-1": "formula", "12026-12-24": "formula"}
+    assert evaluate(fppd, "=2026-12-24") == "1990"
