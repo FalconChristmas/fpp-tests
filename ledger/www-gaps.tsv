@@ -984,8 +984,8 @@ www/js/fpp-update.js	FPPUpdate_AddHideButton	836	8	17	test	web/tests/update-outc
 www/js/fpp-update.js	FPPUpdate_Init	869	1	26	skip		one side of the choice of run that Dismiss acts on; dismissing is tested in update-progress-window
 www/js/fpp.js	(top level)	0	77	1183	test	web/tests/dialog-options.spec.ts web/tests/header-swipe-and-resize.spec.ts web/tests/fpp-js-request-helpers.spec.ts web/tests/command-editor-lists-and-hosts.spec.ts	Not reached: 4620, an ipwho.is refusal told by success:false in the browser; 7925 is an empty function nothing calls.
 www/js/fpp.js	buildHttpURL	205	2	9	test	web/tests/fpp-js-value-helpers.spec.ts	
-www/js/fpp.js	CopyTextToClipboard	225	2	6	todo		auto: not examined yet
-www/js/fpp.js	fallback	226	2	12	todo		auto: not examined yet
+www/js/fpp.js	CopyTextToClipboard	225	2	6	test	web/tests/copy-to-clipboard-refused.spec.ts	
+www/js/fpp.js	fallback	226	2	12	test	web/tests/copy-to-clipboard-refused.spec.ts	
 www/js/fpp.js	common_PageLoad_PostDOMLoad_ActionsSetup	371	2	82	test	web/tests/header-swipe-and-resize.spec.ts	
 www/js/fpp.js	setViewPortControl	610	3	22	test	web/tests/header-swipe-and-resize.spec.ts	
 www/js/fpp.js	findPrefixedVariable	716	12	12	skip		2026-12-24: nothing in FPP calls it
