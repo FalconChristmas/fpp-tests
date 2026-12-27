@@ -58,7 +58,7 @@ scripts/upgradeCapeFirmware	mintCapeSerial	70	1	1	test	scenarios/test_cape_ident
 scripts/upgradeCapeFirmware	blankCapeChecksum	79	17	17	test	scenarios/test_cape_identity.py	2026-12-24: the image's cs record blanked in place; a scenario, which web coverage does not count
 www/CSP_regeneration_script.php	(top level)	0	1	7	todo		auto: not examined yet
 www/about.php	(inline script)	0	76	1016	test	web/tests/git-origin-log-escaped.spec.ts	partly done 2026-11-13: pending Git changes dialog (buildGitLogTableHtml, GetGitOriginLog) (git-origin-log-escaped.spec.ts); test.fail author/msg written as HTML (FUTURE.md). Left: OS image download (1314-1331), release notes fallbacks (1340-1432), in-progress refusals (1056, 1091, 1253)
-www/about.php	(top level)	0	10	93	todo		auto: not examined yet
+www/about.php	(top level)	0	10	93	test	web/tests/common-php-boards.spec.ts	left: an EEPROM that cannot be read, macOS, and the remotes MultiSync knows offered as upgrade sources
 www/aes67-config.php	(inline script)	0	40	668	test	web/tests/aes67-page-edit.spec.ts	2026-11-13: Add, every stream field, PTP enable/interface/domain/role and fallbacks, channels vs ptime, delete with confirm (last one too), Save & Apply and refused save / failed apply / restart dialogs, idle notice both wordings, status line and PTP detail, SDP dialog (stale fields, disabled, download bytes, not applied) (aes67-page-edit.spec.ts); test.fail failed load then Save wipes the instances, non-ASCII badge slug, two names on one node (FUTURE.md)
 www/api/api.html	(inline script)	0	1	20	todo		auto: not examined yet
 www/api/api.php	(top level)	0	2	15	todo		auto: not examined yet

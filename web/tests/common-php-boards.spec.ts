@@ -52,3 +52,21 @@ echo json_encode(array(GPIOPinLabel('P1-11', 0, 17), GPIOPinLabel('P1-11', null,
   expect(JSON.parse(label('Raspberry Pi'))).toEqual(['P1-11 (GPIO 0/17)', 'P1-11', 'fpp-tests-1']);
   expect(JSON.parse(label('BeagleBone 64'))).toEqual(['P1-11', 'P1-11', 'fpp-tests-1']);
 });
+
+test('a PocketBeagle 2 shows the serial number from its EEPROM', () => {
+  const DD = '/usr/local/bin/dd';
+  putFile(DD, `#!/bin/sh\ncase "$*" in *i2c/devices/0-0050/eeprom*) echo FPPTESTS0001; exit 0 ;; esac\nexec /usr/bin/dd "$@"\n`);
+  inPlayer('chmod', '755', DD);
+  try {
+    const serial = (model: string) => {
+      const html = load({ '/etc/fpp/platform': 'BeagleBone 64', '/proc/device-tree/model': model, '/etc/fpp/container': null },
+        `unset($skipJSsettings); $_SERVER['SERVER_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'localhost'; include '/opt/fpp/www/about.php';`);
+      expect(html).toContain('</html>');
+      return /Serial Number:<\/span>\s*<span[^>]*>([^<]*)</.exec(html)?.[1];
+    };
+    expect(serial('BeagleBoard.org PocketBeagle2')).toBe('FPPTESTS0001');
+    expect(serial('fpp-tests'), 'another board').toBeUndefined();
+  } finally {
+    inPlayer('rm', '-f', DD);
+  }
+});
