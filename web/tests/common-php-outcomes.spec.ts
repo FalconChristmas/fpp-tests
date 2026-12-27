@@ -131,3 +131,36 @@ $r = array();
 foreach (array('passwordVerify', 'osPasswordVerify', 'fppTestsToken', 'HostName', 'fppTestsColour') as $s) {
     $r[$s] = GenerateBackupComment($s, 'hunter2');
 }
+echo json_encode($r);`));
+  expect(said.passwordVerify).toBe('FPP Settings - Setting password was set.');
+  expect(said.osPasswordVerify).toBe('FPP Settings - Setting osPassword was set.');
+  expect(said.fppTestsToken).toBe('FPP Settings - Setting fppTestsToken was set.');
+  // The control: any other setting says its value.
+  expect(said.HostName).toMatch(/setting was set to \( hunter2 \)\.$/);
+  expect(said.fppTestsColour).toBe('FPP Settings - Setting fppTestsColour was set to (hunter2).');
+});
+
+test("the remote version is that of the branch or pull request the player's own follows", () => {
+  const GIT = '/tmp/fpp-tests-upstream';
+  const branch = php('echo getFPPBranch();').trim();
+  const files = [`/tmp/cache_git_${branch}.cache`, `/tmp/cache_git_${branch}.failed`];
+  const clear = `rm -f ${files.join(' ')}`;
+  try {
+    inPlayer('sh', '-c', `set -e; rm -rf ${GIT}; mkdir -p ${GIT}; cd ${GIT}
+git init -q --bare fork.git; git init -q -b '${branch}' work; cd work
+c() { git -c user.name=t -c user.email=t@t commit -q --allow-empty -m "$1"; }
+c one; git push -q ../fork.git HEAD:refs/heads/'${branch}'
+c two; git push -q ../fork.git HEAD:refs/heads/theirs
+c three; git push -q ../fork.git HEAD:refs/pull/12/head
+git remote add fork ${GIT}/fork.git; git config --add remote.fork.fetch '+refs/pull/*/head:refs/remotes/fork/pull/*/head'; git fetch -q fork`);
+    const at = (ref: string) => inPlayer('git', `--git-dir=${GIT}/fork.git`, 'rev-parse', ref).trim().slice(0, 9);
+    const follows = (ref: string) => {
+      inPlayer('sh', '-c', `cd ${GIT}/work; git config branch.'${branch}'.remote fork; git config branch.'${branch}'.merge ${ref}; ${clear}`);
+      return php(`$settings['fppDir'] = '${GIT}/work'; $settings['UpgradeSource'] = 'fpp-tests.invalid'; echo get_remote_git_version();`).trim();
+    };
+    expect(follows('refs/heads/theirs')).toBe(at('refs/heads/theirs'));
+    expect(follows('refs/pull/12/head')).toBe(at('refs/pull/12/head'));
+  } finally {
+    sh(`rm -rf ${GIT}; ${clear}`);
+  }
+});
