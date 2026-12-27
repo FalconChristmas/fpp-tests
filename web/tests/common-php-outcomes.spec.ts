@@ -83,3 +83,20 @@ test('a damaged or empty record of frame rates is started again', async ({ reque
     sh(`rm -f ${cache} ${seq}`);
   }
 });
+
+test('a recording of over an hour is listed with its hours', async ({ request }) => {
+  const cache = `${CONFIG}/media_durations.cache`;
+  const file = (n: string) => `/home/fpp/media/music/${n}`;
+  sh(`cp -p ${cache} ${cache}.fpp-tests 2>/dev/null; true`);
+  try {
+    writeFile(file('fpp-tests-long.mp3'), '12345');
+    writeFile(file('fpp-tests-short.mp3'), '12345');
+    writeFile(cache, JSON.stringify({ 'fpp-tests-long.mp3': { filesize: 5, duration: 3725 }, 'fpp-tests-short.mp3': { filesize: 5, duration: 125 } }));
+    const { files } = await (await request.get('/api/files/Music')).json();
+    const time = (n: string) => files.find((f: any) => f.name === n)?.playtimeSeconds;
+    expect(time('fpp-tests-long.mp3')).toBe('01h:02m:05s');
+    expect(time('fpp-tests-short.mp3')).toBe('02m:05s');
+  } finally {
+    sh(`rm -f ${file('fpp-tests-long.mp3')} ${file('fpp-tests-short.mp3')} ${cache}; mv ${cache}.fpp-tests ${cache} 2>/dev/null; true`);
+  }
+});
