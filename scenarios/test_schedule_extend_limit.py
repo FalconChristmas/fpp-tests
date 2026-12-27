@@ -86,38 +86,53 @@ def runs_at(fppd, when):
         pytest.fail(f"the command never ran; the schedule has it at {starts(fppd, 1)[:2]}")
 
 
-@pytest.mark.parametrize("limit, between", [
-    ("3600", "nothing"), ("3600", "reload"), ("16", "reload"), ("3600", "second_extend"),
-], ids=["nothing", "reload", "reload_after_the_limit", "second_extend"])
-def test_a_moved_command_runs_at_its_new_time(fppd, limit, between):
-    """A command due at 12:00:20 and moved to 12:00:40 runs then, also when
-    the schedule is loaded again between the two: by a save, before or after
-    the extension's limit is over, or by a second extension, which moves it
-    on to 12:00:45. It does not run at its old time.
+def shortly_before(fppd, when):
+    """Step fppd's clock to 8 s before `when`: the scenario has a minute to
+    set up, and doesn't wait for the rest of it."""
+    at = datetime.datetime.strptime(when, "%Y-%m-%d %H:%M:%S") - datetime.timedelta(seconds=8)
+    assert clock_now(fppd) < at.replace(tzinfo=TZ).timestamp(), f"past {at} already"
+    fppd.set_clock(str(at))
+
+
+@pytest.mark.parametrize("between", ["nothing", "reload", "second_extend"])
+def test_a_moved_command_runs_at_its_new_time(fppd, between):
+    """A command due at 12:01:05 and moved to 12:01:20 runs then, also when
+    the schedule is loaded again between the two: by a save, or by a second
+    extension, which moves it on to 12:01:25. It does not run at its old
+    time.
 
     Regression, but for "nothing": b501bca726 (fpp#3306). Each load worked
     the move out again from the configured time, and only while that was
-    ahead: a load after it put the command back at 12:00:20, where it was
+    ahead: a load after it put the command back at 12:01:05, where it was
     taken for one that had run."""
-    start_show(fppd, [entry(7, "12:00:00", "13:00:00"), command_entry("12:00:20")], f"{DAY} 12:00:05")
-    extend(fppd, 20, limit, 1, f"{DAY} 12:00:40")
-    extended = clock_now(fppd)
-    wait_clock(fppd, f"{DAY} 12:00:27")  # after its old time
-    moved_to = f"{DAY} 12:00:40"
+    start_show(fppd, [entry(7, "12:00:00", "13:00:00"), command_entry("12:01:05")], f"{DAY} 12:00:05")
+    moved_to = f"{DAY} 12:01:20"
+    extend(fppd, 15, 3600, 1, moved_to)
+    shortly_before(fppd, f"{DAY} 12:01:05")
+    wait_clock(fppd, f"{DAY} 12:01:08")
     if between == "reload":
-        if limit == "16":
-            fppd.wait_for(lambda: clock_now(fppd) > extended + 16, timeout=30, interval=0.2,
-                          what="the limit to be over")
         reload_schedule(fppd)
     elif between == "second_extend":
-        moved_to = f"{DAY} 12:00:45"
-        extend(fppd, 5, limit, 1, moved_to)
+        moved_to = f"{DAY} 12:01:25"
+        extend(fppd, 5, 3600, 1, moved_to)
     runs_at(fppd, moved_to)
 
 
+def test_a_moved_command_runs_after_the_limit_is_over(fppd):
+    """A command due at 12:01:05, moved to 12:02:05 with a Limit of a minute,
+    runs then when the schedule is loaded again after that minute.
+
+    Regression: b501bca726 (fpp#3306). Once the limit was over a load put the
+    command back at its old time, which had passed."""
+    start_show(fppd, [entry(7, "12:00:00", "13:00:00"), command_entry("12:01:05")], f"{DAY} 12:00:06")
+    extend(fppd, 60, 60, 1, f"{DAY} 12:02:05")
+    shortly_before(fppd, f"{DAY} 12:02:00")  # a step this long loads the schedule
+    runs_at(fppd, f"{DAY} 12:02:05")
+
+
 @pytest.mark.parametrize("clock, command, moved_to", [
-    ("23:59:20", "23:59:35", f"{DAY} 23:59:50"),
-    ("23:59:40", "23:59:55", f"{YEAR}-06-11 00:00:10"),
+    ("23:58:10", "23:59:20", f"{DAY} 23:59:35"),
+    ("23:58:42", "23:59:52", f"{YEAR}-06-11 00:00:07"),
 ], ids=["before_midnight", "past_midnight"])
 def test_a_command_moved_past_midnight_runs(fppd, clock, command, moved_to):
     """A command that Extend Schedule moves past midnight runs at its new
@@ -127,19 +142,21 @@ def test_a_command_moved_past_midnight_runs(fppd, clock, command, moved_to):
     again at midnight by itself, and that load dropped the command."""
     start_show(fppd, [entry(7, "23:00:00", "23:59:58"), command_entry(command)], f"{DAY} {clock}")
     extend(fppd, 15, 3600, 1, moved_to)
+    shortly_before(fppd, f"{DAY} {command}")
     runs_at(fppd, moved_to)
 
 
 def test_a_moved_playlist_waits_for_its_new_time(fppd):
-    """A higher-priority playlist due at 12:00:20 and moved to 12:00:35 takes
-    over then, not at 12:00:23, when the schedule is saved.
+    """A higher-priority playlist due at 12:01:05 and moved to 12:01:20 takes
+    over then, not at 12:01:08, when the schedule is saved.
 
     Regression: b501bca726 (fpp#3306). That load put its start back at
-    12:00:20, which had passed, so it started at once."""
-    start_show(fppd, [entry(7, "12:00:20", "12:30:00", playlist="Late", stopType=1),
+    12:01:05, which had passed, so it started at once."""
+    start_show(fppd, [entry(7, "12:01:05", "12:30:00", playlist="Late", stopType=1),
                       entry(7, "12:00:00", "13:00:00", stopType=1)], f"{DAY} 12:00:05")
-    extend(fppd, 15, 600, 0, f"{DAY} 12:00:35")
-    wait_clock(fppd, f"{DAY} 12:00:23")
+    extend(fppd, 15, 600, 0, f"{DAY} 12:01:20")
+    shortly_before(fppd, f"{DAY} 12:01:05")
+    wait_clock(fppd, f"{DAY} 12:01:08")
     reload_schedule(fppd)
     name = lambda: status(fppd).get("current_playlist", {}).get("playlist")
     time.sleep(4)  # loaded on the scheduler's next pass
@@ -172,40 +189,50 @@ def test_an_extension_whose_limit_is_over_is_not_added_to_the_next(fppd, first, 
     assert starts(fppd, 1)[0] == f"{DAY} {want}:00"
 
 
-def test_a_second_extension_leaves_what_the_first_one_moved_past_its_limit(fppd):
-    """A 12:10 playlist that Extend Schedule moved to 13:10 is not due any more
-    in the 50 minutes a second Extend Schedule covers: that one moves the
-    12:40 command, and not the playlist's start or end.
-
-    Regression: 264bb0fc0d (fpp#3326). The second one went by the playlist's
-    configured times, and moved it on to 13:15."""
-    start_show(fppd, [entry(7, "12:00:00", "13:00:00"), entry(7, "12:10:00", "12:12:00"),
-                      command_entry("12:40:00")], f"{DAY} 12:00:05")
-
-    def first_item():
-        i = next(i for i in fppd.get("/fppd/schedule")["schedule"]["items"] if i["id"] == 1)
-        return [datetime.datetime.fromtimestamp(i[k], TZ).strftime("%H:%M") for k in ("startTime", "endTime")]
-
-    extend(fppd, 3600, 900, 1, f"{DAY} 13:10:00")
-    assert first_item() == ["13:10", "13:12"]
-    assert starts(fppd, 2)[0] == f"{DAY} 12:40:00", "past the first one's limit"
-    extend(fppd, 300, 3000, 2, f"{DAY} 12:45:00")
-    assert first_item() == ["13:10", "13:12"]
+def show_ends(fppd):
+    """When the player stops the running playlist."""
+    end = status(fppd)["scheduler"]["currentPlaylist"]["actualEndTime"]
+    return datetime.datetime.fromtimestamp(end, TZ).strftime("%H:%M")
 
 
-def test_the_running_playlist_ends_when_the_schedule_says(fppd):
-    """Extending the running playlist twice moves its end in the schedule as
-    the player moves its own stop time, though the first extension has put it
-    past the second one's limit."""
-    start_show(fppd, [entry(7, "12:00:00", "12:10:00")], f"{DAY} 12:00:05")
+def extend_all(fppd, extensions):
+    for seconds, limit in extensions:
+        assert fppd.command("Extend Schedule", str(seconds), str(limit)) == "Schedule Updated"
+        time.sleep(2.5)  # loaded on the scheduler's next pass
 
-    def ends():
-        fppd_status = status(fppd)["scheduler"]["currentPlaylist"]
-        item = next(i for i in fppd.get("/fppd/schedule")["schedule"]["items"] if i["id"] == 0)
-        return [datetime.datetime.fromtimestamp(t, TZ).strftime("%H:%M")
-                for t in (fppd_status["actualEndTime"], item["endTime"])]
 
-    for seconds, want in ((3600, "13:10"), (300, "13:15")):
-        assert fppd.command("Extend Schedule", str(seconds), "900") == "Schedule Updated"
-        fppd.wait_for(lambda: ends() == [want, want], timeout=6, interval=0.2,
-                      what=f"both ends to be {want}")
+@pytest.mark.parametrize("seconds, want", [(600, "12:30"), (-600, "12:10")], ids=["extended_again", "taken_back"])
+def test_a_second_extension_moves_the_show_and_what_follows_it_together(fppd, seconds, want):
+    """The show ends at 12:10, and a command is due then. Extend Schedule
+    moves both to 12:20, and a second one within the same quarter of an hour
+    moves both again: on to 12:30, or back to 12:10.
+
+    Regression: b83134d6a3. The second one left the command at 12:20, as that
+    was past its own limit: ten minutes before the end of the show, or after
+    it."""
+    start_show(fppd, [entry(7, "12:00:00", "12:10:00"), command_entry("12:10:00")], f"{DAY} 12:00:05")
+    extend_all(fppd, [(600, 900)])
+    assert (show_ends(fppd), starts(fppd, 1)[0]) == ("12:20", f"{DAY} 12:20:00")
+    extend_all(fppd, [(seconds, 900)])
+    assert (show_ends(fppd), starts(fppd, 1)[0]) == (want, f"{DAY} {want}:00")
+
+
+@pytest.mark.parametrize("limits", [(900, 7200), (7200, 60)], ids=["first_ends_before", "second_ends_before"])
+def test_an_extended_playlist_that_ends_early_is_not_played_again(fppd, limits):
+    """A playlist without repeat, scheduled from 12:00 to 13:00, ends after
+    25 s. It is not started again, after two extensions of which only one
+    has a limit that reaches 13:00.
+
+    Regression, first_ends_before: b83134d6a3. The schedule's end had moved
+    by one extension and the player's by both, so the scheduler took it for
+    another run. (Before b501bca726 it used both, which was right.)"""
+    fppd.write("playlists/Show.json", playlist("Show", main=[pause(25)]))
+    fppd.write("config/schedule.json", [entry(7, "12:00:00", "13:00:00", repeat=0)])
+    fppd.start(fake_time=f"{DAY} 12:00:05", tz=ZONE)
+    fppd.wait_for(lambda: playing(fppd), timeout=15, what="the scheduled playlist to start")
+    started = time.monotonic()
+    extend_all(fppd, [(600, limit) for limit in limits])
+    assert playing(fppd) and show_ends(fppd) == "13:20"
+    # It has ended by then; a second run would go on for 17 s more
+    time.sleep(started + 33 - time.monotonic())
+    assert not playing(fppd), "the playlist was started again"
