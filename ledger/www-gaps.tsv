@@ -779,26 +779,26 @@ www/common/packages.inc.php	ReleasePackageClaims	774	14	87	test	web/tests/packag
 www/common/pluginhistory.inc.php	(top level)	0	1	3	todo		auto: not examined yet
 www/common/pluginhistory.inc.php	PluginHistoryURL	76	2	9	todo		auto: not examined yet
 www/common/pluginhistory.inc.php	AppendPluginHistory	97	6	27	todo		auto: not examined yet
-www/common/remoteJobs.inc.php	(top level)	0	1	16	todo		auto: not examined yet
+www/common/remoteJobs.inc.php	(top level)	0	1	16	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/common/remoteJobs.inc.php	run	103	0	23	covered		auto: every line reached
 www/common/remoteJobs.inc.php	startReady	152	8	32	test	web/tests/remote-jobs-outcomes.spec.ts	left: a job throwing as it starts, which none can
-www/common/remoteJobs.inc.php	advance	204	2	4	todo		auto: not examined yet
-www/common/remoteJobs.inc.php	handleYield	213	1	13	todo		auto: not examined yet
-www/common/remoteJobs.inc.php	fail	231	3	3	todo		auto: not examined yet
-www/common/remoteJobs.inc.php	startHttp	245	2	31	todo		auto: not examined yet
-www/common/remoteJobs.inc.php	startCommand	308	3	9	todo		auto: not examined yet
-www/common/remoteJobs.inc.php	readCommands	321	1	13	todo		auto: not examined yet
-www/common/remoteJobs.inc.php	wait	342	1	16	todo		auto: not examined yet
+www/common/remoteJobs.inc.php	advance	204	2	4	untestable		a job's generator throwing: no job does
+www/common/remoteJobs.inc.php	handleYield	213	1	13	untestable		a job yielding something that is neither a request nor a command: none does
+www/common/remoteJobs.inc.php	fail	231	3	3	untestable		a job's generator throwing: no job does
+www/common/remoteJobs.inc.php	startHttp	245	2	31	untestable		a host refused as its request starts: jobs' hosts are judged before, and the addresses approved then are what this uses
+www/common/remoteJobs.inc.php	startCommand	308	3	9	untestable		proc_open failing: the command is a shell, which starts whatever it is given
+www/common/remoteJobs.inc.php	readCommands	321	1	13	untestable		a pipe that select called readable and has nothing: timing inside the kernel
+www/common/remoteJobs.inc.php	wait	342	1	16	untestable		select interrupted by a signal: none is sent to php-fpm here
 www/common/remoteJobs.inc.php	RemoteJobUtf8CompleteLength	401	1	8	test	web/tests/remote-jobs-outcomes.spec.ts	
 www/common/remoteJobs.inc.php	RemoteJobURL	420	0	1	covered		auto: every line reached
 www/common/remoteJobs.inc.php	RemoteJobStreamPage	488	3	33	test	web/tests/remote-jobs-outcomes.spec.ts	
-www/common/remoteJobs.inc.php	RemoteJobUpgradeFinished	550	2	22	todo		auto: not examined yet
-www/common/remoteJobs.inc.php	RemoteJobStreamPageAnyHost	582	2	10	todo		auto: not examined yet
+www/common/remoteJobs.inc.php	RemoteJobUpgradeFinished	550	2	22	skip		the loop giving up on a remote still upgrading after 3 hours; its other ends are tested
+www/common/remoteJobs.inc.php	RemoteJobStreamPageAnyHost	582	2	10	test	web/tests/remote-jobs-outcomes.spec.ts	
 www/common/remoteJobs.inc.php	RemoteJobUpgradeOS	604	2	5	test	web/tests/remote-jobs-outcomes.spec.ts	
 www/common/remoteJobs.inc.php	MultiSyncCopyDirs	615	1	8	test	web/tests/remote-jobs-outcomes.spec.ts	
 www/common/remoteJobs.inc.php	RemoteJobCopyFiles	640	5	29	todo		auto: not examined yet
 www/common/remoteJobs.inc.php	RemoteJobPushFiles	687	12	55	test	web/tests/remote-jobs-outcomes.spec.ts	
-www/common/remoteJobs.inc.php	RemoteJobChangeBranch	777	5	73	todo		auto: not examined yet
+www/common/remoteJobs.inc.php	RemoteJobChangeBranch	777	5	73	test	web/tests/remote-jobs-outcomes.spec.ts	
 www/common/settings.php	(top level)	0	1	2	todo		auto: not examined yet
 www/common/settings.php	SetTimeZone	3	8	15	todo		auto: not examined yet
 www/common/settings.php	SetRTC	59	2	2	todo		auto: not examined yet

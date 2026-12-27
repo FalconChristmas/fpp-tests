@@ -250,3 +250,17 @@ test('Copy Files sends the sequences unless they are turned off, compressed when
     sh(`rm -f /usr/local/bin/rsync ${LOG} ${LOG}.rc`);
   }
 });
+
+test('a branch change is not called done when the remote cannot be asked which branch it is on', async ({ request }) => {
+  const change = () => run(request, [{ id: 'b', type: 'changeBranch', ip: remote.address, branch: 'fpp-tests' }]);
+  const routes = { '/changebranch.php': { body: 'Switched\n' }, '/api/fppd/status': { json: { status: 1 } } };
+  remote.routes({ ...routes, '/api/system/info': { json: { Version: '10.3' } } });
+  let r = await change();
+  expect(r.ok('b')).toBe(false);
+  expect(r.out('b')).toContain(`FAILED on ${remote.address}: could not check which branch it is on.  Open its web page to check.`);
+
+  // The control: it says it is on the new one.
+  remote.routes({ ...routes, '/api/system/info': { json: { Version: '10.3', Branch: 'fpp-tests' } } });
+  r = await change();
+  expect(r.ok('b'), r.out('b')).toBe(true);
+});
