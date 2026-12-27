@@ -87,3 +87,34 @@ test('each Beagle is known by its model, and is offered the capes that fit it', 
   expect(plain).toMatchObject({ ...both, Variant: 'PocketBeagle 2', Logo: 'beagle_pocket_2.svg' });
   expect(industrial).toMatchObject({ ...both, Variant: 'PocketBeagle 2 Industrial', Logo: 'beagle_pocket_2i.svg' });
 });
+
+test('any other computer is shown with the logo of its board or its system', () => {
+  const others: [Board, string, string, string][] = [
+    [{ platform: 'Armbian', model: 'Orange Pi Zero' }, 'Armbian', 'Orange Pi Zero', 'orangepi_logo.png'],
+    [{ platform: 'Armbian', model: 'Pine64+' }, 'Armbian', 'Pine64+', 'pine64_logo.png'],
+    [{ platform: 'Debian', model: 'Hardkernel ODROID-C4' }, 'Debian', 'Hardkernel ODROID-C4', 'odroid_logo.gif'],
+    [{ platform: 'Armbian', model: 'Banana Pi BPI-M2' }, 'Armbian', 'Banana Pi BPI-M2', 'debian_logo.svg'],
+    [{ platform: 'Armbian', model: 'Radxa ROCK 5B' }, 'Armbian', 'Radxa ROCK 5B', 'debian_logo.svg'],
+    [{ platform: 'Debian' }, 'Debian', '', 'debian_logo.svg'],
+    [{ platform: 'Ubuntu' }, 'Ubuntu', '', 'ubuntu_logo.png'],
+    [{ platform: 'Mint' }, 'Mint', '', 'mint_logo.png'],
+    [{ platform: 'Debian', files: { '/etc/fpp/container': '' } }, 'Debian', 'Docker', 'debian_logo.svg'],
+    [{ platform: 'Alpine', files: { '/etc/fpp/container': '' } }, 'Docker', 'Alpine', 'debian_logo.svg'],
+    [{ platform: 'Fedora' }, 'Fedora', 'Fedora', 'fedora_logo.svg'],
+    [{ platform: 'FreeBSD' }, 'FreeBSD', 'FreeBSD', 'freebsd_logo.png'],
+    [{ platform: 'ODROID' }, 'ODROID', 'ODROID', 'odroid_logo.gif'],
+    [{ platform: 'Pine64' }, 'Pine64', 'Pine64', 'pine64_logo.png'],
+    [{ platform: 'PogoPlug' }, 'PogoPlug', 'PogoPlug', 'pogoplug_logo.png'],
+    [{ platform: 'CHIP' }, 'CHIP', 'CHIP', 'chip_logo.png'],
+    [{ platform: 'qemu' }, 'qemu', 'qemu', 'QEMU_Logo.png'],
+    // Not one FPP knows, and one whose platform file is missing: uname's word.
+    [{ platform: 'fpp-tests' }, 'fpp-tests', 'fpp-tests', ''],
+    [{ platform: '', files: { '/etc/fpp/platform': null } }, 'Linux', 'Linux', 'tux_logo.png'],
+  ];
+  const got = boards(others.map(([b]) => b));
+  expect(got.map((b, i) => [others[i][0], b.Platform, b.Variant, b.Logo])).toEqual(others);
+  for (const b of got) {
+    expect(b).toMatchObject({ OSImagePrefix: '', logoThere: true });
+    expect(b.LogoLink).toMatch(/^(https?:\/\/\S+)?$/);
+  }
+});

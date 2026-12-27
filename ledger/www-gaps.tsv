@@ -818,7 +818,7 @@ www/common/settings.php	setVolume	637	7	23	todo		auto: not examined yet
 www/common/updateLock.inc.php	(top level)	0	1	2	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/common/updateLock.inc.php	UpdateLockFile	42	3	9	untestable		the fallbacks for no media directory: config.php always sets one
 www/common/updateLock.inc.php	UpdateLockAcquireOrConflict	71	4	34	test	web/tests/update-lock-unavailable.spec.ts	left: a second call in one request, which none makes, and no flock
-www/config.php	(top level)	0	178	532	todo	web/tests/settings-file-legacy.spec.ts	the settings parser's master/bridge migration and Directory slash are tested. Left: platform and variant detection (/proc/device-tree, per board: device only), the container/OS logo branches, the debug error_logs
+www/config.php	(top level)	0	178	532	test	web/tests/settings-file-legacy.spec.ts; web/tests/config-boards.spec.ts	left: $debug output, which is off in the code; .config.php, exim4Directory, bytesFile, and settingsFile or mediaDirectory named inside the settings file, which nothing writes; line 1, which PCOV does not mark as run
 www/config.php	VersionedAssetURL	97	1	5	todo		auto: not examined yet
 www/config.php	LoadLocale	141	1	17	todo		auto: not examined yet
 www/config.php	ApprovedCape	174	9	9	todo		auto: not examined yet
