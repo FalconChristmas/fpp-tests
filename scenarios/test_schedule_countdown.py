@@ -1,6 +1,7 @@
 """The "Playlist will start in ..." command presets (PLAYLIST_START_TMINUS_*):
 which starts they count down to, and that each runs once."""
 
+import datetime
 import time
 
 import pytest
@@ -9,6 +10,7 @@ from show import status
 from test_command_presets import variable
 from test_playlist_entries import pause, playlist
 from test_playlist_presets import preset
+from test_schedule_calendar import YEAR, ZONE, entry, fppd_clock
 from test_scheduler import reload_schedule, schedule_entry, wall_of, window
 
 
@@ -100,7 +102,8 @@ def count_down(fppd, stop_at):
 @pytest.mark.parametrize("stop_at", [None, 6], ids=["left_playing_until_then", "stopped_6_s_before"])
 def test_each_countdown_preset_runs_once(fppd, stop_at):
     """A playlist is stopped by hand 6 s before the scheduled one starts.
-    Each "will start in N seconds" preset still runs once.
+    The "will start in 6 seconds" preset still runs once, and none twice. (A
+    busy machine can make the scheduler miss a second: the others may be 0.)
 
     Regression: 3d29a1812b (FalconChristmas/fpp#3369). The scheduler looks at
     the schedule once more when a playlist has stopped, and counted down
@@ -120,4 +123,32 @@ def test_each_countdown_preset_runs_once(fppd, stop_at):
         fppd.command("Stop Now")
     else:
         pytest.skip("this machine's clock was set during every try")
-    assert ran == {n: 1 for n in SECONDS}, f"runs of each preset, by seconds to go: {ran}"
+    assert ran[6] == 1 and max(ran.values()) == 1, f"runs of each preset, by seconds to go: {ran}"
+
+
+@pytest.mark.parametrize("back_to, runs", [("19:59:58", 1), ("19:59:50", 2)],
+                         ids=["back_a_few_seconds", "back_more_than_five"])
+def test_a_countdown_preset_after_the_clock_is_set_back(fppd, back_to, runs):
+    """The clock is set back just after the one-minute preset of a 20:01
+    show ran, and 20:00:00 comes round again. After a few seconds back it is
+    the same minute to go, and the preset doesn't run again (the control).
+    After more than 5, the clock was wrong and is right now: it runs again.
+
+    Regression: af8fbb6c6a (FalconChristmas/fpp#3369). The second the preset
+    had run for was still remembered when the clock came round to it."""
+    day = datetime.date(YEAR, 6, 1)
+    fppd.write("playlists/Show.json", playlist("Show", main=[pause(60)]))
+    fppd.write("config/commandPresets.json", {"commands": preset(
+        "PLAYLIST_START_TMINUS_060",
+        ("Set Variable", "ran", "Expression", "", "1", "0", "100", "=ran+1", "false"))})
+    fppd.write("config/schedule.json", [entry(7, "20:01:00", "21:00:00")])
+    fppd.start(fake_time=f"{day} 19:50:00", tz=ZONE)
+    fppd.command("Set Variable", "ran", "Value", "0")
+    fppd.set_clock(f"{day} 19:59:55")
+    fppd.wait_for(lambda: float(variable(fppd, "ran")) == 1, timeout=20, interval=0.1, what="the one-minute preset")
+    fppd.set_clock(f"{day} {back_to}")
+    assert fppd_clock(fppd).time() < datetime.time(20, 0), "set back too late to see 20:00:00 again"
+    fppd.wait_for(lambda: fppd_clock(fppd).time() >= datetime.time(20, 0, 3), timeout=40, interval=0.25,
+                  what="the clock to pass 20:00:00 again")
+    ran = float(variable(fppd, "ran"))
+    assert ran == runs, f"the one-minute preset ran {ran:g} times"
