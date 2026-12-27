@@ -1,6 +1,6 @@
 """The If command's Check and the expressions behind it and Set Variable:
 condition groups, numeric and text comparisons, formulas in Name and Value,
-the Sun and GPIO sources, sequential and parallel command lists, the
+the Sun, GPIO, playlist and song sources, sequential and parallel command lists, the
 editor's preview and validation routes, and tinyexpr's operators and
 functions."""
 
@@ -9,11 +9,15 @@ import itertools
 import datetime
 import json
 import math
+import os
 import threading
 import time
 import urllib.parse
 
 import pytest
+
+from audio import write_tone_wav
+from show import playlist
 
 
 def set_variable(name, value):
@@ -219,6 +223,79 @@ def preview(fppd, **params):
     return fppd.get("/fppd/condition/preview?" + urllib.parse.urlencode(params))
 
 
+# Names with characters that are math signs too. "12-24" is valid math.
+NAMES = ["Halloween Show", "Show-2", "Artist - Title", "Finale (Remix)", "12-24", "Ho Ho Ho!"]
+SAME = {"equal to": "yes", "contains": "yes", "not equal to": "no"}
+
+
+def answers(fppd, source, name, value):
+    """How an If answers for `value`, by comparator."""
+    return {c: check(fppd, leaf(name, c, value, source=source)) for c in SAME}
+
+
+def wrong_name_answers(fppd, source, var, name):
+    """What the Source `source`, or the variable `var` behind it, gets wrong
+    about the name that is there now."""
+    asked = {source: answers(fppd, source, "", name), var: answers(fppd, "Expression", var, name)}
+    r = preview(fppd, source=source, name="", comparator="equal to", value=name)
+    asked["preview"] = (r["value"], r["rhsValue"], r["result"])
+    asked["other name"] = answers(fppd, source, "", name + " (2)")
+    want = {source: SAME, var: SAME, "preview": (name, name, True),
+            "other name": {"equal to": "no", "contains": "no", "not equal to": "yes"}}
+    return {k: v for k, v in asked.items() if v != want[k]}
+
+
+def test_the_current_playlist_is_compared_by_name(fppd):
+    """An If on the Source Current Playlist, or on fpp_current_playlist, with
+    the playing playlist's name as Value: it is that name, whatever
+    characters are in it, and so is it in the editor's preview. A variable's
+    name and an "=" formula as Value are still what they stand for.
+
+    Regression: a57909ebcd. The Value was taken for a formula: "Artist -
+    Title" didn't compile, so no comparator held, and "12-24" was -12."""
+    pause = {"type": "pause", "enabled": 1, "playOnce": 0, "duration": 120}
+    for name in NAMES + ["7"]:
+        fppd.write(f"playlists/{name}.json", playlist(name, [pause]))
+    fppd.start()
+    set_vars(fppd, Wanted="Show-2")
+    wrong = {}
+
+    def play(name):
+        fppd.command("Start Playlist", name, "false", "false")
+        fppd.wait_for(lambda: variable(fppd, "fpp_current_playlist") == name, what=f"{name} to play")
+
+    for name in NAMES:
+        play(name)
+        if bad := wrong_name_answers(fppd, "Current Playlist", "fpp_current_playlist", name):
+            wrong[name] = bad
+        if name == "Show-2" and (got := answers(fppd, "Current Playlist", "", "Wanted")) != SAME:
+            wrong["a variable as Value"] = got
+    play("7")
+    if (got := answers(fppd, "Current Playlist", "", "=10-3")) != SAME:
+        wrong["a formula as Value"] = got
+    assert not wrong, f"wrong answers, by playlist: {wrong}"
+
+
+def test_the_current_song_is_compared_by_name(fppd, audio):
+    """The same for the Source Current Song and the playing file's name.
+
+    Regression: a57909ebcd, as for the playlist."""
+    songs = ["Jingle Bells.wav", "Artist - Title.wav", "Title (Remix).wav"]
+    for song in songs:
+        write_tone_wav(os.path.join(fppd.media, "music", song), 30)
+        fppd.write(f"playlists/{song}.json", playlist(song, [
+            {"type": "media", "enabled": 1, "playOnce": 0, "mediaName": song}]))
+    fppd.start()
+    wrong = {}
+    for song in songs:
+        fppd.command("Start Playlist", song, "false", "false")
+        fppd.wait_for(lambda: variable(fppd, "fpp_current_song") == song, what=f"{song} to play")
+        if bad := wrong_name_answers(fppd, "Current Song", "fpp_current_song", song):
+            wrong[song] = bad
+    fppd.command("Stop Now")
+    assert not wrong, f"wrong answers, by song: {wrong}"
+
+
 def almanac(lat, lon, day, utc_offset, rising):
     """Sunrise or sunset in minutes after local midnight, by the US Naval
     Observatory's almanac approximation -- a different algorithm from FPP's
@@ -320,6 +397,17 @@ VALIDATE = [
     ("Count", False, True, "literal"),
 ]
 
+# The If editor's Value field, sent with the Check's Source and Name.
+VALIDATE_VALUE = [
+    ("Current Song", "", "Artist - Title.mp3", True, "literal"),
+    ("Current Playlist", "", "12-24", True, "literal"),
+    ("Expression", "fpp_current_song", "Finale (Remix).mp3", True, "literal"),
+    ("Current Song", "", "Count", True, "variable"),
+    ("Current Song", "", "=1+", False, "formula"),
+    ("Expression", "Count", "Count+1", True, "formula"),
+    ("Expression", "Count", "nosuch-1", False, "formula"),
+]
+
 
 def test_validate_expression(fppd):
     """GET /api/variables?validateExpression= says whether a field compiles
@@ -331,7 +419,10 @@ def test_validate_expression(fppd):
     And 986fa2943: Set Variable's Expression field (no conditionExpr) is
     classified too -- formula, template or literal -- so the editor can warn
     that a bare variable name is stored as text; before it, those answers
-    carried no kind.  (The editor's warning is web/tests/command-editor.spec.ts.)"""
+    carried no kind.  (The editor's warning is web/tests/command-editor.spec.ts.)
+
+    Regression: a57909ebcd. The Value of a Check on a playlist's or song's
+    name is a name too, and was called a formula, or an invalid one."""
     fppd.start()
     set_vars(fppd, Count="10")
     wrong = {}
@@ -340,6 +431,11 @@ def test_validate_expression(fppd):
         r = fppd.get("/variables?" + urllib.parse.urlencode(q))
         if (r.get("valid"), r.get("kind")) != (valid, kind):
             wrong[(text, cond)] = r
+    for source, name, text, valid, kind in VALIDATE_VALUE:
+        r = fppd.get("/variables?" + urllib.parse.urlencode(
+            {"validateExpression": text, "conditionExpr": "true", "source": source, "name": name}))
+        if (r.get("valid"), r.get("kind")) != (valid, kind):
+            wrong[(source, name, text)] = r
     assert not wrong, f"wrong answers: {wrong}"
 
 

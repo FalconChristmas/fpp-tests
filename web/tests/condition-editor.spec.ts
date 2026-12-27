@@ -186,6 +186,28 @@ test('a variable name inside literal text is warned about, and the helper insert
   expect((await check(dialog)).conditions[0]).toEqual({ source: 'Expression', name: `1 + ${VAR}`, comparator: 'equal to', value: `x${VAR}` });
 });
 
+// Regression: a57909ebcd. The badge called a song's name with a dash or
+// brackets in it "Invalid", as fppd did read it as a formula.
+test("the Value beside a song's or playlist's name is marked as text, whatever characters it holds", async ({ page, request }) => {
+  const dialog = await openIf(page, request, { op: 'AND', conditions: [{ source: 'Current Song', name: '', comparator: 'equal to', value: 'Artist - Title.mp3' }] });
+  const editor = await editLeaf(page, dialog.locator('.condListRow'));
+  const value = field(editor, 'Value').locator('textarea');
+  const badge = field(editor, 'Value').locator('.badge');
+  await expect(badge).toHaveText('Text');
+  await field(editor, 'Source').locator('select').selectOption('Current Playlist');
+  await value.fill('Finale (Remix)');
+  await expect(badge).toHaveText('Text');
+  await value.fill('=1+');
+  await expect(badge).toHaveText('Invalid');
+
+  // With the Expression source it goes by the variable named beside it.
+  await field(editor, 'Source').locator('select').selectOption('Expression');
+  await value.fill('Finale (Remix)');
+  await expect(badge).toHaveText('Invalid');
+  await field(editor, 'Name').locator('textarea').fill('fpp_current_playlist');
+  await expect(badge).toHaveText('Text');
+});
+
 test('the eye shows how the condition evaluates now, with each variable it uses', async ({ page, request }) => {
   await setVariable(request, VAR, '7');
   const dialog = await openIf(page, request, { op: 'AND', conditions: [{ source: 'Expression', name: VAR, comparator: 'greater than', value: '5' }] });
