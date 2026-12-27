@@ -58,3 +58,12 @@ test('restoring a stored backup with parts missing says what is missing', async 
   const r = await request.post(`/api/backups/configuration/restore/JsonBackups/${NAME}`, { data: 'settings' });
   expect(JSON.stringify((await r.json()).Message)).toContain(MISSING);
 });
+
+test('a stored backup with parts missing is not handed out as a download', async ({ request }) => {
+  putFile(`${BACKUPS}/${NAME}`, BACKUP);
+  const r = await request.get(`/api/backups/configuration/JsonBackups/${NAME}`);
+  const body = await r.text();
+  expect(JSON.parse(body).Status, body).toMatch(/^Unable to rebuild backup: /);
+  expect(body).toContain(MISSING);
+  expect(body, 'the backup itself was sent').not.toContain('fpp-tests incomplete');
+});

@@ -79,7 +79,7 @@ www/api/controllers/backups.php	process_jsonbackup_file_data_helper	582	0	81	cov
 www/api/controllers/backups.php	MakeJSONBackup	766	1	23	todo		auto: not examined yet
 www/api/controllers/backups.php	GetAvailableJSONBackupsOnDevice	855	9	9	todo		auto: not examined yet
 www/api/controllers/backups.php	RestoreJsonBackup	903	6	39	test	web/tests/backup-api-drive-download-restore.spec.ts web/tests/backup-restore-incomplete.spec.ts	from the backup drive, with no drive chosen, a missing or undecodable file, an unknown area and directory; a backup with parts missing restores nothing, and not saying what is missing is a test.fail() (FUTURE.md); left: an empty body restoring every area
-www/api/controllers/backups.php	DownloadJsonBackup	1026	5	41	test	web/tests/backup-api-drive-download-restore.spec.ts	from the backup drive with its attachment header, not found on the drive and with no drive chosen; left: a backup whose out-of-line blobs cannot be rebuilt
+www/api/controllers/backups.php	DownloadJsonBackup	1026	5	41	test	web/tests/backup-api-drive-download-restore.spec.ts web/tests/backup-restore-incomplete.spec.ts	from the backup drive with its attachment header, not found on the drive and with no drive chosen; a backup whose out-of-line blobs cannot be rebuilt is refused (2026-12-27)
 www/api/controllers/backups.php	DeleteJsonBackup	1123	2	32	todo		auto: not examined yet
 www/api/controllers/backups.php	MountReturnCodeMap	1214	7	17	todo		auto: not examined yet
 www/api/controllers/cape.php	(top level)	0	1	2	todo		auto: not examined yet
