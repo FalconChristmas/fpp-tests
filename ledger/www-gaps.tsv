@@ -276,7 +276,7 @@ www/api/controllers/pipewire.php	GetAES67Status	7285	2	7	test	web/tests/pw-answe
 www/api/controllers/pipewire.php	AES67FetchSDP	7328	2	7	test	web/tests/pw-answers-without-fppd.spec.ts	fppd stopped; runs on a second player, which a coverage run does not count
 www/api/controllers/pipewire.php	GetAES67SDP	7356	3	6	test	web/tests/pw-answers-without-fppd.spec.ts	fppd stopped; runs on a second player, which a coverage run does not count
 www/api/controllers/pipewire.php	GetAES67SDPFile	7386	2	18	test	web/tests/pw-answers-without-fppd.spec.ts	fppd stopped; runs on a second player, which a coverage run does not count
-www/api/controllers/pipewire.php	GetAES67NetworkInterfaces	7423	2	9	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetAES67NetworkInterfaces	7423	2	9	test	web/tests/aes67-interface-choices.spec.ts	what is left leaves out a wireless interface, found by /sys/class/net/*/wireless
 www/api/controllers/pipewire.php	RTSPOutputsConfigFile	7457	0	1	covered		auto: every line reached
 www/api/controllers/pipewire.php	GetRTSPOutputs	7468	0	7	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
 www/api/controllers/pipewire.php	SaveRTSPOutputs	7482	0	15	test	web/tests/pw-video-config-saves.spec.ts	posted for real and read back from the config folder; test.fail for unchecked element types (FUTURE.md)
