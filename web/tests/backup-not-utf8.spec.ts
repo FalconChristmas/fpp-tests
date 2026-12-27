@@ -13,7 +13,8 @@ test.skip(!container, 'puts files into the run-web.sh container');
 
 const SCRIPT = `${MEDIA}/scripts/fpp-tests-accent.sh`;
 const CONFIG = `${MEDIA}/config/fpp-tests-accent.json`;
-const names = () => inPlayer('sh', '-c', `ls ${BACKUPS} 2>/dev/null || true`).split('\n').filter((n) => n.endsWith('.json'));
+// Only empty ones: an automatic backup may be written at the same time.
+const empty = () => inPlayer('sh', '-c', `find ${BACKUPS} -maxdepth 1 -size 0 -printf '%f\\n' 2>/dev/null || true`).split('\n').filter((n) => n.endsWith('.json'));
 const make = async (request: any) =>
   (await request.post('/api/backups/configuration', { data: 'fpp-tests not UTF-8', timeout: 60_000 })).json();
 
@@ -37,12 +38,12 @@ for (const [encoding, letter] of [['utf8', '\u00e8'], ['latin1', '\ufffd']] as c
   });
 }
 
-test('a backup that can\'t be encoded is reported as failed and leaves no file', async ({ request }) => {
+test('a backup that can\'t be encoded is reported as failed and leaves no empty file', async ({ request }) => {
   // As deep as json_decode() takes, so too deep inside the backup.
   putFile(CONFIG, '['.repeat(510) + ']'.repeat(510));
-  const before = names();
+  const before = empty();
   const body = await make(request);
-  const added = names().filter((n) => !before.includes(n));
+  const added = empty().filter((n) => !before.includes(n));
   for (const n of added) inPlayer('rm', '-f', `${BACKUPS}/${n}`);
   expect(body.success, JSON.stringify(body)).toBe(false);
   expect(added).toEqual([]);
