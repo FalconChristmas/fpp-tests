@@ -86,3 +86,19 @@ test('without package lists nothing is installed or reinstalled', async ({ reque
   expect(again).toContain(`ERROR: 'apt-get update' did not succeed; not reinstalling '${TOOL}'.\n\nFailed`);
   expect(aptChanges()).toEqual([]);
 });
+
+test('a package that fails to install or reinstall is reported and not recorded', async ({ request }) => {
+  const out = await helper(request, 'install', TOOL, { available: [TOOL], installFails: [TOOL] });
+  expect(out).toContain(`E: Failed to fetch ${TOOL}`);
+  expect(out).toContain(`ERROR: failed to install '${TOOL}' (apt exit 100).\n\nFailed`);
+  expect(claims()).toEqual([]);
+
+  const again = await helper(request, 'reinstall', TOOL, { installed: { [TOOL]: {} }, installFails: [TOOL] });
+  expect(again).toContain(`ERROR: failed to reinstall '${TOOL}' (apt exit 100).\n\nFailed`);
+  expect(installed()).toEqual([TOOL]);
+
+  // One apt no longer has (its repository was taken off) is said to be so.
+  const gone = await helper(request, 'reinstall', LIB, { installed: { [TOOL]: {} } });
+  expect(gone).toContain(`ERROR: no package named '${LIB}' is available; check the name.\n\nFailed`);
+  expect(aptChanges()).toEqual([]);
+});

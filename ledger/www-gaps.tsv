@@ -773,7 +773,7 @@ www/common/packages.inc.php	RunAptStreaming	543	4	21	todo		auto: not examined ye
 www/common/packages.inc.php	AptGetUpdate	578	5	9	test	web/tests/packages-install-failures.spec.ts	left: no apt at all, which its callers check first
 www/common/packages.inc.php	FinishInterruptedDpkg	603	7	11	test	web/tests/packages-install-failures.spec.ts	left: no apt at all, which its callers check first
 www/common/packages.inc.php	InstallSystemPackage	640	12	47	todo		auto: not examined yet
-www/common/packages.inc.php	ReinstallSystemPackage	726	10	20	todo		auto: not examined yet
+www/common/packages.inc.php	ReinstallSystemPackage	726	10	20	test	web/tests/packages-install-failures.spec.ts	left: a name that is no package name, which api/system/packages refuses first
 www/common/packages.inc.php	RemoveSystemPackageRequester	758	2	2	todo		auto: not examined yet
 www/common/packages.inc.php	ReleasePackageClaims	774	14	87	test	web/tests/packages-uninstall.spec.ts	Package Manager Uninstall: deps together, shared claims, rdeps keep user row, Inst refusal (user kept/plugin dropped), remove failure + retry
 www/common/pluginhistory.inc.php	(top level)	0	1	3	todo		auto: not examined yet
