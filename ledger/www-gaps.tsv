@@ -167,7 +167,7 @@ www/api/controllers/geoip.php	TimeZoneCoordinates	360	1	10	test	web/tests/geoip-
 www/api/controllers/geoip.php	ZoneTabCoordinates	379	1	13	todo		auto: not examined yet
 www/api/controllers/geoip.php	SettingOptions	408	2	7	todo		auto: not examined yet
 www/api/controllers/git.php	(top level)	0	1	2	todo		auto: not examined yet
-www/api/controllers/git.php	GitOSReleases	144	3	79	todo		auto: not examined yet
+www/api/controllers/git.php	GitOSReleases	144	3	79	test	web/tests/git-lists-odd-answers.spec.ts	
 www/api/controllers/git.php	GitOSReleaseNotes	278	2	22	todo		auto: not examined yet
 www/api/controllers/git.php	GitOSReleaseSizes	328	1	20	todo		auto: not examined yet
 www/api/controllers/git.php	GitHubForkBranchNames	372	4	37	todo		auto: not examined yet
