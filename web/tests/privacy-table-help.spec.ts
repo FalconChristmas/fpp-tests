@@ -30,3 +30,22 @@ test("a privacy row's help explains that row", async ({ page }) => {
     expect(new Set(said).size, 'two rows have the same help').toBe(3);
   });
 });
+
+test('Deny all and Allow all answer every row and are saved', async ({ page }) => {
+  await keepingSettings(async () => {
+    for (const [k, v] of [['statsPublish', 'Enabled'], ['ShareCrashData', '2'], ['FetchVendorLogos', '1'], ['SendVendorSerial', '1']]) setSettingInFile(k, v);
+    const saved = () => ['statsPublish', 'ShareCrashData', 'FetchVendorLogos', 'SendVendorSerial'].map(settingInFile);
+    expect(saved(), 'the control').toEqual(['Enabled', '2', '1', '1']);
+    await page.goto('/settings.php#settings-privacy');
+    const table = page.locator('#settings-privacy #privacyTable');
+    await expect(table).toBeVisible();
+
+    await table.locator('input[value="Deny all"]').click();
+    await expect.poll(saved, { timeout: 60_000 }).toEqual(['Disabled', '0', '0', '0']);
+    await expect(table.locator('input[type="radio"][value="allow"]:checked')).toHaveCount(0);
+
+    await table.locator('input[value="Allow all"]').click();
+    await expect.poll(saved, { timeout: 60_000 }).toEqual(['Enabled', '3', '1', '1']);
+    await expect(table.locator('input[type="radio"][value="deny"]:checked')).toHaveCount(0);
+  });
+});
