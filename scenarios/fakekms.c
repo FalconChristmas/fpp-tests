@@ -7,6 +7,8 @@
  *                       event start, frame or stop, appended per event.
  *   FAKEKMS_FAIL_AFTER  n: after n frames, post an error and return
  *                       GST_FLOW_ERROR, as a display that went away does.
+ *   FAKEKMS_FAIL_NAME   an element name: FAKEKMS_FAIL_AFTER is for that sink
+ *                       only; the others go on.
  *   FAKEKMS_SETPLANE    "1": put each frame on the sink's plane with
  *                       drmModeSetPlane() on its fd, as the real sink does --
  *                       scaled to fit the connector's mode, and on failure
@@ -299,7 +301,8 @@ static GstFlowReturn gst_fake_kms_render(GstBaseSink* sink, GstBuffer* buf) {
     if (cache && !strcmp(cache, "1")) {
         cache_framebuffer(self, buf);
     }
-    if (fail && self->frames >= (guint)atoi(fail)) {
+    const char* only = getenv("FAKEKMS_FAIL_NAME");
+    if (fail && (!only || !strcmp(only, GST_OBJECT_NAME(self))) && self->frames >= (guint)atoi(fail)) {
         GST_ELEMENT_ERROR(self, RESOURCE, WRITE, ("fakekms: display gone"), (NULL));
         return GST_FLOW_ERROR;
     }

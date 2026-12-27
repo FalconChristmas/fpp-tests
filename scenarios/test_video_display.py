@@ -17,10 +17,12 @@ import re
 import time
 from datetime import datetime
 
+import pytest
+
 import fakedrm
 from audio import write_tone_wav
 from show import status
-from test_video import kms_events, make_video
+from test_video import fake_kms_env, kms_events, make_video
 
 CONNECTOR = fakedrm.CONNECTOR
 CONNECTOR_ID = 35
@@ -608,3 +610,59 @@ def test_a_player_without_kmssink_says_so_and_goes_on(fppd, audio):
         time.sleep(1)
         return tone_level(rec.stop()[-RATE // 2:], 1500) > 0.3
     fppd.wait_for(heard, timeout=30, what="the next song")
+
+
+DISPLAYS = {"HDMI-A-1": 35, "HDMI-A-2": 45}
+
+
+def group_member(connector):
+    """A member of a two-display video group, as the Video Groups page's
+    Apply writes it."""
+    return {"groupId": 1, "groupName": "Two", "groupNodeName": "fpp_video_group_1_two", "type": "hdmi",
+            "pipeWireNodeName": f"fpp_video_group_1_two_{connector}", "connector": connector,
+            "cardPath": "/dev/dri/card0", "connectorId": DISPLAYS[connector],
+            "width": 1920, "height": 1080, "scaling": "fit", "name": connector}
+
+
+@pytest.mark.parametrize("when", ["mid_video", pytest.param("at_the_start", marks=pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason="fpp bug: a display that won't open keeps the whole video from starting, on the other display too"))])
+@pytest.mark.parametrize("bad", DISPLAYS)
+def test_one_of_two_displays_failing_leaves_the_other_its_picture(fppd, audio, bad, when):
+    """A video on a group of two displays, one of which fails a second into
+    it, or won't open at all: the other shows the whole video without a
+    break, the banner names the one that failed, and the playlist ends when
+    the video does.
+
+    Won't open: the other display gets no frame either, and the playlist
+    waits 15 s for the pipeline before it moves on.
+
+    Coverage, not a red check: no fix is behind it."""
+    good = next(d for d in DISPLAYS if d != bad)
+    sink = f"dkms_{DISPLAYS[bad]}"
+    make_video(os.path.join(fppd.media, "videos", "Four.mkv"), seconds=4)
+    fppd.write("playlists/Four.json", video_playlist("Four", "Four.mkv", repeat=0))
+    fppd.write("config/pipewire-video-consumers.json", [group_member(d) for d in DISPLAYS])
+    fppd.settings(DisableFakeNetworkBridges="1", PipeWireVideoSinkName="fpp_video_bus", VideoOutput="HDMI-A-1")
+    preload, env = fakedrm.two_display_env(fppd)
+    fault = {"FAKEKMS_REFUSE": sink} if when == "at_the_start" else {"FAKEKMS_FAIL_AFTER": 10, "FAKEKMS_FAIL_NAME": sink}
+    env.update(fake_kms_env(fppd, FAKEKMS_SETPLANE=1, **fault))
+    fppd.start(preload=preload, extra_env=env)
+
+    def events(display):
+        return [e for e in kms_events(fppd) if e[2] == DISPLAYS[display]]
+
+    def banner():
+        return [w for w in status(fppd).get("warnings", []) if w.startswith("Video output to ")]
+
+    fppd.command("Start Playlist", "Four", "false", "false")
+    fppd.wait_for(banner, timeout=15, what="the banner about the failed display (precondition: it fails)")
+    assert [w.split(" failed")[0] for w in banner()] == [f"Video output to {bad}"], banner()
+    started = time.monotonic()
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=30, what="the playlist to end")
+    took = time.monotonic() - started
+    shown = [e for e in events(good) if e[0] == "frame"]
+    assert len(shown) >= 38, f"{good} was shown {len(shown)} of the video's 40 frames (playlist over in {took:.1f} s)"
+    assert max(gaps(events(good))) < 0.4, f"{good}'s picture stood still for {max(gaps(events(good))):.2f} s"
+    assert len([e for e in events(bad) if e[0] == "frame"]) == 10, "precondition: the bad display showed 10 frames"
+    assert took < 6, f"the playlist ended {took:.1f} s after the display failed"
