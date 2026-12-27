@@ -451,7 +451,7 @@ www/api/controllers/plugin.php	PluginGetSetting	5590	0	9	covered		auto: every li
 www/api/controllers/plugin.php	PluginSetSetting	5624	0	15	test	web/tests/plugin-setting-api.spec.ts	stored in config/plugin.<name>, others kept, line break 500, bad setting and plugin names 400; test.fail trailing quote lost (FUTURE.md)
 www/api/controllers/plugin.php	GetPluginPageUrl	5667	1	4	todo		auto: not examined yet
 www/api/controllers/plugin.php	_PluginGetBestPageUrl	5698	1	18	untestable		a name that is no plugin name: both callers refuse it first
-www/api/controllers/plugin.php	_PluginScanMenuPagesRaw	5755	2	24	todo		auto: not examined yet
+www/api/controllers/plugin.php	_PluginScanMenuPagesRaw	5755	2	24	test	web/tests/plugin-fallbacks.spec.ts	a known failure (test.fail)
 www/api/controllers/plugin.php	_PluginExtractPageFromRaw	5851	3	36	test	web/tests/plugin-own-files.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginApiDeclaredFunctions	5951	2	53	test	web/tests/plugin-own-files.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginApiFunctionConflicts	6051	1	7	todo		auto: not examined yet

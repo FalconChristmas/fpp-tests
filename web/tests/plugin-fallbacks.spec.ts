@@ -48,3 +48,10 @@ test("a plugin's page is found from its menu file, also when running that file f
   const bad = await pageOf(request, 'fpp-tests-badmenu');
   expect(JSON.parse(bad.slice(bad.indexOf('{')))).toMatchObject({ found: true, page: 'broken.php' });
 });
+
+test("what a plugin's failing menu file printed is not sent in front of the answer about its page", async ({ request }) => {
+  test.fail(true, "the output buffer is not dropped when menu.inc throws (FUTURE.md)");
+  seed('fpp-tests-badmenu', { 'menu.inc': BROKEN_MENU });
+  const bad = await pageOf(request, 'fpp-tests-badmenu');
+  expect(bad.trimStart().slice(0, 1), `not JSON:\n${bad}`).toBe('{');
+});
