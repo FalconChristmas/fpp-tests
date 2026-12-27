@@ -91,3 +91,17 @@ test('no more remotes are upgraded at a time than the limit, and the others say 
   expect(both.out('second')).not.toContain('Queued');
   expect(at(both, 'second', started)).toBeLessThan(at(both, 'first', (e) => !!e.done));
 });
+
+test('remotes that are each set to update from the other are reported, not waited on for ever', async ({ request }) => {
+  remote.routes(GOOD);
+  const job = { type: 'upgrade', ip: remote.address };
+  const r = await run(request, [
+    { ...job, id: 'a', after: 'b' }, { ...job, id: 'b', after: 'a' }, { ...job, id: 'c' }, { ...job, id: 'd', after: 'c' },
+  ]);
+  for (const id of ['a', 'b']) {
+    expect(r.ok(id), id).toBe(false);
+    expect(r.out(id)).toBe('Skipped: circular dependency between jobs.\n');
+  }
+  expect([r.ok('c'), r.ok('d')], 'the others were not upgraded').toEqual([true, true]);
+  expect(paths(remote).filter((p) => p === `POST ${UPGRADE}`)).toHaveLength(2);
+});
