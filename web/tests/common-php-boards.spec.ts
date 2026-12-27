@@ -45,3 +45,10 @@ test('the sound card in use is the one fppd fell back to, until another is chose
   expect(card(null, 'fpp-tests-usb')).toBe('fpp-tests-usb');
   expect(card('{"selected": "fpp-tests-usb", "effective": ""}', 'fpp-tests-usb')).toBe('fpp-tests-usb');
 });
+
+test('a header pin is shown with its GPIO number on a Pi only', () => {
+  const label = (platform: string) => php(`$settings['Platform'] = '${platform}';
+echo json_encode(array(GPIOPinLabel('P1-11', 0, 17), GPIOPinLabel('P1-11', null, null), GPIOPinLabel('fpp-tests-1', 1, 2)));`);
+  expect(JSON.parse(label('Raspberry Pi'))).toEqual(['P1-11 (GPIO 0/17)', 'P1-11', 'fpp-tests-1']);
+  expect(JSON.parse(label('BeagleBone 64'))).toEqual(['P1-11', 'P1-11', 'fpp-tests-1']);
+});

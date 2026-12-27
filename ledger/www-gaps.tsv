@@ -718,7 +718,7 @@ www/common.php	fetch_api_with_limit	6172	2	16	todo		auto: not examined yet
 www/common.php	fppUrlHost	6224	2	9	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	fppSendCacheValidators	6355	5	17	test	web/tests/common-php-outcomes.spec.ts	left: a file that goes away between the check that it is there and this
 www/common.php	fppSendFileCacheValidators	6423	3	14	test	web/tests/common-php-outcomes.spec.ts	left: a file that goes away between the check that it is there and this
-www/common.php	GPIOPinLabel	6487	1	4	todo		auto: not examined yet
+www/common.php	GPIOPinLabel	6487	1	4	test	web/tests/common-php-boards.spec.ts	
 www/common.php	SerialStableName	6512	2	7	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	GetSerialDevices	6539	10	39	todo		auto: not examined yet
 www/common.php	PathIsWithin	6607	0	4	test	web/tests/common-value-checks.spec.ts	prefix that is not a parent, empty base, non-strings
