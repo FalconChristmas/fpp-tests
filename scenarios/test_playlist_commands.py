@@ -110,6 +110,48 @@ def test_start_at_item_of_a_random_playlist(fppd):
         assert t and t[0] == "3" and sorted(t) == list("12345"), t
 
 
+@pytest.mark.parametrize("mode", [1, 2])
+@pytest.mark.parametrize("command", ["Start Playlist", "Start Playlist At Random Item"])
+def test_start_at_random_item_of_a_random_playlist(fppd, command, mode):
+    """Start Playlist At Random Item on a playlist with Randomize on (1 once,
+    2 on every loop) plays every main entry once in a shuffled order, as
+    Start Playlist does.
+
+    Regression: 7d6c809ad4. It only picked a random item to start at: the
+    playlist went on from there in the order of the file, and the items
+    before that one never played.
+    """
+    fppd.write("playlists/P.json", {**playlist("P", main=[step(d) for d in range(1, 7)], random=mode),
+                                    "leadIn": []})
+    fppd.start()
+    got = []
+    # Eight runs, so a shuffle that merely came out in file order can't fail it.
+    for _ in range(8):
+        fppd.command("Set Variable", "trace", "Value", "0")
+        fppd.command(command, "P", "false")
+        wait_idle(fppd)
+        got.append(trace(fppd))
+    in_file_order = [t for t in got if list(t) == sorted(t)]
+    left_out = [t for t in got if sorted(t) != list("123456")]
+    assert not left_out and len(in_file_order) < len(got), \
+        f"played {got}: {len(left_out)} of {len(got)} runs left entries out, {len(in_file_order)} went in file order"
+
+
+def test_start_at_random_item_plays_on_from_there(fppd):
+    """Without Randomize the playlist plays on from the random item in the
+    order of the file. The control for the test above: 7d6c809ad4 leaves
+    this as it was."""
+    fppd.write("playlists/P.json", {**playlist("P", main=[step(d) for d in range(1, 7)]), "leadIn": []})
+    fppd.start()
+    got = []
+    for _ in range(8):
+        fppd.command("Set Variable", "trace", "Value", "0")
+        fppd.command("Start Playlist At Random Item", "P", "false")
+        wait_idle(fppd)
+        got.append(trace(fppd))
+    assert all(t and "123456".endswith(t) for t in got) and len(set(got)) > 1, got
+
+
 def test_start_at_item_of_the_playing_random_playlist(fppd):
     """Start Playlist At Item row 4 (step 3) on the random playlist that is
     playing, five times over: step 3 is what plays next each time.
@@ -159,6 +201,36 @@ def test_insert_one_item_plays_only_that_item(fppd, command):
     # Immediate plays item 2 inside P's pause, After Current after it; either
     # way before P's last entry.  A 7 or 9 would mean more of Q played.
     assert trace(fppd) == "182", trace(fppd)
+
+
+@pytest.mark.parametrize("command", ["Insert Playlist Immediate", "Insert Playlist After Current"])
+@pytest.mark.parametrize("first, last, want", [
+    pytest.param("-1", "-1", "3459", id="whole_playlist"),
+    pytest.param("2", "2", "9", id="item_2_a_plain_entry"),
+    pytest.param("1", "1", "345", id="item_1_the_sub_playlist"),
+    pytest.param("1", "2", "3459", id="items_1_to_2"),
+])
+def test_insert_a_range_with_a_sub_playlist(fppd, command, first, last, want):
+    """Item 1 of Q is the playlist S with three entries, item 2 a plain
+    entry. The items are counted as the editor shows them, so item 1 is all
+    of S.
+
+    Regression: ff1113abbf. The end item's number was compared with the
+    position among the loaded entries, of which S has three: item 1 played
+    only S's first entry, and items 1 to 2 its first two and not item 2.
+    """
+    fppd.write("playlists/S.json", {"name": "S", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                    "mainPlaylist": [step(3), step(4), step(5)], "leadOut": []})
+    fppd.write("playlists/Q.json", {"name": "Q", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                    "mainPlaylist": [{"type": "playlist", "enabled": 1, "playOnce": 0,
+                                                      "name": "S"}, step(9)], "leadOut": []})
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(3), step(2)]))
+    fppd.start()
+    start(fppd, "P")
+    wait_in_pause(fppd, "1")
+    fppd.command(command, "Q", first, last, "false")
+    wait_idle(fppd)
+    assert trace(fppd) == "1" + want + "2"
 
 
 def test_insert_after_current(fppd):
@@ -733,6 +805,25 @@ def test_insert_random_item_comes_from_the_main_section(fppd):
     assert set(got) <= set("345"), f"inserted items {got!r}"
     fppd.command("Stop Now")
     wait_idle(fppd)
+
+
+def test_insert_random_item_that_is_a_sub_playlist_plays_one_entry(fppd):
+    """Insert Random Item From Playlist plays one entry, also when the item
+    it picked is a playlist with several. ff1113abbf, which plays all of a
+    sub-playlist in a range given by its item numbers, leaves this as it was.
+    """
+    fppd.write("playlists/S.json", {"name": "S", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                    "mainPlaylist": [step(3), step(4), step(5)], "leadOut": []})
+    fppd.write("playlists/Q.json", {"name": "Q", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                    "mainPlaylist": [{"type": "playlist", "enabled": 1, "playOnce": 0,
+                                                      "name": "S"}] * 2, "leadOut": []})
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(2), step(2)]))
+    fppd.start()
+    start(fppd, "P")
+    wait_in_pause(fppd, "1")
+    fppd.command("Insert Random Item From Playlist", "Q", "true")
+    wait_idle(fppd)
+    assert trace(fppd) in ("132", "142", "152")
 
 
 def test_stop_during_an_insert_start_stops_the_inserted_playlist(fppd):
