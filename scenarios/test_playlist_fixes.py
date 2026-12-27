@@ -280,3 +280,44 @@ def test_branch_from_the_lead_in(fppd, to, expect):
                                             main=[step(4), step(5)], lead_out=[step(6)]))
     fppd.start()
     assert run(fppd, "P") == expect
+
+
+@pytest.mark.parametrize("to, again", [
+    (dict(trueNextSection="leadIn", trueNextItem=3), "23"),
+    (dict(trueNextSection="leadIn", trueNextItem=9), "123"),
+    (dict(trueNextSection="main", trueNextItem=9), "3"),
+    (dict(kind="Offset", trueNextItem=-9), "3"),
+    (dict(kind="Offset", trueNextItem=-1), ""),
+], ids=["lead-in row 3", "lead-in past its end", "main past its end", "offset before the start",
+        "offset to the pause"])
+def test_branch_back(fppd, to, again):
+    """A branch back, from the main section (step 3, a 1 s pause, the branch,
+    step 9), plays on from the row it names in the lead-in (the trace's reset,
+    steps 1 and 2) or its own section. A row past the end, or an offset to
+    before the start, means the section's first row.
+
+    Coverage, not a red check: no fix is behind it."""
+    fppd.write("playlists/P.json", playlist("P", lead_in=[step(1), step(2)], main=[
+        step(3), {"type": "pause", "enabled": 1, "playOnce": 0, "duration": 1}, jump(**to), step(9)]))
+    fppd.start()
+    fppd.command("Start Playlist", "P", "false", "false")
+    seen = [""]
+
+    def follow():
+        t = trace(fppd)
+        if t and t != seen[-1]:
+            seen.append(t)
+        return time.monotonic() > until
+    until = time.monotonic() + 3.6
+    fppd.wait_for(follow, timeout=10, interval=0.02, what="three passes of the branch")
+    assert status(fppd).get("status_name") == "playing", status(fppd)
+    fppd.command("Stop Now")
+    final = trace(fppd)
+    # Row 1 of the lead-in is the reset, so that pass starts the trace over.
+    if to.get("trueNextSection") == "leadIn" and to["trueNextItem"] == 9:
+        assert final == "123" and seen.count("123") >= 3, seen
+    elif again:
+        passes = (len(final) - 3) // len(again)
+        assert passes >= 2 and final == "123" + again * passes, final
+    else:
+        assert final == "123", final
