@@ -245,7 +245,12 @@ def test_a_youtube_input_with_sound_comes_back_after_an_error_and_its_end(fppd, 
         fppd.wait_for(lambda: "Restarting source 1" in fppd.log(), timeout=20, what="the stream to be refused")
         os.rename(path + ".not-yet", path)
         wait_for_bars(fppd, timeout=20)
+        restarts = fppd.log().count("Restarting source 'Test'")
         fppd.wait_for(lambda: "Source 'Test' received EOS" in fppd.log(), timeout=15, what="the stream to end")
+        # Not at the EOS: the ended pipeline is stopped just after it is
+        # logged, and its last frame can still come after the clear.
+        fppd.wait_for(lambda: fppd.log().count("Restarting source 'Test'") > restarts, timeout=20,
+                      what="the ended stream to be started again")
         fppd.command("Overlay Model Clear", MODEL)
         wait_for_bars(fppd, timeout=20)
     asked = [c[c.index("-f") + 1] for c in yt_dlp_calls(fppd)]
