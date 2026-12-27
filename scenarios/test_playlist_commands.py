@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from test_playlist_entries import TRACE, pause, playlist, status, step, trace
+from test_playlist_entries import TRACE, branch, pause, playlist, status, step, trace
 
 
 def start(fppd, name, repeat=False):
@@ -231,6 +231,29 @@ def test_insert_a_range_with_a_sub_playlist(fppd, command, first, last, want):
     fppd.command(command, "Q", first, last, "false")
     wait_idle(fppd)
     assert trace(fppd) == "1" + want + "2"
+
+
+@pytest.mark.parametrize("last, want", [("3", "132"), ("99", "133")], ids=["last_item", "past_the_last_item"])
+def test_insert_a_range_that_ends_in_a_branch(fppd, last, want):
+    """Q's last item is a Branch back to item 1. An insert that ends at that
+    item plays Q once. One whose end item Q doesn't have never comes to it,
+    so the Branch is followed, as without an end item.
+
+    Regression: af37ecd4c3. Since ff1113abbf the end item was the last
+    loaded entry, also for a number past the end: Q played once.
+    """
+    fppd.write("playlists/Q.json", {"name": "Q", "repeat": 0, "loopCount": 0, "leadIn": [], "mainPlaylist": [
+        step(3), pause(1), branch("Loop", true_type="Index", trueNextSection="main", trueNextItem=1,
+                                  iterationStart=1, iterationCount=1)], "leadOut": []})
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(2), step(2), pause(2)]))
+    fppd.start()
+    start(fppd, "P")
+    wait_in_pause(fppd, "1")
+    fppd.command("Insert Playlist After Current", "Q", "1", last, "false")
+    wait_trace(fppd, "13")
+    wait_trace(fppd, want)
+    fppd.command("Stop Now")
+    wait_idle(fppd)
 
 
 def test_insert_after_current(fppd):
