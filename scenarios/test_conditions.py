@@ -519,19 +519,26 @@ def test_increment_keeps_every_digit(fppd, start, amount, times, want):
     ("0.1", ["-0.3", "0.2"], "0"),
     ("-20.3", ["20"], "-0.3"),
     ("0.001", ["0.002"], "0.003"),
-], ids=["no_noise", "larger_part_gone", "down_to_zero", "through_zero", "below_zero", "small_numbers"])
+    ("100.1", ["-100"], "0.1"),
+    ("1766800000.123456", ["-1766800000"], "0.123456"),
+    ("667e19", ["-617e19"], "5e+20"),
+], ids=["no_noise", "larger_part_gone", "down_to_zero", "through_zero", "below_zero", "small_numbers",
+        "one_digit_left", "sixteen_digits", "past_1e19"])
 def test_increment_stores_no_rounding_noise(fppd, start, amounts, want):
     """A sum has the decimals of the numbers in it, so that a Check for it is
     true: 20.3 - 20 is 0.3, and back at nothing it is 0.
 
     Regression: 23355d044b (FalconChristmas/fpp#3330). With 15 digits stored,
-    20.3 - 20 was 0.300000000000001, and "equal to" compares text."""
+    20.3 - 20 was 0.300000000000001, and "equal to" compares text.
+    Regression, the last two: 37383c11f3. The first fix kept 15 digits of the larger
+    number, and seconds with microseconds have 16."""
     fppd.start()
     set_vars(fppd, Total=start)
     for amount in amounts:
         answer = fppd.command("Set Variable", "Total", "Increment", "", amount, "0", "100", "")
     assert (float(answer), fppd.get("/variables")["Total"]["value"]) == (float(want), want)
-    assert check(fppd, leaf("Total", "equal to", want)) == "yes"
+    if "e" not in want:  # 5e+20 typed as a Value is math
+        assert check(fppd, leaf("Total", "equal to", want)) == "yes"
 
 
 LIMITS = [
@@ -579,15 +586,17 @@ def test_between_takes_each_limit_by_itself(fppd):
     ("7", " 5 , 10 ", "yes"),
     ("7", "%%yard,temp%%,20", "yes"),
     ("3", "%%yard,temp%%,20", "no"),
+    ("7", "Low,\nHigh", "yes"),
 ])
 def test_between_with_spaces_and_a_comma_in_a_name(fppd, temp, limits, want):
     """Spaces around the limits of a "between" don't count, and the comma in
     a wrapped variable name isn't the one between the limits.
 
     Regression: b1a400bf99 (FalconChristmas/fpp#3331). The space stayed with
-    its limit: "= =Low+1" does not compile, and "5 " is no number."""
+    its limit: "= =Low+1" does not compile, and "5 " is no number. Regression, the line
+    break the If editor's Value field can hold: b66c630d39."""
     fppd.start()
-    set_vars(fppd, Low="4", Temp=temp, **{"yard,temp": "5"})
+    set_vars(fppd, Low="4", High="10", Temp=temp, **{"yard,temp": "5"})
     shown = preview(fppd, source="Expression", name="Temp", comparator="between", value=limits)
     assert (check(fppd, leaf("Temp", "between", limits)), shown["result"]) == (want, want == "yes"), shown
 
@@ -611,6 +620,22 @@ def test_the_editor_is_told_about_each_limit(fppd):
     got = {limits: kind(fppd, limits, "between") for limits in ("=Low-1,=Low+1", "Low,100", "-10,nosuch-1")}
     assert got == {"=Low-1,=Low+1": ("formula", True), "Low,100": ("variable", True),
                    "-10,nosuch-1": ("formula", False)}
+
+
+def test_the_editor_is_told_about_a_limit_that_is_only_text(fppd):
+    """A mistyped variable name as a limit makes the Check false, so the
+    badge says text, whatever the other limit is. A time, a day, a month and
+    a date are limits.
+
+    Regression: b66c630d39 (FalconChristmas/fpp#3331). The badge showed the kind of
+    the other limit: "Variable" for "Low,Lwo"."""
+    fppd.start()
+    set_vars(fppd, Low="4")
+    got = {limits: kind(fppd, limits, "between")[0] for limits in ("Low,Lwo", "Lwo,Low", "=Low+1,Lwo")}
+    assert set(got.values()) == {"literal"}, got
+    got = {limits: kind(fppd, limits, "between")[0] for limits in (
+        "Low,20", "Low,18:15", "Low,Friday", "Low,December", "Low,2026-12-24")}
+    assert set(got.values()) == {"variable"}, got
 
 
 DATES = [
