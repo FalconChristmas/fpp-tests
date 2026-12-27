@@ -772,3 +772,15 @@ def test_more_sparse_ranges_than_the_header_holds(fppd):
     during = play_bad_then_good(fppd, data)
     assert_faithful(frames, during)
     assert "claims 200 sparse ranges but only has room for" in fppd.log()
+
+
+def test_an_extended_header_cut_short(fppd):
+    """An 'ED' header (data kept elsewhere in the file) that ends after its
+    code, with no offset or length: it is ignored and every frame plays.
+
+    Coverage, not a red check: no fix is behind it."""
+    frames = noisy_frames(40)
+    data = v2(frames, vheaders=struct.pack("<H", 18) + b"EDSR" + b"\x20\0")
+    during = play_bad_then_good(fppd, data)
+    assert_faithful(frames, during)
+    assert "VariableHeader 'ED' is truncated" in fppd.log()
