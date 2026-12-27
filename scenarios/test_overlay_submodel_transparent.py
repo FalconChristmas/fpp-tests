@@ -7,7 +7,7 @@ from ddp import DdpReceiver
 from fseq import solid_frames
 from show import install
 from test_overlay_image_effect import flat, write_png
-from test_overlays import CHANNELS, WIDTH, fill, matrix, setup, submodel, wait_output
+from test_overlays import CHANNELS, WIDTH, fill, keeps_sending, matrix, setup, submodel, wait_output
 
 X0, Y0, W, H = 3, 2, 4, 2
 COLOUR = (200, 100, 50)
@@ -124,3 +124,65 @@ def test_a_submodel_wiped_over_another_leaves_the_other_lit(fppd):
         wait_output(fppd, rx, lambda f: f == corner((0, 0, 255)), "the second submodel")
         fppd.command("Overlay Model Clear", "Above")
         wait_output(fppd, rx, lambda f: f == corner((200, 0, 0)), "the first submodel again", timeout=3)
+
+
+@pytest.mark.parametrize("state", ["Transparent", "TransparentRGB"])
+@pytest.mark.parametrize("wipe", ["clear", "disable"])
+def test_submodels_that_overlap_go_dark_in_any_order(fppd, state, wipe):
+    """Two transparent submodels share some pixels, the second one on top. The
+    first one is cleared, or disabled while it is lit, and then the second is
+    cleared: everything is dark.
+
+    Regression: a525e8fd7b. The second one had taken the first one's colour as
+    what was under it, and put it back for good."""
+    red, blue = (200, 0, 0), (0, 0, 200)
+
+    def picture(below, above):
+        out = bytearray(CHANNELS)
+        for x0, y0, rgb in ((X0, Y0, below), (X0 + 2, Y0 + 1, above)):
+            for y in range(y0, y0 + H):
+                for x in range(x0, x0 + W):
+                    at = (y * WIDTH + x) * 3
+                    old = out[at:at + 3]
+                    if state == "Transparent":  # per channel
+                        out[at:at + 3] = bytes(n or o for n, o in zip(rgb, old))
+                    elif any(rgb):
+                        out[at:at + 3] = bytes(rgb)
+        return bytes(out)
+
+    setup(fppd, [matrix(), submodel("Below", "M", X0, Y0, W, H), submodel("Above", "M", X0 + 2, Y0 + 1, W, H)])
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        fppd.command("Overlay Model Fill", "Below", state, "#C80000")
+        wait_output(fppd, rx, lambda f: f == picture(red, (0, 0, 0)), "the first submodel")
+        fppd.command("Overlay Model Fill", "Above", state, "#0000C8")
+        wait_output(fppd, rx, lambda f: f == picture(red, blue), "both submodels")
+        if wipe == "clear":
+            fppd.command("Overlay Model Clear", "Below")
+            wait_output(fppd, rx, lambda f: f == picture((0, 0, 0), blue), "the second submodel alone", timeout=3)
+        else:
+            fppd.command("Overlay Model State", "Below", "Disabled")
+        fppd.command("Overlay Model Clear", "Above")
+        wait_output(fppd, rx, lambda f: not any(f), "both to be gone", timeout=3)
+
+
+@pytest.mark.parametrize("state", ["Transparent", "TransparentRGB"])
+def test_a_parent_filled_with_the_submodels_colour_keeps_it(fppd, state):
+    """The parent is filled with the very colour that a transparent submodel
+    shows. The submodel is cleared: the parent is still lit all over.
+
+    Regression: a525e8fd7b. The parent's pixels under the submodel were not
+    seen as new, so a black rectangle was left."""
+    red = (200, 0, 0)
+    setup(fppd, [matrix(), submodel("Corner", "M", X0, Y0, W, H)])
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        fill(fppd, "M", (0, 0, 0))
+        fppd.command("Overlay Model Fill", "Corner", state, "#C80000")
+        wait_output(fppd, rx, lambda f: f == corner(red), "the submodel")
+        fill(fppd, "M", red)
+        wait_output(fppd, rx, lambda f: f == corner(red, red), "the parent in the same colour")
+        fppd.command("Overlay Model Clear", "Corner")
+        fppd.wait_for(lambda: not any(fppd.get("/overlays/model/Corner/data")["data"]), what="the clear")
+        keeps_sending(rx)
+        assert rx.last() == corner(red, red), "the parent's picture has a hole"
