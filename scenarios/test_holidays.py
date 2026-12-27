@@ -183,6 +183,44 @@ def test_an_entry_on_a_deleted_holiday_is_warned_about_and_not_scheduled(fppd):
     assert warned_about(fppd, "NoSuchDay") == [], "a warning for a disabled entry"
 
 
+@pytest.mark.parametrize("name", ["4thofJuly", "1stofJuly0"], ids=["nine_letters", "as_long_as_a_date"])
+def test_a_holiday_whose_name_starts_with_a_digit(fppd, name):
+    """The holiday editor makes 4thofJuly from "4th of July". An entry on it
+    runs on that day only. Deleted, a warning names it, and the show is on no
+    day, as with any other holiday.
+
+    Regression: ad6fbcd32d (FalconChristmas/fpp#3329). A name that starts with
+    a digit was taken for a date: the show ran every day, with the holiday in
+    the list and without it."""
+    day = datetime.date(YEAR, 7, 4)
+    holiday = [{"name": "4th of July", "shortName": name, "year": 0, "month": day.month, "day": day.day}]
+    show(fppd)
+    fppd.write("config/user-holidays.json", holiday)
+    fppd.write("config/schedule.json", [entry(7, "19:00:00", "20:00:00", startDate=name, endDate=name)])
+    fppd.start(fake_time=f"{YEAR}-06-15 12:00:00", tz=ZONE)
+    known = scheduled_days(fppd)
+    fppd.write("config/user-holidays.json", [])
+    deleted = days_after_reload(fppd, set())
+    warned = warned_about(fppd, name)
+    assert (known, deleted) == ({day}, set()), f"on {len(known)} days, and on {len(deleted)} once it is deleted"
+    assert warned == [f"Schedule: unknown holiday '{name}', so 'Show' is not scheduled"]
+
+
+def test_two_unknown_holidays_in_an_entry_are_both_named(fppd):
+    """An entry from one unknown holiday to another: the warnings name both.
+    One of them on both dates is named once.
+
+    Regression: caf5cc2029 (FalconChristmas/fpp#3329). Only the first was
+    named, and the second came up once that was added again."""
+    show(fppd)
+    fppd.write("config/schedule.json", [
+        entry(7, "19:00:00", "20:00:00", startDate="NoFirstDay", endDate="NoLastDay"),
+        entry(7, "21:00:00", "22:00:00", startDate="NoOneDay", endDate="NoOneDay")])
+    fppd.start(fake_time=f"{YEAR}-06-15 12:00:00", tz=ZONE)
+    assert scheduled_days(fppd) == set()
+    assert [len(warned_about(fppd, n)) for n in ("NoOneDay", "NoFirstDay", "NoLastDay")] == [1, 1, 1]
+
+
 @pytest.mark.parametrize("dates", [("MothersDay", "Christmas"), ("NewYearsDay", "MothersDay")],
                          ids=["starts_on_it", "ends_on_it"])
 def test_an_entry_on_a_holiday_the_locale_does_not_have_is_warned_about(fppd, dates):
