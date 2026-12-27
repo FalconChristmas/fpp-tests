@@ -17,6 +17,18 @@
 #   removeFails     true: a real (not -s) apt-get remove fails (exit 100)
 #   removeInstalls  name -> [names]: removing it makes apt install those
 #               (an alternative dependency it satisfied), so -s prints Inst
+#   pulls       name -> [names]: installing it also installs these, as the
+#               dependencies apt adds
+#   updateFails     how many of the next 'apt-get update' runs fail (exit 100)
+#   installFails    [names]: installing these fails (exit 100)
+#   simulateFails   true: every apt-get -s fails (exit 100)
+#   keepsConfig     name -> {file: true|false}: installing it finds the user's
+#               own version of a config file and keeps it, in dpkg's two
+#               wordings (true: as the package's default; false: as told to)
+#   interrupted     [names]: dpkg was interrupted with these half configured.
+#               'dpkg --audit' lists them and apt-get changes nothing until
+#               'dpkg --configure -a' has run, as the real ones do
+#   configureFails  true: that 'dpkg --configure -a' fails (exit 1)
 # Calls, one JSON array of argv per line: /tmp/fpp-tests-apt/calls.log.
 import json
 import os
@@ -144,8 +156,12 @@ def apt_get(s, args):
     pkgs = words[1:]
     simulate = '-s' in flags or '--simulate' in flags
     if simulate:
+        if s.get('simulateFails'):
+            print('E: fpp-tests: unmet dependencies')
+            sys.exit(100)
         if not pkgs or not all(known(s, p) or p.startswith('fpp-tests-') for p in pkgs):
             real('apt-get', args)
+        print('Reading package lists...')
         for p in pkgs:
             if cmd == 'install':
                 if p not in s['available'] and p not in s['installed']:
@@ -153,6 +169,9 @@ def apt_get(s, args):
                     sys.exit(100)
                 if p not in s['installed']:
                     print('Inst %s (1.0 fpp-tests [all])' % p)
+                    for n in s.get('pulls', {}).get(p, []):
+                        if n not in s['installed']:
+                            print('Inst %s (1.0 fpp-tests [all])' % n)
         if cmd in ('remove', 'purge'):
             for p in removed_with(s, pkgs):
                 print('Remv %s [%s]' % (p, s['installed'][p].get('version', '1.0')))
@@ -160,12 +179,30 @@ def apt_get(s, args):
                 for n in s.get('removeInstalls', {}).get(p, []):
                     print('Inst %s (1.0 fpp-tests [all])' % n)
         sys.exit(0)
+    if cmd == 'update' and s.get('updateFails'):
+        s['updateFails'] -= 1
+        save(s)
+        print('E: Could not get lock /var/lib/apt/lists/lock')
+        sys.exit(100)
+    if cmd in ('install', 'remove', 'purge') and s.get('interrupted'):
+        print("E: dpkg was interrupted, you must manually run 'dpkg --configure -a' to correct the problem.")
+        sys.exit(100)
     if cmd == 'install':
         for p in pkgs:
             if p not in s['available'] and p not in s['installed']:
                 print('E: Unable to locate package %s' % p)
                 sys.exit(100)
+            if p in s.get('installFails', []):
+                print('E: Failed to fetch %s' % p)
+                sys.exit(100)
         for p in pkgs:
+            for f, default in s.get('keepsConfig', {}).get(p, {}).items():
+                print("\nConfiguration file '%s'\n ==> Modified (by you or by a script) since installation.\n"
+                      ' ==> Package distributor has shipped an updated version.\n ==> %s.'
+                      % (f, 'Keeping old config file as default' if default else 'Using current old file as you requested'))
+            for n in s.get('pulls', {}).get(p, []):
+                if n not in s['installed']:
+                    s['installed'][n] = {'version': '1.0', 'auto': True, 'hold': False}
             if p not in s['installed']:
                 s['installed'][p] = {'version': '1.0', 'auto': False, 'hold': False}
         save(s)
@@ -214,13 +251,34 @@ def apt_mark(s, args):
     real('apt-mark', args)
 
 
+def dpkg(s, args):
+    if '--audit' in args and 'interrupted' in s:
+        if s['interrupted']:
+            print('The following packages are only half configured, probably due to problems\n'
+                  'configuring them the first time.  The configuration should be retried using\n'
+                  'dpkg --configure <package> or the configure menu option in dselect:')
+            for n in s['interrupted']:
+                print(' %-20s fpp-tests' % n)
+        sys.exit(0)
+    if '--configure' in args:
+        if s.get('configureFails'):
+            print('dpkg: error processing package %s (--configure):' % s['interrupted'][0])
+            sys.exit(1)
+        for n in s.get('interrupted', []):
+            print('Setting up %s (1.0) ...' % n)
+        s['interrupted'] = []
+        save(s)
+        sys.exit(0)
+    real('dpkg', args)
+
+
 def main():
     tool = sys.argv[1]
     args = sys.argv[2:]
     with open(CALLS, 'a') as f:
         f.write(json.dumps([tool] + args) + '\n')
     s = load()
-    {'dpkg-query': dpkg_query, 'apt-get': apt_get, 'apt-cache': apt_cache, 'apt-mark': apt_mark}[tool](s, args)
+    {'dpkg-query': dpkg_query, 'apt-get': apt_get, 'apt-cache': apt_cache, 'apt-mark': apt_mark, 'dpkg': dpkg}[tool](s, args)
 
 
 main()

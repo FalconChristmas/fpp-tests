@@ -771,7 +771,7 @@ www/common/packages.inc.php	AptSimulate	443	2	17	todo		auto: not examined yet
 www/common/packages.inc.php	KeptConffiles	519	3	14	todo		auto: not examined yet
 www/common/packages.inc.php	RunAptStreaming	543	4	21	todo		auto: not examined yet
 www/common/packages.inc.php	AptGetUpdate	578	5	9	todo		auto: not examined yet
-www/common/packages.inc.php	FinishInterruptedDpkg	603	7	11	todo		auto: not examined yet
+www/common/packages.inc.php	FinishInterruptedDpkg	603	7	11	test	web/tests/packages-install-failures.spec.ts	left: no apt at all, which its callers check first
 www/common/packages.inc.php	InstallSystemPackage	640	12	47	todo		auto: not examined yet
 www/common/packages.inc.php	ReinstallSystemPackage	726	10	20	todo		auto: not examined yet
 www/common/packages.inc.php	RemoveSystemPackageRequester	758	2	2	todo		auto: not examined yet

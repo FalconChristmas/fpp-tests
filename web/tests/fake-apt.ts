@@ -8,6 +8,8 @@ import { sh, readFile, writeFile } from './plugin-backfill';
 
 const DIR = '/tmp/fpp-tests-apt';
 const TOOLS = ['apt-get', 'apt-cache', 'apt-mark', 'dpkg-query'];
+// dpkg itself only where the test interrupted it (state.interrupted).
+const DPKG = 'dpkg';
 
 export type FakePackage = { version?: string; auto?: boolean; hold?: boolean };
 export type FakeAptState = {
@@ -17,19 +19,26 @@ export type FakeAptState = {
   depends?: Record<string, string[]>;
   removeFails?: boolean;
   removeInstalls?: Record<string, string[]>;
+  pulls?: Record<string, string[]>;
+  updateFails?: number;
+  installFails?: string[];
+  simulateFails?: boolean;
+  keepsConfig?: Record<string, Record<string, boolean>>;
+  interrupted?: string[];
+  configureFails?: boolean;
 };
 
 export function installFakeApt(state: FakeAptState) {
   writeFile(`${DIR}/stub.py`, fs.readFileSync(path.join(__dirname, 'fake-apt.py'), 'utf8'));
   writeFile(`${DIR}/state.json`, JSON.stringify({ installed: {}, available: [], ...state }));
   sh(`: > ${DIR}/calls.log; chmod 666 ${DIR}/calls.log ${DIR}/state.json`);
-  for (const t of TOOLS) {
+  for (const t of state.interrupted ? [...TOOLS, DPKG] : TOOLS) {
     writeFile(`/usr/local/bin/${t}`, `#!/bin/sh\nexec python3 ${DIR}/stub.py ${t} "$@"\n`, '755');
   }
 }
 
 export function removeFakeApt() {
-  sh(`rm -f ${TOOLS.map((t) => `/usr/local/bin/${t}`).join(' ')}; rm -rf ${DIR}`);
+  sh(`rm -f ${[...TOOLS, DPKG].map((t) => `/usr/local/bin/${t}`).join(' ')}; rm -rf ${DIR}`);
 }
 
 export function fakeAptState(): Required<FakeAptState> {

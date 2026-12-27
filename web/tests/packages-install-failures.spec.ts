@@ -1,0 +1,59 @@
+import { test, expect } from './fixtures';
+import { container } from './container';
+import { CONFIG, PluginRepo, clearPluginSourceSettings, exists, installPluginStreamed, readFile, sh, uninstallPlugin } from './plugin-backfill';
+import { type FakeAptState, aptChanges, fakeAptCalls, fakeAptState, installFakeApt, removeFakeApt } from './fake-apt';
+
+// System packages when apt does not have a good day: an install a power cut
+// interrupted, package lists that cannot be fetched, a package that will not
+// install, a config file the user changed.  What the Package Manager
+// (packagesHelper.php) says, what it leaves installed, and what it records:
+// a package recorded but never installed would be installed again on every OS
+// upgrade.  apt and dpkg are fake-apt.py.
+
+test.skip(!container, 'installs a fake apt inside the run-web.sh container');
+test.describe.configure({ timeout: 240_000 });
+
+const USERPACKAGES = `${CONFIG}/userpackages.json`;
+const claims = (): any[] => (exists(USERPACKAGES) ? JSON.parse(readFile(USERPACKAGES)) : []);
+const installed = () => Object.keys(fakeAptState().installed).sort();
+const TOOL = 'fpp-tests-pkg-tool';
+const LIB = 'fpp-tests-pkg-lib';
+
+const repos: PluginRepo[] = [];
+test.beforeEach(() => { sh(`rm -f ${USERPACKAGES}`); });
+test.afterEach(() => {
+  for (const r of repos.splice(0)) r.remove();
+  removeFakeApt();
+  sh(`rm -f ${USERPACKAGES}`);
+  clearPluginSourceSettings();
+});
+
+// One run of the Package Manager's helper, with apt as $state has it.
+async function helper(request: any, action: string, pkg: string, state?: FakeAptState): Promise<string> {
+  if (state) installFakeApt(state);
+  const r = await request.post('/packagesHelper.php', { form: { action, package: pkg }, timeout: 120_000 });
+  return r.text();
+}
+// The order in which the tools that change the system ran.
+const ran = () => fakeAptCalls().map((c) => c.filter((a) => !a.startsWith('-o') && !/=/.test(a)).join(' '))
+  .filter((c) => /^dpkg .*--configure|^apt-get (?!-s)/.test(c)).map((c) => c.replace(/ --force-\S+/g, ''));
+
+for (const [action, state] of [
+  ['install', { available: [TOOL] }],
+  ['reinstall', { installed: { [TOOL]: {} } }],
+] as [string, FakeAptState][]) {
+  test(`a package ${action} first finishes one that a power cut interrupted`, async ({ request }) => {
+    const out = await helper(request, action, TOOL, { ...state, interrupted: ['fpp-tests-pkg-half'] });
+    expect(out).toContain('Finishing interrupted package configuration before continuing...');
+    expect(out).toContain('Setting up fpp-tests-pkg-half');
+    expect(out).toMatch(/\nCompleted$/);
+    expect(ran()).toEqual(['dpkg --configure -a', 'apt-get update',
+      `apt-get install ${action === 'reinstall' ? '--reinstall ' : ''}-y ${TOOL}`]);
+    expect(installed()).toEqual([TOOL]);
+
+    // The control: with nothing left interrupted, dpkg is not run again.
+    const again = await helper(request, 'reinstall', TOOL);
+    expect(again).not.toContain('Finishing interrupted');
+    expect(again).toMatch(/\nCompleted$/);
+  });
+}
