@@ -186,6 +186,37 @@ test('a variable name inside literal text is warned about, and the helper insert
   expect((await check(dialog)).conditions[0]).toEqual({ source: 'Expression', name: `1 + ${VAR}`, comparator: 'equal to', value: `x${VAR}` });
 });
 
+test('the limits of a "between" are checked one by one', async ({ page, request }) => {
+  // Regression: fpp 8eebf9d971 (FalconChristmas/fpp#3331).  The hint and the
+  // badge read the whole Value: "fpp_volume,100" was to be written as
+  // %%fpp_volume,100%%, which breaks the Check, and two formulas were invalid.
+  await setVariable(request, VAR, '4');
+  const dialog = await openIf(page, request, { op: 'AND', conditions: [{ source: 'Expression', name: VAR, comparator: 'equal to', value: '1' }] });
+  const editor = await editLeaf(page, dialog.locator('.condListRow'));
+  // The hint goes by the variables there are, which the helper's list shows.
+  const varList = await editor.locator('input[placeholder="-- Select Variable to Insert --"]').getAttribute('list');
+  await expect(page.locator(`datalist[id="${varList}"] option[value="fpp_volume"]`)).toHaveCount(1);
+  const warning = editor.locator('.text-warning');
+  const value = field(editor, 'Value').locator('textarea');
+  const badge = field(editor, 'Value').locator('.badge');
+
+  // Compared as one text, the name in it is only text (the control)...
+  await value.fill('fpp_volume,100');
+  await expect(warning).toBeVisible();
+  await expect(badge).toHaveText('Text');
+  // ...and as a limit it is looked up.
+  await field(editor, 'Is').locator('select').selectOption('between');
+  await expect.soft(warning).toBeHidden();
+  await expect.soft(badge).toHaveText('Variable');
+  await value.fill(`=${VAR}-1, =${VAR}+1`);
+  await expect.soft(badge).toHaveText('Formula');
+  await value.fill('1,nosuch-1');
+  await expect(badge).toHaveText('Invalid');
+  // A name inside the text of one limit still gets the hint, for that name.
+  await value.fill('1,Vol: fpp_volume');
+  await expect(warning.locator('code').last()).toHaveText('%%fpp_volume%%');
+});
+
 test('the eye shows how the condition evaluates now, with each variable it uses', async ({ page, request }) => {
   await setVariable(request, VAR, '7');
   const dialog = await openIf(page, request, { op: 'AND', conditions: [{ source: 'Expression', name: VAR, comparator: 'greater than', value: '5' }] });
