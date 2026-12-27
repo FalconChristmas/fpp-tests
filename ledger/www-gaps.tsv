@@ -488,7 +488,7 @@ www/api/controllers/settings.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/settings.php	GetSetting	41	3	35	todo		auto: not examined yet
 www/api/controllers/settings.php	PutSetting	122	11	142	test	web/tests/settings-put-applies.spec.ts	EnableRouting into sysctl.conf (one line, rest kept, nothing but 0 or 1), skipApply, EnableTethering's default name and key, refused names; the 'scheduling' branch is dead (fppd has no EnableScheduling command; DisableScheduler is the setting); left: storageDevice on a Beagle, the no-curl backup fallback, Simple PipeWire re-apply
 www/api/controllers/settings.php	ResetFanThermalTrips	433	0	4	test	web/tests/settings-fan-trip-temperatures.spec.ts	counts not refreshed since
-www/api/controllers/settings.php	UpdateJSONValueSetting	513	2	16	todo		auto: not examined yet
+www/api/controllers/settings.php	UpdateJSONValueSetting	513	2	16	test	web/tests/settings-json-value-refused.spec.ts	
 www/api/controllers/stats.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/stats.php	stats_generate	10	2	11	test	web/tests/stats-helper-branches.spec.ts	a full payload written to a temp file runs every collector
 www/api/controllers/stats.php	stats_get_last_file	94	1	14	todo		auto: not examined yet
