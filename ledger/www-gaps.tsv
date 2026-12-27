@@ -56,7 +56,7 @@ scripts/upgradeCapeFirmware	(top level)	0	124	171	skip		covered by scenarios/tes
 scripts/upgradeCapeFirmware	find_eeprom_offsets	25	14	17	test	scenarios/test_cape_identity.py	2026-12-24: the signature carried across an in-place upgrade; a scenario, which web coverage does not count
 scripts/upgradeCapeFirmware	mintCapeSerial	70	1	1	test	scenarios/test_cape_identity.py	2026-12-24: a blank EEPROM gets a serial of its own; a scenario, which web coverage does not count
 scripts/upgradeCapeFirmware	blankCapeChecksum	79	17	17	test	scenarios/test_cape_identity.py	2026-12-24: the image's cs record blanked in place; a scenario, which web coverage does not count
-www/CSP_regeneration_script.php	(top level)	0	1	7	todo		auto: not examined yet
+www/CSP_regeneration_script.php	(top level)	0	1	7	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/about.php	(inline script)	0	76	1016	test	web/tests/git-origin-log-escaped.spec.ts	partly done 2026-11-13: pending Git changes dialog (buildGitLogTableHtml, GetGitOriginLog) (git-origin-log-escaped.spec.ts); test.fail author/msg written as HTML (FUTURE.md). Left: OS image download (1314-1331), release notes fallbacks (1340-1432), in-progress refusals (1056, 1091, 1253)
 www/about.php	(top level)	0	10	93	test	web/tests/common-php-boards.spec.ts	left: an EEPROM that cannot be read, macOS, and the remotes MultiSync knows offered as upgrade sources
 www/aes67-config.php	(inline script)	0	40	668	test	web/tests/aes67-page-edit.spec.ts	2026-11-13: Add, every stream field, PTP enable/interface/domain/role and fallbacks, channels vs ptime, delete with confirm (last one too), Save & Apply and refused save / failed apply / restart dialogs, idle notice both wordings, status line and PTP detail, SDP dialog (stale fields, disabled, download bytes, not applied) (aes67-page-edit.spec.ts); test.fail failed load then Save wipes the instances, non-ASCII badge slug, two names on one node (FUTURE.md)
@@ -166,7 +166,7 @@ www/api/controllers/geoip.php	GeoIPSuggestedSettingsWithCoords	300	0	9	covered		
 www/api/controllers/geoip.php	TimeZoneCoordinates	360	1	10	test	web/tests/geoip-local-fallback-zone-aliases.spec.ts	2026-11-13: canonical zone placed; FAULT link names (Asia/Calcutta from Chromium) get no coordinates, and the lookup sends TimeZone as null, so the setup wizard cannot finish (FUTURE.md)
 www/api/controllers/geoip.php	ZoneTabCoordinates	379	1	13	untestable		a malformed row in tzdata's zone.tab
 www/api/controllers/geoip.php	SettingOptions	408	2	7	untestable		settings.json missing or without the Wi-Fi countries, and no page would load without it
-www/api/controllers/git.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/git.php	(top level)	0	1	2	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/api/controllers/git.php	GitOSReleases	144	3	79	test	web/tests/git-lists-odd-answers.spec.ts	
 www/api/controllers/git.php	GitOSReleaseNotes	278	2	22	test	web/tests/git-lists-odd-answers.spec.ts	
 www/api/controllers/git.php	GitOSReleaseSizes	328	1	20	test	web/tests/git-lists-odd-answers.spec.ts	
@@ -591,7 +591,7 @@ www/capeLicense.inc	capeLicenseIdentity	54	0	5	test	web/tests/cape-license-check
 www/capeLicense.inc	capeLicenseNotifyURL	74	1	17	test	web/tests/cape-license-check-notice.spec.ts	2026-11-13: notice URL/params, 7-day quiet, 24h retry, logo fallback, non-http/no marker, 404 without marker; FAULT stale lastSuccess on new cape / failed weekly (FUTURE.md)
 www/capeLicense.inc	capeLicenseDueURL	109	0	11	test	web/tests/cape-license-check-notice.spec.ts	2026-11-13: notice URL/params, 7-day quiet, 24h retry, logo fallback, non-http/no marker, 404 without marker; FAULT stale lastSuccess on new cape / failed weekly (FUTURE.md)
 www/capeLicense.inc	capeLicenseRecord	133	0	8	test	web/tests/cape-license-check-notice.spec.ts	2026-11-13: notice URL/params, 7-day quiet, 24h retry, logo fallback, non-http/no marker, 404 without marker; FAULT stale lastSuccess on new cape / failed weekly (FUTURE.md)
-www/changebranch.php	(inline script)	0	2	19	todo		auto: not examined yet
+www/changebranch.php	(inline script)	0	2	19	skip		the shared theme script's, reached on other pages; the page's own are tested in changebranch-picker-and-output
 www/changebranch.php	(top level)	0	5	138	test	changebranch-pr-and-fork.spec.ts	PR fetch, config-migration warning and ackcfg, PR number checks, fork remote add/set-url/fetch
 www/changebranch.php	PendingConfigMigrations	128	1	29	test	web/tests/changebranch-pr-and-fork.spec.ts	pending migrations listed with their descriptions, none pending, no config version; left: ls-tree failing
 www/changelog.php	(inline script)	0	41	154	test	web/tests/changelog-page.spec.ts	
@@ -757,7 +757,7 @@ www/common/metadata.php	GetMetaDataFromFFProbe	97	3	13	test	web/tests/media-dura
 www/common/metadata.php	ProbeMediaWithGstDiscoverer	154	2	26	skip		gst-discoverer missing or saying nothing gives no details; its real output is media-duration-gst-discoverer.spec.ts's
 www/common/metadata.php	MediaProbeFindBinary	214	1	7	skip		a program outside PATH but in /usr/bin or the like
 www/common/mqtthelp.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
-www/common/oplog.inc.php	(top level)	0	1	2	todo		auto: not examined yet
+www/common/oplog.inc.php	(top level)	0	1	2	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/common/packages.inc.php	(top level)	0	1	10	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/common/packages.inc.php	WithUserPackagesLock	115	1	17	test	web/tests/user-packages-manifest.spec.ts	nested call, no config directory (unlocked, logged). Left: fopen succeeds but flock fails
 www/common/packages.inc.php	LoadUserPackages	157	0	35	test	web/tests/user-packages-manifest.spec.ts	legacy list (bad names dropped, rewritten as objects on save), hand edits, unreadable file
@@ -820,14 +820,14 @@ www/common/updateLock.inc.php	UpdateLockFile	42	3	9	untestable		the fallbacks fo
 www/common/updateLock.inc.php	UpdateLockAcquireOrConflict	71	4	34	test	web/tests/update-lock-unavailable.spec.ts	left: a second call in one request, which none makes, and no flock
 www/config.php	(top level)	0	178	532	test	web/tests/settings-file-legacy.spec.ts; web/tests/config-boards.spec.ts	left: $debug output, which is off in the code; .config.php, exim4Directory, bytesFile, and settingsFile or mediaDirectory named inside the settings file, which nothing writes; line 1, which PCOV does not mark as run
 www/config.php	VersionedAssetURL	97	1	5	test	web/tests/config-start.spec.ts	
-www/config.php	LoadLocale	141	1	17	todo		auto: not examined yet
-www/config.php	ApprovedCape	174	9	9	todo		auto: not examined yet
+www/config.php	LoadLocale	141	1	17	untestable		a player without a Locale: settings.json gives it a default
+www/config.php	ApprovedCape	174	9	9	untestable		dead code: nothing in the tree calls it
 www/config.php	GetDirSetting	806	1	41	test	web/tests/config-start.spec.ts	
 www/copystorage.php	(top level)	0	18	156	test	web/tests/file-copy-area-results.spec.ts	refused direction, failed, empty and kept areas, old progress feeds. Left: removing a stage a day old, by its change time, which a test cannot set without moving the clock
-www/credits.php	(inline script)	0	18	124	todo		auto: not examined yet
+www/credits.php	(inline script)	0	18	124	skip		the page has no script of its own: these are the shared header's, reached on other pages
 www/currentmonitor.php	(inline script)	0	19	208	test	web/tests/cape-labels-on-pages.spec.ts	readings and banks; the rest is the header and menu script every page carries
 www/currentmonitor.php	(top level)	0	1	19	test	web/tests/cape-labels-on-pages.spec.ts	
-www/disableKiosk.php	(top level)	0	1	19	todo		auto: not examined yet
+www/disableKiosk.php	(top level)	0	1	19	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/effects.php	(inline script)	0	21	223	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	
 www/effects.php	PrintEffectRows	149	2	13	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	
 www/filemanager.php	(inline script)	0	35	370	test	web/tests/filemanager-details.spec.ts	Hide Empty Tabs; the rest is the header and menu script every page carries, and PrintSetting's generated toggle for the table filter
@@ -864,12 +864,12 @@ www/fppEEPROM.php	getCapeSerial	632	0	1	skip		CLI (scripts/generateEEPROM), not 
 www/fppEEPROM.php	getDeviceSerial	636	0	1	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 www/fppEEPROM.php	getVariable	640	0	11	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 www/fppdefines.php	(top level)	0	0	0	gone		auto: no longer in the tree
-www/fppdefines_unknown.php	(top level)	0	1	8	todo		auto: not examined yet
+www/fppdefines_unknown.php	(top level)	0	1	8	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/fppunknown_versions.php	(top level)	0	1	2	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/fppunknown_versions.php	getFPPVersionTriplet	31	1	1	test	web/tests/config-start.spec.ts	
 www/fppunknown_versions.php	writeFPPVersionJavascriptFunctions	38	2	2	test	web/tests/config-start.spec.ts	
 www/fppversion.php	(top level)	0	0	0	gone		auto: no longer in the tree
-www/gitCheckoutVersion.php	(top level)	0	1	38	todo		auto: not examined yet
+www/gitCheckoutVersion.php	(top level)	0	1	38	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/gpio.php	(inline script)	0	21	621	test	web/tests/gpio-save-failures-and-led.spec.ts; web/tests/gpio-save-before-load.spec.ts	save refusal/failure alerts, re-enable badges, LED flash label, reserved LED pin, editModalCmd; duplicate-pin alert (775) unreachable from the UI; loadGPIOConfig's .fail and not-a-list branch (gpio-save-before-load, the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5))
 www/gpio.php	(top level)	0	0	137	test	web/tests/gpio-cape-string-pins.spec.ts	2026-12-24: pins reserved by a cape's string configs (EEPROM chip: all; virtual: ports with pixels, driver in use, output on), and the cape's gpio show/hide lists
 www/growsd.php	(top level)	0	4	21	test	web/tests/grow-and-rebuild-boards.spec.ts	the PocketBeagle 2, for which there is no command, is a known failure (test.fail); left: line 1, which PCOV does not mark as run
@@ -1319,7 +1319,7 @@ www/jurisdiction.inc	jurisdictionRequiresPriorOptIn	111	2	12	test	web/tests/priv
 www/jurisdiction.inc	jurisdictionPriorOptInMap	145	1	7	test	web/tests/privacy-odd-answers.spec.ts	
 www/jurisdiction.inc	jurisdictionForCountry	171	2	10	test	web/tests/privacy-odd-answers.spec.ts	
 www/jurisdiction.inc	localeForCountry	200	1	11	skip		an empty country, which its one caller has already turned away
-www/localonly/cleanedphpinfo.php	(top level)	0	1	48	todo		auto: not examined yet
+www/localonly/cleanedphpinfo.php	(top level)	0	1	48	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/manualUpdate.php	(top level)	0	5	79	test	web/tests/update-build-failed.spec.ts	2026-12-24: git_pull exits 1, 3 and 4: verdict, log, restart, updateActivity; left: a rebuild that leaves no fppd, the page opened unwrapped
 www/menu.inc	(top level)	0	8	182	test	web/tests/menu-pages-load.spec.ts	every menu page at Basic and Advanced answers 200 with no script error
 www/menu.inc	list_plugin_entries	33	2	32	test	web/tests/page-user-custom-files.spec.ts	
@@ -1349,15 +1349,15 @@ www/playlists.php	(inline script)	0	79	932	test	web/tests/playlists-rename-and-c
 www/plugin.php	(inline script)	0	43	201	test	web/tests/plugin-page-setting-groups.spec.ts	left: stopping the status poll of a tab that is hidden, which plugin pages do not start
 www/plugin.php	(top level)	0	6	126	test	web/tests/plugin-file-containment.spec.ts web/tests/plugin-own-files.spec.ts	js/ and css/ of a plugin linked into its page, plugin.php as the main page, If-Modified-Since; left: an icon by iconURL only
 www/plugin.php	pluginRealPath	16	0	21	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: dot files, other characters, NUL, links out to a sibling, empty paths, arrays; as file= and page=
-www/pluginconfig.php	(top level)	0	1	17	todo		auto: not examined yet
+www/pluginconfig.php	(top level)	0	1	17	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/plugins.php	(inline script)	0	118	2070	test	web/tests/plugin-page-install-privacy.spec.ts web/tests/plugin-reinstall-privacy-review.spec.ts web/tests/plugin-update-all-privacy.spec.ts web/tests/plugin-install-dependency-review.spec.ts web/tests/plugin-update-answers.spec.ts web/tests/plugin-details.spec.ts web/tests/plugin-release-notes-page.spec.ts web/tests/plugin-reinstall-left-alone.spec.ts; web/tests/plugins-page-browse.spec.ts	left: InsertPluginTableItem, which nothing calls; the summaries of an Update All or Reinstall where some plugins were skipped or could not be checked; a check stopped by a dropped connection; the icon and the web page button of a plugin window
 www/plugins.php	(top level)	0	1	23	untestable		only a player with no nproc command, which coreutils always has
 www/privacyConsent.inc	(top level)	0	1	4	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/privacyConsent.inc	RecordPrivacyConsent	108	3	19	test	web/tests/privacy-odd-answers.spec.ts	
 www/privacyConsent.inc	PrivacyConsentDrift	181	2	12	test	web/tests/privacy-odd-answers.spec.ts	
 www/privacyConsent.inc	PrivacyConsentFor	209	1	9	test	web/tests/privacy-odd-answers.spec.ts	
-www/privacyDisclosures.inc	(top level)	0	1	3	todo		auto: not examined yet
-www/privacyTable.inc	(top level)	0	1	3	todo		auto: not examined yet
+www/privacyDisclosures.inc	(top level)	0	1	3	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
+www/privacyTable.inc	(top level)	0	1	3	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/proxies.php	(inline script)	0	21	291	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	
 www/rebootRemoteFPP.php	(top level)	0	5	46	test	web/tests/multisync-remote-reboot-helper.spec.ts	the reboot request, the 20 second wait and the status polls until the remote answers; a refused reboot reported as done is a test.fail() (FUTURE.md); left: the 180 second timeout message (too slow to wait for)
 www/rebuildfpp.php	(top level)	0	5	51	test	web/tests/rebuild-stops-service.spec.ts	left: macOS, where launchctl does the same
