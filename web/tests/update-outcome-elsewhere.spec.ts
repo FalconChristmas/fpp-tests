@@ -49,3 +49,15 @@ test('"Rebuild required" is put away while an update builds, comes back if it le
   await expect(flagText(page)).toHaveText('FPP Update complete', { timeout: 15_000 });
   await expect(rebuild).toHaveCount(0);
 });
+
+test('an update that was cut off is said not to have finished, and its log can be read', async ({ page }) => {
+  append('===== fpp-update START: master =====', '===== Building FPP =====', 'compiling fppd.o');
+  // Nothing has been written for hours and nothing holds the update lock.
+  sh(`touch -d '5 hours ago' ${LOG}`);
+  await page.goto('/index.php');
+  await expect(flagText(page)).toHaveText('Last update did not finish', { timeout: 15_000 });
+  await expect(page.locator('#navbarUpdateInProgress'), 'nothing is running').toBeHidden();
+  await page.locator('#updateInProgressViewBtn').click();
+  await expect(page.locator('#fppUpdateProgressText')).toHaveValue(/compiling fppd\.o/);
+  await expect(page.locator('#fppUpdateProgressCloseButton')).toBeEnabled();
+});

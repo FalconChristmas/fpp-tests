@@ -972,7 +972,7 @@ www/js/fpp-update.js	FPPUpdate_ShowToast	311	2	9	todo		auto: not examined yet
 www/js/fpp-update.js	FPPUpdate_GetDismissedRunId	347	2	7	todo		auto: not examined yet
 www/js/fpp-update.js	FPPUpdate_SetDismissedRunId	355	1	8	todo		auto: not examined yet
 www/js/fpp-update.js	FPPUpdate_SetBannerMode	373	2	13	todo		auto: not examined yet
-www/js/fpp-update.js	FPPUpdate_Title	388	8	16	todo		auto: not examined yet
+www/js/fpp-update.js	FPPUpdate_Title	388	8	16	test	web/tests/update-outcome-elsewhere.spec.ts	left: no update recorded at all, and one that is over, for which the banner has its own words
 www/js/fpp-update.js	FPPUpdate_FetchModalState	653	1	18	test	web/tests/update-progress-window.spec.ts	the window's logTail=1 poll; left: its error handler (a failed poll keeps the window open)
 www/js/fpp-update.js	FPPUpdate_UpdateModal	688	2	32	test	web/tests/update-progress-window.spec.ts	log text, stage title, Close disabled while running and enabled with the verdict once FINISH lands; left: the race-grace wait for a window opened before the worker's START (715)
 www/js/fpp-update.js	openUpdateProgress	733	4	29	test	web/tests/update-progress-window.spec.ts	View progress and the header spinner open it on the running log; opened with no run it shows the last run, closeable. Left: the guard for a page with no progress dialog (735), reopening while the poll timer still runs (757)
