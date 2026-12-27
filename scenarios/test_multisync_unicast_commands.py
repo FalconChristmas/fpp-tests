@@ -132,11 +132,13 @@ def test_a_command_in_an_if_goes_to_its_hosts(fppd, branch, mode):
         fppd.wait_for(lambda: commands(first), timeout=5, what="the command posted by itself to be sent")
         fppd.post("/command", {"command": "If", "args": [json.dumps(TRUE if branch == "Then" else FALSE), *lists]})
         fppd.wait_for(lambda: variable(fppd, "Last") == "x", timeout=5, what="the If's list to end")
-        # Sent as the list ran; both remotes are on this host.
-        time.sleep(0.5)
+        here = {name: variable(fppd, name) for name in (ARGS[0], "Everyone", "Local")}
+        assert here == {ARGS[0]: "", "Everyone": "x", "Local": "x"}, f"ran on this player: {here}"
+        for cap in (first, second):
+            fppd.wait_for(lambda: ("", "Set Variable", to_all["args"]) in commands(cap), timeout=5,
+                          what="the command for every host to be sent")
+        time.sleep(0.2)  # for one that should not be
         got_first, got_second = commands(first), commands(second)
-    here = {name: variable(fppd, name) for name in (ARGS[0], "Everyone", "Local")}
     one, everyone = (FIRST, "Set Variable", ARGS), ("", "Set Variable", to_all["args"])
-    assert here == {ARGS[0]: "", "Everyone": "x", "Local": "x"}, f"ran on this player: {here}"
     assert got_first == [one, one, everyone], got_first
     assert got_second == [everyone], got_second
