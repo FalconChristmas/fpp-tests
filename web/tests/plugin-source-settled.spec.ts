@@ -51,3 +51,17 @@ test('the health check fetches the plugin list itself to settle the plugins wait
     expect(fake.requests()).toHaveLength(1);
   }));
 });
+
+test('an out-of-date plugin list clears a plugin that is on it, and says nothing of one that is not', async ({ request }) => {
+  await keepingFile(HISTORY, () => keepingFile(LIST_CACHE, async () => {
+    writeFile(LIST_CACHE, JSON.stringify(LIST));
+    sh(`touch -d '30 days ago' ${LIST_CACHE}`);
+    fake.down(); // and no newer one to be had
+    setSettingInFile('PluginUnverifiedRepos', `${ON},${OFF}`);
+    const s = await source(request);
+    expect(s.level, JSON.stringify(s)).toBe('unverified');
+    expect(settingInFile('PluginUnverifiedRepos')).toBe(OFF);
+    expect(verified('fpp-tests-onlist')).toEqual([['verified', 'listed']]);
+    expect(verified('fpp-tests-offlist')).toEqual([]);
+  }));
+});

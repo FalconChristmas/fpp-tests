@@ -380,7 +380,7 @@ www/api/controllers/plugin.php	PluginDeclaredDependencies	838	0	7	test	web/tests
 www/api/controllers/plugin.php	PluginPackageChangesText	863	0	22	test	web/tests/plugin-helper-branches.spec.ts	added-only is silent; changed, unknown and apt-file lines name FPP's own task
 www/api/controllers/plugin.php	PluginTryQuickListFetch	949	7	19	test	web/tests/plugin-source-settled.spec.ts	left: two requests fetching at once
 www/api/controllers/plugin.php	PluginWarmListDetached	990	1	9	todo		auto: not examined yet
-www/api/controllers/plugin.php	ResolveUnverifiedPlugins	1014	4	25	todo		auto: not examined yet
+www/api/controllers/plugin.php	ResolveUnverifiedPlugins	1014	4	25	test	web/tests/plugin-source-settled.spec.ts	left: two requests settling at once
 www/api/controllers/plugin.php	CleanupPartialPluginInstall	1128	3	6	todo		auto: not examined yet
 www/api/controllers/plugin.php	InstallPlugin	1320	0	49	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-install-dependency-review.spec.ts web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	InstallPluginFromInfo	1413	6	168	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
