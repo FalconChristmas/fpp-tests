@@ -2,10 +2,14 @@
 again by the scheduler."""
 
 import time
+import urllib.error
 
 import pytest
 
-from test_scheduler import STOP_GRACEFUL, STOP_HARD, playing, reload_schedule, scheduled_show, status
+from fseq import solid_frames
+from show import CHANNELS, install
+from test_scheduler import (STOP_GRACEFUL, STOP_GRACEFUL_LOOP, STOP_HARD, playing, reload_schedule,
+                            schedule_entry, scheduled_show, status, window)
 
 STARTING = "Starting Scheduled Playlist"
 
@@ -94,3 +98,28 @@ def test_reloading_the_schedule_does_not_restart_an_extended_playlist(fppd):
     upcoming = status(fppd).get("next_playlist") or {}
     assert upcoming.get("playlist") in (None, "") or upcoming["playlist"].startswith("No playlist"), \
         f"the playlist that is playing is still listed as scheduled next: {upcoming}"
+
+
+@pytest.mark.parametrize("stop_type, state", [(STOP_GRACEFUL, "stopping gracefully"),
+                                              (STOP_GRACEFUL_LOOP, "stopping gracefully after loop")])
+def test_extending_a_playlist_that_is_already_stopping_is_an_error(fppd, stop_type, state):
+    """The window is over and the playlist finishes its last sequence, or its
+    last pass: Extend Schedule can't keep the show on any more, and says so.
+    A moment before, while it still played, it worked.
+
+    Regression: 07a8bfca51 (FalconChristmas/fpp#3327). It moved a stop time
+    already acted on and answered "Schedule Updated", and the show ended
+    with that sequence."""
+    install(fppd, solid_frames(20 * 20, CHANNELS, 55))
+    start, end = window(-60, 6)
+    fppd.write("config/schedule.json", [schedule_entry("Show", start, end, stop_type=stop_type)])
+    fppd.start()
+    fppd.wait_for(lambda: playing(fppd), timeout=30, interval=0.1, what="the scheduled playlist")
+    assert fppd.command("Extend Schedule", "1", "0") == "Schedule Updated"
+    fppd.wait_for(lambda: status(fppd).get("status_name") == state, timeout=20, interval=0.1, what=state)
+    try:
+        answer = fppd.command("Extend Schedule", "60", "0")
+    except urllib.error.HTTPError as e:
+        assert (e.code, e.body) == (500, "Error extending Schedule")
+    else:
+        pytest.fail(f"answered as a success: {answer!r}")
