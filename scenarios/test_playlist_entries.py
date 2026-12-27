@@ -1194,3 +1194,47 @@ def test_dynamic_entry_takes_its_entries_from_the_first_list_there_is(fppd, data
     fppd.write("playlists/P.json", playlist("P", main=[step(1), dynamic("file", dataFile=path), step(2)]))
     fppd.start()
     assert run(fppd, "P") == want
+
+
+def test_dynamic_entry_plays_each_type_of_entry(fppd, audio):
+    """A dynamic entry's data with a remap, a song with its sequence, media, a
+    URL and a blocking script: each does its work, in order, before the
+    playlist's next entry.
+
+    Coverage, not a red check: no fix is behind it."""
+    from audio import write_tone_wav
+    from ddp import DdpReceiver
+    from show import CHANNELS
+    from test_media_commands import sounding_seconds
+    frames = lit_show(fppd, 2)
+    write_tone_wav(os.path.join(fppd.media, "music", "Song.wav"), 2)
+    write_tone_wav(os.path.join(fppd.media, "music", "Alone.wav"), 2)
+    out = os.path.join(fppd.media, "tmp", "script.out")
+    script(fppd, "rec.sh", f'#!/bin/bash\nsleep 1\necho "$1" > {out}\n')
+    entry = lambda kind, **kw: {"type": kind, "enabled": 1, "playOnce": 0, **kw}
+    # channels 1-6 copied onto 101-106
+    remapped = {f[:100] + f[:6] + f[106:] for f in frames}
+    ran = []
+
+    def hook():
+        ran.append(os.path.exists(out))
+        return "ok"
+    with http_server({"/hook": hook}) as (port, got), DdpReceiver(CHANNELS) as rx:
+        path = fppd.write("tmp/dyn.json", {"mainPlaylist": [
+            step(5),
+            entry("remap", action="add", source=1, destination=101, count=6, loops=1, reverse=0),
+            entry("both", sequenceName="Show.fseq", mediaName="Song.wav"),
+            entry("media", mediaName="Alone.wav"),
+            entry("url", method="GET", url=f"http://127.0.0.1:{port}/hook"),
+            entry("script", scriptName="rec.sh", scriptArgs="hello", blocking=True),
+            step(6)]})
+        fppd.write("playlists/P.json", playlist("P", main=[step(1), dynamic("file", dataFile=path), step(2)]))
+        fppd.start()
+        rec = audio.record()
+        assert run(fppd, "P", timeout=30) == "1562"
+        assert open(out).read().strip() == "hello", "the script had not finished when the playlist did"
+        heard = sounding_seconds(rec.stop())
+        lit = [d for _, d in rx.snapshot() if any(d)]
+    assert ran == [False], f"the URL was requested {len(ran)} times, or after the script"
+    assert 3.4 <= heard <= 4.6, f"heard {heard:.1f} s of two 2 s files"
+    assert len(set(lit) & remapped) >= 36, f"{len(set(lit) & remapped)} of 40 frames went out remapped"
