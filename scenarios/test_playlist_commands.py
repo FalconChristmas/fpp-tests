@@ -857,3 +857,17 @@ def test_a_playlist_with_only_a_lead_out_plays_it_once(fppd, repeat):
     time.sleep(1.5)
     assert status_name(fppd) == "idle"
     assert trace(fppd) == "12"
+
+
+def test_start_at_an_item_past_the_end_starts_at_the_top(fppd):
+    """Start Playlist At Item with an item the playlist doesn't have (it has
+    four) plays the whole playlist from its first.
+
+    Coverage, not a red check: no fix is behind it."""
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), step(2)], lead_out=[step(3)]))
+    fppd.start()
+    fppd.command("Set Variable", "trace", "Value", "9")
+    fppd.command("Start Playlist At Item", "P", "99", "false", "false")
+    wait_trace(fppd, "123")
+    wait_idle(fppd)
+    assert trace(fppd) == "123"
