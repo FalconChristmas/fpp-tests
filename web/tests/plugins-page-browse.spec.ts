@@ -163,3 +163,34 @@ test("an installed plugin's window opens its page, and backing out of Uninstall 
   await opened.close();
   await expect(detail(page)).toBeHidden();
 });
+
+test('the issue and pull request counts reach a window opened before them, and a failed fetch is not repeated', async ({ page, request, baseURL }) => {
+  const m = await majorOf(request);
+  await setUiLevel(request, '3');
+  await routePluginsPage(page, baseURL!, [plugin('fpp-tests-counted', m)]);
+  let answer: () => void = () => {};
+  const held = new Promise<void>((ok) => { answer = ok; });
+  await page.route('**/api/plugin/githubStats*', async (r) => {
+    await held;
+    await r.fulfill({ json: { repos: { 'fpp-tests/fpp-tests-counted': { openIssues: 3, openPRs: 1 } } } });
+  });
+  await open(page, ['fpp-tests-counted']);
+  await page.evaluate(() => (window as any).ShowPluginDetail('fpp-tests-counted'));
+  await expect(detail(page)).toBeVisible();
+  const badge = detail(page).locator('.modal-footer .pluginGitHubStats');
+  await expect(badge).toHaveCount(0);
+  answer();
+  await expect(badge).toHaveAttribute('title', '3 open issues, 1 open pull request');
+  await expect(card(page, 'fpp-tests-counted').locator('.pluginGitHubStats')).toHaveCount(1);
+
+  let asks = 0;
+  await page.unroute('**/api/plugin/githubStats*');
+  await page.route('**/api/plugin/githubStats*', (r) => { asks++; return r.fulfill({ status: 500, body: '' }); });
+  await page.clock.install();
+  await open(page, ['fpp-tests-counted']);
+  await expect.poll(() => asks).toBe(1);
+  await page.clock.runFor(10_000); // well past the page's wait before it asks again
+  expect(asks).toBe(1);
+  await expect(card(page, 'fpp-tests-counted')).toBeVisible();
+  await expect(page.locator('.pluginGitHubStats')).toHaveCount(0);
+});
