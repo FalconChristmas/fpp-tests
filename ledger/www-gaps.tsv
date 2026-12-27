@@ -1049,17 +1049,17 @@ www/js/fpp.js	updateAddGlobalPauseIndicator	4155	0	11	test	web/tests/playlist-ad
 www/js/fpp.js	updateMainPageGlobalPauseIndicator	4168	54	107	test	web/tests/status-page-idle-playlist-indicators.spec.ts	idle page: the picked playlist's pause and random mode, verbose off, after another playlist was stopped; the player-status branches are dead (api/player/status has neither field, FUTURE.md)
 www/js/fpp.js	updateRandomizeFromPlaylist	4199	0	12	covered		auto: every line reached
 www/js/fpp.js	RandomizePlaylistEntries	4454	0	14	test	web/tests/playlist-editor-randomize.spec.ts	2026-12-24: every entry kept once and unchanged, renumbered, Lead In/Out left alone
-www/js/fpp.js	ApplyGeoIPSettings	4490	4	15	todo		auto: not examined yet
+www/js/fpp.js	ApplyGeoIPSettings	4490	4	15	test	web/tests/location-buttons.spec.ts	
 www/js/fpp.js	SetFromGeoIP	4515	4	12	test	web/tests/geoip-local-fallback-zone-aliases.spec.ts	FAULT sets a select to a missing option and fires change (FUTURE.md)
 www/js/fpp.js	BrowserLocaleHints	4547	0	13	test	web/tests/geoip-local-fallback.spec.ts	Intl's zone and region, and the language-tag fallback of a browser without Intl.Locale
 www/js/fpp.js	GeoIPBrowserFallback	4572	0	18	test	web/tests/geoip-lookup.spec.ts	was run without the coverage fixture; both services failing is in geoip-local-fallback.spec.ts
 www/js/fpp.js	GeoIPBrowserLookup	4632	2	19	test	web/tests/geoip-lookup.spec.ts	was run without the coverage fixture; both services failing is in geoip-local-fallback.spec.ts
 www/js/fpp.js	FlagApproximateCoords	4675	0	19	test	web/tests/geoip-local-fallback.spec.ts	the wizard's own note and the one made on the Settings page; hidden once a coordinate is edited
 www/js/fpp.js	GeoIPLocalFallback	4695	0	37	test	web/tests/geoip-local-fallback.spec.ts	every outcome: time-zone coordinates, none (UTC), no country (ZZ), no hints at all, the mapping request failing
-www/js/fpp.js	GetTimeZone	4746	2	10	todo		auto: not examined yet
+www/js/fpp.js	GetTimeZone	4746	2	10	test	web/tests/location-buttons.spec.ts	
 www/js/fpp.js	GetGeoLocation	4759	0	11	covered		auto: every line reached
 www/js/fpp.js	GeoIPTestQuery	4784	2	6	todo		auto: not examined yet
-www/js/fpp.js	ViewLatLon	4791	6	6	todo		auto: not examined yet
+www/js/fpp.js	ViewLatLon	4791	6	6	test	web/tests/location-buttons.spec.ts	
 www/js/fpp.js	RemoveIllegalChars	4807	7	7	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	AssignPlaylistEditorFPPCommandArgsFromList	4828	37	37	skip		dead: no caller in the fpp tree
 www/js/fpp.js	EditPlaylistEntry	4872	6	16	test	web/tests/playlist-entry-bool-args.spec.ts	sets each checkbox arg from the row, ticked and unticked, for Script, Remap and Dynamic (plugin) entries. Left: the no-selection error (every caller selects the row first) and the non-command 'args' branch (only Command has args)
