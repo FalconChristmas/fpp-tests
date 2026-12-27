@@ -93,7 +93,7 @@ test.describe('file locking', () => {
     // Regression: 9c5cb0f8d.  The playlist API wrote with fopen("w"), which
     // empties the file at once and takes no lock, so a reader holding the
     // file mid-read saw it empty or half written.  The save now takes an
-    // exclusive lock (file_put_contents LOCK_EX) and waits for the reader.
+    // exclusive lock on the file (LockPlaylistFile) and waits for the reader.
     const old = playlist({ desc: 'before', mainPlaylist: [pause(1)] });
     expect((await request.post(`/api/playlist/${NAME}`, { data: old })).ok()).toBe(true);
     const before = inPlayer('cat', FILE);

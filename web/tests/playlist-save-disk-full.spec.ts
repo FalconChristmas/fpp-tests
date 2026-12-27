@@ -11,6 +11,9 @@ import { MEDIA } from './settings-file';
 // Regression: 1ff60050d5.  The API emptied the playlist file and wrote the new
 // version into it, so a cut-off piece of that was all that was left.  Adding an
 // item answered 200 all the same.
+//
+// Regression: 4c60b87a26.  The answer said "Unable to open file for writing",
+// whatever had gone wrong.
 
 test.skip(!container, "starts a second player next to run-web.sh's");
 
@@ -24,6 +27,8 @@ const plain = (items: number) => ({
   leadIn: [], mainPlaylist: Array.from({ length: items }, (_, i) => pause(`item ${i}`)), leadOut: [],
 });
 const SEEDED = JSON.stringify(plain(20), null, 4);
+
+const FAILED = '"Message":"Could not write the playlist"';
 
 let peer: SecondPlayer;
 test.beforeAll(() => {
@@ -59,8 +64,12 @@ for (const full of [false, true]) {
     const r = post('/api/playlists', plain(200));
     const after = peer.sh(`cat ${FILE}`);
     expect(r.status, `(answer: ${r.text.slice(0, 200)})`).toBe(full ? 500 : 200);
-    if (full) expect(after === SEEDED, `the old playlist is still there (it was ${SEEDED.length} bytes, now ${after.length})`).toBe(true);
-    else expect(JSON.parse(after).mainPlaylist).toHaveLength(200);
+    if (full) {
+      expect(after === SEEDED, `the old playlist is still there (it was ${SEEDED.length} bytes, now ${after.length})`).toBe(true);
+      expect(r.text).toContain(FAILED);
+    } else {
+      expect(JSON.parse(after).mainPlaylist).toHaveLength(200);
+    }
   });
 
   test(`saving a longer playlist ${when}`, () => {
@@ -70,6 +79,7 @@ for (const full of [false, true]) {
     if (full) {
       expect(r.status, 'the save says that it failed').toBe(500);
       expect(after === SEEDED, `the old playlist is still there (it was ${SEEDED.length} bytes, now ${after.length})`).toBe(true);
+      expect(r.text).toContain(FAILED);
     } else {
       expect(r.status).toBe(200);
       expect(JSON.parse(after).mainPlaylist).toHaveLength(200);
@@ -83,6 +93,7 @@ for (const full of [false, true]) {
     if (full) {
       expect.soft(r.status, `the request says that it failed (answer: ${r.text.slice(0, 200)})`).toBe(500);
       expect(after === SEEDED, `the old playlist is still there (it was ${SEEDED.length} bytes, now ${after.length})`).toBe(true);
+      expect(r.text).toContain(FAILED);
       expect(peer.sh(`ls ${SMALL}`).trim().split('\n').sort(), 'nothing is left behind').toEqual(['filler', `${NAME}.json`]);
     } else {
       expect(r.status).toBe(200);
