@@ -262,3 +262,24 @@ def test_a_playlist_goes_on_past_media_whose_pipeline_cannot_be_built(fppd, audi
     assert bool(banner(fppd, "Failed to create GStreamer media pipeline")) == (fault == "song-no-pipeline"), \
         warnings(fppd)
     assert not banner(fppd, "Could not start media Good.wav"), warnings(fppd)
+
+
+def test_a_playlist_goes_on_past_a_song_that_is_refused_its_start(fppd, audio):
+    """The first song's pipeline is built but refuses to go to PLAYING
+    (gst_refuse.c). A banner says playback could not start, fppd gives the
+    song up, and the next one is heard.
+
+    Coverage, not a red check: no fix is behind it."""
+    import shims
+    from audio import write_tone_wav
+    write_tone_wav(os.path.join(fppd.media, "music", "Bad.wav"), 40, freq=500)
+    two_songs(fppd, {"type": "media", "enabled": 1, "playOnce": 0, "mediaName": "Bad.wav"})
+    log = os.path.join(fppd.media, "tmp", "refused")
+    fppd.start(preload=[shims.build("gst_refuse.c")], extra_env={"GST_REFUSE": "playing", "GST_REFUSE_LOG": log})
+    fppd.command("Start Playlist", "Two", "false", "false")
+    fppd.wait_for(lambda: banner(fppd, "Could not start media playback (pipeline failed to start)"), timeout=15,
+                  interval=0.2, what="the banner")
+    # Nothing tells the playlist: it waits for the watchdog, about 15 s.
+    next_song_is_heard(fppd, audio, timeout=35)
+    with open(log) as f:
+        assert f.read() == "playing\n", "precondition: one song was refused its start"
