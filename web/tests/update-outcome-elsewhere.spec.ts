@@ -61,3 +61,29 @@ test('an update that was cut off is said not to have finished, and its log can b
   await expect(page.locator('#fppUpdateProgressText')).toHaveValue(/compiling fppd\.o/);
   await expect(page.locator('#fppUpdateProgressCloseButton')).toBeEnabled();
 });
+
+test('the version in the header follows the update, with the branch only when the version does not say it', async ({ page }) => {
+  let info: Record<string, unknown> = {};
+  await versionIs(page, () => info);
+  await page.goto('/index.php');
+  const head = page.locator('.versionHead');
+  const before = (await head.textContent())!;
+  const update = async (n: number, i: Record<string, unknown>) => {
+    info = i;
+    append(`===== fpp-update START: run${n} =====`);
+    await expect(page.locator('#navbarUpdateInProgress')).toBeVisible({ timeout: 15_000 });
+    const asked = page.waitForResponse((r) => r.url().includes('api/system/info?simple=1'), { timeout: 20_000 });
+    append(`===== fpp-update FINISH: run${n} (rc=0) =====`);
+    await asked;
+  };
+  // An answer without a version leaves what was there.
+  await update(1, { Version: '', Branch: 'master' });
+  await expect(flagText(page)).toHaveText('FPP Update complete');
+  await expect(head).toHaveText(before);
+  await update(2, { Version: '10.4-3-gabcdef', Branch: 'v10.4' });
+  await expect(head).toHaveText('v10.4-3-gabcdef');
+  await update(3, { Version: '10.4-3-gabcdef', Branch: 'v10' });
+  await expect(head).toHaveText('v10.4-3-gabcdef (v10 branch)');
+  // The branch the update check compares with moves too.
+  expect(await page.evaluate('FPP_BRANCH')).toBe('v10');
+});
