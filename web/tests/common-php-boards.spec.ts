@@ -35,3 +35,13 @@ test('the upgrade page names a release by its number and any other branch by its
   expect(shown('v9.3')).toBe('v9.3 = FPP 9.3');
   expect(shown('fpp-tests')).toBe(`fpp-tests = FPP ${major}.x (fpp-tests)`);
 });
+
+test('the sound card in use is the one fppd fell back to, until another is chosen', () => {
+  const FILE = '/run/fppd/audio-output.json';
+  const card = (file: string | null, stored: string) => load({ [FILE]: file }, `echo EffectiveAudioOutput('${stored}');`);
+  const fellBack = JSON.stringify({ selected: 'fpp-tests-usb', effective: 'fpp-tests-onboard' });
+  expect(card(fellBack, 'fpp-tests-usb')).toBe('fpp-tests-onboard');
+  expect(card(fellBack, 'fpp-tests-other'), 'chosen since').toBe('fpp-tests-other');
+  expect(card(null, 'fpp-tests-usb')).toBe('fpp-tests-usb');
+  expect(card('{"selected": "fpp-tests-usb", "effective": ""}', 'fpp-tests-usb')).toBe('fpp-tests-usb');
+});
