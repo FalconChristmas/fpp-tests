@@ -1408,7 +1408,7 @@ www/troubleshootingHelper.php	(top level)	0	3	43	todo		auto: not examined yet
 www/troubleshootingText.php	(top level)	0	11	67	todo		auto: not examined yet
 www/universeentry.php	(top level)	0	1	2	skip		2026-12-24: only the class line; both pages that include it are tested
 www/universeentry.php	__construct	13	10	10	skip		2026-12-24: dead: channelinputs.php and channeloutputs.php include the file, but nothing makes a UniverseEntry
-www/upgradeCapeFirmware.php	(top level)	0	8	77	todo		auto: not examined yet
+www/upgradeCapeFirmware.php	(top level)	0	8	77	test	web/tests/cape-firmware-file-checks.spec.ts	what is left needs the upload folder to be outside itself (253) and the uncountable line 1
 www/upgradeCapeFirmware.php	capeFirmwareUrlIsPublic	17	8	73	test	cape-firmware-url-guard.spec.ts	every refusal rule, public accepted; test.fail NAT64/6to4
 www/upgradeCapeFirmware.php	capeFirmwareResolveUrl	141	3	18	test	web/tests/cape-firmware-redirects.spec.ts	
 www/upgradeOS.php	(top level)	0	5	160	test	web/tests/upgrade-os-keep-fpp.spec.ts	2026-12-24: keepOptFPP on and off, a stale upgradeOS-part1.sh, the unwrapped failure text; left: a success (it reboots), an invalid mirror URL
