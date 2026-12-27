@@ -956,9 +956,9 @@ www/js/fpp-privacy-lights.js	headlineFor	782	0	37	covered		auto: every line reac
 www/js/fpp-privacy-lights.js	stateDotHtml	948	1	6	todo		auto: not examined yet
 www/js/fpp-privacy-lights.js	dotHtml	959	5	17	todo		auto: not examined yet
 www/js/fpp-privacy-lights.js	stripHtml	998	4	73	todo		auto: not examined yet
-www/js/fpp-privacy-lights.js	lightChanges	1094	1	24	todo		auto: not examined yet
+www/js/fpp-privacy-lights.js	lightChanges	1094	1	24	test	web/tests/plugin-privacy-lights-changes.spec.ts	
 www/js/fpp-privacy-lights.js	changeLineHtml	1127	0	9	covered		auto: every line reached
-www/js/fpp-privacy-lights.js	changesSummaryHtml	1142	1	24	todo		auto: not examined yet
+www/js/fpp-privacy-lights.js	changesSummaryHtml	1142	1	24	test	web/tests/plugin-privacy-lights-changes.spec.ts	
 www/js/fpp-privacy-lights.js	headlineHtml	1174	1	16	test	web/tests/plugin-privacy-lights-rules.spec.ts	2026-11-13: colour table per light, undeclared/no block, escaping; FAULT .sh/.py hosts not internet (FUTURE.md)
 www/js/fpp-privacy-lights.js	summaryHtml	1193	0	4	test	web/tests/plugin-privacy-lights-rules.spec.ts	2026-11-13: colour table per light, undeclared/no block, escaping; FAULT .sh/.py hosts not internet (FUTURE.md)
 www/js/fpp-privacy-lights.js	detailsHtml	1204	0	21	test	web/tests/plugin-privacy-lights-rules.spec.ts	2026-11-13: colour table per light, undeclared/no block, escaping; FAULT .sh/.py hosts not internet (FUTURE.md)
