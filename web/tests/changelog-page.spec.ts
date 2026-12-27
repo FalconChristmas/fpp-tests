@@ -127,3 +127,29 @@ test('from the Advanced UI level on, a commit can be gone back to, and that comm
     restore();
   }
 });
+
+test('gone back to an older version, the ChangeLog still lists the newer ones to return to', async ({ page }) => {
+  const restore = advanced();
+  try {
+    const rows = page.locator('#commitList .fpp-commit');
+    const current = page.locator('#commitList .fpp-commit--current .fpp-commit__subject');
+    await answerUpdateCheck(page);
+    // Seen on the branch, then switched as git_checkout_version leaves it.
+    await page.goto('/changelog.php');
+    await expect(rows).toHaveCount(3);
+    await expect(current).toHaveText(COMMITS[2][0]);
+    git('update-ref', '--no-deref', 'HEAD', git('rev-parse', 'HEAD~1'));
+    // Lines that are not a commit's: a write cut short.
+    inPlayer('sh', '-c', `printf '\n\nabc1234' >> ${CACHE}`);
+    await page.goto('/changelog.php');
+    await expect(rows.locator('.fpp-commit__subject')).toHaveText([COMMITS[2][0], COMMITS[1][0], COMMITS[0][0]]);
+    await expect(current).toHaveText(COMMITS[1][0]);
+
+    // Never seen on the branch: at least the versions up to this one.
+    inPlayer('rm', '-f', CACHE);
+    await page.goto('/changelog.php');
+    await expect(rows.locator('.fpp-commit__subject')).toHaveText([COMMITS[1][0], COMMITS[0][0]]);
+  } finally {
+    restore();
+  }
+});
