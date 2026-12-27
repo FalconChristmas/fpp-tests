@@ -613,3 +613,33 @@ def test_a_remote_that_cannot_be_resolved_costs_the_others_no_sync(fppd, bad):
     assert actions[:2] == ["open", "start"] and actions[-1] == "stop", actions
     assert beats[0] <= 10 and beats[-1] >= 45 and all(0 < b - a <= 10 for a, b in zip(beats, beats[1:])), \
         f"sync frames of a 60-frame show: {beats}"
+
+
+def test_a_subnet_with_a_bad_mask_lets_no_other_remote_in(fppd):
+    """MultiSyncUnicastSubnets with masks that aren't one (too long, empty,
+    negative, not a number) beside a good subnet: the bad entries are
+    skipped, so the remote inside the good subnet gets the sync and the one
+    outside it none. Read as /0, or as whatever a shift by a bad count
+    gives, such an entry would let every remote in.
+
+    Coverage, not a red check: no fix is behind it."""
+    from multisync import ping_packet
+    from test_multisync_systems import send, wait_listed
+    bad = ["10.77.0.0/33", "10.77.0.0/", "10.77.0.0/-1", "10.77.0.0/x", "10.77.0.0/8x"]
+    install(fppd, unique_frames(400, CHANNELS), step_ms=STEP_MS)
+    fppd.settings(MultiSyncEnabled="1", MultiSyncUnicast="1",
+                  MultiSyncUnicastSubnets=",".join([*bad, "10.77.0.0/25"]))
+    inside, outside = "10.77.0.9", "10.77.0.200"
+    with interface("10.77.0.1"):
+        fppd.start()
+        for address, name in ((inside, "mask-inside"), (outside, "mask-outside")):
+            send(ping_packet(address, name, mode=0x08))
+            wait_listed(fppd, address)
+        with UdpCapture(PORT, iface="fpptest0") as cap:
+            fppd.command("Start Playlist", "Show", "false", "false")
+            time.sleep(3)
+            synced = [dst for t, _, dst, p in cap.snapshot() if parse_sync(t, p)]
+    refused = [b for b in bad if f"unicast subnet '{b}'" not in fppd.log()]
+    assert not refused, f"not named in the log as invalid: {refused}"
+    assert synced.count(inside) >= 5, f"sync packets went to {synced}"
+    assert set(synced) == {inside}, f"sync packets went to {set(synced)}"
