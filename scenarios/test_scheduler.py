@@ -268,6 +268,26 @@ def test_window_end_hard_stops_a_playlist_inside_an_inserted_one(fppd):
     assert resumed_after_stop(playlist_actions(d)) == [], playlist_actions(d)
 
 
+@pytest.mark.parametrize("command, args", [("Start Playlist", ("false", "false")),
+                                           ("Toggle Playlist", ("false", "Now"))],
+                         ids=["Start_Playlist", "Toggle_Playlist"])
+def test_switching_from_an_inserted_playlist_does_not_resume_the_outer_one(fppd, command, args):
+    """Inner is inserted into Outer. Start Playlist or Toggle Playlist with a
+    third one stops both and starts it, without Outer playing on in between.
+
+    Regression, Toggle Playlist: f6142415a4 (fpp#3372). It stopped Inner alone,
+    and Outer resumed, for plugins and on the display, until High started."""
+    from test_plugin_scripts import playlist_actions
+    start, end = window(-60, 600)
+    d = inserted_stack(fppd, [schedule_entry("Outer", start, end, stop_type=STOP_HARD)])
+    fppd.command(command, "High", *args)
+    fppd.wait_for(lambda: status(fppd).get("current_playlist", {}).get("playlist") == "High",
+                  timeout=15, interval=0.25, what="the new playlist")
+    fppd.wait_for(lambda: playlist_actions(d).count("start") >= 3, timeout=10, what="High's start callback")
+    assert resumed_after_stop(playlist_actions(d)) == [], playlist_actions(d)
+    assert not status(fppd).get("breadcrumbs"), "High runs inside a playlist that was to be stopped"
+
+
 def test_a_higher_priority_window_hard_stops_every_level(fppd):
     """A higher-priority window opening over a lower-priority playlist that
     ends with a hard stop stops it, and the playlist inserted into it, at
