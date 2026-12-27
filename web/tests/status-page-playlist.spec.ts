@@ -178,6 +178,33 @@ test('a sequence played outside a playlist shows on the status page as playing, 
   }
 });
 
+test('the progress of an item with nothing elapsed or remaining is 0%', async ({ page, request }) => {
+  // Regression: 3f24822764.  A script's length isn't known, so in its first
+  // second fppd says 0 s elapsed and 0 s remaining: 0 / 0 showed as "NaN%".
+  const saved = await request.post(`/api/playlist/${NAME}`, {
+    data: { name: NAME, desc: '', repeat: 0, loopCount: 0, leadIn: [], leadOut: [], mainPlaylist: [{ type: 'pause', enabled: 1, playOnce: 0, duration: 60 }] },
+  });
+  expect(saved.ok()).toBe(true);
+  try {
+    await command(request, 'Start Playlist', [NAME, 'false', 'false']);
+    await page.goto('/index.php');
+    await expect(page.locator('#txtPlayerStatus')).toContainText('Playing', { timeout: 15_000 });
+    // The page's own update, with fppd's status but for these two; read back
+    // before the next one comes in.
+    const shown = (elapsed: string, remaining: string) => page.evaluate(async ([seconds_elapsed, seconds_remaining]) => {
+      const status = await (await fetch('/api/system/status')).json();
+      (window as any).parseStatus({ ...status, seconds_elapsed, seconds_remaining });
+      return [document.querySelector('#txtPercentageComplete p')!.textContent,
+        document.querySelector<HTMLElement>('#playerTime .progress > .progress-bar')!.style.width];
+    }, [elapsed, remaining]);
+    expect(await shown('3', '1'), 'the control').toEqual(['75%', '75%']);
+    expect(await shown('0', '0')).toEqual(['0%', '0%']);
+  } finally {
+    await request.post('/api/playlists/stop');
+    await request.delete(`/api/playlist/${NAME}`);
+  }
+});
+
 test.describe('while bridging', () => {
   // fppd says it is bridging (channel inputs on) in its status pushes; the
   // input stats come back empty.  The playlist list is slowed down so it
