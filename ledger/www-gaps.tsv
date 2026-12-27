@@ -460,8 +460,8 @@ www/api/controllers/plugin.php	addPluginEndpoints	6167	0	14	test	web/tests/plugi
 www/api/controllers/pluginHeaders.php	(top level)	0	1	3	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/api/controllers/pluginHeaders.php	GetPluginHeaderIndicators	26	3	44	test	web/tests/api-odd-inputs.spec.ts	left: an exception, which curl does not throw
 www/api/controllers/pluginHeaders.php	ReadPluginHeaderIndicatorCache	116	1	7	untestable		a file that is there and cannot be read: php-fpm runs as root
-www/api/controllers/privacy.php	(top level)	0	1	3	todo		auto: not examined yet
-www/api/controllers/privacy.php	RecordConsent	30	2	10	todo		auto: not examined yet
+www/api/controllers/privacy.php	(top level)	0	1	3	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
+www/api/controllers/privacy.php	RecordConsent	30	2	10	test	web/tests/privacy-odd-answers.spec.ts	left: a settings file root cannot write
 www/api/controllers/proxies.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/api/controllers/proxies.php	remoteAction	22	1	28	test	web/tests/file-api-edges.spec.ts	
 www/api/controllers/proxies.php	proxyCleanDescription	225	1	5	test	web/tests/file-api-edges.spec.ts	
