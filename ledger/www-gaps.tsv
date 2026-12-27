@@ -604,7 +604,7 @@ www/co-ledPanels.php	(top level)	0	20	363	test	web/tests/led-panels-platform-ui.
 www/co-other-modules.php	(top level)	0	4	106	test	web/tests/other-output-device-lists.spec.ts	serial adapters by id and by socket, a cape's port labels, uDMX adapters, a cape's shown and hidden GPIOs. Left: framebuffer names, a PWM pin, a GPIO list that is not one, no command presets file
 www/co-pixelStrings.php	(top level)	0	10	162	test	web/tests/pixel-strings-protocols.spec.ts	the limits note for a cape with no usable EEPROM
 www/co-pixelStrings.php	readCapes	7	1	21	test	web/tests/pixel-strings-protocols.spec.ts	an RPIWS281X layout is not offered
-www/co-pixelStrings.php	getLicensedOutputs	2354	1	8	todo		auto: not examined yet
+www/co-pixelStrings.php	getLicensedOutputs	2354	1	8	test	web/tests/pixel-strings-licensed-count.spec.ts	
 www/co-pwm.php	(top level)	0	1	28	test	web/tests/pwm-led-servo-ports.spec.ts	a cape's port list drawn into rows; the one unreached line is the file's opening <? (counted, never run)
 www/co-pwm.php	outputTypeSelect	3	0	14	test	web/tests/pwm-led-servo-ports.spec.ts	a port the cape fixes to LED shows its type as a label with the select hidden, others offer Servo/LED
 www/co-pwm.php	outputPortRow	25	1	21	test	web/tests/pwm-led-servo-ports.spec.ts	label, no label (Port N), supports16bit false hides the 16 bit box, description
