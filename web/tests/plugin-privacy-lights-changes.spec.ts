@@ -59,3 +59,18 @@ test('a changed disclosure says of each light whether it got better, worse or on
   expect(said.filter((s) => s.includes('(improved)'))).toHaveLength(1);
   expect(said.filter((s) => /: still .*, the details changed$/.test(s)), 'the same finding with other details').toHaveLength(1);
 });
+
+test('a part of the disclosure the author left out is shown as not disclosed, not as clear', async ({ page }) => {
+  await open(page);
+  const { sends, ...noSends } = NONE;
+  let box = await show(page, noSends);
+  const icon = (id: string) => box.locator(`[data-target="fpptests-fd-${id}"] i`).first();
+  await expect(icon('send'), 'an empty ring').toHaveClass(/far fa-circle .*text-secondary/);
+  await expect(icon('collect'), 'the control: a declared one').toHaveClass(/fas fa-circle .*text-success-emphasis/);
+
+  // On the plugin's card: a question mark, and the same for all six where nothing is known.
+  box = await show(page, noSends, undefined, true);
+  await expect(box.locator('i.fa-circle-question')).toHaveCount(1);
+  await expect(box.locator('i.fa-circle')).toHaveCount(5);
+  await expect(box.locator('i.fa-circle-question')).toHaveAttribute('title', /./);
+});
