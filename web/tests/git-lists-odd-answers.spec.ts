@@ -61,3 +61,14 @@ test('an answer from GitHub that is no answer gives an error, not empty release 
   expect(sizes).toMatch(/^Error: /);
   expect(sizes).not.toContain('fppos');
 });
+
+test('pull requests without a number or a branch are left out, and an answer that is no list is not kept as one', async ({ request }) => {
+  const list = async () => (await request.get('/api/git/pullRequests', { timeout: 60_000 })).json();
+  gh.routes({ [PULLS]: { body: '<html>Sign in to this WiFi</html>' } });
+  expect(await list()).toEqual([]);
+  gh.routes({ [PULLS]: { json: [
+    { title: 'no number', head: { ref: 'x' } }, { number: 3003, title: 'no head' },
+    { number: 3004, title: 'whole', user: { login: 'alice' }, head: { ref: 'y', sha: 'abc', repo: { full_name: 'alice/fpp' } } },
+  ] } });
+  expect((await list()).map((p: any) => p.number), 'the bad answer was kept').toEqual([3004]);
+});
