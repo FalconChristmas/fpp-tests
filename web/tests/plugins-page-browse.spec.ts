@@ -249,3 +249,19 @@ test('Reinstall of a plugin whose details could not be read changes nothing and 
   await expect(growl(page, 'Cannot reinstall fpp-tests-inplace: its plugin info is not available. Nothing was changed.')).toBeVisible();
   expect(writes).toEqual([]);
 });
+
+test('release notes with nothing in them say so', async ({ page, request, baseURL }) => {
+  const m = await majorOf(request);
+  await routePluginsPage(page, baseURL!, []);
+  await routeInstalled(page, [plugin('fpp-tests-inplace', m, { releaseNotesStyle: 'gitHistory' })]);
+  let notes: unknown = null;
+  await page.route('**/api/plugin/fpp-tests-inplace/releaseNotes', (r) => r.fulfill({ json: notes }));
+  await open(page, ['fpp-tests-inplace']);
+  const show = () => page.evaluate(() => (window as any).ShowPluginReleaseNotes('fpp-tests-inplace'));
+  const body = page.locator('#pluginReleaseNotesModal .modal-body');
+  await show();
+  await expect(body).toHaveText('No release notes are available for this plugin right now.');
+  notes = { style: 'gitHistory', branch: 'master', pending: [], installed: [] };
+  await show();
+  await expect(body).toHaveText('No commit history is available for this plugin.');
+});
