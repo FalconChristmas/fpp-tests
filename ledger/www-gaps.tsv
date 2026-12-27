@@ -990,7 +990,7 @@ www/js/fpp.js	common_PageLoad_PostDOMLoad_ActionsSetup	371	2	82	todo		auto: not 
 www/js/fpp.js	setViewPortControl	610	3	22	todo		auto: not examined yet
 www/js/fpp.js	findPrefixedVariable	716	12	12	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	sortHTMLSelectByText	729	33	33	skip		dead: no caller in the fpp tree
-www/js/fpp.js	DoModalDialog	882	8	110	todo		auto: not examined yet
+www/js/fpp.js	DoModalDialog	882	8	110	test	web/tests/dialog-options.spec.ts	
 www/js/fpp.js	handleKeypress	1245	3	36	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	
 www/js/fpp.js	KeyBindingsNormalizeKeyName	1376	4	30	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	
 www/js/fpp.js	KeyBindingsEventToString	1408	4	20	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	A lone modifier's early return (1410) is not reached: with it gone the same press matches no binding.
