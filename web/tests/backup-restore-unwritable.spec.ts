@@ -72,3 +72,27 @@ for (const [name, blocked] of [['the first half', AREAS.slice(0, 3)], ['the seco
     });
   });
 }
+
+// Each plugin's config files are written in turn, under one result.
+for (const [which, blocked] of [['last', 'plugin.fpp-tests-b'], ['first', 'plugin.fpp-tests-a']] as const) {
+  test(`a plugin with two config files, the ${which} of which cannot be written, is reported as failed`, async ({ request }) => {
+    test.fail(which === 'first', "only the plugin's last file decides what is reported (FUTURE.md)");
+    const files = ['plugin.fpp-tests-a', 'plugin.fpp-tests-b'];
+    const NAME = 'fpp-tests-plugin-files_20260101000000.json';
+    await keeping(files.map((f) => `${CONFIG}/${f}`), async () => {
+      try {
+        putFile(`${BACKUPS}/${NAME}`, JSON.stringify({ fpp_backup_version: '8.0',
+          plugins: { 'fpp-tests': Object.fromEntries(files.map((f) => [f, [[`from = "${f}"`]]])) } }));
+        block(`${CONFIG}/${blocked}`);
+        const r = await request.post(`/api/backups/configuration/restore/JsonBackups/${NAME}`, { data: 'plugins' });
+        const reply = await r.json();
+        expect(reply.Message.plugins['fpp-tests'].ATTEMPT, JSON.stringify(reply)).toBe(true);
+        const other = files.find((f) => f !== blocked)!;
+        expect(readFile(`${CONFIG}/${other}`)).toBe(`from = "${other}"`);
+        expect(reply.Message.plugins['fpp-tests'].SUCCESS, JSON.stringify(reply)).toBe(false);
+      } finally {
+        inPlayer('rm', '-f', `${BACKUPS}/${NAME}`);
+      }
+    });
+  });
+}
