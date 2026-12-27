@@ -32,7 +32,7 @@ scripts/media_report.php	audioRates	118	0	11	test	web/tests/media-report-video-i
 scripts/media_report.php	rateGroup	147	0	10	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
 scripts/media_report.php	clip	185	1	6	test	web/tests/media-report-video-images.spec.ts	long names clipped. Left: a name that is not UTF-8
 scripts/media_report.php	humanDuration	207	0	6	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
-scripts/media_report.php	hz	218	1	3	todo		auto: not examined yet
+scripts/media_report.php	hz	218	1	3	skip		prints - for a file with no sample rate, in a report run by hand
 scripts/media_report.php	aspect	237	0	12	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
 scripts/media_report.php	scanType	264	0	4	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
 scripts/media_report.php	frameRate	272	0	5	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output
@@ -51,7 +51,7 @@ scripts/plugin_update_check.php	PluginSweepDueList	46	0	13	test	web/tests/plugin
 scripts/plugin_update_check.php	PluginSweepRecord	72	1	14	test	web/tests/api-odd-inputs.spec.ts	
 scripts/plugin_update_check.php	PluginSweepOne	94	1	19	test	web/tests/api-odd-inputs.spec.ts	
 scripts/regenerate_pipewire_groups	(top level)	0	23	108	test	web/tests/pw-regenerate-groups.spec.ts	2026-12-24: output and input groups written, exit 2 when changed and 0 when not, Simple mode removing the input groups' config; left: the skip without --force when the cached config has no warnings, a corrupt groups file
-scripts/regenerate_pipewire_groups	json	61	1	1	todo		auto: not examined yet
+scripts/regenerate_pipewire_groups	json	61	1	1	skip		stands in for the API's json(), whose answer the script does not use
 scripts/upgradeCapeFirmware	(top level)	0	124	171	skip		covered by scenarios/test_cape_identity.py (run outside the web coverage)
 scripts/upgradeCapeFirmware	find_eeprom_offsets	25	14	17	test	scenarios/test_cape_identity.py	2026-12-24: the signature carried across an in-place upgrade; a scenario, which web coverage does not count
 scripts/upgradeCapeFirmware	mintCapeSerial	70	1	1	test	scenarios/test_cape_identity.py	2026-12-24: a blank EEPROM gets a serial of its own; a scenario, which web coverage does not count
