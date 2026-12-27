@@ -97,7 +97,7 @@ www/api/controllers/cape.php	RecordCapeLicenseCheck	879	0	11	test	web/tests/cape
 www/api/controllers/channel.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/channel.php	channel_input_get_stats	27	2	9	test	web/tests/pw-answers-without-fppd.spec.ts	fppd stopped; runs on a second player, which a coverage run does not count
 www/api/controllers/channel.php	channel_input_delete_stats	55	0	11	test	web/tests/api-effects-all-and-input-stats.spec.ts	passed to fppd; the stats still read
-www/api/controllers/channel.php	channel_get_output	214	2	32	todo		auto: not examined yet
+www/api/controllers/channel.php	channel_get_output	214	2	32	test	web/tests/api-channel-output-remote-garbage.spec.ts web/tests/api-sequence-names-and-output-cache.spec.ts	
 www/api/controllers/configfile.php	(top level)	0	1	2	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/api/controllers/configfile.php	ConfigFileWithinBase	7	0	20	test	web/tests/configfile-delete-and-nested.spec.ts	folders made by an upload, and refused when an existing ancestor is a link out of the config directory
 www/api/controllers/configfile.php	GetConfigFileList	86	0	10	covered		auto: every line reached
