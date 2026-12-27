@@ -572,8 +572,8 @@ def test_a_remote_that_cannot_be_resolved_costs_the_others_no_sync(fppd, bad):
     """A remote list with one entry that leads nowhere, a host name that
     doesn't resolve or a mistyped address, between two good ones: both good
     remotes get every sync packet once, from the open to the stop, and
-    nothing goes to 255.255.255.255, which is what a failed address lookup
-    reads as. (countgai.c fails the name's lookup at once, so nothing waits
+    nothing is tried at 255.255.255.255, which is what a failed address lookup
+    reads as (the socket may not broadcast, so that shows as a failed send). (countgai.c fails the name's lookup at once, so nothing waits
     for a real resolver.)
 
     Coverage, not a red check: no fix is behind it."""
@@ -606,6 +606,7 @@ def test_a_remote_that_cannot_be_resolved_costs_the_others_no_sync(fppd, bad):
         time.sleep(0.5)
         got = sent()
     assert bad in fppd.log(), "the bad entry was never tried, so this proves nothing"
+    assert "Unable to send multisync packet" not in fppd.log(), "the bad entry was kept as a destination"
     assert set(got) == {"127.0.0.2", "127.0.0.1"}, f"sync packets went to {sorted(got)}"
     assert got["127.0.0.1"] == got["127.0.0.2"], f"the good remotes were sent different packets: {got}"
     actions = [a for a, _ in got["127.0.0.2"]]
