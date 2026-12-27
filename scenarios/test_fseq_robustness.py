@@ -725,3 +725,25 @@ def test_a_compressed_sequence_cut_while_it_plays_goes_dark_at_the_cut(fppd):
     dark = [d for _, d in during[-40:] if any(d)]
     assert not dark, f"{len(dark)} of the last 40 frames were not dark"
     assert "Short read of sequence block 9" in fppd.log()
+
+
+@pytest.mark.parametrize("damage", ["never filled in", "none counted", "first block not at frame 0"])
+def test_a_bad_block_table_still_plays_every_frame(fppd, damage):
+    """A zstd sequence whose block table is all zeros, says there are no
+    blocks, or starts its first block at frame 7: fppd reads the channel data
+    from its start, and every frame plays intact.
+
+    Coverage, not a red check: no fix is behind it."""
+    pytest.importorskip("zstandard")
+    frames = noisy_frames(60)
+    data = v2(frames, compression="zstd", blocks=3)
+    if damage == "never filled in":
+        data[32:32 + 3 * 8] = bytes(3 * 8)
+    elif damage == "none counted":
+        data[21] = 0
+    else:
+        struct.pack_into("<I", data, 32, 7)
+    during = play_bad_then_good(fppd, data)
+    assert_faithful(frames, during)
+    said = "Block table is corrupt" if damage.startswith("first") else "did not load any block references"
+    assert said in fppd.log()
