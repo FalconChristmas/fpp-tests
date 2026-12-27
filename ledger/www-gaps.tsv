@@ -1001,7 +1001,7 @@ www/js/fpp.js	KeyBindingsRunBinding	1476	2	12	skip		Guard against a missing bind
 www/js/fpp.js	KeyBindingsHandleEvent	1490	4	29	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	Not reached: the return for a key that makes no combo (1497).
 www/js/fpp.js	versionToNumber	1678	4	23	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	ValidatePassword	1752	0	10	test	web/tests/os-password-confirm.spec.ts	counts not refreshed since
-www/js/fpp.js	CheckPassword	1765	4	13	todo		auto: not examined yet
+www/js/fpp.js	CheckPassword	1765	4	13	test	web/tests/initial-setup-password-order.spec.ts	
 www/js/fpp.js	CheckPasswordVerify	1780	0	13	covered		auto: every line reached
 www/js/fpp.js	CheckOSPassword	1817	3	12	test	web/tests/os-password-confirm.spec.ts	counts not refreshed since
 www/js/fpp.js	CheckOSPasswordVerify	1834	0	12	test	web/tests/os-password-confirm.spec.ts	counts not refreshed since
