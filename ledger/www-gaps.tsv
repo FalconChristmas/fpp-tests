@@ -567,13 +567,13 @@ www/backup.php	GetSettingsNotCarriedByRestore	663	1	13	todo		auto: not examined 
 www/backup.php	processRestoreData	742	22	278	test	web/tests/backup-restore-*.spec.ts web/tests/backup-restore-unwritable.spec.ts	the email area with a relay password (enable, port, ApplyEmailConfig) added 2026-11-12; a foreign backup's address reaching the mail aliases is a test.fail() (FUTURE.md); files that cannot be written (2026-12-27; left: plugin privacy, settings and network ones), only the last of a plugin's files counting is a test.fail() (FUTURE.md); own-device pluginPrivacyAccepted (2026-12-27); fppMode kept or taken by the keepMasterSlave box (backup-restore-keep-boxes.spec.ts, 2026-11-30)
 www/backup.php	processRestoreDataArray	1432	5	74	test	web/tests/backup-restore-file-names.spec.ts web/tests/backup-restore-panels-from-full.spec.ts web/tests/backup-restore-unwritable.spec.ts	2026-12-24: a skipped name leaves the rest of the area restored; the panel layout from a full backup's settings cannot be reached, a test.fail() (FUTURE.md), as is one row of panels; a file that cannot be written (2026-12-27); left: a restore type that is none of the three
 www/backup.php	IsSafeRestoreFilename	1646	1	9	test	web/tests/backup-restore-file-names.spec.ts	2026-12-24: playlist and script names that lead out of their folder are not written, a name of digits is; left: a name that is no string, which a JSON key never is
-www/backup.php	BackupConfigFolderConfigs	1683	1	23	todo		auto: not examined yet
+www/backup.php	BackupConfigFolderConfigs	1683	1	23	test	web/tests/file-copy-area-results.spec.ts	a folder's plugin configs left out
 www/backup.php	RestoreConfigFolderConfigs	1815	1	17	test	web/tests/backup-restore-misc-configs.spec.ts	json written back, path names skipped; 2 test.fail (non-json and other areas' files are written)
-www/backup.php	ConfigAreasForFolder	1955	5	32	todo		auto: not examined yet
+www/backup.php	ConfigAreasForFolder	1955	5	32	test	web/tests/file-copy-area-results.spec.ts	extra interfaces of either side. Left: areas outside the media directory, which FPP has none of
 www/backup.php	performBackup	2077	5	28	todo		auto: not examined yet
 www/backup.php	doBackupDownload	2141	8	55	test	web/tests/backup-not-written.spec.ts	2026-12-24: a backup that cannot be written is reported as failed; left: mkdir failing, and no data at all
 www/backup.php	genSelectList	2276	0	21	covered		auto: every line reached
-www/backup.php	ListExtraNetworkInterfaceFiles	2349	1	9	todo		auto: not examined yet
+www/backup.php	ListExtraNetworkInterfaceFiles	2349	1	9	test	web/tests/file-copy-area-results.spec.ts	wlan0 is not an extra interface
 www/backup.php	moveBackupFiles_ToBackupDirectory	2457	1	5	todo		auto: not examined yet
 www/backup.php	changeLocalFPPBackupFileLocation	2478	3	3	todo		auto: not examined yet
 www/backup.php	pruneOrRemoveAgedBackupFiles	2489	4	61	todo		auto: not examined yet
@@ -823,7 +823,7 @@ www/config.php	VersionedAssetURL	97	1	5	todo		auto: not examined yet
 www/config.php	LoadLocale	141	1	17	todo		auto: not examined yet
 www/config.php	ApprovedCape	174	9	9	todo		auto: not examined yet
 www/config.php	GetDirSetting	806	1	41	todo		auto: not examined yet
-www/copystorage.php	(top level)	0	18	156	todo		auto: not examined yet
+www/copystorage.php	(top level)	0	18	156	test	web/tests/file-copy-area-results.spec.ts	refused direction, failed, empty and kept areas, old progress feeds. Left: removing a stage a day old, by its change time, which a test cannot set without moving the clock
 www/credits.php	(inline script)	0	18	124	todo		auto: not examined yet
 www/currentmonitor.php	(inline script)	0	19	208	todo		auto: not examined yet
 www/currentmonitor.php	(top level)	0	1	19	todo		auto: not examined yet
