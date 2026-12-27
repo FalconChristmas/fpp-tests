@@ -966,7 +966,7 @@ www/js/fpp-privacy-lights.js	bind	1228	6	22	todo		auto: not examined yet
 www/js/fpp-privacy-table.js	(top level)	0	9	130	todo		auto: not examined yet
 www/js/fpp-update.js	UpdateActivityBusySide	76	0	9	covered		auto: every line reached
 www/js/fpp-update.js	FPPUpdate_ClearCompleted	194	1	9	todo		auto: not examined yet
-www/js/fpp-update.js	FPPUpdate_OnCompleted	218	10	34	todo		auto: not examined yet
+www/js/fpp-update.js	FPPUpdate_OnCompleted	218	10	34	test	web/tests/update-outcome-elsewhere.spec.ts	left: only a catch or a guard against something the pages always have
 www/js/fpp-update.js	FPPUpdate_RefreshHeaderVersion	267	8	38	todo		auto: not examined yet
 www/js/fpp-update.js	FPPUpdate_ShowToast	311	2	9	todo		auto: not examined yet
 www/js/fpp-update.js	FPPUpdate_GetDismissedRunId	347	2	7	todo		auto: not examined yet
