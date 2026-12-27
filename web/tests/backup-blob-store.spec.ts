@@ -172,3 +172,25 @@ echo json_encode(array(
 `);
   expect(out).toEqual({ noStore: 0, removed: 1, left: [`${drop}.json.tmp.1.ab`, 'README.txt', `${keep}.json`].sort() });
 });
+
+test('pruning removes no blob while a backup cannot be read or is still being written', () => {
+  const used = 'e'.repeat(64);
+  const drop = 'f'.repeat(64);
+  const out = blobPhp(`
+$ref = '{"f":{"__fppBlob":{"sha256":"${used}","bytes":1}}}';
+$left = function ($content, $age) use ($ref) {
+  @mkdir('${BLOBS}', 0775, true);
+  foreach (array('${used}', '${drop}') as $h) { file_put_contents("${BLOBS}/$h.json", '1'); }
+  file_put_contents('${SCRATCH}/whole.json', $ref);
+  file_put_contents('${SCRATCH}/other.json', $content);
+  touch('${SCRATCH}/other.json', time() - $age);
+  $n = CollectUnreferencedBackupBlobs('${SCRATCH}');
+  return array($n, file_exists('${BLOBS}/${used}.json'));
+};
+echo json_encode(array(
+  'whole' => $left('{}', 0), 'placeholder' => $left('', 0), 'cutShort' => $left(substr($ref, 0, 20), 0), 'longDead' => $left('', 3600),
+));
+`);
+  // One that has been empty for an hour is a dead one: it does not stop pruning for good.
+  expect(out).toEqual({ whole: [1, true], placeholder: [0, true], cutShort: [0, true], longDead: [1, true] });
+});

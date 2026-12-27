@@ -57,7 +57,7 @@ test('a link out of the capes folder is refused, and the string configs stay', a
 });
 
 test('an image that is not there does not cost the player its string configs', async ({ request }) => {
-  test.fail(true, 'the string configs are deleted before anything checks that the image exists (FUTURE.md)');
-  await upgrade(request, '/opt/fpp/capes/pi/fpp-tests-not-there-eeprom.bin');
+  expect(await upgrade(request, '/opt/fpp/capes/pi/fpp-tests-not-there-eeprom.bin')).toContain('Cape file not found');
+  expect(flashed()).toBe('');
   expect(STRINGS.map(exists)).toEqual([true, true]);
 });

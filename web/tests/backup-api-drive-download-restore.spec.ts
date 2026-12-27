@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext } from '@playwright/test';
 import { execFileSync } from 'child_process';
+import { createHash } from 'crypto';
 import { container, inPlayer } from './container';
 import { BACKUPS, SETTINGS, putFile, readFile } from './settings-file';
 import { keepingSettings, setSettingInFile } from './privacy-helpers';
@@ -74,6 +75,56 @@ test('a backup on the drive is downloaded whole, as a file of its own name', asy
     expect(await (await request.get(`${API}/JsonBackupsAlternate/fpp-tests-api-drive-none.json`)).json())
       .toEqual({ Status: 'File Not Found', file: 'fpp-tests-api-drive-none.json', dir: 'JsonBackupsAlternate' });
   });
+});
+
+// Large config is kept beside the backup, in blobs/, and named by its hash.
+const BLOB = JSON.stringify([{ HostDescription: 'fpp-tests-from-a-blob' }]);
+const HASH = createHash('sha256').update(BLOB).digest('hex');
+const withBlob = (taken: number) => JSON.stringify({ fpp_backup_version: '8.0', backup_comment: 'fpp-tests blob', backup_taken: taken,
+  settings: { system_settings: { __fppBlob: { sha256: HASH, bytes: BLOB.length } } } });
+
+test('a backup whose large config is only on the drive is downloaded whole, and restored', async ({ request }) => {
+  await keepingSettings(async () => {
+    standInDrive();
+    putFile(ON_DRIVE, withBlob(1790000000));
+    inPlayer('mkdir', '-p', `${DRIVE}/Automatic_Backups/config/backups/blobs`);
+    putFile(`${DRIVE}/Automatic_Backups/config/backups/blobs/${HASH}.json`, BLOB);
+    setSettingInFile('jsonConfigBackupUSBLocation', DEV);
+    const got = await (await request.get(`${API}/JsonBackupsAlternate/${NAME}`)).json();
+    expect(got.settings, JSON.stringify(got)).toEqual({ system_settings: JSON.parse(BLOB) });
+    const answer = await restore(request, 'JsonBackupsAlternate', NAME, 'settings/system_settings');
+    expect(answer.Success, JSON.stringify(answer)).toBe(true);
+    expect(description()).toBe('HostDescription = "fpp-tests-from-a-blob"');
+  });
+});
+
+test("pruning keeps the large config of a player's backup that is on the drive too", async ({ request }) => {
+  test.setTimeout(180_000);
+  const unused = 'f'.repeat(64);
+  const before = inPlayer('ls', BACKUPS).split('\n');
+  try {
+    await keepingSettings(async () => {
+      standInDrive();
+      const both = withBlob(Math.floor(Date.now() / 1000) - 60);
+      putFile(ON_DRIVE, both);
+      putFile(`${BACKUPS}/${NAME}`, both);
+      inPlayer('mkdir', '-p', `${BACKUPS}/blobs`);
+      putFile(`${BACKUPS}/blobs/${HASH}.json`, BLOB);
+      putFile(`${BACKUPS}/blobs/${unused}.json`, '{}');
+      // Enough old ones that the next backup prunes.
+      inPlayer('sh', '-c', `for i in $(seq 10 75); do echo '{"fpp_backup_version":"8.0","backup_comment":"old","backup_taken":16000000'$i'}' > ${BACKUPS}/fpp-tests-api-drive-old-backup_$i.json; done; chown -R --reference=${SETTINGS} ${BACKUPS}`);
+      setSettingInFile('jsonConfigBackupUSBLocation', DEV);
+      const made = await (await request.post(API, { data: 'fpp-tests prune with a drive', timeout: 150_000 })).json();
+      expect(made.success, JSON.stringify(made)).toBe(true);
+      const left = inPlayer('ls', `${BACKUPS}/blobs`);
+      expect(left, 'nothing was pruned').not.toContain(unused);
+      expect(inPlayer('ls', BACKUPS)).toContain(NAME);
+      expect(left, 'the config that backup needs is gone').toContain(HASH);
+    });
+  } finally {
+    inPlayer('rm', '-f', `${BACKUPS}/blobs/${HASH}.json`, `${BACKUPS}/blobs/${unused}.json`);
+    for (const f of inPlayer('ls', BACKUPS).split('\n')) if (f.endsWith('.json') && !before.includes(f)) inPlayer('rm', '-f', `${BACKUPS}/${f}`);
+  }
 });
 
 test('with no backup drive chosen nothing is mounted, and the drive copy is not found', async ({ request }) => {

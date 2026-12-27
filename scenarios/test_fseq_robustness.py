@@ -793,9 +793,7 @@ def test_an_extended_header_cut_short(fppd):
 
 @pytest.mark.parametrize("ctype", [
     pytest.param(1, id="known"),
-    pytest.param(3, id="unknown", marks=pytest.mark.xfail(
-        strict=True, raises=AssertionError,
-        reason="fpp bug: an unknown compression type is only logged, and the file read as uncompressed"))])
+    pytest.param(3, id="unknown")])
 def test_a_sequence_with_an_unknown_compression_type_is_refused(fppd, ctype):
     """A zstd sequence (compression type 1) plays; the same file saying type 3,
     which no FPP knows, is refused with a warning that names it, and its
@@ -813,3 +811,5 @@ def test_a_sequence_with_an_unknown_compression_type_is_refused(fppd, ctype):
     warnings = status(fppd).get("warnings", [])
     assert not lit, f"{len(lit)} frames of undecoded data went out, e.g. {lit[0][:12].hex()}"
     assert any("Bad.fseq" in w for w in warnings), warnings
+    # A refused file can be opened again on every pass of a playlist: no header dump each time.
+    assert "File header:" not in fppd.log()

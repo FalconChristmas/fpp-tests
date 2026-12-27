@@ -15,12 +15,12 @@ const OUT = `${MEDIA}/config/channeloutputs.json`;
 
 // Restores the Channel Outputs of a backup with two panels side by side, and
 // $settings as its system settings.
-async function restore(request: APIRequestContext, settings?: Record<string, string>) {
+async function restore(request: APIRequestContext, settings?: Record<string, string>, panels = [{ row: 0, col: 0 }, { row: 0, col: 1 }]) {
   const before = exists(OUT) ? readFile(OUT) : null;
   const restoreSettings = snapshotSettings();
   try {
     putFile(OUT, JSON.stringify({ channelOutputs: [{ type: 'LEDPanelMatrix', subType: 'fpp-tests-panels', enabled: 0,
-      panelWidth: 64, panelHeight: 32, panelScan: 16, panels: [{ row: 0, col: 0 }, { row: 0, col: 1 }] }] }));
+      panelWidth: 64, panelHeight: 32, panelScan: 16, panels }] }));
     const backup = await (await request.post('/backup.php', { form: { btnDownloadConfig: '1', backuparea: 'channelOutputs' } })).json();
     if (settings) backup.settings = { system_settings: [settings] };
     setSettingInFile('LEDPanelsLayout', '4x4');
@@ -46,11 +46,15 @@ test("restoring only the Channel Outputs of a full backup leaves this player's o
 });
 
 test("restoring the Channel Outputs of a full backup takes the panel layout from the backup's settings", async ({ request }) => {
-  test.fail(true, "processRestoreDataArray never gets the backup's system settings (FUTURE.md)");
   expect((await restore(request, FULL)).layout).toBe('5x3');
 });
 
 test('a backup of one row of panels with no stored layout gets its layout from the panels', async ({ request }) => {
-  test.fail(true, 'a highest row or column of 0 is taken for none (FUTURE.md)');
   expect((await restore(request)).layout).toBe('2x1');
+});
+
+test('so does one of a single column, of one panel, or of a full backup with no layout in its settings', async ({ request }) => {
+  expect((await restore(request, undefined, [{ row: 0, col: 0 }, { row: 1, col: 0 }, { row: 2, col: 0 }])).layout).toBe('1x3');
+  expect((await restore(request, undefined, [{ row: 0, col: 0 }])).layout).toBe('1x1');
+  expect((await restore(request, { HostDescription: 'fpp-tests from the backup' })).layout).toBe('2x1');
 });

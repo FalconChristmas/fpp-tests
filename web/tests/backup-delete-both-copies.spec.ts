@@ -44,6 +44,25 @@ function removeDrive() {
     `[ -d /mnt/tmp ] && find /mnt/tmp -mindepth 1 -delete 2>/dev/null; true`);
 }
 
+test('a backup the drive will not let go of keeps its copy on the player', async ({ request }) => {
+  // A folder of that name: it is there, and deleting it as a file fails, as
+  // on a drive that has gone read-only.
+  try {
+    await keepingSettings(async () => {
+      standInDrive();
+      inPlayer('sh', '-c', `mkdir -p ${ON_DRIVE} ${BACKUPS}`);
+      putFile(`${BACKUPS}/${NAME}`, '{}');
+      setSettingInFile('jsonConfigBackupUSBLocation', DEV);
+      const del = await (await request.delete(`/api/backups/configuration/JsonBackupsAlternate/${NAME}`)).text();
+      expect(del).toContain('Unable to delete file');
+      expect(exists(`${BACKUPS}/${NAME}`), "the player's copy went, though the drive's could not").toBe(true);
+    });
+  } finally {
+    removeDrive();
+    inPlayer('rm', '-f', `${BACKUPS}/${NAME}`);
+  }
+});
+
 test('deleting a backup from the backup drive deletes the copy on the player too', async ({ request }) => {
   // Also f829ec343: the delete's answer is under the capitalized Status key.
   const json = JSON.stringify({ fpp_backup_version: '8.0', backup_comment: 'fpp-tests both copies', backup_taken: 1790000000 });

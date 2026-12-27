@@ -76,7 +76,6 @@ for (const [name, blocked] of [['the first half', AREAS.slice(0, 3)], ['the seco
 // Each plugin's config files are written in turn, under one result.
 for (const [which, blocked] of [['last', 'plugin.fpp-tests-b'], ['first', 'plugin.fpp-tests-a']] as const) {
   test(`a plugin with two config files, the ${which} of which cannot be written, is reported as failed`, async ({ request }) => {
-    test.fail(which === 'first', "only the plugin's last file decides what is reported (FUTURE.md)");
     const files = ['plugin.fpp-tests-a', 'plugin.fpp-tests-b'];
     const NAME = 'fpp-tests-plugin-files_20260101000000.json';
     await keeping(files.map((f) => `${CONFIG}/${f}`), async () => {
@@ -90,6 +89,29 @@ for (const [which, blocked] of [['last', 'plugin.fpp-tests-b'], ['first', 'plugi
         const other = files.find((f) => f !== blocked)!;
         expect(readFile(`${CONFIG}/${other}`)).toBe(`from = "${other}"`);
         expect(reply.Message.plugins['fpp-tests'].SUCCESS, JSON.stringify(reply)).toBe(false);
+      } finally {
+        inPlayer('rm', '-f', `${BACKUPS}/${NAME}`);
+      }
+    });
+  });
+}
+
+// So are the files of an area that is a folder.
+for (const [which, blocked] of [['last', 'fpp-tests-b.sh'], ['first', 'fpp-tests-a.sh']] as const) {
+  test(`a restore of two scripts, the ${which} of which cannot be written, is reported as failed`, async ({ request }) => {
+    const files = ['fpp-tests-a.sh', 'fpp-tests-b.sh'];
+    const SCRIPTS = '/home/fpp/media/scripts';
+    const NAME = 'fpp-tests-script-files_20260101000000.json';
+    await keeping(files.map((f) => `${SCRIPTS}/${f}`), async () => {
+      try {
+        putFile(`${BACKUPS}/${NAME}`, JSON.stringify({ fpp_backup_version: '8.0',
+          show_setup: { scripts: Object.fromEntries(files.map((f) => [f, ['#!/bin/sh', `# ${f}`]])) } }));
+        block(`${SCRIPTS}/${blocked}`);
+        const r = await request.post(`/api/backups/configuration/restore/JsonBackups/${NAME}`, { data: 'show_setup/scripts' });
+        const reply = await r.json();
+        const other = files.find((f) => f !== blocked)!;
+        expect(readFile(`${SCRIPTS}/${other}`)).toBe(`#!/bin/sh\n# ${other}`);
+        expect(reply.Message.show_setup.scripts, JSON.stringify(reply)).toMatchObject({ ATTEMPT: true, SUCCESS: false });
       } finally {
         inPlayer('rm', '-f', `${BACKUPS}/${NAME}`);
       }

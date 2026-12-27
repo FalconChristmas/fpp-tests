@@ -56,7 +56,6 @@ test("the player's backups are listed when the backup drive holds none (the cont
 });
 
 test("the player's backups are listed while the backup drive is mounted elsewhere", async ({ request }) => {
-  test.fail(true, "GetAvailableJSONBackups takes the drive's refusal, a string, for a list (FUTURE.md)");
   await keepingSettings(async () => {
     localBackup();
     standInMounts(['/dev/sdz8 /media/fpp-tests-elsewhere']);
@@ -66,7 +65,6 @@ test("the player's backups are listed while the backup drive is mounted elsewher
 });
 
 test('a settings backup is answered for while the backup drive is mounted elsewhere', async ({ request }) => {
-  test.fail(true, 'the listing it prunes by ends in a PHP fatal error, and the backup is not copied or pruned (FUTURE.md)');
   const before = inPlayer('ls', BACKUPS).split('\n');
   try {
     await keepingSettings(async () => {
@@ -88,9 +86,24 @@ test('the backups on a drive are listed by name, without what else is in their f
 });
 
 test('asked for the backups of a drive that is mounted elsewhere, the player gives a list or a reason', async ({ request }) => {
-  test.fail(true, "GetAvailableJSONBackupsOnDevice takes the drive's refusal, a string, for a list (FUTURE.md)");
   standInMounts(['/dev/sdz8 /media/fpp-tests-elsewhere']);
-  JSON.parse(await text(request, `${API}/list/sdz8`));
+  expect(await (await request.get(`${API}/list/sdz8`)).json()).toEqual([expect.stringContaining('mounted on')]);
+});
+
+test('a backup on a drive that is mounted elsewhere is not deleted, sent or restored, and the player keeps its copy', async ({ request }) => {
+  await keepingSettings(async () => {
+    localBackup();
+    standInMounts(['/dev/sdz8 /media/fpp-tests-elsewhere']);
+    setSettingInFile('jsonConfigBackupUSBLocation', 'sdz8');
+    const refused = { Status: expect.stringContaining('mounted on'), file: LOCAL, dir: 'JsonBackupsAlternate' };
+    expect(await (await request.get(`${API}/JsonBackupsAlternate/${LOCAL}`)).json()).toEqual(refused);
+    expect(await (await request.delete(`${API}/JsonBackupsAlternate/${LOCAL}`)).json()).toEqual(refused);
+    expect(inPlayer('ls', BACKUPS)).toContain(LOCAL);
+    const restored = await (await request.post(`${API}/restore/JsonBackupsAlternate/${LOCAL}`, { data: 'all' })).json();
+    expect(restored.Success, JSON.stringify(restored)).toBe(false);
+    expect(restored.Message).toContain('mounted on');
+    expect(inPlayer('sh', '-c', 'test -e /fpp_restored && echo there || true')).toBe('');
+  });
 });
 
 const mountIt = async (request: APIRequestContext, where = 'fpp-tests-mnt') =>

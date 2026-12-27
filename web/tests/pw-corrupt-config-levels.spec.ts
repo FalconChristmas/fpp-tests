@@ -107,23 +107,27 @@ test.describe('is not answered as saved', () => {
   });
 
   test('a route level that a file that does not parse kept from being saved', async ({ request }) => {
-    test.fail(true, 'pw_update_json_file() answers true when the change was declined for an unreadable file (FUTURE.md)');
     writeFile(INPUT, cut(BUSES));
     const r = await post(request, 'audio/routing/volume', { inputGroupId: 1, outputGroupId: 1, volume: 40 });
     expect(r.message).not.toMatch(/^Volume saved/);
   });
 
+  for (const [what, bytes] of [['filled with NULs', 200], ['left empty', 0]] as const) {
+    test(`a group level kept from being saved by a file a power cut ${what}`, async ({ request }) => {
+      inPlayer('sh', '-c', `head -c ${bytes} /dev/zero > ${OUTPUT}`);
+      expect(await post(request, 'audio/group/volume', { sink: 'fpp_group_out', volume: 40 })).toMatchObject({ saved: false });
+    });
+  }
+
   test('a group level that a file that does not parse kept from being saved', async ({ request }) => {
-    test.fail(true, 'pw_update_json_file() answers true when the change was declined for an unreadable file (FUTURE.md)');
     writeFile(OUTPUT, cut(GROUPS));
     expect(await post(request, 'audio/group/volume', { sink: 'fpp_group_out', volume: 40 })).toMatchObject({ saved: false });
   });
 });
 
 test('a preset saved while the input groups cannot be read does not empty the one of that name', async ({ request }) => {
-  test.fail(true, 'SaveRoutingPreset() saves a preset with no routes when the input groups do not parse (FUTURE.md)');
   writeFile(OUTPUT, GROUPS);
   writeFile(INPUT, cut(BUSES));
-  await request.post('/api/pipewire/audio/routing/presets', { data: { name: 'Show' } });
+  expect(await post(request, 'audio/routing/presets', { name: 'Show' })).toMatchObject({ status: 'error' });
   expect(JSON.parse(readFile(`${PRESETS}/Show.json`)).routing).toEqual(PRESET.routing);
 });
