@@ -1,6 +1,6 @@
-"""A sequence keeps its own time while network input arrives that asks to be
-sent out at once: DDP packets with the push flag, E1.31 sync packets and
-ArtSync."""
+"""A sequence keeps its own time and its own look while network input arrives
+that asks to be sent out at once: DDP packets with the push flag, E1.31 sync
+packets and ArtSync."""
 
 import os
 import struct
@@ -13,6 +13,8 @@ from packets import ACN_ID, ARTNET_PORT, DDP_PORT, E131_PORT, Sender, artdmx, dd
 from show import playlist, sequence_entry
 from test_bridge_inputs import (ARTNET_SIZE, ARTNET_UNIVERSE, CHANNELS, E131_SIZE, OUT_PORT, region, setup,
                                 wait_output)
+from test_output_processors import half, per_channel, proc, write_processors
+from test_sequence_api import api
 from udp import Listener
 
 STEP = 0.05  # 20 frames a second
@@ -105,3 +107,51 @@ def test_pushed_data_over_a_sequence_goes_out_at_once_and_leaves_its_speed(fppd,
     bridged = [s for s in during if region(s[2], DDP_OFFSET + 1, len(DDP_DATA)) == DDP_DATA]
     assert len(bridged) > 3 * 20 * 1.5, f"{len(bridged)} outputs with the pushed data in 3 s: the pushes waited"
     assert abs(moved) < 0.5, f"the sequence is {moved:+.1f} frames from its place after 3 s"
+
+
+@pytest.mark.parametrize("state", ["playing", "input begins", "paused", "ended"])
+def test_pushed_data_over_a_sequence_leaves_its_frames_dimmed_once(fppd, state):
+    """With "Prioritize Bridge" and DDP pushes coming in faster than the
+    sequence's frames, every output holds the frame as a Brightness processor
+    makes it from the one in the file, however often that frame goes out:
+    of a playing sequence, from the first push on, of a paused one, and of
+    one that has ended while its playlist waits in a pause. Channels 1-3 hold
+    the frame's number and aren't dimmed.
+
+    Regression: 0015878b39. Bridged data that came in marked the frame as not
+    yet processed, though it was, and the next output dimmed it again: 50 %,
+    25 %, 12 %. For "playing" that came in with 53b8f1942b above; this passes
+    on that commit's parent, where each output read a new frame. The other
+    three failed there too, "input begins" on one output."""
+    setup(fppd)
+    fppd.settings(bridgeDataPriority="Prioritize Bridge")
+    # Channels 4 to 600, up to the pushed ones.
+    write_processors(fppd, [proc("Brightness", start=4, count=DDP_OFFSET - 3, brightness=50, gamma=1.0)])
+    dim = per_channel(4, DDP_OFFSET - 3, half)
+    frames = unique_frames(40 if state == "ended" else 400, CHANNELS)
+    want = {f[:3]: dim(f)[:DDP_OFFSET] for f in frames}
+    write_fseq(os.path.join(fppd.media, "sequences", "Show.fseq"), frames, step_ms=int(STEP * 1000))
+    fppd.write("playlists/Show.json", playlist("Show", [
+        sequence_entry("Show.fseq"), {"type": "pause", "enabled": 1, "playOnce": 0, "duration": 30}]))
+    with Listener(OUT_PORT) as out:
+        fppd.start()
+        fppd.command("Start Playlist", "Show", "false", "false")
+        wait_output(fppd, out, lambda f: f[:3] in want, "the sequence")
+        if state == "paused":
+            api(fppd, "/sequence/current/togglePause")
+        elif state == "ended":
+            wait_output(fppd, out, lambda f: f[:3] == frames[-1][:3], "the last frame")
+        with Sender(INPUT["DDP push"], interval=STEP / 2.5):
+            if state == "playing":
+                time.sleep(0.5)
+            begin = time.monotonic()
+            time.sleep(2)
+            end = time.monotonic()
+        with out.lock:
+            pushed = [data for t, data in out.packets if begin <= t < end and len(data) == CHANNELS
+                      and region(data, DDP_OFFSET + 1, len(DDP_DATA)) == DDP_DATA]
+    assert len(pushed) > 2 * 20 * 1.5, f"{len(pushed)} outputs with the pushed data in 2 s: the pushes waited"
+    wrong = [f for f in pushed if f[:DDP_OFFSET] != want.get(f[:3])]
+    assert not wrong, (f"{len(wrong)} of {len(pushed)} outputs don't hold the frame dimmed once; frame "
+                       f"{int.from_bytes(wrong[0][:3], 'big')}, channel 4 on: want "
+                       f"{list(want.get(wrong[0][:3], b'')[3:9])}, got {list(wrong[0][3:9])}")
