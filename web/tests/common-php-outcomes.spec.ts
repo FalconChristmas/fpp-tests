@@ -164,3 +164,31 @@ git remote add fork ${GIT}/fork.git; git config --add remote.fork.fetch '+refs/p
     sh(`rm -rf ${GIT}; ${clear}`);
   }
 });
+
+test('with the update server down, a newer commit at the upgrade source is still found', async ({ request }) => {
+  const branch = php('echo getFPPBranch();').trim();
+  const cache = `/tmp/cache_git_${branch}.cache`;
+  const gh = new FakeGitHub({ [COMMITS]: { status: 500, body: 'fpp-tests' } });
+  const status = async () => {
+    clearReleaseCaches();
+    return (await request.get('/api/system/updateStatus', { timeout: 60_000 })).json();
+  };
+  try {
+    sh(`set -e; rm -rf /opt/fpp/.git /tmp/cache_local_git_*; git init -q -b fpp-tests /tmp/fpp-tests-git; cd /tmp/fpp-tests-git
+      git -c user.name=t -c user.email=t@t commit -q --allow-empty -m one; mv .git /opt/fpp/.git; rm -rf /tmp/fpp-tests-git`);
+    const local = inPlayer('git', '--git-dir=/opt/fpp/.git', 'rev-parse', '--short=9', 'HEAD').trim();
+    gh.start();
+    // What the last look at the upgrade source found, still fresh.
+    writeFile(cache, 'abcdef123');
+    expect(await status()).toMatchObject({ checked: true, commitUpdateAvailable: true, remoteCommit: 'abcdef123', localCommit: local });
+    writeFile(cache, local);
+    expect(await status()).toMatchObject({ checked: true, commitUpdateAvailable: false });
+
+    // An answer that lists no branches is no answer: not "up to date".
+    gh.routes({ [COMMITS]: { json: { error: 'fpp-tests' } }, [LATEST]: { status: 404, body: '{}' } });
+    expect(await status()).toMatchObject({ checked: false, commitUpdateAvailable: false, branchUpgradeAvailable: false });
+  } finally {
+    gh.stop();
+    sh(`rm -rf /opt/fpp/.git /tmp/cache_local_git_* ${cache}`);
+  }
+});
