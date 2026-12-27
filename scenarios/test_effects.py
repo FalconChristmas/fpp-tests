@@ -343,6 +343,25 @@ def test_background_effect_starts_with_fppd(fppd):
         assert running(fppd) == ["background"]
 
 
+@pytest.mark.parametrize("mine", ["background_box1", "background-box1", None],
+                         ids=["underscore", "hyphen", "none_of_its_own"])
+def test_a_remote_starts_its_own_background_effect(fppd, mine):
+    """A remote named box1 starts background_box1.eseq or background-box1.eseq
+    in place of background.eseq: either separator works, as it does for a
+    remote's own sequences. With no file of its own it starts background.eseq.
+
+    Regression, with the hyphen: acbf8103b7 (fpp#3390). The file was found,
+    but the name with the underscore was started, which was not there, and no
+    background effect ran at all."""
+    write_eseq(fppd, "background", solid(20, SIZE, 0x11), START)
+    if mine:
+        write_eseq(fppd, mine, solid(20, SIZE, 0x66), START)
+    outputs_only(fppd)
+    fppd.settings(fppMode="remote", HostName="box1")
+    fppd.start()
+    assert running(fppd) == [mine or "background"]
+
+
 def test_pause_background_effects_while_a_sequence_plays(fppd):
     """With pauseBackgroundEffects set, an effect started as a background
     effect is not drawn while a sequence plays; a foreground one still is."""
