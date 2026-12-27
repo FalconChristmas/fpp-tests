@@ -10,10 +10,12 @@ from ddp import DdpReceiver
 from fseq import solid_frames
 from show import install
 from test_overlay_image_effect import distinct, image_effect, model, wait_frame, write_png
-from test_overlays import CHANNELS, effect, matrix, running_effect, setup
+from test_overlays import CHANNELS, effect, matrix, running_effect, setup, stop_effects
 from test_text_effect import start, text
 
 SCROLL = "Right to Left"
+# Effects that end by themselves, given 3 seconds.
+LONGER = {"Bars": {"time": "3000"}, "Color Fade": {"fadeIn": "1500", "fadeOut": "1500"}}
 
 
 def message_sender(fppd, kind):
@@ -66,7 +68,8 @@ def test_a_model_enabled_by_a_message_goes_off_after_the_last(fppd, kind, messag
 @pytest.mark.parametrize("before", ["Bars", "Blink"])
 def test_a_model_enabled_by_another_effect_goes_off_after_a_message(fppd, before):
     """The same when what the message replaces is another effect that enabled
-    the model and would have disabled it when it ended.
+    the model: Bars, which would have disabled it when it ended, or Blink,
+    which runs until it is stopped.
 
     Regression: 323669d81f."""
     send = message_sender(fppd, "Image")
@@ -75,6 +78,55 @@ def test_a_model_enabled_by_another_effect_goes_off_after_a_message(fppd, before
     send(SCROLL)
     messages_over(fppd)
     assert model(fppd)["isActive"] == 0, "the message is over and the model is still on"
+
+
+def test_a_scroll_ended_by_a_centred_text_without_a_duration(fppd):
+    """A centred Text with Duration 0 ends a Text scroll. If the scroll
+    enabled the model, the text is taken down again at once, as it is on a
+    disabled model, and the model goes off.
+
+    Regression: 323669d81f. The model stayed on, with nothing left to
+    disable it."""
+    send = message_sender(fppd, "Text")
+    send(SCROLL)
+    time.sleep(0.4)
+    assert running_effect(fppd, "M") == "Text", "the scroll was over too soon to test this"
+    send("Center")
+    messages_over(fppd)
+    assert model(fppd)["isActive"] == 0, "the messages are over and the model is still on"
+
+
+@pytest.mark.parametrize("before, mode", [
+    ("Blink", "Single"), ("Blink", "Gradient Horizontal"), ("Bars", "Single"), ("Color Fade", "Single"),
+    ("Image", "Single"), ("Text", "Single"),
+], ids=["Blink", "Blink-gradient-text", "Bars", "Color-Fade", "Image-scroll", "centred-text"])
+def test_a_centred_text_without_a_duration_leaves_an_effect_running(fppd, before, mode):
+    """A centred Text with Duration 0 ends only a Text scroll or an animated
+    text. Any other effect that enabled the model goes on, and so does the
+    time of a centred text that had a Duration. The model goes off when that
+    is over.
+
+    Regression: abeb5c5cd1. 323669d81f ended them too, and the model
+    went off 25 ms after the text."""
+    font = start(fppd)
+    fppd.command("Overlay Model State", "M", "Disabled")
+    if before == "Image":
+        write_png(fppd, "pic.png", distinct(4, 3))
+        image_effect(fppd, "pic.png", SCROLL, speed=20)
+    elif before == "Text":
+        text(fppd, font, duration="2")
+    else:
+        effect(fppd, "M", before, **LONGER.get(before, {}))
+    assert running_effect(fppd, "M") == before
+    assert model(fppd)["isActive"] == 1
+    text(fppd, font, mode=mode, duration="0")
+    time.sleep(0.4)
+    assert running_effect(fppd, "M") == before, "the text ended the effect"
+    assert model(fppd)["isActive"] == 1, "the text disabled the model"
+    if before == "Blink":  # it goes on until it is stopped
+        stop_effects(fppd, "M")
+    messages_over(fppd)
+    assert model(fppd)["isActive"] == 0, "the effect is over and the model is still on"
 
 
 @pytest.mark.parametrize("kind", ["Text", "Image"])
