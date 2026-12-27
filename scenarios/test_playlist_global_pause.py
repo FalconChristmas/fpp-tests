@@ -6,18 +6,23 @@ Entries append digits to a trace (see test_playlist_entries.py).
 
 import pytest
 
-from test_playlist_commands import start, wait_idle, wait_in_pause
-from test_playlist_entries import pause, status, step, trace
+from test_playlist_commands import start, wait_idle, wait_in_pause, wait_trace
+from test_playlist_entries import branch, pause, status, step, trace
+from test_schedule_calendar import YEAR, ZONE
 
 GAP = 3000
 
 
-def play(fppd, main, lead_out=(), gap=GAP):
-    """No lead-in, so that the first gap is the one after the first entry."""
+def play(fppd, main, lead_out=(), gap=GAP, clock=None):
+    """No lead-in, so that the first gap is the one after the first entry.
+    With `clock`, fppd's wall clock starts there."""
     fppd.write("playlists/P.json", {
         "name": "P", "repeat": 0, "loopCount": 0, "leadIn": [], "mainPlaylist": main,
         "leadOut": list(lead_out), "globalPauseBetweenSequencesMS": gap})
-    fppd.start()
+    if clock:
+        fppd.start(fake_time=clock, tz=ZONE)
+    else:
+        fppd.start()
     fppd.command("Set Variable", "trace", "Value", "0")
     start(fppd, "P")
 
@@ -26,9 +31,9 @@ def in_the_gap(fppd):
     return status(fppd)["global_pause"].get("active")
 
 
-def wait_in_gap(fppd, want):
+def wait_in_gap(fppd, want, timeout=10):
     fppd.wait_for(lambda: trace(fppd) == want and in_the_gap(fppd),
-                  timeout=10, interval=0.05, what=f"the global pause after {want!r}")
+                  timeout=timeout, interval=0.05, what=f"the global pause after {want!r}")
 
 
 def ends(fppd):
@@ -84,3 +89,53 @@ def test_next_after_stop_gracefully_in_the_global_pause(fppd, in_gap, lead_out, 
     fppd.command("Next Playlist Item")
     ends(fppd)
     assert trace(fppd) == want
+
+
+OPEN, CLOSED = f"{YEAR}-06-10 21:58:00", f"{YEAR}-06-10 22:03:00"
+
+
+def until_closing():
+    """A Branch that goes back to item 1 from 17:00 to 22:00, and on after
+    that."""
+    return branch("Time", true_type="Index", trueNextSection="main", trueNextItem=1,
+                  startTime="17:00:00", endTime="22:00:00")
+
+
+@pytest.mark.parametrize("second_pass", [False, True], ids=["first_pass", "second_pass"])
+@pytest.mark.parametrize("clock", [OPEN, CLOSED], ids=["open", "closed"])
+def test_next_in_the_global_pause_before_a_last_branch_runs_it(fppd, clock, second_pass):
+    """A playlist whose last item is a Branch that starts it over until 22:00:
+    Next Playlist Item in the global pause before the Branch runs its test.
+    Before 22:00 the playlist starts over, after it the playlist ends, whatever
+    the Branch did on the pass before.
+
+    Regression, open on the first pass and closed on the second: 71bf1a3b6b
+    (fpp#3305). The Branch was marked finished without its test, and the
+    playlist went where it had gone the last time: after 22:00 the items
+    played again, and on the first pass, with no last time, it ended."""
+    play(fppd, [step(1), step(2), until_closing()], clock=OPEN if second_pass else clock)
+    played = "1212" if second_pass else "12"
+    wait_in_gap(fppd, played, timeout=30)  # there are four gaps before the second pass's
+    if second_pass and clock == CLOSED:
+        fppd.set_clock(CLOSED)
+    fppd.command("Next Playlist Item")
+    if clock == OPEN:
+        wait_trace(fppd, played + "1")
+    else:
+        ends(fppd)
+        assert trace(fppd) == played
+
+
+@pytest.mark.parametrize("clock", [OPEN, CLOSED], ids=["open", "closed"])
+def test_next_during_the_item_before_a_last_branch_runs_it(fppd, clock):
+    """The same while the item before the Branch plays: Next goes on to the
+    Branch, which starts the playlist over before 22:00 and ends it after."""
+    play(fppd, [step(1), pause(60), until_closing()], gap=500, clock=clock)
+    wait_in_pause(fppd, "1")
+    fppd.wait_for(lambda: not in_the_gap(fppd), what="the pause item to start")
+    fppd.command("Next Playlist Item")
+    if clock == OPEN:
+        wait_trace(fppd, "11")
+    else:
+        ends(fppd)
+        assert trace(fppd) == "1"
