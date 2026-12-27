@@ -208,6 +208,41 @@ test("the Value beside a song's or playlist's name is marked as text, whatever c
   await expect(badge).toHaveText('Text');
 });
 
+// Regression: ce41702110. Beside a playlist's or song's name, the editor went
+// on reading a variable's name in the Value as fppd no longer does: with a
+// bracket after it there was no hint, and the eye put the value in the name.
+test("a variable's name within a playlist's name is only text, and the editor says so", async ({ page, request }) => {
+  await setVariable(request, VAR, '7');
+  const dialog = await openIf(page, request, { op: 'AND', conditions: [{ source: 'Current Playlist', name: '', comparator: 'equal to', value: '' }] });
+  const editor = await editLeaf(page, dialog.locator('.condListRow'));
+  const value = field(editor, 'Value').locator('textarea');
+  const warning = editor.locator('.text-warning');
+  const popup = page.locator('.modal:has(.modal-title:text-is("How this condition evaluates"))');
+  const eye = async (shows: string) => {
+    await editor.locator('button[title="Show how this condition currently evaluates"]').click();
+    await expect(popup.locator('.condValuePreviewBody')).toContainText(`Values substitutedCurrent Playlist equal to ${shows}`);
+    await settled(popup);
+    await popup.locator('.modal-footer button', { hasText: 'Close' }).click();
+    await expect(popup).toHaveCount(0);
+  };
+  // Exactly its name, or used in an "=" formula, it is the variable.
+  await value.fill(VAR);
+  await eye('Expression("7")');
+  await value.fill(`=${VAR}+1`);
+  await eye('Expression(="7"+1)');
+  await value.fill(`Finale - ${VAR}`);
+  await eye(`Expression(Finale - ${VAR})`);
+
+  await value.fill('fpp_next_playlist');
+  await expect(warning).toBeHidden();
+  await value.fill('fpp_next_playlist (2)');
+  await expect(warning).toContainText('Contains "fpp_next_playlist"');
+  // Compared with anything else it is a formula, and needs no wrapping.
+  await field(editor, 'Source').locator('select').selectOption('Expression');
+  await value.fill('fpp_next_playlist (2)');
+  await expect(warning).toBeHidden();
+});
+
 test('the eye shows how the condition evaluates now, with each variable it uses', async ({ page, request }) => {
   await setVariable(request, VAR, '7');
   const dialog = await openIf(page, request, { op: 'AND', conditions: [{ source: 'Expression', name: VAR, comparator: 'greater than', value: '5' }] });
