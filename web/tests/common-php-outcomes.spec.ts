@@ -209,3 +209,28 @@ test('a player whose identity cannot be worked out says so, and asks again next 
     sh(`rm -f ${files}; mv ${DIR}/kept/* /tmp/ 2>/dev/null; rm -rf ${DIR}`);
   }
 });
+
+test('names and addresses are given in the form the player can use', () => {
+  const got = JSON.parse(php(`
+$v4 = array('unicast' => array(array('family' => 2)));
+echo json_encode(array(
+  'hosts' => array_map('fppUrlHost', array('', '192.0.2.7', 'player.local', '2001:db8::7', '[2001:db8::7]', 'fe80::7%eth0')),
+  'serial' => array(
+    SerialStableName('ttyUSB0', 'serial/by-id/a', 'serial/by-path/b', 'SN1'),
+    SerialStableName('ttyUSB0', 'serial/by-id/a', 'serial/by-path/b', ''),
+    SerialStableName('ttyUSB0', 'serial/by-id/a', '', ''),
+    SerialStableName('ttyS0', '', '', '')),
+  'output' => array(
+    DefaultOutputInterface(array('eth0', 'wlan0'), array('wlan0' => $v4, 'eth0' => $v4)),
+    DefaultOutputInterface(array('eth0', 'wlan0'), array('wlan0' => $v4)),
+    DefaultOutputInterface(array('wlan1', 'eth0'), array()),
+    DefaultOutputInterface(array(), array())),
+  'redirected' => RemotePlayerActionError('192.0.2.7', 'reboot', 302, true),
+));`));
+  // An IPv6 address needs brackets in a URL.
+  expect(got.hosts).toEqual(['', '192.0.2.7', 'player.local', '[2001:db8::7]', '[2001:db8::7]', '[fe80::7%eth0]']);
+  // Without a serial number, two adapters of one make share their by-id name.
+  expect(got.serial).toEqual(['serial/by-id/a', 'serial/by-path/b', 'serial/by-id/a', 'ttyS0']);
+  expect(got.output).toEqual(['eth0', 'wlan0', 'wlan1', '']);
+  expect(got.redirected).toBe('ERROR: 192.0.2.7 redirected the reboot request (HTTP 302)\n');
+});
