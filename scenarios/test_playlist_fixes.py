@@ -347,3 +347,30 @@ def test_branch_fields(fppd, entry, expect):
     fppd.write("playlists/P.json", playlist("P", main=[step(1), entry, step(2), step(3)]))
     fppd.start()
     assert run(fppd, "P") == expect
+
+
+@pytest.mark.parametrize("window, now, expect", [
+    # a start only, 18:00 (an hour of -1 is "any")
+    ({"compInfo": {"startHour": 18, "startMinute": 0, "startSecond": 0,
+                   "endHour": -1, "endMinute": 0, "endSecond": 0}}, "18:30:00", "12"),
+    ({"compInfo": {"startHour": 18, "startMinute": 0, "startSecond": 0,
+                   "endHour": -1, "endMinute": 0, "endSecond": 0}}, "17:30:00", "13"),
+    # :10 to :50 of any hour
+    (any_hour(10, 50), "14:30:00", "12"),
+    (any_hour(10, 50), "14:55:00", "13"),
+    # an unreadable end is midnight
+    ({"startTime": "18:00:00", "endTime": "late"}, "18:30:00", "12"),
+    ({"startTime": "18:00:00", "endTime": "late"}, "17:30:00", "13"),
+], ids=["start-only-inside", "start-only-outside", "within-the-hour-inside", "within-the-hour-outside",
+        "bad-end-inside", "bad-end-outside"])
+def test_time_branch_with_an_open_or_unreadable_side(fppd, window, now, expect):
+    """A Time branch with only a start is true from then to midnight, one for
+    any hour is true between its minutes, and one whose end can't be read
+    says so in a warning and is true from its start to midnight.
+
+    Coverage, not a red check: no fix is behind it."""
+    fppd.write("playlists/P.json", time_branch(**window))
+    fppd.start(fake_time=f"2027-03-10 {now}")
+    assert run(fppd, "P") == expect
+    warned = any("invalid end time 'late'" in w for w in status(fppd).get("warnings", []))
+    assert warned == ("endTime" in window), status(fppd).get("warnings")
