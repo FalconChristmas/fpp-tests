@@ -47,7 +47,8 @@ test('a fader just moved holds against the old value, and follows a new one from
   await page.locator(FADER).fill('80');
   await draw(page, 30);
   expect(await shown(page)).toBe('30');
-  expect(sent.length).toBeGreaterThan(0);
+  // Sent a moment after the fader stops, not as it moves.
+  await expect.poll(() => sent.length).toBeGreaterThan(0);
 });
 
 test('a fader swept along sends where it stopped, not every step', async ({ page }) => {
