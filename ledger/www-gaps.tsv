@@ -1032,7 +1032,7 @@ www/js/fpp.js	psiDetailsForEntryBranch	3018	10	51	test	web/tests/playlist-branch
 www/js/fpp.js	psiExtraMediaBadge	3115	0	36	test	web/tests/status-page-entry-details.spec.ts	counts not refreshed since
 www/js/fpp.js	GetPlaylistRowHTML	3159	4	102	test	web/tests/playlist-details-edges.spec.ts	
 www/js/fpp.js	BranchItemToString	3288	17	17	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	PlaylistTypeChanged	3307	2	54	todo		auto: not examined yet
+www/js/fpp.js	PlaylistTypeChanged	3307	2	54	test	web/tests/playlist-filtered-sequence.spec.ts	
 www/js/fpp.js	PlaylistNameOK	3375	0	11	covered		auto: every line reached
 www/js/fpp.js	SetupPlaylistWarningToolTips	3432	2	9	todo		auto: not examined yet
 www/js/fpp.js	LoadPlaylistDetails	3442	1	19	test	web/tests/playlist-details-edges.spec.ts	
