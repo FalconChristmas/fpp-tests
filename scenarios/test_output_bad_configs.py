@@ -96,3 +96,17 @@ def test_an_icstation_board_says_how_many_relays_it_has(fppd, reply, relays):
         got = sent(board)
         assert got.startswith(hello), got[:20].hex(" ")
         assert set(got[len(hello):]) <= {0, on}, got[:40].hex(" ")
+
+
+def test_a_bit_relay_board_gets_a_bit_for_each_relay(fppd):
+    """A 12 relay "Bit" board gets two bytes a frame: relay 1 is the lowest
+    bit of the first, relay 9 the lowest of the second.
+
+    Coverage, not a red check: no fix is behind it.
+    """
+    with PtyReader() as pty:
+        fppd.write(OTHER, relay("Bit", pty.device, count=12))
+        fppd.start()
+        for relay_on in (1, 3, 8, 10, 13):  # the board has no relay 13
+            light(fppd, relay_on, relay_on, 255)
+        fppd.wait_for(lambda: sent(pty).endswith(b"\x85\x02" * 3), timeout=10, what="frames of 85 02")
