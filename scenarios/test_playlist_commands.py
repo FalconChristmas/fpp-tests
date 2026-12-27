@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from test_playlist_entries import TRACE, pause, playlist, status, step, trace
+from test_playlist_entries import TRACE, pause, playlist, reset, status, step, trace
 
 
 def start(fppd, name, repeat=False):
@@ -839,3 +839,21 @@ def test_start_at_item_on_the_running_playlist_keeps_its_start_time(fppd):
                   what="Q to get a start time of its own")
     fppd.command("Stop Now")
     wait_idle(fppd)
+
+
+@pytest.mark.parametrize("repeat", [False, True], ids=["once", "repeat"])
+def test_a_playlist_with_only_a_lead_out_plays_it_once(fppd, repeat):
+    """A playlist whose only entries are in the lead-out plays them, in
+    order, once, repeating or not, and goes idle.
+
+    Coverage, not a red check: no fix is behind it."""
+    fppd.write("playlists/P.json", {"name": "P", "repeat": 0, "loopCount": 0, "leadIn": [], "mainPlaylist": [],
+                                    "leadOut": [reset(), step(1), pause(2), step(2)]})
+    fppd.start()
+    start(fppd, "P", repeat=repeat)
+    wait_in_pause(fppd, "1")
+    assert status(fppd)["current_playlist"]["playlist"] == "P"
+    wait_idle(fppd)
+    time.sleep(1.5)
+    assert status_name(fppd) == "idle"
+    assert trace(fppd) == "12"
