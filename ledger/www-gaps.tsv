@@ -1352,10 +1352,10 @@ www/plugin.php	pluginRealPath	16	0	21	test	web/tests/plugin-file-containment.spe
 www/pluginconfig.php	(top level)	0	1	17	todo		auto: not examined yet
 www/plugins.php	(inline script)	0	118	2070	test	web/tests/plugin-page-install-privacy.spec.ts web/tests/plugin-reinstall-privacy-review.spec.ts web/tests/plugin-update-all-privacy.spec.ts web/tests/plugin-install-dependency-review.spec.ts web/tests/plugin-update-answers.spec.ts web/tests/plugin-details.spec.ts web/tests/plugin-release-notes-page.spec.ts web/tests/plugin-reinstall-left-alone.spec.ts; web/tests/plugins-page-browse.spec.ts	left: InsertPluginTableItem, which nothing calls; the summaries of an Update All or Reinstall where some plugins were skipped or could not be checked; a check stopped by a dropped connection; the icon and the web page button of a plugin window
 www/plugins.php	(top level)	0	1	23	untestable		only a player with no nproc command, which coreutils always has
-www/privacyConsent.inc	(top level)	0	1	4	todo		auto: not examined yet
-www/privacyConsent.inc	RecordPrivacyConsent	108	3	19	todo		auto: not examined yet
-www/privacyConsent.inc	PrivacyConsentDrift	181	2	12	todo		auto: not examined yet
-www/privacyConsent.inc	PrivacyConsentFor	209	1	9	todo		auto: not examined yet
+www/privacyConsent.inc	(top level)	0	1	4	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
+www/privacyConsent.inc	RecordPrivacyConsent	108	3	19	test	web/tests/privacy-odd-answers.spec.ts	
+www/privacyConsent.inc	PrivacyConsentDrift	181	2	12	test	web/tests/privacy-odd-answers.spec.ts	
+www/privacyConsent.inc	PrivacyConsentFor	209	1	9	test	web/tests/privacy-odd-answers.spec.ts	
 www/privacyDisclosures.inc	(top level)	0	1	3	todo		auto: not examined yet
 www/privacyTable.inc	(top level)	0	1	3	todo		auto: not examined yet
 www/proxies.php	(inline script)	0	21	291	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	

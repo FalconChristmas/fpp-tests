@@ -27,3 +27,31 @@ test('a consent without settings, with a date that is none or a setting that is 
     expect(Object.keys(got.consent.settings)).not.toContain('emailAddress2');
   });
 });
+
+test('a consent record that is damaged or gone vouches for nothing, and can be given again', async ({ request }) => {
+  await keepingSettings(async () => {
+    const consent = async () => (await request.get('/api/privacy/consent')).json();
+    const record = (text: string) => {
+      dropSettings('privacyConsent');
+      inPlayer('sh', '-c', 'printf "privacyConsent = %s\\n" "$1" >> /home/fpp/media/settings', 'sh', text);
+    };
+    setSettingInFile('ShareCrashData', '1');
+    dropSettings('privacyConsent');
+    let c = await consent();
+    expect([c.consent, c.shortfall]).toEqual([null, 'absent']);
+    expect(c.drift, 'nothing was consented to').toContain('ShareCrashData');
+    expect((await (await request.get('/api/statistics/usage?force=1')).json()).consent, 'a stamp out of nowhere').toEqual([]);
+
+    record(JSON.stringify({ settings: 'gone', version: 1 }));
+    expect((await consent()).drift).toContain('ShareCrashData');
+    expect((await (await request.post('/api/privacy/consent', { data: { via: 'settings', date: '2026-03-01T10:00:00Z', settings: { ShareCrashData: '1' } } })).json()).Status).toBe('OK');
+    c = await consent();
+    expect(c.consent.settings).toEqual({ ShareCrashData: { value: '1', date: '2026-03-01T10:00:00Z', via: 'settings' } });
+    expect(c.drift).not.toContain('ShareCrashData');
+    // A setting that is not in the file has not drifted: there is nothing to compare.
+    dropSettings('FetchVendorLogos');
+    expect((await consent()).drift).not.toContain('FetchVendorLogos');
+    setSettingInFile('ShareCrashData', '3');
+    expect((await consent()).drift, 'the control').toContain('ShareCrashData');
+  });
+});
