@@ -63,9 +63,9 @@ www/aes67-config.php	(inline script)	0	40	668	test	web/tests/aes67-page-edit.spe
 www/api/api.html	(inline script)	0	1	20	skip		The catch for a browser whose execCommand throws; api-docs has the copy buttons working without a clipboard API.
 www/api/api.php	(top level)	0	2	15	skip		Lets the API page be read before the setup wizard is finished: one assignment; line 1 is the opening tag.
 www/api/commandhelp.php	(top level)	0	8	19	skip		The head and foot for opening this file on its own; the Help menu's commandhelp.php includes it wrapped (command-help-page, command-help-tester), and nothing links to it bare.
-www/api/controllers/audioaliases.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/audioaliases.php	(top level)	0	1	2	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/api/controllers/audioaliases.php	LoadAudioCardAliases	22	0	16	test	web/tests/audio-card-aliases-save.spec.ts	unreadable alias file is no aliases
-www/api/controllers/audioaliases.php	ApplyAudioCardAlias	50	1	5	todo		auto: not examined yet
+www/api/controllers/audioaliases.php	ApplyAudioCardAlias	50	1	5	skip		loads the aliases for a caller that has none: all three pass theirs
 www/api/controllers/audioaliases.php	GetAudioCardAliases	64	19	64	test	web/tests/audio-card-aliases-save.spec.ts	unconnected aliased card listed; rest needs real sound cards
 www/api/controllers/audioaliases.php	SaveAudioCardAliases	179	4	26	test	web/tests/audio-card-aliases-save.spec.ts	trim, 128 cut, empty removal, replace-all, bad JSON 400; test.fail x4 body without aliases clears them (FUTURE.md)
 www/api/controllers/backups.php	(top level)	0	1	2	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
@@ -82,11 +82,11 @@ www/api/controllers/backups.php	RestoreJsonBackup	918	6	39	test	web/tests/backup
 www/api/controllers/backups.php	DownloadJsonBackup	1041	5	41	test	web/tests/backup-api-drive-download-restore.spec.ts web/tests/backup-restore-incomplete.spec.ts	from the backup drive with its attachment header, not found on the drive and with no drive chosen; a backup whose out-of-line blobs cannot be rebuilt is refused (2026-12-27)
 www/api/controllers/backups.php	DeleteJsonBackup	1138	1	32	test	web/tests/file-api-edges.spec.ts	
 www/api/controllers/backups.php	MountReturnCodeMap	1229	7	17	test	web/tests/backup-drive-listing-and-mount.spec.ts	through a failed mount. Left: 64 and unknown codes, which mount does not give for one drive
-www/api/controllers/cape.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/cape.php	(top level)	0	1	2	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/api/controllers/cape.php	GetCapeDefaultSettings	84	2	28	test	web/tests/cape-signing-data-refusals.spec.ts	invalid regime 400
 www/api/controllers/cape.php	GetEEPROMVendorLists	166	1	56	test	web/tests/cape-services-refused.spec.ts	
-www/api/controllers/cape.php	GetCapeOptions	260	2	12	todo		auto: not examined yet
-www/api/controllers/cape.php	GetEEPROMFilename	292	5	21	todo		auto: not examined yet
+www/api/controllers/cape.php	GetCapeOptions	260	2	12	untestable		the Pi and PocketBeagle folders: needs that board
+www/api/controllers/cape.php	GetEEPROMFilename	292	5	21	untestable		registers a cape's EEPROM again in /sys/bus/i2c, which the container has none of
 www/api/controllers/cape.php	GetSigningDataHelper	347	10	64	test	web/tests/cape-signing-data-refusals.spec.ts	invalid key and order refused on signingData and signingFile
 www/api/controllers/cape.php	GetSigningFile	484	3	6	test	web/tests/cape-signing-data-refusals.spec.ts	refusals carry no download header
 www/api/controllers/cape.php	SignEEPROMHelper	507	9	36	test	cape-signing-eeprom-data.spec.ts cape-signing-online.spec.ts	write back, backup, detect_cape; empty eeprom wipe test.fail
@@ -94,7 +94,7 @@ www/api/controllers/cape.php	SignEEPROM	578	0	30	test	cape-signing-online.spec.t
 www/api/controllers/cape.php	PostSigningData	641	6	15	test	web/tests/cape-signing-packet-upload.spec.ts	what is left is an upload with no file name, which PHP always gives
 www/api/controllers/cape.php	RedeemVoucher	687	4	45	test	web/tests/cape-services-refused.spec.ts	
 www/api/controllers/cape.php	RecordCapeLicenseCheck	879	0	11	test	web/tests/cape-license-check-notice.spec.ts	2026-11-13: notice URL/params, 7-day quiet, 24h retry, logo fallback, non-http/no marker, 404 without marker; FAULT stale lastSuccess on new cape / failed weekly (FUTURE.md)
-www/api/controllers/channel.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/channel.php	(top level)	0	1	2	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/api/controllers/channel.php	channel_input_get_stats	27	2	9	test	web/tests/pw-answers-without-fppd.spec.ts	fppd stopped; runs on a second player, which a coverage run does not count
 www/api/controllers/channel.php	channel_input_delete_stats	55	0	11	test	web/tests/api-effects-all-and-input-stats.spec.ts	passed to fppd; the stats still read
 www/api/controllers/channel.php	channel_get_output	214	2	32	test	web/tests/api-channel-output-remote-garbage.spec.ts web/tests/api-sequence-names-and-output-cache.spec.ts	
@@ -104,13 +104,13 @@ www/api/controllers/configfile.php	GetConfigFileList	86	0	10	covered		auto: ever
 www/api/controllers/configfile.php	DownloadConfigFile	119	0	10	covered		auto: every line reached
 www/api/controllers/configfile.php	UploadConfigFile	166	4	27	test	web/tests/file-api-edges.spec.ts	left: an upload whose temporary file PHP cannot read back
 www/api/controllers/configfile.php	DeleteConfigFile	236	2	14	test	web/tests/configfile-delete-and-nested.spec.ts	deleted, not a regular file (gone, never there, a folder), refused through a link and for .htpasswd; left: unlink failing (the container's PHP is root)
-www/api/controllers/crashes.php	(top level)	0	1	6	todo		auto: not examined yet
+www/api/controllers/crashes.php	(top level)	0	1	6	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/api/controllers/crashes.php	CrashReportPath	58	2	21	test	web/tests/crash-report-names.spec.ts	bad names, path cut to basename, not-found, symlink out of the folder
 www/api/controllers/crashes.php	PostCrashUpload	187	8	36	test	web/tests/crash-report-names.spec.ts	refusals only (consent, names); a passing request uploads to the internet, so not tested
 www/api/controllers/crashes.php	PostCrashReport	294	0	59	test	web/tests/crash-report-names.spec.ts	non-JSON requests refused, no report built; building one is not tested here
 www/api/controllers/crashes.php	FppdListening	344	0	0	gone		auto: no longer in the tree
-www/api/controllers/crashes.php	BuildManualCrashReportWithoutFppd	408	6	44	todo		auto: not examined yet
-www/api/controllers/crashes.php	ManualCrashReportBaseName	468	1	8	todo		auto: not examined yet
+www/api/controllers/crashes.php	BuildManualCrashReportWithoutFppd	408	6	44	skip		gives the lock back when no name could be made or the install failed; the install failing is crash-report-install.spec.ts's
+www/api/controllers/crashes.php	ManualCrashReportBaseName	468	1	8	skip		PHP's own clock, for a player with no date command
 www/api/controllers/crashes.php	InstallManualCrashReport	487	5	12	test	web/tests/crash-report-install.spec.ts	
 www/api/controllers/crashes.php	BuildMinimalCrashReportWithoutFppd	514	12	41	test	web/tests/diagnostic-report-fppd-failure.spec.ts	2026-12-24: made with no zip command and fppd refusing; left: its own failures
 www/api/controllers/docs.php	(top level)	0	1	2	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
@@ -122,7 +122,7 @@ www/api/controllers/docs.php	MergeUndocumentedFppdRoutes	193	3	42	test	web/tests
 www/api/controllers/effects.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/api/controllers/effects.php	effects_list_ALL	44	0	15	test	web/tests/api-effects-all-and-input-stats.spec.ts	effects and sequences by name, sorted
 www/api/controllers/email.php	(top level)	0	1	3	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
-www/api/controllers/errorReport.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/errorReport.php	(top level)	0	1	2	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/api/controllers/errorReport.php	GetErrorReportPreview	26	5	35	test	web/tests/crash-report-install.spec.ts	plugins and the cape; what is left is a status with no advancedView, which this FPP always sends
 www/api/controllers/events.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/api/controllers/events.php	events_list	20	0	11	test	web/tests/events-api-read.spec.ts	list, with an unparsable file and a non-event file
@@ -176,8 +176,8 @@ www/api/controllers/git.php	GitForkBranches	553	0	118	test	web/tests/git-fork-br
 www/api/controllers/git.php	GitPullRequests	762	6	59	test	web/tests/git-lists-odd-answers.spec.ts	left: a token with a line break, which the settings file cannot hold; a pull request with neither user, whose owner is taken from its repository; the empty list kept after a failure
 www/api/controllers/help.php	(top level)	0	1	2	skip		dead: help_help has no route
 www/api/controllers/help.php	help_help	12	41	41	skip		dead: no route calls it (/api/help is not in api/index.php; the endpoint list is api.html now)
-www/api/controllers/media.php	(top level)	0	1	3	todo		auto: not examined yet
-www/api/controllers/media.php	GetMediaDuration	58	1	7	todo		auto: not examined yet
+www/api/controllers/media.php	(top level)	0	1	3	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
+www/api/controllers/media.php	GetMediaDuration	58	1	7	skip		the closing brace, after both ways out
 www/api/controllers/network.php	(top level)	0	1	3	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/api/controllers/network.php	network_wifi_scan_cache_save	383	1	6	test	web/tests/wifi-scan-security.spec.ts	
 www/api/controllers/network.php	WifiHotspotIsActive	571	1	10	skip		A hotspot on another adapter than the one asked about answers as no hotspot does; needs two WiFi adapters.
@@ -190,19 +190,19 @@ www/api/controllers/network.php	network_add_interface	1269	1	11	skip		The error 
 www/api/controllers/network.php	network_delete_interface	1318	2	28	test	web/tests/network-delete-hardware.spec.ts	left: the file that cannot be removed
 www/api/controllers/network.php	network_write_file_atomically	1382	0	9	test	web/tests/network-helper-branches.spec.ts	missing directory, rename onto a directory, no temp left, mode 0644
 www/api/controllers/network.php	network_set_interface	1417	3	88	test	web/tests/config-save-unwritable.spec.ts	2026-12-24: an interface file, or only its leases, that cannot be written is said and the old one stays; left: a saved file that does not parse
-www/api/controllers/options.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/options.php	(top level)	0	1	2	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/api/controllers/options.php	GetAudioCurrentCard	8	12	18	untestable	web/tests/options-api.spec.ts	the rest is the MacOS system_profiler branch
 www/api/controllers/options.php	GetOptions_AudioFormat	55	3	17	test	web/tests/audio-format-options.spec.ts	
 www/api/controllers/options.php	GetOptions_AudioMixerDevice	89	4	15	test	web/tests/options-api.spec.ts	card id, legacy number and none resolved for amixer; amixer failing gives no controls. The MacOS branch is left
 www/api/controllers/options.php	GetOptions_PipeWireNodes	144	2	34	test	web/tests/options-api.spec.ts	sources and sinks, internal fpp_tee_/fpp_fx_ nodes, nick in the label, aliases, node.name vs node.description, pw-dump failing
 www/api/controllers/options.php	GetOptions_AudioOutputDevice	224	14	58	test	web/tests/audio-format-options.spec.ts	what is left is macOS's list of cards
 www/api/controllers/options.php	GetOptions_AudioInputDevice	350	3	31	test	web/tests/options-api.spec.ts	ALSA short and full lists, twin cards renamed by number, Playing Media, aliases, PipeWire sources
-www/api/controllers/options.php	GetOptions_FrameBuffer	421	2	2	todo		auto: not examined yet
-www/api/controllers/options.php	GetOptions_TimeZone	490	1	10	todo		auto: not examined yet
-www/api/controllers/options.php	GetOptions_BBBLeds	581	7	18	todo		auto: not examined yet
+www/api/controllers/options.php	GetOptions_FrameBuffer	421	2	2	skip		dead: no setting has api/options/FrameBuffer as its choices, and no page asks for it
+www/api/controllers/options.php	GetOptions_TimeZone	490	1	10	skip		an empty list when find on /usr/share/zoneinfo fails
+www/api/controllers/options.php	GetOptions_BBBLeds	581	7	18	untestable		reads a BeagleBone's LED triggers
 www/api/controllers/options.php	GetOptions_GPIOS	618	0	26	test	web/tests/options-api.spec.ts	cape show and hide rules (regexes), showAllOptions, the list form
 www/api/controllers/options.php	GetOptions_AES67Interface	666	0	5	test	web/tests/network-interface-lists.spec.ts	grep -v lo and the @<link> suffix are a test.fail() (FUTURE.md); the setting it fills is read by nothing
-www/api/controllers/options.php	GetOptions	688	3	38	todo	web/tests/options-api.spec.ts	dispatcher: AudioMixerDevice, AudioInput*, GPIOS/GPIOLIST, AES67Interface, unknown name reached. Left: FrameBuffer (fpp -FB), BBBLeds
+www/api/controllers/options.php	GetOptions	688	3	38	skip		dispatch: AudioInput and FrameBuffer are asked for by nothing, AudioMixerDevice only passes on to a function with tests
 www/api/controllers/pipewire.php	(top level)	0	1	5	todo		auto: not examined yet
 www/api/controllers/pipewire.php	pw_update_json_file	78	7	21	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse; the encode and write failures (97-102) are pw-not-saved-answers.spec.ts's; the lock file that cannot be made is only logged
 www/api/controllers/pipewire.php	pw_not_saved_response	114	2	2	test	web/tests/pw-not-saved-answers.spec.ts	run in a php of its own, which coverage does not count
@@ -476,7 +476,7 @@ www/api/controllers/schedule.php	SaveSchedule	70	2	11	test	web/tests/config-save
 www/api/controllers/schedule.php	ReloadSchedule	112	2	7	test	web/tests/schedule-preview-edges.spec.ts	
 www/api/controllers/scripts.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/api/controllers/scripts.php	script_save	81	0	27	test	web/tests/script-save-body.spec.ts	text stored as sent, backup made, missing script, bad names, write failure; test.fail x7 non-string body empties or rewrites the script (FUTURE.md)
-www/api/controllers/sequence.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/sequence.php	(top level)	0	1	2	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/api/controllers/sequence.php	GetSequence	42	2	21	test	web/tests/api-sequence-names-and-output-cache.spec.ts	
 www/api/controllers/sequence.php	GetSequenceMetaData	97	3	26	test	web/tests/sequence-api-upload.spec.ts	meta of a real fseq
 www/api/controllers/sequence.php	PostSequence	158	11	55	test	web/tests/sequence-api-upload.spec.ts	upload stored byte for byte, eseq to effects, bare names only; 3 test.fail (locked file rewritten, empty body empties, fopen unchecked)
@@ -489,19 +489,19 @@ www/api/controllers/settings.php	GetSetting	41	3	35	skip		72-73: a remote answer
 www/api/controllers/settings.php	PutSetting	122	11	142	test	web/tests/settings-put-applies.spec.ts	EnableRouting into sysctl.conf (one line, rest kept, nothing but 0 or 1), skipApply, EnableTethering's default name and key, refused names; the 'scheduling' branch is dead (fppd has no EnableScheduling command; DisableScheduler is the setting); left: storageDevice on a Beagle, the no-curl backup fallback, Simple PipeWire re-apply
 www/api/controllers/settings.php	ResetFanThermalTrips	433	0	4	test	web/tests/settings-fan-trip-temperatures.spec.ts	counts not refreshed since
 www/api/controllers/settings.php	UpdateJSONValueSetting	513	2	16	test	web/tests/settings-json-value-refused.spec.ts	
-www/api/controllers/stats.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/stats.php	(top level)	0	1	2	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/api/controllers/stats.php	stats_generate	10	2	11	test	web/tests/stats-helper-branches.spec.ts	a full payload written to a temp file runs every collector
 www/api/controllers/stats.php	stats_get_last_file	94	1	14	test	web/tests/stats-consent-and-inventory.spec.ts	
 www/api/controllers/stats.php	stats_network	125	13	53	test	web/tests/stats-consent-and-inventory.spec.ts	what is left is the built-in list used when www/networkInterfaceFields.json cannot be read
-www/api/controllers/stats.php	stats_memory	274	27	45	todo		auto: not examined yet
-www/api/controllers/stats.php	stats_significantSubset	371	1	23	todo		auto: not examined yet
+www/api/controllers/stats.php	stats_memory	274	27	45	untestable		macOS only
+www/api/controllers/stats.php	stats_significantSubset	371	1	23	skip		a statistics block that is missing is left out of the comparison: all are always gathered
 www/api/controllers/stats.php	stats_publish_stats_file	537	1	30	test	web/tests/stats-consent-and-inventory.spec.ts	
 www/api/controllers/stats.php	stats_getOutputProcessors	696	6	11	test	web/tests/stats-consent-and-inventory.spec.ts	
 www/api/controllers/stats.php	stats_getFiles	722	2	12	test	web/tests/stats-consent-and-inventory.spec.ts	
 www/api/controllers/stats.php	stats_addressClass	754	0	12	test	web/tests/stats-helper-branches.spec.ts	scope classes by family, including link-local, ULA, loopback and unknown
 www/api/controllers/stats.php	stats_stackOf	781	0	10	test	web/tests/stats-helper-branches.spec.ts	v4, v6, dual and none derived from address classes
 www/api/controllers/stats.php	localPeerIdentity	810	0	1	test	web/tests/stats-helper-branches.spec.ts	a peer with no UUID and no MAC gets a salted derived identity
-www/api/controllers/stats.php	peerMacIdentity	830	1	4	todo		auto: not examined yet
+www/api/controllers/stats.php	peerMacIdentity	830	1	4	skip		an empty MAC address, which the peer list does not give
 www/api/controllers/stats.php	addMultiSyncUUID	851	1	11	test	web/tests/stats-helper-branches.spec.ts	MAC and Failed identities replaced with non-address identifiers; left: data with no systems key
 www/api/controllers/stats.php	stats_multiSyncCollect	891	4	63	test	web/tests/stats-helper-branches.spec.ts	injected peers: deduplicated by uuid, address classes and stacks counted, identities derived
 www/api/controllers/stats.php	stats_getSchedule	1080	5	14	test	web/tests/stats-consent-and-inventory.spec.ts	
@@ -550,8 +550,8 @@ www/api/controllers/system.php	ReadPackageNamesFrom	1980	1	10	untestable		popen(
 www/api/controllers/system.php	CollectOSPackageNames	2022	3	6	test	web/tests/status-and-update-activity-edges.spec.ts	
 www/api/controllers/testmode.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/api/controllers/testmode.php	testMode_Set	50	1	5	test	web/tests/status-and-update-activity-edges.spec.ts	
-www/api/controllers/validate.php	(top level)	0	1	2	todo		auto: not examined yet
-www/api/controllers/validate.php	validationFileExists	92	1	4	todo		auto: not examined yet
+www/api/controllers/validate.php	(top level)	0	1	2	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
+www/api/controllers/validate.php	validationFileExists	92	1	4	skip		an empty name: the callers looked at skip those first
 www/api/controllers/validate.php	validationMediaExists	105	0	4	covered		auto: every line reached
 www/api/controllers/validate.php	validateFPPCommand	124	2	67	test	web/tests/command-validation-files.spec.ts	sequence, effect, script, media and playlist args found/missing, skipped args, multisync hosts; test.fail a path outside the folder counts as found (FUTURE.md)
 www/api/controllers/validate.php	validate_commands	242	0	8	covered		auto: every line reached
