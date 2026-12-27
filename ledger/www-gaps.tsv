@@ -1245,9 +1245,9 @@ www/js/fpp.js	GetCommandTemplateData	15553	0	10	covered		auto: every line reache
 www/js/fpp.js	FillInCommandTemplate	15567	0	139	covered		auto: every line reached
 www/js/fpp.js	ValidateCommands	15731	2	22	todo		auto: not examined yet
 www/js/fpp.js	ShowCommandEditor	15904	0	51	covered		auto: every line reached
-www/js/fpp.js	ScheduleCalendar	16004	3	43	todo		auto: not examined yet
-www/js/fpp.js	FetchScheduleCalendarEvents	16152	4	52	todo		auto: not examined yet
-www/js/fpp.js	ScheduleCalendarItemInfo	16261	9	39	todo		auto: not examined yet
+www/js/fpp.js	ScheduleCalendar	16004	3	43	test	web/tests/schedule-calendar-edges.spec.ts	
+www/js/fpp.js	FetchScheduleCalendarEvents	16152	4	52	test	web/tests/schedule-calendar-edges.spec.ts	
+www/js/fpp.js	ScheduleCalendarItemInfo	16261	9	39	test	web/tests/schedule-calendar-edges.spec.ts	
 www/js/fpp.js	ToggleMenu	16326	0	20	covered		auto: every line reached
 www/js/fpp.js	SetSystemAugRefreshSeconds	16656	11	11	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	PluginIndicatorSafeLink	16748	2	11	test	web/tests/header-tooltips.spec.ts	
