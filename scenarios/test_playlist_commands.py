@@ -916,3 +916,29 @@ def test_a_playlist_that_cannot_be_loaded_is_not_played(fppd, bad):
     start(fppd, "P")
     wait_trace(fppd, "12")
     wait_idle(fppd)
+
+
+@pytest.mark.parametrize("bad", BAD_PLAYLISTS)
+@pytest.mark.parametrize("command", ["Insert Playlist Immediate", "Insert Playlist After Current"])
+def test_the_show_goes_on_past_an_insert_that_cannot_be_loaded(fppd, command, bad):
+    """An insert of a file fppd can't load, made while an inserted playlist is
+    on its last entry: a warning names the file, that entry plays out, and the
+    first playlist carries on where it was.
+
+    Coverage, not a red check: no fix is behind it."""
+    text, warning = BAD_PLAYLISTS[bad]
+    fppd.write("playlists/Bad.json", text)
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(2), step(2), pause(1), step(3)]))
+    fppd.write("playlists/Q.json", {"name": "Q", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                    "mainPlaylist": [step(7), pause(2)], "leadOut": []})
+    fppd.start()
+    start(fppd, "P")
+    wait_in_pause(fppd, "1")
+    fppd.command("Insert Playlist Immediate", "Q", "0", "0", "false")
+    wait_in_pause(fppd, "17")
+    fppd.command(command, "Bad", "0", "0", "false")
+    wait_trace(fppd, "1723", timeout=15)
+    wait_idle(fppd)
+    assert trace(fppd) == "1723"
+    warnings = status(fppd).get("warnings", [])
+    assert any(warning in w and "Bad" in w for w in warnings), warnings
