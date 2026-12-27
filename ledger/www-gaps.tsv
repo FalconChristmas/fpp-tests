@@ -1234,8 +1234,8 @@ www/js/fpp.js	PrintArgInputs	14243	61	717	skip	web/tests/command-editor-subcomma
 www/js/fpp.js	addItem	14744	0	0	gone		auto: no longer in the tree
 www/js/fpp.js	SyncMultistringChecks	15015	8	31	todo		auto: not examined yet
 www/js/fpp.js	ReloadContentList	15066	2	53	todo		auto: not examined yet
-www/js/fpp.js	MultiSyncHTTPPortsOf	15164	2	10	todo		auto: not examined yet
-www/js/fpp.js	FillContentList	15175	2	98	todo		auto: not examined yet
+www/js/fpp.js	MultiSyncHTTPPortsOf	15164	2	10	test	web/tests/command-hosts-in-common.spec.ts	
+www/js/fpp.js	FillContentList	15175	2	98	test	web/tests/command-hosts-in-common.spec.ts	Not reached: 15215, the name a list gives its blank entry.
 www/js/fpp.js	PopulateExistingCommand	15288	6	110	todo		auto: not examined yet
 www/js/fpp.js	fppCommandColorPicker	15417	2	67	todo		auto: not examined yet
 www/js/fpp.js	EditCommandTemplateCanceled	15513	0	5	test	web/tests/command-presets-cancel-edit.spec.ts	counts not refreshed since
