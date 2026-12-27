@@ -75,3 +75,14 @@ test('package lists that cannot be fetched at first are fetched again', async ({
   expect(ran().filter((c) => c === 'apt-get update')).toHaveLength(3);
   expect(claims()).toEqual([{ package: TOOL, requestedBy: ['user'] }]);
 });
+
+test('without package lists nothing is installed or reinstalled', async ({ request }) => {
+  const inst = await helper(request, 'install', TOOL, { available: [TOOL], updateFails: 9 });
+  expect(inst).toContain(`ERROR: 'apt-get update' did not succeed; not installing '${TOOL}'.\n\nFailed`);
+  expect(claims()).toEqual([]);
+  expect(installed()).toEqual([]);
+
+  const again = await helper(request, 'reinstall', TOOL, { installed: { [TOOL]: {} }, updateFails: 9 });
+  expect(again).toContain(`ERROR: 'apt-get update' did not succeed; not reinstalling '${TOOL}'.\n\nFailed`);
+  expect(aptChanges()).toEqual([]);
+});
