@@ -1011,7 +1011,7 @@ www/js/fpp.js	Convert24HToUIFormat	1888	0	36	covered		auto: every line reached
 www/js/fpp.js	Convert24HFromUIFormat	1938	0	40	test	web/tests/scheduler-12-hour-times.spec.ts	2026-12-24: 12-hour times with seconds
 www/js/fpp.js	HandleTableRowMouseClick	2047	0	38	test	web/tests/command-presets-page.spec.ts	2026-12-24: Shift-click up, down and between two selections, then Delete
 www/js/fpp.js	StreamURL	2135	9	92	test	web/tests/fpp-js-request-helpers.spec.ts	Not reached: 2229 runs a script tag in the output (no page FPP streams sends one), 2254-2259 a failure told to a DIV that has not shown any output yet.
-www/js/fpp.js	StreamJobs	2282	8	57	todo		auto: not examined yet
+www/js/fpp.js	StreamJobs	2282	8	57	test	web/tests/stream-jobs-failures.spec.ts	
 www/js/fpp.js	PostPutHelper	2345	2	20	test	web/tests/fpp-js-request-helpers.spec.ts	
 www/js/fpp.js	Delete	2376	3	3	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	Get	2400	0	17	covered		auto: every line reached
