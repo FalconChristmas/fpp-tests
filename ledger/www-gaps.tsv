@@ -91,7 +91,7 @@ www/api/controllers/cape.php	GetSigningDataHelper	347	10	64	test	web/tests/cape-
 www/api/controllers/cape.php	GetSigningFile	484	3	6	test	web/tests/cape-signing-data-refusals.spec.ts	refusals carry no download header
 www/api/controllers/cape.php	SignEEPROMHelper	507	9	36	test	cape-signing-eeprom-data.spec.ts cape-signing-online.spec.ts	write back, backup, detect_cape; empty eeprom wipe test.fail
 www/api/controllers/cape.php	SignEEPROM	578	0	30	test	cape-signing-online.spec.ts	online sign success, refusal, 502/unreachable, unreadable EEPROM; empty-reply wipe test.fail
-www/api/controllers/cape.php	PostSigningData	641	6	15	todo		auto: not examined yet
+www/api/controllers/cape.php	PostSigningData	641	6	15	test	web/tests/cape-signing-packet-upload.spec.ts	what is left is an upload with no file name, which PHP always gives
 www/api/controllers/cape.php	RedeemVoucher	687	4	45	todo		auto: not examined yet
 www/api/controllers/cape.php	RecordCapeLicenseCheck	879	0	11	test	web/tests/cape-license-check-notice.spec.ts	2026-11-13: notice URL/params, 7-day quiet, 24h retry, logo fallback, non-http/no marker, 404 without marker; FAULT stale lastSuccess on new cape / failed weekly (FUTURE.md)
 www/api/controllers/channel.php	(top level)	0	1	2	todo		auto: not examined yet
