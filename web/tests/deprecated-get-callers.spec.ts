@@ -23,3 +23,12 @@ test('a deprecated GET through a proxy names the client behind it, once an hour 
   const added = lines('/api/playlists/stop').slice(before);
   expect(added.map((l) => / from \S+ for (\S+) \(/.exec(l)?.[1])).toEqual(['192.0.2.61', '192.0.2.62']);
 });
+
+test('rebooting a remote by GET is marked, and reading from one is not', async ({ request }) => {
+  // No such remote: nothing is rebooted.
+  const ask = async (action: string) => (await request.get(`/api/remoteAction?action=${action}&ip=fpp-tests.invalid`, { timeout: 60_000 })).headers()['deprecation'];
+  const before = lines('/api/remoteAction?action=reboot').length;
+  expect(await ask('reboot')).toBe('true');
+  expect(await ask('updateLog')).toBeUndefined();
+  expect(lines('/api/remoteAction?action=reboot').length).toBe(before + 1);
+});

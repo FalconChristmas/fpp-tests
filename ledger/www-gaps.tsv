@@ -722,7 +722,7 @@ www/common.php	GPIOPinLabel	6487	1	4	test	web/tests/common-php-boards.spec.ts
 www/common.php	SerialStableName	6512	2	7	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	GetSerialDevices	6539	10	39	todo		auto: not examined yet
 www/common.php	PathIsWithin	6607	0	4	test	web/tests/common-value-checks.spec.ts	prefix that is not a parent, empty base, non-strings
-www/common.php	DeprecatedStateChangingGetRoute	6627	1	13	todo		auto: not examined yet
+www/common.php	DeprecatedStateChangingGetRoute	6627	1	13	test	web/tests/deprecated-get-callers.spec.ts	
 www/common.php	NoteDeprecatedStateChangingGet	6660	1	22	test	web/tests/deprecated-get-callers.spec.ts	
 www/common/audioNormalize.inc.php	(top level)	0	1	8	todo		auto: not examined yet
 www/common/audioNormalize.inc.php	AN_Available	65	4	4	todo		auto: not examined yet
