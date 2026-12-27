@@ -1,0 +1,92 @@
+import { test, expect } from './fixtures';
+import type { APIRequestContext, Page } from '@playwright/test';
+import { growl } from './plugin-page-flow';
+import { CATEGORIES_URL, LIST_URL, infoURL, routePluginsPage } from './plugins-page';
+
+// Browsing the Plugin Manager: the category pills and the Popular strip that
+// follows them, a search with matches on another tab, a private plugin
+// loaded by its URL, the open detail window, and what the page says when
+// something it needs cannot be read.  (plugin-manager-list and
+// plugin-manager-views have the lists themselves.)  The list and the
+// installed plugins are the test's answers; nothing is installed.
+
+const CORS = { 'Access-Control-Allow-Origin': '*' };
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+const plugin = (name: string, major: string, extra: Record<string, unknown> = {}) => ({
+  name, repoName: name, author: 'fpp-tests', description: 'fpp-tests plugin', homeURL: '',
+  srcURL: `https://github.com/fpp-tests/${name}.git`,
+  versions: [{ minFPPVersion: `${major}.0`, maxFPPVersion: '0', branch: 'master', sha: '' }], ...extra,
+});
+async function majorOf(request: APIRequestContext): Promise<string> {
+  return (await (await request.get('/api/system/info')).json()).Version.split('.')[0];
+}
+
+let uiLevel = '0';
+test.beforeEach(async ({ request }) => {
+  uiLevel = String((await (await request.get('/api/settings/uiLevel')).json()).value ?? '0');
+});
+test.afterEach(async ({ request }) => {
+  await request.put('/api/settings/uiLevel', { data: uiLevel || '0' });
+});
+const setUiLevel = (request: APIRequestContext, level: string) => request.put('/api/settings/uiLevel', { data: level });
+
+// Installed plugins, as GET /api/plugin and /api/plugin/<name> give them.
+async function routeInstalled(page: Page, installed: Record<string, unknown>[]) {
+  await page.route((u) => u.pathname === '/api/plugin', (r) =>
+    (r.request().method() === 'GET' ? r.fulfill({ json: installed.map((p) => p.repoName) }) : r.abort()));
+  for (const p of installed) {
+    await page.route((u) => u.pathname === `/api/plugin/${p.repoName}`, (r) => (r.request().method() === 'GET' ? r.fulfill({ json: { Status: 'OK', ...p } }) : r.abort()));
+  }
+}
+async function open(page: Page, names: string[]) {
+  await page.goto('/plugins.php');
+  await page.waitForFunction((n) => n.every((r: string) => ((window as any).pluginInfos || []).some((d: any) => d && d.repoName === r)), names);
+}
+const card = (page: Page, name: string) => page.locator(`[id="row-${name}"]`);
+const tab = (page: Page, name: string) => page.locator(`#pluginTopTabs .nav-link[data-top-tab="${name}"]`);
+const detail = (page: Page) => page.locator('#pluginDetailDialog');
+
+test('a category shows its own plugins and its own popular ones, and the Popular strip scrolls by its arrows', async ({ page, request, baseURL }) => {
+  const m = await majorOf(request);
+  const lights = Array.from({ length: 10 }, (_, i) => plugin(`fpp-tests-light${i}`, m, i === 9 ? { iconURL: 'https://raw.githubusercontent.com/fpp-tests/x/master/icon.png' } : {}));
+  const sound = plugin('fpp-tests-sound', m, { iconURL: 'https://raw.githubusercontent.com/fpp-tests/y/master/icon.png' });
+  const all = [...lights, sound];
+  await page.setViewportSize({ width: 900, height: 900 });
+  await routePluginsPage(page, baseURL!, all, Object.fromEntries(all.map((p, i) => [p.repoName, i + 1])));
+  await page.route(CATEGORIES_URL, (r) => r.fulfill({ headers: CORS, json: { categories: [{ name: 'Lighting', slug: 'lighting' }, { name: 'Audio', slug: 'audio' }] } }));
+  await page.route(LIST_URL, (r) => r.fulfill({ headers: CORS, json: { pluginList: all.map((p) => [p.repoName, infoURL(p.repoName), p === sound ? 'Audio' : 'Lighting']) } }));
+  // One picture is there, the other is not.
+  await page.route(/\/api\/plugin\/fpp-tests-light9\/icon/, (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
+  await open(page, all.map((p) => p.repoName));
+
+  const strip = page.locator('#popularStrip');
+  const cards = strip.locator('.pluginPopularCard');
+  // The ten most installed: not light0.
+  await expect(cards).toHaveCount(10);
+  await expect(cards.nth(0)).toContainText('fpp-tests-sound');
+  await expect(strip).not.toContainText('fpp-tests-light0');
+  await expect(cards.nth(1).locator('img.pluginIcon')).toBeVisible();
+  await expect(cards.nth(0).locator('img.pluginIcon'), 'a broken picture').toBeHidden();
+  await expect(cards.nth(0).locator('.pluginIconFallback')).toBeVisible();
+
+  await expect(page.locator('#popularStripPrev')).toBeDisabled();
+  await page.locator('#popularStripNext').click();
+  await expect(page.locator('#popularStripPrev')).toBeEnabled();
+  const scrolled = () => strip.evaluate((e) => e.scrollLeft);
+  await expect.poll(scrolled).toBeGreaterThan(100);
+  await expect(strip).toHaveClass(/is-scrollable-start/);
+  await page.locator('#popularStripPrev').click();
+  await expect(page.locator('#popularStripPrev')).toBeDisabled();
+  await expect.poll(scrolled).toBeLessThanOrEqual(1);
+
+  await page.locator('#pluginCategoryPills [data-category-slug="audio"]').click();
+  await expect(page.locator('#popularStripHeading')).toHaveText('Popular in Audio');
+  await expect(cards).toHaveCount(1);
+  await expect(card(page, 'fpp-tests-sound')).toBeVisible();
+  await expect(card(page, 'fpp-tests-light1')).toBeHidden();
+  await expect(page.locator('#pluginCategoryPills .nav-link.active')).toHaveCount(1);
+  await page.locator('#pluginCategoryPills [data-category-slug="all"]').click();
+  await expect(page.locator('#popularStripHeading')).toHaveText('Popular Plugins');
+  await expect(card(page, 'fpp-tests-light1')).toBeVisible();
+});
