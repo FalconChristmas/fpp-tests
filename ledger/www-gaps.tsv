@@ -1090,7 +1090,7 @@ www/js/fpp.js	validateNumber	6475	0	17	test	web/tests/universe-output-limits.spe
 www/js/fpp.js	StartNextScheduledItemNow	6494	0	11	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
 www/js/fpp.js	ExtendSchedule	6506	0	10	test	web/tests/extend-schedule-popup.spec.ts	via ExtendSchedulePopup
 www/js/fpp.js	ExtendSchedulePopup	6517	0	22	test	web/tests/extend-schedule-popup.spec.ts	2026-11-13: seconds sent, range refusals, cancel; FAULT non-number sent as [null] (FUTURE.md)
-www/js/fpp.js	GetPlaylistArray	6544	2	19	skip		A callback, which only the status page gives; there the list is loaded before the test can act and the callback only shows or hides a section.
+www/js/fpp.js	GetPlaylistArray	6544	2	19	skip		Dead: no caller passes a callback; the version of PopulatePlaylists that did is commented out.
 www/js/fpp.js	GetSequenceArray	6565	5	16	test	web/tests/playlist-details-edges.spec.ts	
 www/js/fpp.js	GetMediaArray	6583	13	13	skip		2026-12-24: its only call is in a commented-out block
 www/js/fpp.js	GetFiles	6597	102	102	skip		dead: only filemanager.php calls GetFiles, and fpp-filemanager.js's own GetFiles (3 args) replaces this one there
@@ -1224,26 +1224,26 @@ www/js/fpp.js	ReloadArgContentList	13644	2	11	test	web/tests/command-hosts-in-co
 www/js/fpp.js	AddCustomMultisyncHost	13726	4	16	test	web/tests/command-editor-lists-and-hosts.spec.ts	
 www/js/fpp.js	SetMultisyncHosts	13745	4	25	test	web/tests/command-editor-lists-and-hosts.spec.ts	Not reached: 13750, a table without a host list.
 www/js/fpp.js	DisposeArgHelpTooltips	13790	2	11	skip		A guard for the Bootstrap script not having loaded, without which no page works.
-www/js/fpp.js	CommandSelectChanged	13802	9	93	todo		auto: not examined yet
-www/js/fpp.js	MoveEntryPropertiesToBottom	13916	4	15	todo		auto: not examined yet
+www/js/fpp.js	CommandSelectChanged	13802	9	93	skip		13829-13837: a command the list does not have; the editor only offers it when a plugin's own list of commands (validCommands) names one fppd does not know.
+www/js/fpp.js	MoveEntryPropertiesToBottom	13916	4	15	skip		Guards for a page without the properties table, and a type without any; the one page has it and every type has them.
 www/js/fpp.js	SubCommandChanged	13940	2	24	test	web/tests/command-args-editable.spec.ts	a subcommand changed in the editable printer: old sub-args removed, the new effect's printed
 www/js/fpp.js	valFunc	14040	32	148	test	web/tests/command-args-editable.spec.ts	PrintArgsInputsForEditable (fpp-osc's printer). Left: the time and date branches (no fppd command has those types) and the children bullet (children is never filled: dead)
 www/js/fpp.js	subCommandInitFunc	14089	0	6	test	web/tests/command-args-editable.spec.ts	the editable printer's subcommand select
 www/js/fpp.js	InitArgHelpTooltips	14226	4	16	skip		A guard for the Bootstrap script not having loaded, without which no page works. 14238: a console warning for a help icon Bootstrap refuses.
 www/js/fpp.js	PrintArgInputs	14243	61	717	skip	web/tests/command-editor-subcommand.spec.ts web/tests/command-time-date-args.spec.ts	the subcommand select, range, colour, time and date args are tested. Left: Adjustable checkboxes (no arg that is adjustable has configAdjustable), onChange without children, the playlistEntryCommandOptions children hook
 www/js/fpp.js	addItem	14744	0	0	gone		auto: no longer in the tree
-www/js/fpp.js	SyncMultistringChecks	15015	8	31	todo		auto: not examined yet
-www/js/fpp.js	ReloadContentList	15066	2	53	todo		auto: not examined yet
+www/js/fpp.js	SyncMultistringChecks	15015	8	31	skip		Guards for a list without an id, its box or a blank entry; 15036 repeats as a tooltip the host count the entry's text gives (command-hosts-in-common).
+www/js/fpp.js	ReloadContentList	15066	2	53	skip		Dead: for a list given by its id; every caller passes the element.
 www/js/fpp.js	MultiSyncHTTPPortsOf	15164	2	10	test	web/tests/command-hosts-in-common.spec.ts	
 www/js/fpp.js	FillContentList	15175	2	98	test	web/tests/command-hosts-in-common.spec.ts	Not reached: 15215, the name a list gives its blank entry.
-www/js/fpp.js	PopulateExistingCommand	15288	6	110	todo		auto: not examined yet
-www/js/fpp.js	fppCommandColorPicker	15417	2	67	todo		auto: not examined yet
+www/js/fpp.js	PopulateExistingCommand	15288	6	110	skip		Dead: ticks a box that is only drawn with configAdjustable, which no caller sets.
+www/js/fpp.js	fppCommandColorPicker	15417	2	67	skip		Dead: works out where to put a colour picker that is no longer made (the fields are the browser's own); its result is not used.
 www/js/fpp.js	EditCommandTemplateCanceled	15513	0	5	test	web/tests/command-presets-cancel-edit.spec.ts	counts not refreshed since
 www/js/fpp.js	EditCommandTemplateSaved	15519	0	3	covered		auto: every line reached
-www/js/fpp.js	EditCommandTemplate	15523	4	27	todo		auto: not examined yet
+www/js/fpp.js	EditCommandTemplate	15523	4	27	skip		For a row without its command's JSON; every page fills it in as it makes the row.
 www/js/fpp.js	GetCommandTemplateData	15553	0	10	covered		auto: every line reached
 www/js/fpp.js	FillInCommandTemplate	15567	0	139	covered		auto: every line reached
-www/js/fpp.js	ValidateCommands	15731	2	22	todo		auto: not examined yet
+www/js/fpp.js	ValidateCommands	15731	2	22	skip		No commands to check: the answer is an empty list, without asking.
 www/js/fpp.js	ShowCommandEditor	15904	0	51	covered		auto: every line reached
 www/js/fpp.js	ScheduleCalendar	16004	3	43	test	web/tests/schedule-calendar-edges.spec.ts	
 www/js/fpp.js	FetchScheduleCalendarEvents	16152	4	52	test	web/tests/schedule-calendar-edges.spec.ts	
