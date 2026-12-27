@@ -696,3 +696,41 @@ def test_a_remote_set_back_two_seconds_stays_two_seconds_behind(fppd, part):
     else:
         ahead = [(round(m, 1), i) for m, i in shown if m < 40 and i > 4]
         assert not ahead, f"playing before the offset is over, (master's, remote's): {ahead[:3]} .. {ahead[-1:]}"
+
+
+def test_a_song_on_a_remote_set_back_starts_at_its_beginning_and_ends_up_behind(fppd, audio):
+    """A remote with a remoteOffset of -3000 ms and a song: the start and the
+    sync packets of the master's first 3 s work out to a negative time, which
+    counts as 0, so the song starts from its beginning, and once the master
+    is well past the offset it plays 3 s behind.
+
+    Not checked: that the song waits for those 3 s (it starts at once and
+    goes back to its beginning later, the media side of the bug in the test
+    above).
+
+    Coverage, not a red check: no fix is behind it."""
+    import os
+    from audio import write_tone_wav
+    write_tone_wav(os.path.join(fppd.media, "music", "Song.wav"), 30)
+    fppd.settings(DisableFakeNetworkBridges="1", fppMode="remote", remoteOffset="-3000")
+    rows = []
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        def send(action, seconds=0.0):
+            sock.sendto(sync_packet(action, "media", int(seconds * 20), seconds, "Song.wav"), ("127.0.0.1", PORT))
+        fppd.start()
+        send("open")
+        time.sleep(0.5)
+        send("start")
+        began = time.monotonic()
+        for k in range(70):
+            time.sleep(max(0.0, began + k * 0.2 - time.monotonic()))
+            send("sync", k * 0.2)
+            s = status(fppd)
+            if s.get("current_song") == "Song.wav":
+                rows.append((time.monotonic() - began, int(s["seconds_played"])))
+        send("stop")
+    assert rows and rows[0][0] < 2 and rows[0][1] == 0, f"the song didn't start at its beginning: {rows[:3]}"
+    late = [(t, p) for t, p in rows if t >= 9]
+    assert len(late) >= 15, f"the song stopped: {rows[-3:]}"
+    behind = sum(t - (p + 0.5) for t, p in late) / len(late)  # seconds_played is whole seconds
+    assert abs(behind - 3) < 0.6, f"the song is {behind:.1f} s behind the master, not 3: {late}"
