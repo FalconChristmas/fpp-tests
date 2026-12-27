@@ -153,3 +153,25 @@ test('a player without apt says so instead of failing in it', async ({ request }
     sh(`mv ${apt}.fpp-tests ${apt}`);
   }
 });
+
+test("a plugin's package names that are apt options, removals or patterns are refused", async ({ request }) => {
+  // apt-get install would read "bash-" as "remove bash", "*" as a pattern
+  // and a leading dash as an option of its own.
+  const repo = new PluginRepo('fpp-tests-pkgnames');
+  repos.push(repo);
+  installFakeApt({ available: [TOOL] });
+  for (const bad of ['bash-', '-oDebug::NoLocking=1', 'fpp-tests-pkg-*', `${TOOL}=1.0`]) {
+    const info = { dependencies: { packages: [bad] } };
+    repo.init(info);
+    const out = await installPluginStreamed(request, repo.info(info));
+    expect(out).toContain(`ERROR: refusing to install '${bad}': not a valid package name.`);
+    expect(repo.installed(), `installed with ${bad}`).toBe(false);
+  }
+  expect(aptChanges()).toEqual([]);
+  // The control: a proper name goes in.
+  const good = { dependencies: { packages: [TOOL] } };
+  repo.init(good);
+  await installPluginStreamed(request, repo.info(good));
+  expect(repo.installed()).toBe(true);
+  expect(aptChanges()).toEqual([`apt-get install -y ${TOOL}`]);
+});
