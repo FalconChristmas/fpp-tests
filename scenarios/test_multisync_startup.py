@@ -20,8 +20,8 @@ from capture import UdpCapture
 from ddp import DdpReceiver
 from fake_devices import device_network
 from fseq import unique_frames
-from multisync import PORT
-from show import CHANNELS, install, status
+from multisync import PORT, parse_sync
+from show import CHANNELS, install, playlist, status
 
 
 def main_loop_after(fppd):
@@ -221,3 +221,61 @@ def test_a_control_socket_that_cannot_open_costs_only_the_sync(fppd, check):
     assert_full_rate(during, lookup, 4)
     if check == "warning_clears":
         assert not socket_warnings(fppd), "the socket is open and in use, and the warning is still up"
+
+
+def test_a_playlist_sync_with_no_control_socket_still_plays_here(fppd, audio):
+    """A plugin's SyncPlaylistToMS() that also sends to the remotes, on a
+    player with MultiSync off whose control socket can't be opened: the
+    entry's sequence and song play here all the same, moving on to another
+    entry stops them and plays its own, and none of it is sent. Once the
+    socket opens, the next call's packets reach the remote.
+
+    Coverage, not a red check: no fix is behind it."""
+    import plugin_build
+    from audio import write_tone_wav
+    flag = os.path.join(fppd.media, "tmp", "failsock")
+    shows = {}
+    for n, name in enumerate(("A", "B")):
+        frames = unique_frames(600, CHANNELS, first=n * 1000)
+        shows[name] = {f: i for i, f in enumerate(frames)}
+        install(fppd, frames, seq=f"{name}.fseq", playlist_name=name, step_ms=STEP_MS)
+        write_tone_wav(os.path.join(fppd.media, "music", f"{name}.wav"), 30)
+        fppd.write(f"playlists/{name}.json", playlist(name, [{
+            "type": "both", "enabled": 1, "playOnce": 0, "sequenceName": f"{name}.fseq", "mediaName": f"{name}.wav"}]))
+    plugin_build.build_and_install(fppd, "syncplaylistplugin.cpp", "fpp-sync")
+    fppd.settings(MultiSyncRemotes=REMOTE)
+
+    with DdpReceiver(CHANNELS) as rx, UdpCapture(PORT, REMOTE) as cap:
+        def sync(name, ms):
+            """Sync to `name` at `ms`: the lights show it from there, or a
+            little after, and its song plays."""
+            first = ms // STEP_MS
+            since = time.monotonic()
+            assert str(fppd.command("fpp-sync SyncSend", str(ms), "0", name)) == "ok"
+            fppd.wait_for(lambda: status(fppd).get("current_song") == f"{name}.wav", timeout=10,
+                          what=f"{name}.wav to play")
+            at = fppd.wait_for(lambda: rx.last() and max(0, shows[name].get(rx.last()[:CHANNELS], 0) - first + 1),
+                               timeout=10, what=f"{name}.fseq at frame {first}") + first - 1
+            took = time.monotonic() - since
+            assert at <= first + took * 1000 / STEP_MS + 5, f"{name}.fseq is at frame {at} after {took:.1f} s"
+            assert took < 4, f"{name}.fseq took {took:.1f} s to get to frame {first}"
+
+        def sent():
+            return [s for s in (parse_sync(t, p) for t, _, _, p in cap.snapshot()) if s]
+
+        fppd.start(preload=[shims.build("co_net_failsock.c")], extra_env={"CO_FAILSOCK_FLAG": flag})
+        fppd.wait_for(lambda: "fpp-sync SyncSend" in {c["name"] for c in fppd.get("/commands")},
+                      timeout=15, interval=0.25, what="the plugin to load")
+        open(flag, "w").close()
+        sync("A", 5000)
+        sync("B", 10000)
+        assert socket_warnings(fppd) == ["MultiSync: could not open control socket"]
+        assert not sent(), f"sent with no socket: {sent()}"
+        os.unlink(flag)
+        sync("A", 5000)
+        time.sleep(0.5)
+        got = {(s.action, s.filename) for s in sent()}
+    fppd.command("Stop Now")
+    for action, name in (("stop", "B.fseq"), ("open", "A.fseq"), ("start", "A.fseq"),
+                         ("stop", "B.wav"), ("open", "A.wav"), ("start", "A.wav"), ("sync", "A.wav")):
+        assert (action, name) in got, f"{action} {name} never reached the remote: {sorted(got)}"
