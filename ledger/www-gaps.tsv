@@ -691,8 +691,8 @@ www/common.php	ConfigPathIsCredential	4526	0	13	test	web/tests/common-value-chec
 www/common.php	network_list_interfaces_obj	4574	1	64	test	web/tests/macos-network-state.spec.ts	called on its own, for a Mac
 www/common.php	SanitizeDownloadFilename	4742	0	5	test	web/tests/common-value-checks.spec.ts	"..", empty, CR/LF and quotes, single quote kept
 www/common.php	is_valid_domain_name	4752	3	3	todo		auto: not examined yet
-www/common.php	getSystemUUID	4841	2	15	todo		auto: not examined yet
-www/common.php	getSystemUUIDSource	4906	3	16	todo		auto: not examined yet
+www/common.php	getSystemUUID	4841	2	15	test	web/tests/common-php-outcomes.spec.ts	
+www/common.php	getSystemUUIDSource	4906	3	16	test	web/tests/common-php-outcomes.spec.ts	left: a second call in the same request
 www/common.php	isValidSystemUUID	4954	1	22	test	web/tests/common-value-checks.spec.ts	non-strings, MAC:, BeagleBoard/GPB serial shape, denylist. Left: second denylist check (whitespace is refused first)
 www/common.php	GetSystemInfoJsonInternal	5041	11	91	todo		auto: not examined yet
 www/common.php	read_directory_files	5187	2	22	todo		auto: not examined yet

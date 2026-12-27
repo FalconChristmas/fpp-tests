@@ -192,3 +192,20 @@ test('with the update server down, a newer commit at the upgrade source is still
     sh(`rm -rf /opt/fpp/.git /tmp/cache_local_git_* ${cache}`);
   }
 });
+
+test('a player whose identity cannot be worked out says so, and asks again next time', () => {
+  const DIR = '/tmp/fpp-tests-identity';
+  const ask = () => JSON.parse(php(`$fppDir = '${DIR}'; echo json_encode(array(getSystemUUID(), getSystemUUIDSource()));`));
+  const files = '/tmp/fpp_uuid /tmp/fpp_uuid_source';
+  try {
+    sh(`mkdir -p ${DIR}/scripts ${DIR}/kept; for f in ${files}; do mv $f ${DIR}/kept/ 2>/dev/null; done; true`);
+    writeFile(`${DIR}/scripts/get_uuid`, '#!/bin/sh\necho "get_uuid: not found"\n');
+    sh(`chmod 755 ${DIR}/scripts/get_uuid`);
+    expect(ask()).toEqual(['Unknown', 'unknown']);
+    expect(sh(`ls ${files} 2>/dev/null; true`).trim(), 'kept as its identity').toBe('');
+    writeFile(`${DIR}/scripts/get_uuid`, '#!/bin/sh\n[ "$1" = --source ] && echo machine-id || echo M4-0f0e0d0c-0b0a-4908-8706-050403020100\n');
+    expect(ask()).toEqual(['M4-0f0e0d0c-0b0a-4908-8706-050403020100', 'machine-id']);
+  } finally {
+    sh(`rm -f ${files}; mv ${DIR}/kept/* /tmp/ 2>/dev/null; rm -rf ${DIR}`);
+  }
+});
