@@ -1,5 +1,7 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
+import { MEDIA, setSettingInFile, snapshotSettings } from './settings-file';
+import { answerUpdateCheck } from './standin-http';
 
 // The ChangeLog page, which lists the commits of the player's own git
 // checkout.  The player has none, so one is made for the test with three
@@ -66,4 +68,62 @@ test('HTML in a commit message shows as text and does not run', async ({ page })
   await expect(shown).toHaveText(subject);
   await expect(shown.locator('b, img')).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).fppTestsRan)).toBeUndefined();
+});
+
+// What a commit offers from the Advanced UI level on: its changes on GitHub,
+// and a switch of this player to it.
+const CACHE = `${MEDIA}/tmp/changelog-cache`;
+function advanced(): () => void {
+  const restore = snapshotSettings();
+  setSettingInFile('uiLevel', '1');
+  inPlayer('rm', '-f', CACHE);
+  return () => { restore(); inPlayer('rm', '-f', CACHE); };
+}
+const git = (...args: string[]) => inPlayer('git', '--git-dir=/opt/fpp/.git', ...args).trim();
+
+test('from the Advanced UI level on, a commit can be gone back to, and that commit is the one switched to', async ({ page }) => {
+  const shas = git('log', '--format=%h').split('\n');
+  await answerUpdateCheck(page);
+  const switched: string[] = [];
+  await page.route('**/gitCheckoutVersion.php*', (r) => {
+    switched.push(`${r.request().method()} ${new URL(r.request().url()).searchParams.get('version')}`);
+    return r.fulfill({ contentType: 'text/plain', body: 'Switch complete, fpp-tests\n' });
+  });
+  const rows = page.locator('#commitList .fpp-commit');
+  const modal = page.locator('#versionModal');
+
+  // The control: at the Basic level a commit is only listed.
+  await page.goto('/changelog.php');
+  await expect(rows).toHaveCount(3);
+  await expect(page.locator('.fpp-commit__action')).toHaveCount(0);
+  await expect(page.getByText('Update to Latest')).toHaveCount(0);
+
+  const restore = advanced();
+  try {
+    await page.goto('/changelog.php');
+    await rows.nth(1).click();
+    await expect(modal).toBeVisible();
+    await expect(page.locator('#versionModalSha')).toHaveText(shas[1]);
+    await expect(page.locator('#versionModalMsg')).toHaveText(COMMITS[1][0]);
+    await expect(page.locator('#versionModalGithub')).toHaveAttribute('href', `https://github.com/FalconChristmas/fpp/commit/${shas[1]}`);
+    await modal.locator('.btn-close').click();
+    await expect(modal).toBeHidden();
+    expect(switched, 'looking at a commit switched to it').toEqual([]);
+
+    // The row's own revert button, for another commit.
+    await rows.nth(2).hover();
+    await rows.nth(2).locator('.fpp-commit__action .fa-clock-rotate-left').click();
+    await expect(page.locator('#versionModalSha')).toHaveText(shas[2]);
+    await expect(modal).toHaveClass(/show/);
+    await modal.getByRole('button', { name: 'Revert to this version' }).click();
+    await expect(page.locator('#gitCheckoutText')).toHaveValue(/Switch complete, fpp-tests/);
+    await expect(page.locator('#gitCheckout .modal-title')).toHaveText(`Switching to version: ${shas[2]}`);
+    expect(switched).toEqual([`POST ${shas[2]}`]);
+
+    await page.goto('/changelog.php');
+    await page.getByText('Update to Latest').click();
+    await expect.poll(() => switched).toEqual([`POST ${shas[2]}`, 'POST HEAD']);
+  } finally {
+    restore();
+  }
 });
