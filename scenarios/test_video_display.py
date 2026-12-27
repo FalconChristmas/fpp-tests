@@ -14,15 +14,18 @@ stops (test_video.kms_events()).
 
 import os
 import re
+import subprocess
 import time
 from datetime import datetime
 
 import pytest
 
 import fakedrm
+import shims
 from audio import write_tone_wav
 from show import status
-from test_video import fake_kms_env, kms_events, make_video
+from test_video import (assert_model_follows, fake_kms_env, kms_events, make_colour_cycle, make_video,
+                        overlay_consumer, setup)
 
 CONNECTOR = fakedrm.CONNECTOR
 CONNECTOR_ID = 35
@@ -624,9 +627,7 @@ def group_member(connector):
             "width": 1920, "height": 1080, "scaling": "fit", "name": connector}
 
 
-@pytest.mark.parametrize("when", ["mid_video", pytest.param("at_the_start", marks=pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason="fpp bug: a display that won't open keeps the whole video from starting, on the other display too"))])
+@pytest.mark.parametrize("when", ["mid_video", "at_the_start"])
 @pytest.mark.parametrize("bad", DISPLAYS)
 def test_one_of_two_displays_failing_leaves_the_other_its_picture(fppd, audio, bad, when):
     """A video on a group of two displays, one of which fails a second into
@@ -634,10 +635,9 @@ def test_one_of_two_displays_failing_leaves_the_other_its_picture(fppd, audio, b
     break, the banner names the one that failed, and the playlist ends when
     the video does.
 
-    Won't open: the other display gets no frame either, and the playlist
-    waits 15 s for the pipeline before it moves on.
-
-    Coverage, not a red check: no fix is behind it."""
+    Regression ("at_the_start"): ef6a6d727. The display that wouldn't open failed the
+    whole pipeline's start, so the other got no frame either and the playlist
+    waited 15 s before it moved on. "mid_video" is coverage: no fix is behind it."""
     good = next(d for d in DISPLAYS if d != bad)
     sink = f"dkms_{DISPLAYS[bad]}"
     make_video(os.path.join(fppd.media, "videos", "Four.mkv"), seconds=4)
@@ -664,5 +664,93 @@ def test_one_of_two_displays_failing_leaves_the_other_its_picture(fppd, audio, b
     shown = [e for e in events(good) if e[0] == "frame"]
     assert len(shown) >= 38, f"{good} was shown {len(shown)} of the video's 40 frames (playlist over in {took:.1f} s)"
     assert max(gaps(events(good))) < 0.4, f"{good}'s picture stood still for {max(gaps(events(good))):.2f} s"
-    assert len([e for e in events(bad) if e[0] == "frame"]) == 10, "precondition: the bad display showed 10 frames"
+    before = 0 if when == "at_the_start" else 10
+    assert len([e for e in events(bad) if e[0] == "frame"]) == before, \
+        f"precondition: the bad display showed {before} frames"
     assert took < 6, f"the playlist ended {took:.1f} s after the display failed"
+    if when == "at_the_start":
+        assert f"{sink} did not start; removed its branch" in fppd.log(), "part of its branch was left in the pipeline"
+
+
+@pytest.mark.parametrize("members", [["HDMI-A-1"], ["HDMI-A-1", "HDMI-A-2"]], ids=["one_display", "two_displays"])
+def test_a_video_group_with_no_display_that_opens_still_plays_the_sound(fppd, audio, members):
+    """A video with sound on a group of which no display will open: the
+    sound plays, the banner names a display, and the playlist ends when the
+    video does.
+
+    Regression: ef6a6d727. A display that wouldn't open failed the whole pipeline's
+    start, so there was no sound either and the playlist waited 15 s."""
+    make_video(os.path.join(fppd.media, "videos", "Four.mkv"), seconds=4)
+    fppd.write("playlists/Four.json", video_playlist("Four", "Four.mkv", repeat=0))
+    fppd.write("config/pipewire-video-consumers.json", [group_member(d) for d in members])
+    fppd.settings(DisableFakeNetworkBridges="1", PipeWireVideoSinkName="fpp_video_bus", VideoOutput="HDMI-A-1")
+    preload, env = fakedrm.two_display_env(fppd)
+    env.update(fake_kms_env(fppd, FAKEKMS_REFUSE=",".join(f"dkms_{DISPLAYS[d]}" for d in members)))
+    fppd.start(preload=preload, extra_env=env)
+    fppd.command("Start Playlist", "Four", "false", "false")
+    fppd.wait_for(lambda: any(e == "refusedstart" for e, *_ in kms_events(fppd)), what="the video to start")
+    started = time.monotonic()
+    time.sleep(1)
+    rec = audio.record()
+    time.sleep(1)
+    heard = rec.stop()
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=30, what="the playlist to end")
+    took = time.monotonic() - started
+    refused = [e[2] for e in kms_events(fppd) if e[0] == "refusedstart"]
+    assert sorted(refused) == [DISPLAYS[d] for d in members], "precondition: every display was refused"
+    assert max(abs(x) for x in heard) > 0.005, "the video's sound was not heard"
+    assert 3 < took < 12, f"the playlist ended {took:.1f} s after the 4 s video started"
+    assert [w for w in status(fppd).get("warnings", []) if w.startswith("Video output to HDMI-A-")]
+
+
+def test_a_matrix_follows_the_video_when_the_display_beside_it_wont_open(fppd, audio):
+    """A video group of a display that won't open and an overlay member: the
+    model shows (nearly) every colour of the video in turn.
+
+    Coverage: ef6a6d727, whose first version left the member's queue leaking frames, as it may
+    only beside a display that holds the video to the clock (3163f2704)."""
+    segments = 12
+    make_colour_cycle(os.path.join(fppd.media, "videos", "Cycle.mkv"), segments=segments)
+    setup(fppd, [group_member("HDMI-A-1"), overlay_consumer()])
+    preload, env = fakedrm.two_display_env(fppd)
+    env.update(fake_kms_env(fppd, FAKEKMS_REFUSE="dkms_35"))
+    fppd.start(preload=preload, extra_env=env)
+    fppd.command("Play Media", "Cycle.mkv", "1", "0", "1", "HDMI-A-1")
+    assert_model_follows(fppd, segments)
+    assert any(e == "refusedstart" for e, *_ in kms_events(fppd)), "precondition: the display was refused"
+
+
+def test_a_silent_video_with_no_display_that_opens_is_not_blamed_on_the_decoder(fppd, audio):
+    """A video with no sound, decoded in hardware (fakehwdec.c), on a group
+    whose one display won't open: with nothing to play to, fppd gives up on
+    it after 15 s, and doesn't count that toward restarting itself for a
+    stuck decoder (limit set to 1, so once would do it).
+
+    Coverage: ef6a6d727, whose first version got such a pipeline as far as its decoder."""
+    flags = subprocess.run(["pkg-config", "--cflags", "--libs", "gstreamer-1.0", "gstreamer-video-1.0",
+                            "gstreamer-allocators-1.0"], capture_output=True, text=True)
+    if flags.returncode:
+        pytest.skip("GStreamer development files are not installed")
+    make_video(os.path.join(fppd.media, "videos", "Four.mkv"), seconds=4, audio=False)
+    fppd.write("playlists/Four.json", video_playlist("Four", "Four.mkv", repeat=0))
+    fppd.write("config/pipewire-video-consumers.json", [group_member("HDMI-A-1")])
+    fppd.settings(DisableFakeNetworkBridges="1", PipeWireVideoSinkName="fpp_video_bus", VideoOutput="HDMI-A-1",
+                  GStreamerWedgeRestartLimit="1", GStreamerWedgeRebootLimit="0")
+    preload, env = fakedrm.two_display_env(fppd)
+    env.update(fake_kms_env(fppd, FAKEKMS_REFUSE="dkms_35"))
+    so = shims.build("fakehwdec.c", libs=("-ldl", *flags.stdout.split()))
+    os.symlink(so, os.path.join(env["GST_PLUGIN_SYSTEM_PATH_1_0"], "libgstfakehwdec.so"))
+    frames = os.path.join(fppd.media, "tmp", "fakehwdec.log")
+    env["FAKEHWDEC_LOG"] = frames
+    env["FAKEHWDEC_HARDWARE"] = "1"
+    fppd.start(preload=preload, extra_env=env)
+    fppd.command("Start Playlist", "Four", "false", "false")
+    said = "no display or sound output could be opened for Four.mkv"
+    fppd.wait_for(lambda: said in fppd.log() or "pipeline failed to preroll" in fppd.log(), timeout=30,
+                  what="fppd to give up on it")
+    assert os.path.exists(frames), "precondition: the hardware decoder was not used"
+    assert said in fppd.log() and "pipeline failed to preroll" not in fppd.log()
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=10, what="the playlist to end")
+    warnings = status(fppd).get("warnings", [])
+    assert [w for w in warnings if w.startswith("Video output to HDMI-A-1")], warnings
+    assert not [w for w in warnings if "audio backend" in w], f"blamed on the sound: {warnings}"

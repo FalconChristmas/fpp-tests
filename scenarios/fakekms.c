@@ -24,8 +24,9 @@
  *                       <connector-id> <s>" for each buffer the pool makes,
  *                       and "lostdumb pool <connector-id> <s>" for each
  *                       DESTROY_DUMB that fails (its fd closed under it).
- *   FAKEKMS_REFUSE      an element name: that sink will not start, as one
- *                       whose display can't be opened; the others will.
+ *   FAKEKMS_REFUSE      element names, comma separated: those sinks will not
+ *                       start, as ones whose display can't be opened; the
+ *                       others will.
  *   FAKEKMS_CACHE       "1": tie each DMABuf frame's memory to this sink, as
  *                       the real sink keeps its framebuffer with it.
  *                       FAKEKMS_LOG gets "dmabuf" for a frame it can show and
@@ -188,10 +189,17 @@ static gboolean gst_fake_kms_propose_allocation(GstBaseSink* sink, GstQuery* que
     return TRUE;
 }
 
+static gboolean refused(const char* name) {
+    const char* names = getenv("FAKEKMS_REFUSE");
+    gchar** list = g_strsplit(names ? names : "", ",", -1);
+    gboolean found = g_strv_contains((const gchar* const*)list, name);
+    g_strfreev(list);
+    return found;
+}
+
 static gboolean gst_fake_kms_start(GstBaseSink* sink) {
     GstFakeKms* self = GST_FAKE_KMS(sink);
-    const char* refuse = getenv("FAKEKMS_REFUSE");
-    if (refuse && !strcmp(refuse, GST_OBJECT_NAME(self))) {
+    if (refused(GST_OBJECT_NAME(self))) {
         record(self, "refusedstart");
         GST_ELEMENT_ERROR(self, RESOURCE, OPEN_READ_WRITE, ("fakekms: display not available"), (NULL));
         return FALSE;

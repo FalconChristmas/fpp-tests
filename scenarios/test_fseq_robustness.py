@@ -9,6 +9,7 @@ so a crash, a sanitizer report, a wedge or a player left broken all fail.
 
 import os
 import random
+import re
 import struct
 import subprocess
 import time
@@ -629,21 +630,17 @@ def assert_only_frames(frames, received, want, cut=()):
     return r
 
 
-ZLIB_BUG = pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason="fpp bug: a zlib block that can't be decoded puts uninitialized memory on the lights")
-
-
 @pytest.mark.parametrize("compression, stream, intact", [
     pytest.param("zstd", 0, 20, id="zstd"), pytest.param("zstd", 1, 30, id="zstd-halfway"),
-    pytest.param("zlib", 0, 20, id="zlib", marks=ZLIB_BUG)])
+    pytest.param("zlib", 0, 20, id="zlib")])
 def test_a_corrupt_block_is_dark_and_the_blocks_around_it_play(fppd, compression, stream, intact):
     """The middle one of three 20-frame blocks is corrupt, from its start or
     from its second half (blocks here are two compressed streams, back to
     back). The frames before the damage and the whole last block play intact;
     in between the lights are dark.
 
-    Coverage, not a red check: no fix is behind it."""
+    Regression (zlib): ad977bbad. The block's frames were whatever was in memory. The
+    zstd cases are coverage: no fix is behind them."""
     if compression == "zstd":
         pytest.importorskip("zstandard")
     frames = noisy_frames(60)
@@ -660,23 +657,20 @@ def test_a_corrupt_block_is_dark_and_the_blocks_around_it_play(fppd, compression
     during = play_bad_then_good(fppd, data)
     r = assert_only_frames(frames, during, [*range(intact), *range(40, 60)])
     assert r.interior_black >= (40 - intact) - 2, f"the damaged frames were not dark: {r.summary()}"
-    if compression == "zstd":
-        assert f"Corrupt compressed data in sequence block 1 at frame {intact}" in fppd.log()
+    assert re.search(rf"Corrupt compressed data in sequence block 1 at frame {intact}: \S", fppd.log())
 
 
 @pytest.mark.parametrize("compression", [
     pytest.param(None, id="none"),
-    pytest.param("zstd", marks=pytest.mark.xfail(
-        strict=True, raises=AssertionError,
-        reason="fpp bug: past the end of a cut zstd sequence the frames before it are shown again")),
-    pytest.param("zlib", marks=ZLIB_BUG)])
+    "zstd", "zlib"])
 def test_a_sequence_cut_short_before_it_plays_shows_nothing_past_the_cut(fppd, compression):
     """A half-finished upload: the file ends in the middle of its frames, for
     a compressed one in the middle of the second of three blocks. The frames
     before that block (without compression, before the cut) play intact and
     nothing else is shown.
 
-    Coverage, not a red check: no fix is behind it."""
+    Regression: ad977bbad. Past the cut, zstd showed the block before it again and zlib
+    showed whatever was in memory. Uncompressed is coverage."""
     if compression == "zstd":
         pytest.importorskip("zstandard")
     frames = noisy_frames(60)
@@ -690,6 +684,8 @@ def test_a_sequence_cut_short_before_it_plays_shows_nothing_past_the_cut(fppd, c
         whole = 30
     during = play_bad_then_good(fppd, data)
     assert_only_frames(frames, during, range(whole), cut=range(whole, whole + 20))
+    if compression:
+        assert "The compressed data of sequence block 1 ends early, at frame " in fppd.log()
 
 
 def test_a_compressed_sequence_cut_while_it_plays_goes_dark_at_the_cut(fppd):

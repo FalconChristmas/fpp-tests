@@ -242,25 +242,9 @@ def make_colour_cycle(path, segments=12, segment_frames=5, fps=10):
         pytest.skip(f"cannot make a test video (gst-launch-1.0): {r.stderr.strip()[-300:]}")
 
 
-def test_an_overlay_member_shows_the_video_as_it_plays(fppd, audio):
-    """A video with sound, to a video group with an overlay member and no
-    display, whose picture changes every half second: the model follows
-    it, showing (nearly) every colour in turn, not a frame now and then.
-
-    Regression: 3163f2704 (issue 3282). The branch that publishes
-    playback's video on the slot's channel had a leaky queue in front of
-    its sink. With no display nothing else held the video back (the sound
-    holds it only once the audio queues fill, seconds ahead), so the file
-    decoded several times faster than real time and the queue dropped
-    every frame the waiting sink wasn't holding: the member got about one
-    frame a second, and a matrix fed from it stayed dark or frozen. A still picture, as the bars are,
-    shows the same either way, which is why the scenarios above missed
-    it."""
-    segments = 12
-    make_colour_cycle(os.path.join(fppd.media, "videos", "Cycle.mkv"), segments=segments)
-    setup(fppd, [overlay_consumer()])
-    fppd.start()
-    fppd.command("Play Media", "Cycle.mkv", "1", "0", "1", "HDMI-A-1")
+def assert_model_follows(fppd, segments):
+    """Watches the model until the colour cycle has played: it showed
+    (nearly) every colour, in turn."""
     shown = []
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
@@ -282,6 +266,28 @@ def test_an_overlay_member_shows_the_video_as_it_plays(fppd, audio):
     assert len(shown) >= segments - 4 and len(skips) <= 1, \
         f"the model showed {len(shown)} of the video's {segments} colour changes, skipping {skips}: " \
         f"{shown} (expected {expected})"
+
+
+def test_an_overlay_member_shows_the_video_as_it_plays(fppd, audio):
+    """A video with sound, to a video group with an overlay member and no
+    display, whose picture changes every half second: the model follows
+    it, showing (nearly) every colour in turn, not a frame now and then.
+
+    Regression: 3163f2704 (issue 3282). The branch that publishes
+    playback's video on the slot's channel had a leaky queue in front of
+    its sink. With no display nothing else held the video back (the sound
+    holds it only once the audio queues fill, seconds ahead), so the file
+    decoded several times faster than real time and the queue dropped
+    every frame the waiting sink wasn't holding: the member got about one
+    frame a second, and a matrix fed from it stayed dark or frozen. A still picture, as the bars are,
+    shows the same either way, which is why the scenarios above missed
+    it."""
+    segments = 12
+    make_colour_cycle(os.path.join(fppd.media, "videos", "Cycle.mkv"), segments=segments)
+    setup(fppd, [overlay_consumer()])
+    fppd.start()
+    fppd.command("Play Media", "Cycle.mkv", "1", "0", "1", "HDMI-A-1")
+    assert_model_follows(fppd, segments)
 
 
 def make_mp4(path, seconds=4):
