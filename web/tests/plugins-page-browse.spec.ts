@@ -231,3 +231,21 @@ test('what cannot be read is said, and costs only itself', async ({ page, reques
   await open(page, ['fpp-tests-inplace']);
   await expect.poll(() => said).toContain('Error, failed to get pluginList.json');
 });
+
+test('Reinstall of a plugin whose details could not be read changes nothing and says so', async ({ page, request, baseURL }) => {
+  const m = await majorOf(request);
+  await routePluginsPage(page, baseURL!, []);
+  await routeInstalled(page, [plugin('fpp-tests-inplace', m)]);
+  const writes: string[] = [];
+  await page.route((u) => u.pathname === '/api/plugin/fpp-tests-inplace/updates', (r) => { writes.push('check'); return r.fulfill({ status: 500, body: '' }); });
+  page.on('request', (r) => { if (r.method() === 'DELETE') writes.push(r.url()); });
+  await open(page, ['fpp-tests-inplace']);
+  // As when it was installed after the page was opened, in another tab.
+  await page.evaluate(() => { (window as any).pluginInfos.length = 0; });
+  await page.evaluate(() => (window as any).ShowReinstallPluginPopup('fpp-tests-inplace'));
+  const popup = page.locator('.modal.show');
+  await expect(popup).toContainText('fpp-tests-inplace');
+  await popup.locator('.modal-footer button', { hasText: 'Reinstall' }).click();
+  await expect(growl(page, 'Cannot reinstall fpp-tests-inplace: its plugin info is not available. Nothing was changed.')).toBeVisible();
+  expect(writes).toEqual([]);
+});
