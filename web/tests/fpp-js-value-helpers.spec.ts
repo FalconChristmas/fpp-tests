@@ -72,3 +72,11 @@ test('sizes, modes and JSON are shown in words a user reads', async ({ page }) =
   expect(shown).toEqual({ text: json, imgs: 0, spans: ['jsKey "name":', 'jsString "<img src=x>"', 'jsKey "n":', 'jsNumber -1500',
     'jsKey "on":', 'jsBoolean true', 'jsKey "none":', 'jsNull null'] });
 });
+
+test('an email address is told from what is not one', async ({ page }) => {
+  // What the Cape Info page asks before it sends a voucher off.
+  await open(page);
+  const ok = await page.evaluate((a) => a.map((e) => !!(window as any).validateEmail(e)),
+    ['alex@example.com', 'a.b-c@sub.example.org', '"a b"@example.com', 'alex@[192.0.2.1]', 'alex', 'alex@example', 'al ex@example.com', 'alex@example.com, sam@example.com']);
+  expect(ok).toEqual([true, true, true, true, false, false, false, false]);
+});
