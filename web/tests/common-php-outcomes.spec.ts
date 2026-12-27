@@ -124,3 +124,10 @@ test('a song asked for by date is sent only when it changed, and a large one jus
     sh(`rm -f ${path}`);
   }
 });
+
+test("a setting's automatic backup never says what a password was set to", () => {
+  const said = JSON.parse(php(`
+$r = array();
+foreach (array('passwordVerify', 'osPasswordVerify', 'fppTestsToken', 'HostName', 'fppTestsColour') as $s) {
+    $r[$s] = GenerateBackupComment($s, 'hunter2');
+}
