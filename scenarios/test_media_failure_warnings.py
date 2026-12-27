@@ -180,3 +180,85 @@ def test_a_playlist_goes_on_past_a_song_whose_sound_output_stops(fppd, audio, wh
         return tone_level(rec.stop(), 1500) > 0.3
     fppd.wait_for(heard, timeout=60, what="the next song from the output that is back")
     assert status(fppd).get("current_song") == "Next.wav"
+
+
+def two_songs(fppd, first, *between):
+    """Playlist Two: the entry `first`, then `between`, then Good.wav (a
+    1500 Hz tone)."""
+    from audio import write_tone_wav
+    from show import playlist
+    write_tone_wav(os.path.join(fppd.media, "music", "Good.wav"), 20, freq=1500)
+    fppd.write("playlists/Two.json", playlist("Two", [
+        first, *between, {"type": "media", "enabled": 1, "playOnce": 0, "mediaName": "Good.wav"}]))
+
+
+def next_song_is_heard(fppd, audio, timeout=30):
+    import time
+    from show import status
+    from test_audio_backends import tone_level
+
+    def heard():
+        rec = audio.record()
+        time.sleep(1.2)
+        return tone_level(rec.stop()[-24000:], 1500) > 0.3
+    fppd.wait_for(heard, timeout=timeout, interval=0.1, what="the next song to be heard")
+    assert status(fppd).get("current_song") == "Good.wav", status(fppd)
+
+
+@pytest.mark.parametrize("fault", ["song-no-pipeline", "overlay-element-missing", "display-element-missing",
+                                   "display-no-sound-sink"])
+def test_a_playlist_goes_on_past_media_whose_pipeline_cannot_be_built(fppd, audio, fault):
+    """A playlist's first item is media GStreamer cannot build a pipeline
+    for: a song it makes nothing of at all (failparse.c), a video for an
+    overlay model or for the display that needs an element which is not
+    installed (parseerr.c), and a video for the display with four channels
+    of sound where pipewiresink is not installed (nofactory.c). A banner
+    names the file, and the next song is heard.
+
+    Coverage, not a red check: no fix is behind it."""
+    import fakedrm
+    import shims
+    from audio import write_tone_wav
+    from test_video import MODEL, make_video, setup
+    name = "Bad.wav" if fault == "song-no-pipeline" else "Bad.mkv"
+    entry = {"type": "media", "enabled": 1, "playOnce": 0, "mediaName": name}
+    preload, env, between = [], {}, []
+    flag = os.path.join(fppd.media, "tmp", "parseerr")
+    if fault == "song-no-pipeline":
+        write_tone_wav(os.path.join(fppd.media, "music", name), 8, freq=500)
+        preload, env = [shims.build("failparse.c")], {"FAILPARSE_MATCH": "filesrc name=fsrc"}
+        logged = "Failed to create GStreamer pipeline"
+    else:
+        make_video(os.path.join(fppd.media, "videos", name), seconds=8,
+                   channels=4 if fault == "display-no-sound-sink" else 2)
+        if fault == "overlay-element-missing":
+            setup(fppd, [])
+            entry["videoOut"] = MODEL
+            logged = 'GStreamer pipeline error: no element "fake"'
+        else:
+            fppd.settings(DisableFakeNetworkBridges="1")
+            entry["videoOut"] = fakedrm.CONNECTOR
+            preload, env = fakedrm.start_env(fppd)
+            logged = ('GStreamer HDMI pipeline error: no element "fake"' if fault == "display-element-missing"
+                      else "could not create the audio chain (a GStreamer plugin is missing)")
+        if fault == "display-no-sound-sink":
+            preload.append(shims.build("nofactory.c"))
+        else:
+            # Every media pipeline fails while the flag is there: the pause
+            # is for taking it away before the next song is made ready.
+            preload.append(shims.build("parseerr.c"))
+            env["PARSEERR_FLAG"] = flag
+            open(flag, "w").close()
+            between = [{"type": "pause", "enabled": 1, "playOnce": 0, "duration": 4}]
+    two_songs(fppd, entry, *between)
+    fppd.start(preload=preload, extra_env=env)
+    fppd.command("Start Playlist", "Two", "false", "false")
+    fppd.wait_for(lambda: banner(fppd, f"Could not start media {name}"), timeout=20, interval=0.1,
+                  what="the banner that names the file")
+    if between:
+        os.unlink(flag)
+    next_song_is_heard(fppd, audio)
+    assert logged in fppd.log()
+    assert bool(banner(fppd, "Failed to create GStreamer media pipeline")) == (fault == "song-no-pipeline"), \
+        warnings(fppd)
+    assert not banner(fppd, "Could not start media Good.wav"), warnings(fppd)
