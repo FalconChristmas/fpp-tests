@@ -1098,8 +1098,8 @@ www/js/fpp.js	moveFile	6725	4	17	test	web/tests/filemanager-upload-outcomes.spec
 www/js/fpp.js	updateFPPStatus	6743	3	3	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	changeTemperatureUnit	6837	10	10	todo		auto: not examined yet
 www/js/fpp.js	GetFPPStatus	6847	18	106	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: the boot delay in the banner, timed and on Auto; left: the page while FPP is updating, and a volume that cannot be read with fppd stopped
-www/js/fpp.js	isSafeFixUrl	7005	4	10	todo		auto: not examined yet
-www/js/fpp.js	updateWarnings	7024	10	134	todo		auto: not examined yet
+www/js/fpp.js	isSafeFixUrl	7005	4	10	test	web/tests/header-tooltips.spec.ts	
+www/js/fpp.js	updateWarnings	7024	10	134	test	web/tests/header-tooltips.spec.ts	
 www/js/fpp.js	modeToString	7258	3	13	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	updateSensorStatus	7294	8	60	todo		auto: not examined yet
 www/js/fpp.js	parseStatus	7356	26	299	test	web/tests/status-paused-playlist.spec.ts	every line reached; a paused playlist's Paused text, held time and Stop buttons now checked against fppd. A paused solo sequence is a test.fail (fppd says playing, and this branch assigns the name over 'Paused ', FUTURE.md)
@@ -1250,10 +1250,10 @@ www/js/fpp.js	FetchScheduleCalendarEvents	16152	4	52	todo		auto: not examined ye
 www/js/fpp.js	ScheduleCalendarItemInfo	16261	9	39	todo		auto: not examined yet
 www/js/fpp.js	ToggleMenu	16326	0	20	covered		auto: every line reached
 www/js/fpp.js	SetSystemAugRefreshSeconds	16656	11	11	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	PluginIndicatorSafeLink	16748	2	11	todo		auto: not examined yet
-www/js/fpp.js	BuildPluginHeaderIndicator	16763	2	41	todo		auto: not examined yet
-www/js/fpp.js	InitHeaderPlayerTooltip	16829	11	29	todo		auto: not examined yet
-www/js/fpp.js	RefreshHeaderBar	16899	2	446	todo		auto: not examined yet
+www/js/fpp.js	PluginIndicatorSafeLink	16748	2	11	test	web/tests/header-tooltips.spec.ts	
+www/js/fpp.js	BuildPluginHeaderIndicator	16763	2	41	test	web/tests/header-tooltips.spec.ts	
+www/js/fpp.js	InitHeaderPlayerTooltip	16829	11	29	test	web/tests/header-tooltips.spec.ts	
+www/js/fpp.js	RefreshHeaderBar	16899	2	446	test	web/tests/header-tooltips.spec.ts	
 www/js/fpp.js	PreviewStatistics	17398	0	15	test	web/tests/statistics-preview.spec.ts	counts not refreshed since
 www/js/fpp.js	isValidIpAddress	17415	2	8	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	isValidHostname	17426	4	24	test	web/tests/fpp-js-value-helpers.spec.ts	Not reached: 17439, a name over 253 characters.
