@@ -991,14 +991,14 @@ www/js/fpp.js	setViewPortControl	610	3	22	todo		auto: not examined yet
 www/js/fpp.js	findPrefixedVariable	716	12	12	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	sortHTMLSelectByText	729	33	33	skip		dead: no caller in the fpp tree
 www/js/fpp.js	DoModalDialog	882	8	110	todo		auto: not examined yet
-www/js/fpp.js	handleKeypress	1245	3	36	todo		auto: not examined yet
-www/js/fpp.js	KeyBindingsNormalizeKeyName	1376	4	30	todo		auto: not examined yet
-www/js/fpp.js	KeyBindingsEventToString	1408	4	20	todo		auto: not examined yet
-www/js/fpp.js	KeyBindingsIsAllowedCombo	1438	8	8	todo		auto: not examined yet
-www/js/fpp.js	KeyBindingsGetCustomBindings	1447	4	11	todo		auto: not examined yet
-www/js/fpp.js	KeyBindingsIsTypingTarget	1459	2	9	todo		auto: not examined yet
-www/js/fpp.js	KeyBindingsRunBinding	1476	2	12	todo		auto: not examined yet
-www/js/fpp.js	KeyBindingsHandleEvent	1490	4	29	todo		auto: not examined yet
+www/js/fpp.js	handleKeypress	1245	3	36	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	
+www/js/fpp.js	KeyBindingsNormalizeKeyName	1376	4	30	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	
+www/js/fpp.js	KeyBindingsEventToString	1408	4	20	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	A lone modifier's early return (1410) is not reached: with it gone the same press matches no binding.
+www/js/fpp.js	KeyBindingsIsAllowedCombo	1438	8	8	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	
+www/js/fpp.js	KeyBindingsGetCustomBindings	1447	4	11	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	
+www/js/fpp.js	KeyBindingsIsTypingTarget	1459	2	9	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	
+www/js/fpp.js	KeyBindingsRunBinding	1476	2	12	skip		Guard against a missing binding; both callers pass one they have just found.
+www/js/fpp.js	KeyBindingsHandleEvent	1490	4	29	test	web/tests/keyboard-shortcuts-while-typing.spec.ts	Not reached: the return for a key that makes no combo (1497).
 www/js/fpp.js	versionToNumber	1678	4	23	todo		auto: not examined yet
 www/js/fpp.js	ValidatePassword	1752	0	10	test	web/tests/os-password-confirm.spec.ts	counts not refreshed since
 www/js/fpp.js	CheckPassword	1765	4	13	todo		auto: not examined yet
