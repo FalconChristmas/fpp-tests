@@ -90,3 +90,19 @@ test('a category shows its own plugins and its own popular ones, and the Popular
   await expect(page.locator('#popularStripHeading')).toHaveText('Popular Plugins');
   await expect(card(page, 'fpp-tests-light1')).toBeVisible();
 });
+
+test('a search with nothing on this tab says what it found on the other', async ({ page, request, baseURL }) => {
+  const m = await majorOf(request);
+  await routePluginsPage(page, baseURL!, [plugin('fpp-tests-offered', m)]);
+  await routeInstalled(page, [plugin('fpp-tests-inplace', m)]);
+  await open(page, ['fpp-tests-offered', 'fpp-tests-inplace']);
+  await tab(page, 'available').click();
+  await page.locator('#pluginInput').fill('inplace');
+  await expect(page.locator('#noAvailCrossRef')).toHaveText(/Found 1 plugin that match on the Installed list\./);
+  await expect(page.locator('#noAvailCrossRef')).toBeVisible();
+  await tab(page, 'installed').click();
+  await expect(card(page, 'fpp-tests-inplace')).toBeVisible();
+  await page.locator('#pluginInput').fill('offered');
+  await expect(page.locator('#noInstalledCrossRef')).toHaveText(/Found 1 plugin that match on the Available list\./);
+  await expect(page.locator('#noInstalledCrossRef')).toBeVisible();
+});
