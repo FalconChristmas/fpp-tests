@@ -228,3 +228,37 @@ def test_an_insert_with_no_start_item_and_end_item_1_plays_the_first_item_not_a_
                       interval=0.1, what="the inserted playlist to play and finish")
         seen.append(trace(fppd))
     assert seen == ["1"] * 8, f"steps the inserts played: {seen}"
+
+
+# --- branches: where they land -----------------------------------------------
+
+
+def jump(kind="Index", **kw):
+    """A branch that is always true (a Loop test for every pass)."""
+    return branch("Loop", true_type=kind, iterationStart=1, iterationCount=1, **kw)
+
+
+@pytest.mark.parametrize("to, expect", [
+    # rows of the lead-out: 4, 5, 6
+    (dict(trueNextSection="leadOut", trueNextItem=2), "156"),
+    (dict(trueNextSection="leadOut", trueNextItem=4), "1456"),
+    (dict(trueNextSection="leadOut", trueNextItem=0), "1456"),
+    # no section: rows of the branch's own, the main one
+    (dict(trueNextItem=4), "13456"),
+    (dict(trueNextItem=5), "1456"),
+    (dict(trueNextItem=0), "123456"),
+    (dict(kind="Offset", trueNextItem=2), "13456"),
+    (dict(kind="Offset", trueNextItem=3), "1456"),
+], ids=["lead-out row 2", "lead-out past its end", "lead-out row 0", "own row 4", "own row past the end",
+        "own row 0", "offset 2", "offset past the end"])
+def test_branch_out_of_the_main_section_or_past_its_end(fppd, to, expect):
+    """A branch in the main section (rows: step 1, the branch, step 2, step 3)
+    to a row of the lead-out (steps 4, 5, 6) carries on from that row, or from
+    the lead-out's first when it has no such row. One to a row or by an offset
+    past the end of its own section ends the section, and row 0 is no jump.
+
+    Coverage, not a red check: no fix is behind it."""
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), jump(**to), step(2), step(3)],
+                                            lead_out=[step(4), step(5), step(6)]))
+    fppd.start()
+    assert run(fppd, "P") == expect
