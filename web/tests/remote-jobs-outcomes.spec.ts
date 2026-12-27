@@ -67,3 +67,27 @@ test('a remote that answers an upgrade with an HTTP error, or a failure on its l
   remote.routes(GOOD);
   expect((await run(request, [{ id: 'a', type: 'upgrade', ip: remote.address }])).ok('a')).toBe(true);
 });
+
+test('no more remotes are upgraded at a time than the limit, and the others say they are waiting', async ({ request }) => {
+  remote.routes({ [UPGRADE]: { chunks: ['QnVpbGRpbmcK', 'VXBncmFkZSBDb21wbGV0ZQo='], pause: 1 } });
+  other.routes(GOOD);
+  const jobs = [
+    { id: 'first', type: 'upgrade', ip: remote.address },
+    { id: 'second', type: 'upgrade', ip: other.address },
+  ];
+  const at = (r: Result, id: string, p: (e: Event) => boolean) => r.events.findIndex((e) => e.id === id && p(e));
+  const started = (e: Event) => !!e.out?.includes('Upgrading FPP @');
+  setSettingInFile('MultiSyncMaxParallelJobs', '1');
+  // The player's limit holds against a page that asks for more.
+  const r = await run(request, jobs, { maxParallel: 5 });
+  expect(r.out('second')).toMatch(/^Queued: updating 1 systems at a time\.\nUpgrading FPP @/);
+  expect(r.out('first')).not.toContain('Queued');
+  expect(at(r, 'second', started)).toBeGreaterThan(at(r, 'first', (e) => !!e.done));
+  expect([r.ok('first'), r.ok('second')]).toEqual([true, true]);
+
+  // The control: with room for both, the second does not wait for the first.
+  setSettingInFile('MultiSyncMaxParallelJobs', '2');
+  const both = await run(request, jobs);
+  expect(both.out('second')).not.toContain('Queued');
+  expect(at(both, 'second', started)).toBeLessThan(at(both, 'first', (e) => !!e.done));
+});

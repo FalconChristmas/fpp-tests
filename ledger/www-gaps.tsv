@@ -781,7 +781,7 @@ www/common/pluginhistory.inc.php	PluginHistoryURL	76	2	9	todo		auto: not examine
 www/common/pluginhistory.inc.php	AppendPluginHistory	97	6	27	todo		auto: not examined yet
 www/common/remoteJobs.inc.php	(top level)	0	1	16	todo		auto: not examined yet
 www/common/remoteJobs.inc.php	run	103	0	23	covered		auto: every line reached
-www/common/remoteJobs.inc.php	startReady	152	8	32	todo		auto: not examined yet
+www/common/remoteJobs.inc.php	startReady	152	8	32	test	web/tests/remote-jobs-outcomes.spec.ts	left: a job throwing as it starts, which none can
 www/common/remoteJobs.inc.php	advance	204	2	4	todo		auto: not examined yet
 www/common/remoteJobs.inc.php	handleYield	213	1	13	todo		auto: not examined yet
 www/common/remoteJobs.inc.php	fail	231	3	3	todo		auto: not examined yet
