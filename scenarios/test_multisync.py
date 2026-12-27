@@ -11,6 +11,7 @@ from ddp import DdpReceiver
 from fseq import unique_frames, write_fseq
 from multisync import PORT, parse_sync, sync_packet
 from show import CHANNELS, ddp_output, install, status
+from test_command_socket import send as send_command
 from test_multisync_systems import interface
 
 STEP_MS = 50
@@ -231,6 +232,36 @@ def test_settings_file_change_to_a_multisync_setting(fppd):
         fppd.settings(MultiSyncRemotes=f"127.0.0.{n}")
     time.sleep(1.5)
     fppd.get("/fppd/status")
+
+
+@pytest.mark.parametrize("remotes,end", [
+    ("127.0.0.3", ","), ("127.0.0.3,127.0.0.4", ","), ("127.0.0.3,127.0.0.4", "")],
+    ids=["one", "two", "two_without_the_closing_comma"])
+def test_a_remote_list_saved_on_the_page_gets_sync_at_once(fppd, remotes, end):
+    """A unicast list saved while a sequence plays takes effect whole and at
+    once: every remote on it gets sync, and one no longer on it gets none. The
+    web API tells fppd with "SetSetting,MultiSyncRemotes,<list>,", its PipeWire
+    pages leave out the closing comma.
+
+    Regression: d2a23e0e40. fppd cut the value at its first comma, so of two or
+    more remotes only the first got sync until fppd restarted. "one" passes on
+    both sides.
+    """
+    def synced(since):
+        return {dst for t, _, dst, p in cap.snapshot() if t > since and parse_sync(t, p)}
+
+    want = set(remotes.split(","))
+    with UdpCapture(PORT) as cap:
+        install(fppd, unique_frames(1200, CHANNELS), step_ms=STEP_MS)
+        fppd.settings(MultiSyncEnabled="1", MultiSyncRemotes=REMOTE)
+        fppd.start()
+        fppd.command("Start Playlist", "Show", "false", "false")
+        fppd.wait_for(lambda: synced(0) == {REMOTE}, timeout=10, what=f"sync to reach {REMOTE}")
+        send_command(f"SetSetting,MultiSyncRemotes,{remotes}{end}")
+        told = time.monotonic() + 0.5  # past a packet already on its way
+        time.sleep(2)
+        got = synced(told)
+    assert got == want, f"sync went to {sorted(got)} once the list was {remotes}"
 
 
 QUOTED_REMOTES = ["127.0.0.2", "127.0.0.3", "127.0.0.4"]
