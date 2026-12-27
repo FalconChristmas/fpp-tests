@@ -584,3 +584,37 @@ def test_a_paused_sequence_is_not_dimmed_again_on_every_send(fppd):
     bad = [f for f in held if f != want]
     assert not bad, ("a paused frame was dimmed again: channel (want, got) "
                      f"{[(i + 1, want[i], bad[0][i]) for i in range(CHANNELS) if want[i] != bad[0][i]][:8]}")
+
+
+CORRECTIONS = {
+    "past the last channel": (proc("Set Value", start=8388600, count=100, value=1), "outside 1-",
+                              proc("Set Value", start=1, count=60, value=80)),
+    "Brightness left blank": (proc("Brightness", start=1, count=60, brightness=None, gamma=1.0),
+                              "has no brightness value",
+                              proc("Brightness", start=1, count=60, brightness=80, gamma=1.0)),
+    "Fold from channel 0": (proc("Fold", source=0, count=30, node=0), "invalid start channel",
+                            proc("Fold", source=1, count=30, node=0)),
+}
+
+
+@pytest.mark.parametrize("what", list(CORRECTIONS))
+def test_a_corrected_processor_takes_its_warning_down(fppd, what):
+    """A processor with a bad value raises a warning. The row is corrected and
+    saved: its work reaches the wire, and the warning goes.
+
+    Regression: 8f6dc40af3. Brightness and Fold raised theirs outside the list
+    that a reload takes down, so they stayed up until fppd restarted. One for
+    a processor past the last channel was on it."""
+    bad, text, good = CORRECTIONS[what]
+
+    def shown():
+        return [w for w in fppd.get("/fppd/status").get("warnings", []) if text in w]
+
+    with DdpReceiver(CHANNELS) as rx:
+        run(fppd, [bad, proc("Set Value", start=150, count=1, value=7)])
+        latest(fppd, rx, lambda f: f[149] == 7, "the sequence")
+        fppd.wait_for(shown, what=f"the warning {text!r}")
+        time.sleep(1.1)  # the file's time has to change
+        write_processors(fppd, [good, proc("Set Value", start=150, count=1, value=9)])
+        latest(fppd, rx, lambda f: f[149] == 9 and f[:60] != ramp()[:60], "the corrected processors")
+        fppd.wait_for(lambda: not shown(), timeout=6, what="the warning to go")
