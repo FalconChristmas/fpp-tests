@@ -234,7 +234,7 @@ www/api/controllers/pipewire.php	StartSyncCalibrationPlayback	2177	3	27	test	web
 www/api/controllers/pipewire.php	GetPipeWireInputGroups	2345	1	7	test	web/tests/pw-corrupt-config-levels.spec.ts	a file that does not parse is no groups
 www/api/controllers/pipewire.php	SavePipeWireInputGroups	2364	1	27	test	web/tests/pw-config-save-refusals.spec.ts	bad bodies refused, ids filled in; test.fail: a non-object element is a fatal with a 200
 www/api/controllers/pipewire.php	ApplyPipeWireInputGroups	2418	1	100	test	web/tests/pw-input-groups-apply.spec.ts	2026-12-24: a playing playlist comes back, a disabled group is left out, cleared groups leave the config, an unreadable file leaves it alone; clearing stops the show and leaves fppd aimed at the deleted group (test.fail, FUTURE.md)
-www/api/controllers/pipewire.php	SetInputGroupVolume	2695	6	48	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SetInputGroupVolume	2695	6	48	test	web/tests/pw-route-fader-live.spec.ts web/tests/pw-not-saved-answers.spec.ts web/tests/pw-corrupt-config-levels.spec.ts	the bus fader, live and refused; a file not saved is pw-not-saved-answers.spec.ts's; 2739 needs the file to change between two reads
 www/api/controllers/pipewire.php	RestorePipeWireInputGroupVolumes	2780	1	18	todo		auto: not examined yet
 www/api/controllers/pipewire.php	RestoreInputGroupSendAndPathLevels	2815	3	34	todo		auto: not examined yet
 www/api/controllers/pipewire.php	PersistInputGroupMemberVolume	2883	3	17	todo		auto: not examined yet
@@ -249,8 +249,8 @@ www/api/controllers/pipewire.php	GetPipeWireVolumeTargets	3501	1	43	todo		auto: 
 www/api/controllers/pipewire.php	GetStreamSlotStatus	3572	9	43	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GetRoutingMatrix	3646	1	58	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SaveRoutingMatrix	3736	2	49	test	web/tests/pw-audio-routing-save-refusals.spec.ts	stored routes, clamp, untouched groups, refusals; test.fail x3 non-list routes, non-object route, no output group (FUTURE.md)
-www/api/controllers/pipewire.php	SetRoutingPathVolume	3820	7	66	todo		auto: not examined yet
-www/api/controllers/pipewire.php	SaveRoutingPreset	3987	1	46	todo		auto: not examined yet
+www/api/controllers/pipewire.php	SetRoutingPathVolume	3820	7	66	test	web/tests/pw-route-fader-live.spec.ts web/tests/pw-not-saved-answers.spec.ts web/tests/pw-corrupt-config-levels.spec.ts	live level and mute; a file not saved is pw-not-saved-answers.spec.ts's; a pw-dump that is not JSON (3885) is defensive
+www/api/controllers/pipewire.php	SaveRoutingPreset	3987	1	46	test	web/tests/pw-route-fader-live.spec.ts web/tests/pw-corrupt-config-levels.spec.ts	
 www/api/controllers/pipewire.php	LoadRoutingPreset	4069	5	48	todo		auto: not examined yet
 www/api/controllers/pipewire.php	DeleteRoutingPreset	4153	2	12	todo		auto: not examined yet
 www/api/controllers/pipewire.php	pw_store_preset_video_routing	4180	1	18	todo		auto: not examined yet
