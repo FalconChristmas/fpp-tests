@@ -1,5 +1,5 @@
 file	function	line	unreached	lines	status	test	note
-scripts/apply_pipewire_simple_config	(top level)	0	8	44	todo		auto: not examined yet
+scripts/apply_pipewire_simple_config	(top level)	0	8	44	test	web/tests/pw-simple-config-script.spec.ts	what is left: the shebang, the $SUDO a root shell without sudo needs, and a warning when no sink name was written
 scripts/genXlightsModelGroups.php	(top level)	0	133	133	skip		dev bridge tool run by hand (docs/PixelOverlaySubModels.md): no UI, API or script calls it
 scripts/genXlightsModelGroups.php	configDir	29	6	6	skip		dev bridge tool run by hand, as its top level: no UI, API or script calls it
 scripts/genXlightsModelGroups.php	normName	55	1	1	skip		dev bridge tool run by hand, as its top level: no UI, API or script calls it
