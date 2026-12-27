@@ -1394,7 +1394,7 @@ www/settings-storage.php	(top level)	0	14	96	test	web/tests/settings-storage-for
 www/settings-storage.php	PrintStorageDeviceSelect	113	2	80	todo		auto: not examined yet
 www/settings-system.php	(top level)	0	1	28	todo		auto: not examined yet
 www/settings-ui.php	(top level)	0	1	26	todo		auto: not examined yet
-www/settings.php	(inline script)	0	57	718	todo		auto: not examined yet
+www/settings.php	(inline script)	0	57	718	test	web/tests/settings-search-edges.spec.ts	Not reached: other places a tip's text may be (434-435), bare text beside a match (461), the fallback for a tab number out of range (658), which PHP has checked already.
 www/settings.php	(top level)	0	9	94	todo		auto: not examined yet
 www/shutdownRemoteFPP.php	(top level)	0	6	26	test	web/tests/multisync-remote-reboot-helper.spec.ts	asked once by POST, by GET when the remote has no POST route; a refused shutdown reported as done is a test.fail() (FUTURE.md)
 www/streamRemoteJobs.php	(top level)	0	1	50	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: each refusal (method, no jobs, bad or repeated id, unknown type), with no remote contacted
