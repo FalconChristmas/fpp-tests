@@ -690,3 +690,38 @@ def test_a_sequence_cut_short_before_it_plays_shows_nothing_past_the_cut(fppd, c
         whole = 30
     during = play_bad_then_good(fppd, data)
     assert_only_frames(frames, during, range(whole), cut=range(whole, whole + 20))
+
+
+def test_a_compressed_sequence_cut_while_it_plays_goes_dark_at_the_cut(fppd):
+    """A zstd sequence of twelve 20-frame blocks loses the end of its file
+    while it plays, from the middle of block 9: the blocks before that play
+    intact, and once past it the lights are dark.
+
+    Coverage, not a red check: no fix is behind it."""
+    pytest.importorskip("zstandard")
+    frames = noisy_frames(240)
+    good = unique_frames(40, CHANNELS)
+    data = v2(frames, compression="zstd", blocks=12)
+    offsets = block_offsets(data)
+    with DdpReceiver(CHANNELS) as rx:
+        install(fppd, good, step_ms=STEP_MS)
+        path = os.path.join(fppd.media, "sequences", "Bad.fseq")
+        with open(path, "wb") as f:
+            f.write(bytes(data))
+        fppd.start()
+        start(fppd, "Bad.fseq")
+        fppd.wait_for(lambda: status(fppd).get("status_name") == "playing", what="playing")
+        # The reader is four blocks ahead at most: block 9 is not read before 5 s.
+        os.truncate(path, (offsets[9] + offsets[10]) // 2)
+        wait_idle(fppd, timeout=30)
+        time.sleep(0.5)
+        during = rx.snapshot()
+        since = time.monotonic()
+        start(fppd)
+        wait_idle(fppd, timeout=20)
+        time.sleep(0.3)
+        assert_faithful(good, rx.snapshot(since=since))
+    assert_only_frames(frames, during, range(180), cut=range(180, 200))
+    dark = [d for _, d in during[-40:] if any(d)]
+    assert not dark, f"{len(dark)} of the last 40 frames were not dark"
+    assert "Short read of sequence block 9" in fppd.log()
