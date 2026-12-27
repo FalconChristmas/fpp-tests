@@ -44,3 +44,8 @@ const FULL = { LEDPanelsLayout: '5x3', HostDescription: 'fpp-tests from the back
 test("restoring only the Channel Outputs of a full backup leaves this player's other settings", async ({ request }) => {
   expect(await restore(request, FULL)).toMatchObject({ restored: 'fpp-tests-panels', size: '64x32x16', description: 'fpp-tests before' });
 });
+
+test("restoring the Channel Outputs of a full backup takes the panel layout from the backup's settings", async ({ request }) => {
+  test.fail(true, "processRestoreDataArray never gets the backup's system settings (FUTURE.md)");
+  expect((await restore(request, FULL)).layout).toBe('5x3');
+});
