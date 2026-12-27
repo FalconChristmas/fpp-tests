@@ -56,9 +56,14 @@ def test_a_playlist_plays_a_sequence_with_a_comma(fppd):
     fppd.wait_for(lambda: playing(fppd) == "Bells, TSO.fseq", timeout=8, what="the sequence to play")
 
 
-@pytest.mark.parametrize("sent", ["StartSequence,Bells.fseq,0", "StartSequence,Bells.fseq,0,"])
+@pytest.mark.parametrize("sent", ["StartSequence,Bells.fseq,0", "StartSequence,Bells.fseq,0,",
+                                  "StartSequence,Bells.fseq,0,,"])
 def test_the_command_socket_starts_a_sequence(fppd, sent):
-    """A control: with a comma at the end too, which some senders add."""
+    """Commas at the end are ignored. None and one are the controls.
+
+    Regression: with two, nothing played after 8471a789b5. Fixed by
+    a088ed4d9d.
+    """
     write_sequence(fppd, "Bells.fseq")
     fppd.start()
     send(sent)
@@ -87,3 +92,26 @@ def test_effect_stop_by_exact_name(fppd, command, name, stopped, left):
     assert running(fppd) == sorted(["Red", "Blue", name])
     fppd.command(command, stopped)
     assert running(fppd) == left
+
+
+@pytest.mark.parametrize("kind", ["effect", "sequence"])
+def test_stopping_an_effect_that_has_ended_stops_no_other(fppd, kind):
+    """Effect Stop "Red, Green" while only Red runs, but there is an effect
+    (or a sequence, which can run as one) with that name: Red goes on.
+
+    Regression: only a running effect's name was taken as a whole, so this was
+    a list and stopped Red. Fixed by d38e506963.
+    """
+    outputs_only(fppd)
+    write_eseq(fppd, "Red", solid(20, SIZE, 0x44), START)
+    if kind == "effect":
+        write_eseq(fppd, "Red, Green", solid(20, SIZE, 0x44), START)
+    else:
+        write_sequence(fppd, "Red, Green.fseq")
+    fppd.start()
+    effect_start(fppd, "Red")
+    assert running(fppd) == ["Red"]
+    fppd.command("Effect Stop" if kind == "effect" else "FSEQ Effect Stop", "Red, Green")
+    assert running(fppd) == ["Red"]
+    fppd.command("Effect Stop", "Red")
+    assert running(fppd) == []
