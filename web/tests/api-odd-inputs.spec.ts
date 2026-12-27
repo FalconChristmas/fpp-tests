@@ -27,3 +27,17 @@ test("a plugin's API description cannot replace one of FPP's own, and what is no
     sh(`rm -rf ${dir}`);
   }
 });
+
+test('the API docs are served while fppd is hung', async ({ request }) => {
+  const spec = async () => (await (await request.get('/api/openapi.json', { timeout: 20_000 })).json()).paths;
+  const all = Object.keys(await spec());
+  try {
+    sh('kill -STOP $(pidof fppd)');
+    const now = Object.keys(await spec());
+    expect(now).toContain('/api/fppd/status');
+    // Only what fppd itself would have added is missing.
+    expect(now.filter((p) => !all.includes(p))).toEqual([]);
+  } finally {
+    sh('kill -CONT $(pidof fppd)');
+  }
+});

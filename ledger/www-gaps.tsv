@@ -113,12 +113,12 @@ www/api/controllers/crashes.php	BuildManualCrashReportWithoutFppd	408	6	44	todo	
 www/api/controllers/crashes.php	ManualCrashReportBaseName	468	1	8	todo		auto: not examined yet
 www/api/controllers/crashes.php	InstallManualCrashReport	487	5	12	todo		auto: not examined yet
 www/api/controllers/crashes.php	BuildMinimalCrashReportWithoutFppd	514	12	41	test	web/tests/diagnostic-report-fppd-failure.spec.ts	2026-12-24: made with no zip command and fppd refusing; left: its own failures
-www/api/controllers/docs.php	(top level)	0	1	2	todo		auto: not examined yet
-www/api/controllers/docs.php	ServeApiDocs	8	1	5	todo		auto: not examined yet
-www/api/controllers/docs.php	ServeApiHtml	15	4	4	todo		auto: not examined yet
-www/api/controllers/docs.php	ServeOpenApiSpec	21	1	19	todo		auto: not examined yet
+www/api/controllers/docs.php	(top level)	0	1	2	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
+www/api/controllers/docs.php	ServeApiDocs	8	1	5	untestable		only the closing brace after exit
+www/api/controllers/docs.php	ServeApiHtml	15	4	4	skip		Apache serves www/api/api.html itself, so the route is never asked
+www/api/controllers/docs.php	ServeOpenApiSpec	21	1	19	untestable		only the closing brace after exit
 www/api/controllers/docs.php	MergePluginApiDocs	112	3	38	test	web/tests/api-odd-inputs.spec.ts	left: a player with no plugins folder
-www/api/controllers/docs.php	MergeUndocumentedFppdRoutes	193	3	42	todo		auto: not examined yet
+www/api/controllers/docs.php	MergeUndocumentedFppdRoutes	193	3	42	test	web/tests/api-odd-inputs.spec.ts	left: fppd's own route list being no JSON, or an entry in it without a path
 www/api/controllers/effects.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/effects.php	effects_list_ALL	44	0	15	test	web/tests/api-effects-all-and-input-stats.spec.ts	effects and sequences by name, sorted
 www/api/controllers/email.php	(top level)	0	1	3	todo		auto: not examined yet
