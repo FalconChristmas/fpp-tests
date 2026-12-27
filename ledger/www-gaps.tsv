@@ -931,11 +931,11 @@ www/js/fpp-bootstrap-table.js	GetBootstrapTableSelectedItems	255	5	5	untestable	
 www/js/fpp-bootstrap-table.js	ClearBootstrapTableSelection	266	5	5	untestable		dead code: nothing in FPP calls it
 www/js/fpp-bootstrap-table.js	RefreshBootstrapTable	278	6	6	untestable		dead code: nothing in FPP calls it
 www/js/fpp-filemanager.js	IsFppOwnLog	96	3	3	todo		auto: not examined yet
-www/js/fpp-filemanager.js	GetFiles	143	2	155	todo		auto: not examined yet
+www/js/fpp-filemanager.js	GetFiles	143	2	155	test	web/tests/filemanager-late-answers.spec.ts	
 www/js/fpp-filemanager.js	next	430	0	24	covered		auto: every line reached
-www/js/fpp-filemanager.js	QueueGetAllFiles	481	2	9	todo		auto: not examined yet
-www/js/fpp-filemanager.js	LoadSequenceFPS	495	4	42	todo		auto: not examined yet
-www/js/fpp-filemanager.js	FindSequenceMedia	556	4	23	todo		auto: not examined yet
+www/js/fpp-filemanager.js	QueueGetAllFiles	481	2	9	test	web/tests/filemanager-late-answers.spec.ts	
+www/js/fpp-filemanager.js	LoadSequenceFPS	495	4	42	test	web/tests/filemanager-late-answers.spec.ts	what is left skips a table row with no file name
+www/js/fpp-filemanager.js	FindSequenceMedia	556	4	23	test	web/tests/filemanager-late-answers.spec.ts	
 www/js/fpp-filemanager.js	SequenceInfoSummary	582	18	122	test	web/tests/filemanager-details.spec.ts	
 www/js/fpp-filemanager.js	FileManagerHideEmptyTabsToggled	889	5	5	test	web/tests/filemanager-details.spec.ts	
 www/js/fpp-filemanager.js	RemoveFileManagerRow	909	18	80	test	web/tests/filemanager-delete-selected.spec.ts	several files deleted at once on Music (names with & < ' and a literal &amp;, against the row of another file), and a plugin tab's plain table, down to 'No files found.'; still unreached: the return for a dir with no table, and the fallback for a Bootstrap Table data model of another shape
