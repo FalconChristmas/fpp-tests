@@ -666,11 +666,11 @@ www/common.php	get_sequence_file_info	2734	4	52	todo		auto: not examined yet
 www/common.php	media_duration_cache	2893	1	28	todo		auto: not examined yet
 www/common.php	sequence_fps_cache	2960	4	25	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	human_playtime	3031	1	4	test	web/tests/common-php-outcomes.spec.ts	
-www/common.php	get_server_memory_info	3074	6	37	todo		auto: not examined yet
+www/common.php	get_server_memory_info	3074	6	37	test	web/tests/macos-system-info.spec.ts	
 www/common.php	file_cache_internal	3158	15	15	todo		auto: not examined yet
 www/common.php	fpp_exec_argv	3217	1	16	todo		auto: not examined yet
 www/common.php	get_cpu_stats	3360	1	17	todo		auto: not examined yet
-www/common.php	get_cpu_stats_raw	3395	2	4	todo		auto: not examined yet
+www/common.php	get_cpu_stats_raw	3395	2	4	test	web/tests/macos-system-info.spec.ts	
 www/common.php	get_server_uptime	3453	2	24	test	web/tests/common-php-boards.spec.ts	left: no /proc/uptime
 www/common.php	get_fpp_head_version	3495	10	10	todo		auto: not examined yet
 www/common.php	get_git_branch	3516	11	11	todo		auto: not examined yet
@@ -684,7 +684,7 @@ www/common.php	DisableOutputBuffering	4243	3	16	todo		auto: not examined yet
 www/common.php	PrintToolTip	4281	1	9	todo		auto: not examined yet
 www/common.php	PrintAwesomeFree	4299	5	5	todo		auto: not examined yet
 www/common.php	network_wifi_strength_obj	4312	0	65	test	web/tests/wifi-strength-bands.spec.ts	with macos-network-state.spec.ts, which calls it on its own for a Mac
-www/common.php	network_list_interfaces_array	4423	3	11	todo		auto: not examined yet
+www/common.php	network_list_interfaces_array	4423	3	11	test	web/tests/macos-system-info.spec.ts	
 www/common.php	DefaultOutputInterface	4453	1	12	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	network_interface_is_hardware	4489	1	4	todo		auto: not examined yet
 www/common.php	ConfigPathIsCredential	4526	0	13	test	web/tests/common-value-checks.spec.ts	dotfiles at any depth, top-level interface.*, outside paths and a non-string
@@ -694,7 +694,7 @@ www/common.php	is_valid_domain_name	4752	3	3	todo		auto: not examined yet
 www/common.php	getSystemUUID	4841	2	15	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	getSystemUUIDSource	4906	3	16	test	web/tests/common-php-outcomes.spec.ts	left: a second call in the same request
 www/common.php	isValidSystemUUID	4954	1	22	test	web/tests/common-value-checks.spec.ts	non-strings, MAC:, BeagleBoard/GPB serial shape, denylist. Left: second denylist check (whitespace is refused first)
-www/common.php	GetSystemInfoJsonInternal	5041	11	91	todo		auto: not examined yet
+www/common.php	GetSystemInfoJsonInternal	5041	11	91	test	web/tests/macos-system-info.spec.ts	left: the mode master, which config.php has turned into player by then
 www/common.php	read_directory_files	5187	2	22	todo		auto: not examined yet
 www/common.php	IsBackupBlobRef	5292	0	5	test	web/tests/backup-blob-store.spec.ts	strict shape; no caller in FPP uses it yet
 www/common.php	ExtractBackupBlobs	5321	0	22	test	web/tests/backup-blob-store.spec.ts	stored once and reused; a store that cannot be made (a file in the way) or written (/proc) leaves the data inline
