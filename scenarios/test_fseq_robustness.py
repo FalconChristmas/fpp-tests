@@ -784,3 +784,27 @@ def test_an_extended_header_cut_short(fppd):
     during = play_bad_then_good(fppd, data)
     assert_faithful(frames, during)
     assert "VariableHeader 'ED' is truncated" in fppd.log()
+
+
+@pytest.mark.parametrize("ctype", [
+    pytest.param(1, id="known"),
+    pytest.param(3, id="unknown", marks=pytest.mark.xfail(
+        strict=True, raises=AssertionError,
+        reason="fpp bug: an unknown compression type is only logged, and the file read as uncompressed"))])
+def test_a_sequence_with_an_unknown_compression_type_is_refused(fppd, ctype):
+    """A zstd sequence (compression type 1) plays; the same file saying type 3,
+    which no FPP knows, is refused with a warning that names it, and its
+    compressed bytes are not put on the lights as channel data."""
+    pytest.importorskip("zstandard")
+    frames = noisy_frames(40)
+    data = v2(frames, compression="zstd")
+    assert data[20] == 1, data[20]
+    data[20] = ctype
+    during = play_bad_then_good(fppd, data)
+    if ctype == 1:
+        assert_faithful(frames, during)
+        return
+    lit = [d for _, d in during if any(d)]
+    warnings = status(fppd).get("warnings", [])
+    assert not lit, f"{len(lit)} frames of undecoded data went out, e.g. {lit[0][:12].hex()}"
+    assert any("Bad.fseq" in w for w in warnings), warnings
