@@ -66,3 +66,12 @@ test('an interrupted install that cannot be finished is named, and the package i
   expect(out).toMatch(/\nFailed$/);
   expect(claims()).toEqual([]);
 });
+
+test('package lists that cannot be fetched at first are fetched again', async ({ request }) => {
+  const out = await helper(request, 'install', TOOL, { available: [TOOL], updateFails: 2 });
+  expect(out).toContain("Warning: 'apt-get update' failed (attempt 1), retrying...");
+  expect(out).toContain("Warning: 'apt-get update' failed (attempt 2), retrying...");
+  expect(out).toMatch(/\nCompleted$/);
+  expect(ran().filter((c) => c === 'apt-get update')).toHaveLength(3);
+  expect(claims()).toEqual([{ package: TOOL, requestedBy: ['user'] }]);
+});
