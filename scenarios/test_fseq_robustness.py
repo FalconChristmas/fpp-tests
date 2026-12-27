@@ -662,3 +662,31 @@ def test_a_corrupt_block_is_dark_and_the_blocks_around_it_play(fppd, compression
     assert r.interior_black >= (40 - intact) - 2, f"the damaged frames were not dark: {r.summary()}"
     if compression == "zstd":
         assert f"Corrupt compressed data in sequence block 1 at frame {intact}" in fppd.log()
+
+
+@pytest.mark.parametrize("compression", [
+    pytest.param(None, id="none"),
+    pytest.param("zstd", marks=pytest.mark.xfail(
+        strict=True, raises=AssertionError,
+        reason="fpp bug: past the end of a cut zstd sequence the frames before it are shown again")),
+    pytest.param("zlib", marks=ZLIB_BUG)])
+def test_a_sequence_cut_short_before_it_plays_shows_nothing_past_the_cut(fppd, compression):
+    """A half-finished upload: the file ends in the middle of its frames, for
+    a compressed one in the middle of the second of three blocks. The frames
+    before that block (without compression, before the cut) play intact and
+    nothing else is shown.
+
+    Coverage, not a red check: no fix is behind it."""
+    if compression == "zstd":
+        pytest.importorskip("zstandard")
+    frames = noisy_frames(60)
+    data = v2(frames, compression=compression, blocks=3)
+    if compression:
+        first, second = block_offsets(data)[1:3]
+        del data[(first + second) // 2:]
+        whole = 20
+    else:
+        del data[struct.unpack_from("<H", data, 4)[0] + 30 * CHANNELS:]
+        whole = 30
+    during = play_bad_then_good(fppd, data)
+    assert_only_frames(frames, during, range(whole), cut=range(whole, whole + 20))
