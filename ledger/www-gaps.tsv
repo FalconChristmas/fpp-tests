@@ -119,12 +119,12 @@ www/api/controllers/docs.php	ServeApiHtml	15	4	4	skip		Apache serves www/api/api
 www/api/controllers/docs.php	ServeOpenApiSpec	21	1	19	untestable		only the closing brace after exit
 www/api/controllers/docs.php	MergePluginApiDocs	112	3	38	test	web/tests/api-odd-inputs.spec.ts	left: a player with no plugins folder
 www/api/controllers/docs.php	MergeUndocumentedFppdRoutes	193	3	42	test	web/tests/api-odd-inputs.spec.ts	left: fppd's own route list being no JSON, or an entry in it without a path
-www/api/controllers/effects.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/effects.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/api/controllers/effects.php	effects_list_ALL	44	0	15	test	web/tests/api-effects-all-and-input-stats.spec.ts	effects and sequences by name, sorted
-www/api/controllers/email.php	(top level)	0	1	3	todo		auto: not examined yet
+www/api/controllers/email.php	(top level)	0	1	3	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/api/controllers/errorReport.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/errorReport.php	GetErrorReportPreview	26	5	35	todo		auto: not examined yet
-www/api/controllers/events.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/events.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/api/controllers/events.php	events_list	20	0	11	test	web/tests/events-api-read.spec.ts	list, with an unparsable file and a non-event file
 www/api/controllers/events.php	event_get	58	0	21	test	web/tests/events-api-read.spec.ts	ids, one event, missing and outside names; test.fail: the 404 names the folder path
 www/api/controllers/events.php	event_trigger	110	2	18	test	web/tests/events-api-read.spec.ts	preset gone, no name, bad id
@@ -178,7 +178,7 @@ www/api/controllers/help.php	(top level)	0	1	2	skip		dead: help_help has no rout
 www/api/controllers/help.php	help_help	12	41	41	skip		dead: no route calls it (/api/help is not in api/index.php; the endpoint list is api.html now)
 www/api/controllers/media.php	(top level)	0	1	3	todo		auto: not examined yet
 www/api/controllers/media.php	GetMediaDuration	58	1	7	todo		auto: not examined yet
-www/api/controllers/network.php	(top level)	0	1	3	todo		auto: not examined yet
+www/api/controllers/network.php	(top level)	0	1	3	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/api/controllers/network.php	network_wifi_scan_cache_save	383	1	6	todo		auto: not examined yet
 www/api/controllers/network.php	WifiHotspotIsActive	571	1	10	todo		auto: not examined yet
 www/api/controllers/network.php	network_wifi_status	588	1	118	test	web/tests/wifi-status-joining.spec.ts	
@@ -474,7 +474,7 @@ www/api/controllers/proxies.php	GetProxiedURL	554	0	19	test	web/tests/api-proxy-
 www/api/controllers/schedule.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/api/controllers/schedule.php	SaveSchedule	70	2	11	test	web/tests/config-save-unwritable.spec.ts	2026-12-24: a schedule that cannot be written is a 500 and the saved one stays
 www/api/controllers/schedule.php	ReloadSchedule	112	2	7	test	web/tests/schedule-preview-edges.spec.ts	
-www/api/controllers/scripts.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/scripts.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/api/controllers/scripts.php	script_save	81	0	27	test	web/tests/script-save-body.spec.ts	text stored as sent, backup made, missing script, bad names, write failure; test.fail x7 non-string body empties or rewrites the script (FUTURE.md)
 www/api/controllers/sequence.php	(top level)	0	1	2	todo		auto: not examined yet
 www/api/controllers/sequence.php	GetSequence	42	2	21	todo		auto: not examined yet
@@ -484,7 +484,7 @@ www/api/controllers/sequence.php	DeleteSequences	262	2	15	test	web/tests/sequenc
 www/api/controllers/sequence.php	GetSequenceStart	308	1	14	todo		auto: not examined yet
 www/api/controllers/sequence.php	GetSequenceStep	349	3	3	test	web/tests/sequence-step-method.spec.ts	2026-11-13: FAULT step is GET-only, missed by 77efc7561 (FUTURE.md); togglePause control
 www/api/controllers/sequence.php	FSeqOrEseqDirectory	409	1	5	test	web/tests/sequence-api-upload.spec.ts	eseq branch
-www/api/controllers/settings.php	(top level)	0	1	2	todo		auto: not examined yet
+www/api/controllers/settings.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/api/controllers/settings.php	GetSetting	41	3	35	todo		auto: not examined yet
 www/api/controllers/settings.php	PutSetting	122	11	142	test	web/tests/settings-put-applies.spec.ts	EnableRouting into sysctl.conf (one line, rest kept, nothing but 0 or 1), skipApply, EnableTethering's default name and key, refused names; the 'scheduling' branch is dead (fppd has no EnableScheduling command; DisableScheduler is the setting); left: storageDevice on a Beagle, the no-curl backup fallback, Simple PipeWire re-apply
 www/api/controllers/settings.php	ResetFanThermalTrips	433	0	4	test	web/tests/settings-fan-trip-temperatures.spec.ts	counts not refreshed since
@@ -556,7 +556,7 @@ www/api/controllers/validate.php	validationMediaExists	105	0	4	covered		auto: ev
 www/api/controllers/validate.php	validateFPPCommand	124	2	67	test	web/tests/command-validation-files.spec.ts	sequence, effect, script, media and playlist args found/missing, skipped args, multisync hosts; test.fail a path outside the folder counts as found (FUTURE.md)
 www/api/controllers/validate.php	validate_commands	242	0	8	covered		auto: every line reached
 www/api/index.php	(inline script)	0	25	67	todo		auto: not examined yet
-www/api/index.php	(top level)	0	1	315	todo		auto: not examined yet
+www/api/index.php	(top level)	0	1	315	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/audio-card-aliases.php	(inline script)	0	25	211	test	web/tests/audio-card-aliases-save.spec.ts	2026-12-25: saved, reloaded, cleared, refused, and a list that does not load
 www/backup.php	(inline script)	0	113	634	test	web/tests/backup-page-old-and-wifi.spec.ts web/tests/backup-page-list-actions.spec.ts web/tests/backup-file-copy-refusals.spec.ts web/tests/backup-storage-location-failures.spec.ts	the lists, their actions, File Copy and its flags. Left: seven one-line wrappers nothing calls (GetBackupDeviceDirectories to CopyTimeoutError; StreamURL gets that one by name for a request that dies), the plugin-page help address (this is no plugin page), and Delete for a name with a slash, which no backup has
 www/backup.php	(top level)	0	21	208	test	web/tests/backup-page-old-and-wifi.spec.ts web/tests/backup-restore-incomplete.spec.ts web/tests/backup-restore-unwritable.spec.ts web/tests/backup-restore-keep-boxes.spec.ts	the restore form through its buttons, its results, errors and network list. Left: ?tab=, printed into a variable nothing reads, and 3609-3621, for results that are no array or have no ATTEMPT (every area's is an array)
@@ -756,7 +756,7 @@ www/common/metadata.php	getMediaDurationInfo	11	7	38	todo		auto: not examined ye
 www/common/metadata.php	GetMetaDataFromFFProbe	97	3	13	todo		auto: not examined yet
 www/common/metadata.php	ProbeMediaWithGstDiscoverer	154	2	26	todo		auto: not examined yet
 www/common/metadata.php	MediaProbeFindBinary	214	1	7	todo		auto: not examined yet
-www/common/mqtthelp.php	(top level)	0	1	2	todo		auto: not examined yet
+www/common/mqtthelp.php	(top level)	0	1	2	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/common/oplog.inc.php	(top level)	0	1	2	todo		auto: not examined yet
 www/common/packages.inc.php	(top level)	0	1	10	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/common/packages.inc.php	WithUserPackagesLock	115	1	17	test	web/tests/user-packages-manifest.spec.ts	nested call, no config directory (unlocked, logged). Left: fopen succeeds but flock fails
@@ -1342,9 +1342,9 @@ www/pipewire-video-inputs.php	(top level)	0	1	43	todo		auto: not examined yet
 www/pipewire-video.php	(inline script)	0	35	551	test	web/tests/pw-video-groups-page-edit.spec.ts	2026-12-24: a group with HDMI, overlay, RTP and RTSP outputs, saved beside the others and reloaded, source and stream slots, output and group removal, the last group too, a failed save and apply; left: connector status marks, SDP link, audio node badge (Save after a failed load: FUTURE.md, "Save before the config has loaded")
 www/pixeloverlaymodels.php	(inline script)	0	87	744	test	web/tests/overlay-models-without-fppd-failures.spec.ts	2026-12-24: without fppd: unreadable saved models are not saved over, none saved opens empty, a failed save is reported; left: the framebuffer and submodel preview parts, the polar buffers table and the running effects dialog
 www/pixeloverlaymodels.php	(top level)	0	15	67	todo		auto: not examined yet
-www/playlistDetails.php	(top level)	0	1	11	todo		auto: not examined yet
+www/playlistDetails.php	(top level)	0	1	11	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/playlistEditor.php	(inline script)	0	0	0	covered	web/tests/playlist-entry-editor.spec.ts	the script runs inside playlists.php, which includes this file, and www-gaps.py counts an inline script under the page served: its lines are in the playlists.php row. This row only sees direct visits to playlistEditor.php.
-www/playlistEditor.php	(top level)	0	1	11	todo		auto: not examined yet
+www/playlistEditor.php	(top level)	0	1	11	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/playlists.php	(inline script)	0	79	932	test	web/tests/playlists-rename-and-copy-to.spec.ts	partly done 2026-11-13: Rename Playlist (move, same/invalid name refusals), Copy Playlist, select mode Copy to... (section, empty target, refusals, load/save failures) (playlists-rename-and-copy-to.spec.ts); test.fail rename deletes the original after a failed save or on an empty name, rename/copy overwrite an existing playlist (FUTURE.md). Left: export summary text (210-290), LoadInitialPlaylist, history back
 www/plugin.php	(inline script)	0	43	201	test	web/tests/plugin-page-setting-groups.spec.ts	left: stopping the status poll of a tab that is hidden, which plugin pages do not start
 www/plugin.php	(top level)	0	6	126	test	web/tests/plugin-file-containment.spec.ts web/tests/plugin-own-files.spec.ts	js/ and css/ of a plugin linked into its page, plugin.php as the main page, If-Modified-Since; left: an icon by iconURL only
@@ -1364,7 +1364,7 @@ www/rebuildfpp.php	(top level)	0	5	51	todo		auto: not examined yet
 www/recurringtasks.php	(inline script)	0	89	445	test	web/tests/recurring-tasks-page.spec.ts	save, refusals, unreadable file guard and reload failure are tested (recurring-tasks-page.spec.ts, recurring-tasks-presets.spec.ts). Left: Test Run popup and the result Variable viewer (241-388), low value
 www/resetConfig.php	(top level)	0	2	99	todo		auto: not examined yet
 www/restartRemoteFPPD.php	(top level)	0	1	64	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: a refused mode (502, no restart) and a refused restart after the mode was set
-www/runEventScript.php	(top level)	0	1	32	todo		auto: not examined yet
+www/runEventScript.php	(top level)	0	1	32	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/run_normalize.php	(top level)	0	6	103	todo		auto: not examined yet
 www/scheduleCalendar.php	(top level)	0	2	12	test	web/tests/schedule-preview-edges.spec.ts	
 www/schedulePreview.php	(inline script)	0	3	64	skip		a few characters of a style attribute the page test cannot match; the rows are tested (schedule-preview-nested-table)
@@ -1381,19 +1381,19 @@ www/settings-av.php	(top level)	0	9	39	todo		auto: not examined yet
 www/settings-developer.php	(top level)	0	13	40	test	web/tests/developer-fork-saved.spec.ts	Not reached: 7-21, the current branch's remote, needs FPP's git checkout, which the web image has not.
 www/settings-developer.php	filterBranch	24	1	10	test	web/tests/developer-fork-saved.spec.ts	
 www/settings-developer.php	PrintGitBranchOptions	42	44	82	test	web/tests/developer-fork-saved.spec.ts	Not reached: 51, 97-99 and 181 need FPP's git checkout, which the web image has not; 62 and 69-71 other Upgrade Sources; 113 a system without flock.
-www/settings-email.php	(top level)	0	1	7	todo		auto: not examined yet
-www/settings-localization.php	(top level)	0	1	12	todo		auto: not examined yet
-www/settings-logs.php	(top level)	0	1	7	todo		auto: not examined yet
+www/settings-email.php	(top level)	0	1	7	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
+www/settings-localization.php	(top level)	0	1	12	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
+www/settings-logs.php	(top level)	0	1	7	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/settings-mqtt.php	(inline script)	0	60	60	skip	web/tests/page-help.spec.ts	its scripts run in settings.php's MQTT tab (page-help.spec.ts opens it) and are counted there; this row is the fragment loaded on its own, which only the Variables help's link does (test.fail in page-help-every-page.spec.ts, FUTURE.md)
-www/settings-mqtt.php	(top level)	0	1	6	todo		auto: not examined yet
-www/settings-output.php	(top level)	0	1	7	todo		auto: not examined yet
-www/settings-playback.php	(top level)	0	1	8	todo		auto: not examined yet
+www/settings-mqtt.php	(top level)	0	1	6	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
+www/settings-output.php	(top level)	0	1	7	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
+www/settings-playback.php	(top level)	0	1	8	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/settings-privacy.php	(top level)	0	1	12	test	web/tests/settings-privacy-save-failures.spec.ts	2026-11-13: failed PUT (message, no consent, re-sent next change), consent POST failure message; FAULT partial failure leaves a saved withdrawal unstamped (FUTURE.md)
 www/settings-services.php	(top level)	0	2	16	todo		auto: not examined yet
 www/settings-storage.php	(top level)	0	14	96	test	web/tests/settings-storage-force-unmount.spec.ts	2026-12-24: Mounted USB Device Actions: name, place, open files, Force Unmount; left: New Partition button, BTRFS on eMMC, Pi 5 USB power note
 www/settings-storage.php	PrintStorageDeviceSelect	113	2	80	todo		auto: not examined yet
-www/settings-system.php	(top level)	0	1	28	todo		auto: not examined yet
-www/settings-ui.php	(top level)	0	1	26	todo		auto: not examined yet
+www/settings-system.php	(top level)	0	1	28	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
+www/settings-ui.php	(top level)	0	1	26	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/settings.php	(inline script)	0	57	718	test	web/tests/settings-search-edges.spec.ts	Not reached: other places a tip's text may be (434-435), bare text beside a match (461), the fallback for a tab number out of range (658), which PHP has checked already.
 www/settings.php	(top level)	0	9	94	todo		auto: not examined yet
 www/shutdownRemoteFPP.php	(top level)	0	6	26	test	web/tests/multisync-remote-reboot-helper.spec.ts	asked once by POST, by GET when the remote has no POST route; a refused shutdown reported as done is a test.fail() (FUTURE.md)
@@ -1424,7 +1424,7 @@ www/virtualdisplaybody3d.php	(top level)	0	16	169	todo		auto: not examined yet
 www/virtualdisplaywrapper.php	(inline script)	0	26	338	todo		auto: not examined yet
 www/virtualdisplaywrapper3d.php	(inline script)	0	765	1966	todo		auto: not examined yet
 www/virtualdisplaywrapper3d.php	(top level)	0	2	42	todo		auto: not examined yet
-www/warningHelper.php	(top level)	0	1	3	todo		auto: not examined yet
+www/warningHelper.php	(top level)	0	1	3	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/win/index.php	(top level)	0	1	47	test	web/tests/wled-json.spec.ts	the XML frame and its headers; T=0, 1 and 2 by GET and POST; a running effect counts as on
 www/wled/index.php	(inline script)	0	107	512	todo		auto: not examined yet
 www/wled/index.php	(top level)	0	1	4	test	web/tests/wled-overlay-page.spec.ts	the WLED app redirect and ?wled=1 load it; effects and models listed
