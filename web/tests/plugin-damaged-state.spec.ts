@@ -88,3 +88,28 @@ test('a last check dated in the future does not hold off the next', async ({ req
   await expect.poll(() => JSON.parse(readFile(UPDATES)).sweep.startedAt, { timeout: 30_000 }).toBeLessThan(now + day);
   await swept(request);
 });
+
+test('Check for Updates says when the check could not be started', async ({ page, request }) => {
+  repo.init();
+  expect((await installPlugin(request, repo.info())).Status).toBe('OK');
+  await routePluginList(page);
+  await page.goto('/plugins.php');
+  await expect(page.locator(`[id="row-${PLUGIN}"]`).first()).toBeAttached({ timeout: 20_000 });
+  await swept(request);
+  await page.locator('#pluginTopTabs .nav-link[data-top-tab="installed"]').click();
+  // Where the check records itself cannot be written (root can write to any
+  // file, so there is a folder in its place).
+  sh(`rm -f ${UPDATES}.lock; mkdir -p ${UPDATES}.lock`);
+  try {
+    const r = await (await request.post('/api/plugin/updateStatus/refresh')).json();
+    expect(r).toEqual({ status: 'ERROR', started: false, message: 'could not start the check; see the FPP log' });
+    await page.locator('#checkAllUpdatesBtn').click();
+    await expect(page.locator('#jGrowl')).toContainText('Could not check for plugin updates');
+    await expect(page.locator('#checkAllUpdatesBtn')).toBeEnabled();
+  } finally {
+    sh(`rm -rf ${UPDATES}.lock /tmp/fpp-plugin-update-state.warned`);
+  }
+  // The control: with the file back it starts.
+  expect(await (await request.post('/api/plugin/updateStatus/refresh')).json()).toMatchObject({ status: 'OK' });
+  await swept(request);
+});
