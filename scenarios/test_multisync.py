@@ -643,3 +643,56 @@ def test_a_subnet_with_a_bad_mask_lets_no_other_remote_in(fppd):
     assert not refused, f"not named in the log as invalid: {refused}"
     assert synced.count(inside) >= 5, f"sync packets went to {synced}"
     assert set(synced) == {inside}, f"sync packets went to {set(synced)}"
+
+
+def offset_remote(fppd, offset_ms, seconds):
+    """A remote with remoteOffset `offset_ms` that follows this script's
+    master through the first `seconds` of a sequence: [(master's frame,
+    remote's frame)] for each frame the remote put on the wire."""
+    frames = unique_frames(600, CHANNELS)
+    lookup = {f: i for i, f in enumerate(frames)}
+    write_fseq(f"{fppd.media}/sequences/Show.fseq", frames, step_ms=STEP_MS)
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.settings(DisableFakeNetworkBridges="1", fppMode="remote", remoteOffset=str(offset_ms))
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock, DdpReceiver(CHANNELS) as rx:
+        def send(action, frame=0):
+            sock.sendto(sync_packet(action, "fseq", frame, frame * STEP_MS / 1000, "Show.fseq"),
+                        ("127.0.0.1", PORT))
+        fppd.start()
+        send("open")
+        time.sleep(0.5)
+        send("start")
+        began = time.monotonic()
+        for frame in range(0, int(seconds * 1000 / STEP_MS), 4):
+            time.sleep(max(0.0, began + frame * STEP_MS / 1000 - time.monotonic()))
+            send("sync", frame)
+        received = rx.snapshot(since=began)
+        send("stop")
+    return [((t - began) * 1000 / STEP_MS, lookup[d[:CHANNELS]]) for t, d in received if d[:CHANNELS] in lookup]
+
+
+@pytest.mark.parametrize("part", ["past_the_offset", pytest.param("inside_the_offset", marks=pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason="fpp bug: until the master is past the offset the remote takes its frame number, offset left out"))])
+def test_a_remote_set_back_two_seconds_stays_two_seconds_behind(fppd, part):
+    """A remote with a remoteOffset of -2000 ms starts the sequence at its
+    first frame and runs 40 frames (2 s) behind the master. While the master
+    is in its first 2 s the time the remote works out is negative and counts
+    as 0, so it should wait on the first frame.
+
+    It doesn't wait: a time of 0 makes SyncSyncedSequence() use the packet's
+    frame number instead, which has no offset in it. The remote plays its
+    first 2 s along with the master, then drags for about 4 s until it is
+    2 s behind.
+
+    Coverage, not a red check: no fix is behind it."""
+    shown = offset_remote(fppd, -2000, 9)
+    assert shown and shown[0][1] == 0, f"the first frame shown was {shown[:1]}"
+    if part == "past_the_offset":
+        late = [(m, i) for m, i in shown if m >= 150]
+        assert len(late) >= 20, f"only {len(late)} frames from the master's frame 150 on"
+        off = [(round(m, 1), i) for m, i in late if abs(m - 40 - i) > 3]
+        assert not off, f"not 40 frames behind the master, (master's, remote's): {off[:5]}"
+    else:
+        ahead = [(round(m, 1), i) for m, i in shown if m < 40 and i > 4]
+        assert not ahead, f"playing before the offset is over, (master's, remote's): {ahead[:3]} .. {ahead[-1:]}"
