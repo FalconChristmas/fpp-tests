@@ -258,10 +258,10 @@ www/api/controllers/pipewire.php	pw_store_routing_preset	4212	1	15	todo		auto: n
 www/api/controllers/pipewire.php	LiveApplyRoutingPreset	4250	1	163	test	web/tests/pw-corrupt-config-levels.spec.ts web/tests/pw-routing-preset-live.spec.ts	a route to an output group that is not there; the rest is pw-routing-preset-live.spec.ts's
 www/api/controllers/pipewire.php	SaveInputGroupEffects	4525	3	31	todo		auto: not examined yet
 www/api/controllers/pipewire.php	UpdateInputGroupEQRealtime	4581	3	72	todo		auto: not examined yet
-www/api/controllers/pipewire.php	GetPipeWireAudioSources	4697	4	40	todo		auto: not examined yet
-www/api/controllers/pipewire.php	ResolvePipeWireNodeAudio	4821	3	34	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireAudioSources	4697	4	40	test	web/tests/pw-capture-sources.spec.ts	
+www/api/controllers/pipewire.php	ResolvePipeWireNodeAudio	4821	3	34	test	web/tests/pw-capture-sources.spec.ts	
 www/api/controllers/pipewire.php	ResolvePipeWireNodeChannels	4879	2	2	todo		auto: not examined yet
-www/api/controllers/pipewire.php	ResolveAlsaCaptureNodeName	4888	6	24	todo		auto: not examined yet
+www/api/controllers/pipewire.php	ResolveAlsaCaptureNodeName	4888	6	24	test	web/tests/pw-capture-sources.spec.ts	
 www/api/controllers/pipewire.php	GeneratePipeWireInputGroupsConfig	4973	12	414	test	web/tests/pw-input-groups-conf.spec.ts	2026-12-25: VBAN members, picked channel maps, bus EQ of several bands; the rest in the other pw-input-group specs
 www/api/controllers/pipewire.php	GroupsAreDummyOnly	5628	3	16	todo		auto: not examined yet
 www/api/controllers/pipewire.php	SyncBootAdapterUsbHeadroom	5677	2	40	test	web/tests/pw-output-group-conf.spec.ts	2026-12-25
