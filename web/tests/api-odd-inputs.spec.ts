@@ -41,3 +41,25 @@ test('the API docs are served while fppd is hung', async ({ request }) => {
     sh('kill -CONT $(pidof fppd)');
   }
 });
+
+test('while one request collects the header icons of the plugins, the others get the last ones', async ({ request }) => {
+  const CACHE = `${MEDIA}/tmp/plugin-header-indicators.json`;
+  const icons = async () => (await request.get('/api/plugin/headerIndicators')).json();
+  const last = [{ pluginName: 'fpp-tests-gone', icon: 'fa-star' }];
+  const stale = (text: string) => { writeFile(CACHE, text); sh(`touch -d '1 hour ago' ${CACHE}`); };
+  try {
+    stale(JSON.stringify(last));
+    // Another request is at it: it holds the lock until the file goes.
+    sh(`touch /tmp/fpp-tests-hold; flock ${CACHE}.lock sh -c 'touch /tmp/fpp-tests-held; while [ -e /tmp/fpp-tests-hold ]; do sleep 0.1; done' > /dev/null 2>&1 &
+      while [ ! -e /tmp/fpp-tests-held ]; do sleep 0.1; done`);
+    expect(await icons()).toEqual(last);
+    stale('[{"pluginName": "fpp-te');
+    expect(await icons(), 'a file cut short').toEqual([]);
+    stale(JSON.stringify(last));
+    sh(`rm -f /tmp/fpp-tests-hold; flock ${CACHE}.lock true`);
+    // The control: free to collect them, it finds that plugin gone.
+    expect(await icons()).toEqual([]);
+  } finally {
+    sh(`rm -f /tmp/fpp-tests-hold /tmp/fpp-tests-held ${CACHE}`);
+  }
+});
