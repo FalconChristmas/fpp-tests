@@ -871,3 +871,20 @@ def test_start_at_an_item_past_the_end_starts_at_the_top(fppd):
     wait_trace(fppd, "123")
     wait_idle(fppd)
     assert trace(fppd) == "123"
+
+
+@pytest.mark.parametrize("command", ["Insert Playlist Immediate", "Insert Playlist After Current"])
+def test_insert_with_its_end_before_its_start_plays_to_the_end(fppd, command):
+    """An insert from item 3 to item 2 plays the inserted playlist from item
+    3 to its end, then the first playlist carries on.
+
+    Coverage, not a red check: no fix is behind it."""
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(2), step(2)]))
+    fppd.write("playlists/Q.json", {"name": "Q", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                    "mainPlaylist": [step(6), step(7), step(8), step(9)], "leadOut": []})
+    fppd.start()
+    start(fppd, "P")
+    wait_in_pause(fppd, "1")
+    fppd.command(command, "Q", "3", "2", "false")
+    wait_idle(fppd)
+    assert trace(fppd) == "1892"
