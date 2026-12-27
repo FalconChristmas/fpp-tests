@@ -118,3 +118,26 @@ test('output is passed on whole when a character arrives in two pieces', async (
   expect(r.out('a')).toContain('Größe ✓ 🎄 fertig\nUpgrade Complete\n');
   expect(r.events.filter((e) => e.out).length, 'the control: it did arrive in pieces').toBeGreaterThan(2);
 });
+
+test('a job for this player itself, or with a file name or branch it must not send, touches nothing', async ({ request }) => {
+  const bad = (type: string, more: object) => ({ id: `${type}-${JSON.stringify(more)}`, type, ip: remote.address, ...more });
+  const jobs: [any, RegExp][] = [
+    ...['upgrade', 'upgradeOS', 'copyFiles', 'pushFiles', 'changeBranch'].flatMap((type): [any, RegExp][] => [
+      // The player's own loopback: its local-only pages would take the request.
+      [bad(type, { ip: '127.0.0.1', os: 'a.fppos', branch: 'master' }), /^ERROR: invalid host\n$/],
+      [bad(type, { ip: ['x'], os: 'a.fppos', branch: 'master' }), /^ERROR: invalid host\n$/],
+    ]),
+    [bad('upgradeOS', { os: '../config/a.fppos' }), /^ERROR: invalid OS upgrade file\n$/],
+    [bad('upgradeOS', {}), /^ERROR: invalid OS upgrade file\n$/],
+    [bad('changeBranch', { branch: '-f' }), /^ERROR: Invalid branch '-f'\n$/],
+    [bad('changeBranch', { branch: 'a..b' }), /^ERROR: Invalid branch 'a..b'\n$/],
+    [bad('pushFiles', { dir: 'config', files: ['settings'] }), /^ERROR: invalid directory\n$/],
+  ];
+  setSettingInFile('MultiSyncMaxParallelJobs', '0'); // no "Queued" lines
+  const r = await run(request, jobs.map(([j]) => j));
+  for (const [j, says] of jobs) {
+    expect(r.ok(j.id), j.id).toBe(false);
+    expect(r.out(j.id), j.id).toMatch(says);
+  }
+  expect(remote.requests()).toEqual([]);
+});
