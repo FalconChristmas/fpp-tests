@@ -100,3 +100,27 @@ test('a recording of over an hour is listed with its hours', async ({ request })
     sh(`rm -f ${file('fpp-tests-long.mp3')} ${file('fpp-tests-short.mp3')} ${cache}; mv ${cache}.fpp-tests ${cache} 2>/dev/null; true`);
   }
 });
+
+test('a song asked for by date is sent only when it changed, and a large one just written has no tag to go stale', async ({ request }) => {
+  const path = '/home/fpp/media/music/fpp-tests-dated.mp3';
+  const url = '/api/file/Music/fpp-tests-dated.mp3?play=1'; // as the file manager plays it
+  try {
+    sh(`head -c 100 /dev/zero > ${path}; touch -d '2026-01-02 03:04:05 UTC' ${path}`);
+    const since = async (d: string) => (await request.get(url, { headers: { 'If-Modified-Since': d } })).status();
+    expect(await since('Fri, 02 Jan 2026 03:04:05 GMT')).toBe(304);
+    expect(await since('Fri, 02 Jan 2026 03:04:04 GMT')).toBe(200);
+    expect(await since('not a date')).toBe(200);
+    // Still being written as far as its date can tell: over 4 MB it is sent
+    // whole each time, and tagged once its date is past.
+    sh(`head -c 5000000 /dev/zero > ${path}; touch -d '+1 hour' ${path}`);
+    const fresh = await request.get(url);
+    expect(fresh.status()).toBe(200);
+    expect(fresh.headers()['etag']).toBeUndefined();
+    sh(`touch -d '2026-01-02 03:04:05 UTC' ${path}`);
+    const tag = (await request.get(url)).headers()['etag'];
+    expect(tag).toBeTruthy();
+    expect((await request.get(url, { headers: { 'If-None-Match': tag } })).status()).toBe(304);
+  } finally {
+    sh(`rm -f ${path}`);
+  }
+});
