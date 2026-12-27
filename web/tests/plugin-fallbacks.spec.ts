@@ -83,3 +83,36 @@ test('a plugin on a branch whose name git takes and FPP does not says so when ch
   const r = await check();
   expect(JSON.stringify(r)).toContain('unsupported branch name fix#12');
 });
+
+test('a plugin picture is served for one that is listed but not installed, and from the last copy when GitHub is away', async ({ request }) => {
+  const NAME = 'fpp-tests-listedicon';
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const path = `/fpp-tests/${NAME}/master/icon.png`;
+  const cache = `/tmp/cache_plugin_icon_${NAME}.png`;
+  const fake = new FakeHttps(['raw.githubusercontent.com'], { [`raw.githubusercontent.com ${path}`]: { b64: png, contentType: 'image/png' } });
+  const listed = new ListedPlugins({ [NAME]: { name: NAME, repoName: NAME, iconURL: `https://raw.githubusercontent.com${path}` } });
+  const icon = async (name = NAME) => {
+    const r = await request.get(`/api/plugin/${name}/icon`, { timeout: 30_000 });
+    return { status: r.status(), body: Buffer.from(await r.body()).toString('base64'), type: r.headers()['content-type'] };
+  };
+  fake.start();
+  listed.start();
+  try {
+    sh(`rm -f ${cache}`);
+    expect(exists(`${PLUGINS}/${NAME}`)).toBe(false);
+    expect(await icon()).toEqual({ status: 200, body: png, type: 'image/png' });
+    fake.down();
+    sh(`touch -d '3 days ago' ${cache}`);
+    expect(await icon(), 'the last copy was not used').toEqual({ status: 200, body: png, type: 'image/png' });
+    // The controls: with no copy there is no picture, nor for a name that
+    // is a path.
+    sh(`rm -f ${cache}`);
+    expect((await icon()).status).toBe(404);
+    expect((await icon('..%2F..%2Fimages')).status).toBe(404);
+    expect((await icon('.hidden%0a')).status).toBe(404);
+  } finally {
+    listed.stop();
+    fake.stop();
+    sh(`rm -f ${cache} ${MEDIA}/cache/cache_plugin_info_${NAME}* /tmp/cache_plugin_info_${NAME}*`);
+  }
+});

@@ -391,9 +391,9 @@ www/api/controllers/plugin.php	SelectPluginVersionEntry	2031	1	27	todo		auto: no
 www/api/controllers/plugin.php	MergePluginDependencies	2085	0	15	test	web/tests/plugin-helper-branches.spec.ts	top-level and per-version blocks concatenated; none means null
 www/api/controllers/plugin.php	PluginVersionToNumber	2111	0	18	test	web/tests/plugin-helper-branches.spec.ts	v prefix, short version, dash suffix, 9990 cap and the >99 clamp
 www/api/controllers/plugin.php	GetPluginInfo	2173	0	24	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
-www/api/controllers/plugin.php	PluginEmitIcon	2223	1	9	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginCachedIconData	2251	2	11	todo		auto: not examined yet
-www/api/controllers/plugin.php	PluginServeIcon	2293	5	36	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginEmitIcon	2223	1	9	untestable		only its closing brace, after an exit: the function is run
+www/api/controllers/plugin.php	PluginCachedIconData	2251	2	11	test	web/tests/plugin-fallbacks.spec.ts	
+www/api/controllers/plugin.php	PluginServeIcon	2293	5	36	test	web/tests/plugin-fallbacks.spec.ts	
 www/api/controllers/plugin.php	FPPDPluginLifecycle	2386	2	10	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginSharedLibraryFingerprint	2418	3	8	todo		auto: not examined yet
 www/api/controllers/plugin.php	PluginReloadAfterUpgrade	2442	1	11	test	web/tests/plugin-upgrade-script-failed.spec.ts	2026-12-24: an update fppd cannot load raises the restart flag; left: fppd not running
