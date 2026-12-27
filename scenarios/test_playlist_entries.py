@@ -1296,3 +1296,41 @@ def test_dynamic_entry_whose_source_is_unreachable_says_so(fppd, source):
             pytest.fail(f"the playlist did not carry on: {ran}", pytrace=False)
     warnings = status(fppd).get("warnings", [])
     assert any("Dynamic playlist" in w for w in warnings), warnings
+
+
+@pytest.mark.parametrize("source, longest, warning", [
+    ("url", 10, "Dynamic playlist URL request failed"),
+    ("plugin", 15, "Dynamic playlist plugin request timed out")], ids=["url", "plugin"])
+def test_dynamic_entry_whose_source_never_answers_is_given_up(fppd, source, longest, warning):
+    """A dynamic entry whose URL takes the request and then says nothing holds
+    the playlist for the 10 s a request may take. A plugin's makes two, so one
+    that takes 7 s over the first and then says nothing is given 15 s in all.
+    Then the entry is skipped with a warning, and an answer that comes later
+    starts nothing.
+
+    Coverage, not a red check: no fix is behind it."""
+    done = threading.Event()
+    asked = []
+
+    def late():
+        asked.append(1)
+        if source == "plugin" and len(asked) == 1:
+            time.sleep(7)
+            return "ok"
+        done.wait(25)
+        return json.dumps({"mainPlaylist": [step(7)]})
+    with http_server({"/items": late, "/plugin.php": late}) as (port, got):
+        entry = dynamic("url", url=f"http://127.0.0.1:{port}/items") if source == "url" else \
+            dynamic("plugin", pluginName="fake", pluginHost=f"127.0.0.1:{port}")
+        fppd.write("playlists/P.json", playlist("P", main=[step(1), entry, step(2), pause(3), step(3)]))
+        fppd.start()
+        began = time.monotonic()
+        fppd.command("Start Playlist", "P", "false", "false")
+        fppd.wait_for(lambda: trace(fppd) == "12", timeout=24, what="the entry after it")
+        held = time.monotonic() - began
+        warnings = status(fppd).get("warnings", [])
+        done.set()  # the answer comes during the pause
+        fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", what="P to finish")
+        assert trace(fppd) == "123"
+    assert longest - 1 <= held <= longest + 3, f"held the playlist for {held:.1f} s"
+    assert any(warning in w for w in warnings), warnings
