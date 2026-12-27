@@ -283,3 +283,61 @@ def test_a_playlist_goes_on_past_a_song_that_is_refused_its_start(fppd, audio):
     next_song_is_heard(fppd, audio, timeout=35)
     with open(log) as f:
         assert f.read() == "playing\n", "precondition: one song was refused its start"
+
+
+@pytest.mark.parametrize("seek", ["works", "refused"])
+def test_a_song_that_cannot_resume_where_it_was_plays_from_the_start(fppd, audio, seek):
+    """A song (500 Hz for 4 s, then 1500 Hz) is interrupted in its second
+    part by Insert Playlist Immediate. It resumes there; when GStreamer
+    refuses the seek (gst_refuse.c) it plays from its start instead, and to
+    its end, with a line in the log and no banner.
+
+    Coverage, not a red check: no fix is behind it."""
+    import array
+    import math
+    import time
+    import wave
+    import shims
+    from audio import RATE
+    from show import playlist, status
+    from test_audio_backends import tone_level
+    pcm = array.array("h", (int(16000 * math.sin(2 * math.pi * (500 if i < 4 * RATE else 1500) * i / RATE))
+                            for i in range(12 * RATE)))
+    with wave.open(os.path.join(fppd.media, "music", "Song.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(pcm.tobytes())
+    fppd.write("playlists/P.json", playlist("P", [
+        {"type": "media", "enabled": 1, "playOnce": 0, "mediaName": "Song.wav"}]))
+    fppd.write("playlists/Q.json", playlist("Q", [{"type": "pause", "enabled": 1, "playOnce": 0, "duration": 2}]))
+    log = os.path.join(fppd.media, "tmp", "refused")
+    fppd.start(preload=[shims.build("gst_refuse.c")],
+               extra_env={"GST_REFUSE": "seek" if seek == "refused" else "", "GST_REFUSE_LOG": log})
+
+    def in_playlist(name):
+        return status(fppd).get("current_playlist", {}).get("playlist") == name
+    fppd.command("Start Playlist", "P", "false", "false")
+    fppd.wait_for(lambda: int(status(fppd).get("seconds_played", 0)) >= 6, timeout=20, interval=0.1,
+                  what="the song's second part")
+    fppd.command("Insert Playlist Immediate", "Q", "0", "0", "false")
+    fppd.wait_for(lambda: in_playlist("Q"), timeout=5, interval=0.05, what="the inserted playlist")
+    rec = audio.record()
+    fppd.wait_for(lambda: in_playlist("P"), timeout=10, interval=0.05, what="the song to resume")
+    resumed = time.monotonic()
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=25, interval=0.1, what="the song to end")
+    took = time.monotonic() - resumed
+    samples = rec.stop()
+
+    def seconds_of(freq):
+        return sum(tone_level(samples[i:i + RATE // 10], freq) > 0.3 for i in range(0, len(samples), RATE // 10)) / 10
+    low, high = seconds_of(500), seconds_of(1500)
+    said = f"{low} s of the first part and {high} s of the second, over in {took:.1f} s"
+    if seek == "works":
+        assert low < 0.3 and 4.5 < high < 7, said
+    else:
+        with open(log) as f:
+            assert f.read(), "precondition: a seek was refused"
+        assert 3.5 < low < 4.5 and 7.5 < high < 8.5, said
+        assert "media will play from the start" in fppd.log()
+    assert not warnings(fppd), warnings(fppd)
