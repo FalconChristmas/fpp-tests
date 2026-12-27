@@ -652,12 +652,12 @@ www/common.php	ParseBooleanValue	1482	1	1	todo		auto: not examined yet
 www/common.php	GetFanThermalZones	1524	5	41	test	web/tests/settings-fan-trip-temperatures.spec.ts	on the shim's fake thermal zones
 www/common.php	PrintFanThermalSettings	1594	0	51	test	web/tests/settings-fan-trip-temperatures.spec.ts	on the shim's fake thermal zones
 www/common.php	ShouldPrintSetting	1659	5	60	todo		auto: not examined yet
-www/common.php	PrintSetting	1756	9	172	todo		auto: not examined yet
+www/common.php	PrintSetting	1756	9	172	test	web/tests/plugin-page-setting-groups.spec.ts	left: a setting type settings.json does not have, and modalOnClose, which no setting uses
 www/common.php	PrintPluginSettingGroup	2012	2	2	test	web/tests/plugin-page-setting-groups.spec.ts	
 www/common.php	PrintSettingGroup	2017	6	43	todo		auto: not examined yet
 www/common.php	PrintPluginSettingGroupTable	2101	2	2	todo		auto: not examined yet
 www/common.php	PrintSettingCheckbox	2175	1	47	test	web/tests/plugin-page-setting-groups.spec.ts	
-www/common.php	PrintSettingSelectInternal	2276	8	88	todo		auto: not examined yet
+www/common.php	PrintSettingSelectInternal	2276	8	88	test	web/tests/plugin-page-setting-groups.spec.ts	left: reloadOther and multi-select settings, which neither settings.json nor its includes have
 www/common.php	PrintSettingText	2452	2	14	todo		auto: not examined yet
 www/common.php	PrintSettingPasswordSaved	2642	8	8	todo		auto: not examined yet
 www/common.php	PrintSettingSave	2665	4	18	todo		auto: not examined yet

@@ -77,3 +77,16 @@ test("a plugin's group of settings is drawn with the text around it, and a setti
   await page.locator('#ftMode').selectOption('plain');
   await expect(row('ftSpeed')).toBeHidden();
 });
+
+test("a plugin setting's choices come from its command or its URL, and a saved choice that is gone is replaced", async ({ page, request }) => {
+  seed(`<?php PrintPluginSettingGroupTable('${NAME}', 'ftLists', 'fpp-tests after', 'fpp-tests before'); ?>\n`, 'ftGone = "old"\n');
+  await page.goto(PAGE);
+  await expect(page.locator('.ftListsSettingsTable')).toContainText('fpp-tests before');
+  expect(await values(page, 'ftCommand')).toEqual([['First', 'k1'], ['Second', 'k2'], ['plain', 'plain']]);
+  await expect(page.locator('#ftCommand')).toHaveValue('k2');
+  expect(await values(page, 'ftUrl')).toEqual([['', ''], ['one', 'one'], ['two', 'two']]);
+  expect(await values(page, 'ftUrlMap')).toEqual([['', ''], ['Alpha', 'a'], ['Beta', 'b']]);
+  // Shown as the default, and saved so: fppd and the page agree.
+  await expect(page.locator('#ftGone')).toHaveValue('new');
+  await expect.poll(() => saved(request, 'ftGone')).toBe('new');
+});
