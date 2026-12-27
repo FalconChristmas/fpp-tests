@@ -121,6 +121,32 @@ test('an update found before its repository went away is still shown, and Update
   expect(repo.installedHead()).toBe(before);
 });
 
+test('a plugin whose details come after the update status and the plugin list still shows its update', async ({ page, baseURL }) => {
+  const repo = installed('fpp-tests-ans-late');
+  repo.commit('v2', { 'v.txt': '2\n' });
+  runUpdateCheck();
+  const card = page.locator(`#installedGrid [id="row-${repo.name}"]`);
+
+  // The control: nothing held up.
+  await openInstalled(page, baseURL!, [repo.name], [], '/plugins.php?tab=updates');
+  await expect(card).toBeVisible();
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(new RegExp(`/api/plugin/${repo.name}$`), async (route) => { await held; await route.continue(); });
+  await page.goto('/plugins.php?tab=updates');
+  // The tab is chosen, and the link's parameter dropped, once the list is in.
+  await expect(page).not.toHaveURL(/tab=/);
+  await page.waitForFunction(() => (window as any).FPP_PLUGIN_UPDATE_STATE.answered);
+  await expect(card).toHaveCount(0);
+  release();
+  await knows(page, [repo.name]);
+  await expect(card).toHaveCount(1);
+  // Only from here, so that a failure above is one.
+  test.fail(true, 'a card added after the update status is not marked with its update (FUTURE.md)');
+  await expect(card).toBeVisible();
+});
+
 test('the Updates tab tells what was never checked, or long ago, from what is up to date', async ({ page, request, baseURL }) => {
   const a = installed('fpp-tests-ans-olda');
   const b = installed('fpp-tests-ans-oldb');
