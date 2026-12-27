@@ -87,3 +87,33 @@ test('a pluginInfo.json from GitHub that is a web page is said to be, with how i
     fake.stop();
   }
 });
+
+test('the background check leaves a plugin that is being checked by hand, and logs once that it is up to date again', async () => {
+  const repo = new PluginRepo('fpp-tests-odd-sweep');
+  const STATE = `${MEDIA}/cache/plugin_updates.json`;
+  const LOG = `${MEDIA}/logs/fpp_plugin_manager.log`;
+  const LOCK = `${MEDIA}/cache/plugin-fetch-${repo.name}.lock`;
+  const check = () => sh('php /opt/fpp/scripts/plugin_update_check.php --force > /dev/null 2>&1');
+  const updates = () => JSON.parse(readFile(STATE)).plugins[repo.name]?.updates;
+  const logged = () => readFile(LOG).split('\n').filter((l) => l.includes(repo.name)).map((l) => l.replace(/^.*?\]\s*/, ''));
+  try {
+    const v1 = repo.init();
+    sh(`touch ${LOG}; rm -f ${STATE}; git clone -q ${repo.url} ${repo.dir}`);
+    repo.commit('v2', { 'v.txt': '2\n' });
+    sh(`mkdir -p ${MEDIA}/cache; flock ${LOCK} php /opt/fpp/scripts/plugin_update_check.php --force > /dev/null 2>&1`);
+    expect(updates(), 'it was fetched under the other check').toBeUndefined();
+    check();
+    expect(updates(), 'the control').toBe(true);
+    // The author takes the commit back.
+    sh(`cd ${repo.src} && git reset -q --hard ${v1} && git push -qf origin master`);
+    check();
+    check();
+    expect(updates()).toBe(false);
+    const said = logged();
+    expect(said.filter((l) => l.includes('update available'))).toHaveLength(1);
+    expect(said.filter((l) => l.includes('up to date')), 'a line every pass').toHaveLength(1);
+  } finally {
+    repo.remove();
+    sh(`rm -f ${STATE}* ${LOCK}; sed -i '/${repo.name}/d' ${LOG}`);
+  }
+});
