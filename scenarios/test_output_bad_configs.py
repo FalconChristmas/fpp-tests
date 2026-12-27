@@ -1,10 +1,13 @@
-"""Outputs whose config can't be used: the USB relay boards (see badoutput.py)."""
+"""Outputs whose config can't be used: the USB relay boards and the Renard
+serial mode (see badoutput.py)."""
 
 import os
+import termios
 import time
 
 import pytest
 
+import shims
 from badoutput import check_refused_then_fixed, light
 from serial import PtyReader
 
@@ -110,3 +113,35 @@ def test_a_bit_relay_board_gets_a_bit_for_each_relay(fppd):
         for relay_on in (1, 3, 8, 10, 13):  # the board has no relay 13
             light(fppd, relay_on, relay_on, 255)
         fppd.wait_for(lambda: sent(pty).endswith(b"\x85\x02" * 3), timeout=10, what="frames of 85 02")
+
+
+@pytest.mark.parametrize("mode,bits", [
+    ("8N2", termios.CS8 | termios.CSTOPB),
+    ("7E1", termios.CS7 | termios.PARENB),
+    ("6O2", termios.CS6 | termios.PARENB | termios.PARODD | termios.CSTOPB),
+    ("5N1", termios.CS5),
+    pytest.param("8N", termios.CS8, id="too-short"),
+    pytest.param("8N1 ", termios.CS8, id="too-long"),
+])
+def test_a_renard_port_is_opened_in_its_configured_mode(fppd, mode, bits):
+    """A Renard output opens its port with the data bits, parity and stop
+    bits of its "renardparm"; one that isn't three characters is taken as
+    8N1. The page offers 8N1 and 8N2, a config file can hold the others.
+
+    Coverage, not a red check, but for 7E1 and 6O2: a66327bfc (raw mode was
+    applied after the mode, and turned every one into 8 bits and no parity)
+    has its red check on a real port, in test_pi_serial.py.
+    """
+    with PtyReader() as pty:
+        log = os.path.join(fppd.media, "tmp", "termios.log")
+        fppd.write(OTHER, {"channelOutputs": [{
+            "type": "Renard", "enabled": 1, "startChannel": 1, "channelCount": 16,
+            "device": pty.device, "renardspeed": 57600, "renardparm": mode}]})
+        fppd.start(preload=[shims.build("termioslog.c")],
+                   extra_env={"TERMIOSLOG_DEVICE": "/dev/" + pty.device, "TERMIOSLOG_FILE": log})
+        light(fppd, 1, 16, 0x41)
+        fppd.wait_for(lambda: b"\x7e\x80\x7d" + b"A" * 16 in sent(pty), timeout=10, what="Renard packets")
+        with open(log) as f:
+            asked = [int(line, 16) for line in f]
+    mask = termios.CSIZE | termios.PARENB | termios.PARODD | termios.CSTOPB
+    assert [a & mask for a in asked] == [bits], [hex(a) for a in asked]
