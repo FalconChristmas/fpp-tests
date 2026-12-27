@@ -96,3 +96,24 @@ for (const [which, blocked] of [['last', 'plugin.fpp-tests-b'], ['first', 'plugi
     });
   });
 }
+
+test("this player's own record of accepted plugin disclosures is restored", async ({ request }) => {
+  const RECORD = `${CONFIG}/pluginPrivacyAccepted.json`;
+  const NAME = 'fpp-tests-plugin-privacy_20260101000000.json';
+  const accepted = { plugins: { 'fpp-tests-plugin': { accepted: true } } };
+  await keeping([RECORD], async () => {
+    try {
+      inPlayer('rm', '-f', RECORD);
+      putFile(`${BACKUPS}/${NAME}`, JSON.stringify({ fpp_backup_version: '8.0', settings: {
+        system_settings: [{ privacyConsent: JSON.stringify({ settings: {}, version: 1, uuid: deviceUUID() }) }],
+        pluginPrivacyAccepted: [accepted],
+      } }));
+      const r = await request.post(`/api/backups/configuration/restore/JsonBackups/${NAME}`, { data: 'settings' });
+      const reply = await r.json();
+      expect(reply.Message.settings.pluginPrivacyAccepted, JSON.stringify(reply)).toMatchObject({ ATTEMPT: true, SUCCESS: true });
+      expect(JSON.parse(readFile(RECORD))).toEqual(accepted);
+    } finally {
+      inPlayer('rm', '-f', `${BACKUPS}/${NAME}`);
+    }
+  });
+});
