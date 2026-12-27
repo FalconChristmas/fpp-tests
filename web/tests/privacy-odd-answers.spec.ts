@@ -55,3 +55,22 @@ test('a consent record that is damaged or gone vouches for nothing, and can be g
     expect((await consent()).drift, 'the control').toContain('ShareCrashData');
   });
 });
+
+test('without its list of jurisdictions a player asks before it sends anything', async ({ request, page }) => {
+  const LIST = '/opt/fpp/etc/jurisdictions.json';
+  const strict = async (code: string) => JSON.parse(php(`require_once 'jurisdiction.inc';
+    echo json_encode(array(jurisdictionRequiresPriorOptIn('${code}'), jurisdictionForCountry('US'), jurisdictionPriorOptInMap()));`));
+  expect((await strict('US')).slice(0, 2), 'the control').toEqual([false, 'US']);
+  expect((await strict('fpp-tests-nowhere'))[0], 'a jurisdiction the list does not have').toBe(false);
+  inPlayer('mv', LIST, `${LIST}.fpp-tests`);
+  try {
+    expect(await strict('US')).toEqual([true, '', []]);
+    expect(await (await request.get('/api/options/LegalJurisdiction')).json()).toEqual([]);
+    // The wizard still opens.
+    await page.goto('/initialSetup.php');
+    await expect(page.locator('#LegalJurisdiction')).toBeAttached();
+    expect(await page.evaluate('Object.keys(PRIVACY_PRIOR_OPT_IN).length')).toBe(0);
+  } finally {
+    inPlayer('mv', `${LIST}.fpp-tests`, LIST);
+  }
+});
