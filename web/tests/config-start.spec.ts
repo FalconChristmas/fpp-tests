@@ -75,3 +75,23 @@ ${more}`, ['-d', 'short_open_tag=1']);
   expect(unknown).toMatchObject({ FPP_FULL_VERSION: 'Unknown', FPP_VERSION: '99.999', FPP_VERSION_FLOAT: 99.999, FPP_MAJOR_VERSION: 99, triplet: '99.999' });
   expect([unknown.getFPPVersion(), unknown.getFPPBranch(), unknown.getFPPVersionTriplet(), unknown.getFPPPatchVersion()]).toEqual(['Unknown', 'Unknown', '99.999', '']);
 });
+
+test("the player's own screen in kiosk mode has no links out of FPP; other browsers keep them", () => {
+  const restore = snapshotSettings();
+  const donate = (from: string) => {
+    const html = inPlayer('curl', '-s', '--max-time', '30', from);
+    expect(html).toContain('</html>');
+    const link = /<a class="([^"]*)"\s+href="https:\/\/www\.paypal\.com/.exec(html);
+    return link?.[1];
+  };
+  try {
+    const address = inPlayer('hostname', '-i').trim().split(/\s+/)[0];
+    setSettingInFile('Kiosk', '1');
+    expect(donate('http://127.0.0.1/index.php')).toBe('hiddenExternalLink');
+    expect(donate(`http://${address}/index.php`), 'another computer').toBe('dropdown-item');
+    setSettingInFile('Kiosk', '0');
+    expect(donate('http://127.0.0.1/index.php')).toBe('dropdown-item');
+  } finally {
+    restore();
+  }
+});
