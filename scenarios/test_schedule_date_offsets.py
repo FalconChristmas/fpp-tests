@@ -11,9 +11,10 @@ September, Easter by the anonymous Gregorian algorithm), not taken from fppd.
 
 Two code paths resolve an offset, and both are checked:
 
-- the live schedule (GET /fppd/schedule): LoadFromJson -> ResolveDate with
-  no reference year, i.e. relative to fppd's (faked) clock, rolling forward
-  to next year once the offset date has passed;
+- the live schedule (GET /fppd/schedule): pushStartEndTimes, for the days
+  from fppd's (faked) clock on. Since e5995bf2b9 it resolves the holiday and its
+  offset for each day's own year, as the calendar does; before, for the
+  clock's year, rolling forward to next year once the offset date had passed;
 - the calendar (GET /fppd/schedule/range): GetDateRangeForYear, which
   re-resolves the holiday and its offset for each year it walks.
 
@@ -408,3 +409,53 @@ def test_offset_too_big_for_an_integer_counts_as_zero(fppd):
     assert days == {day}, f"should run on {day}; runs on {sorted(days)}"
     assert entries(fppd)[0][key] == 0, entries(fppd)[0]
     assert any(f"{key} is not a number" in w for w in warnings(fppd)), warnings(fppd)
+
+
+def later_next_year(holiday, offset):
+    """The first year from YEAR in which next year's `holiday` + offset is
+    later in the calendar than this year's (and by a week or more)."""
+    def month_day(y):
+        d = holiday(y) + offset * DAY
+        return datetime.date(2000, d.month, d.day)
+    return next(y for y in range(YEAR, YEAR + 12) if (month_day(y + 1) - month_day(y)).days >= 7)
+
+
+@pytest.mark.parametrize("offset", [0, -7], ids=["easter", "easter_minus_7"])
+def test_a_holiday_with_an_offset_runs_once_a_year(fppd, offset):
+    """An entry for the day a week before Easter does not run again this year
+    once that day has passed. Next year's date has another month and day,
+    which must not be taken for one in this year. The day itself (no offset)
+    is the control.
+
+    Regression, easter_minus_7: e5995bf2b9 (fpp#3307)."""
+    year = later_next_year(easter, -7)
+    day = easter(year) + offset * DAY
+    show(fppd)
+    fppd.settings(Locale="USA", ScheduleDistance="60")
+    fppd.write("config/schedule.json", [on_day("Easter", offset)])
+    fppd.start(fake_time=f"{day + 5 * DAY} 12:00:00", tz=ZONE)
+    again = sorted(d for d in scheduled_days(fppd) if d.year == year)
+    calendar = range_days(fppd, datetime.date(year, 1, 1), datetime.date(year, 12, 31))
+    assert calendar[0] == {day}, "the calendar"
+    assert again == [], f"ran on {day}, and is scheduled again on {[str(d) for d in again]}"
+
+
+@pytest.mark.parametrize("offset", [0, 1], ids=["easter", "easter_plus_1"])
+def test_a_range_that_starts_a_day_after_a_holiday_has_no_gap(fppd, offset):
+    """From the day after Easter to Memorial Day: three days in, it still runs
+    every day. A range from Easter itself is the control.
+
+    Regression, easter_plus_1: e5995bf2b9 (fpp#3307). Its start had moved on to
+    next year's date, later in the calendar, and nothing ran until then."""
+    year = later_next_year(easter, 1)
+    today = easter(year) + 4 * DAY
+    show(fppd)
+    fppd.settings(Locale="USA")
+    fppd.write("config/schedule.json", [entry(7, "19:00:00", "20:00:00", startDate="Easter",
+                                              startDateOffset=offset, endDate="MemorialDay")])
+    fppd.start(fake_time=f"{today} 12:00:00", tz=ZONE)
+    want = {today + n * DAY for n in range(14)}
+    assert max(want) < memorial_day(year)
+    missing = sorted(want - scheduled_days(fppd))
+    assert want <= range_days(fppd, today, today + 20 * DAY)[0], "the calendar"
+    assert missing == [], f"{today}: not scheduled on {[str(d) for d in missing]}"
