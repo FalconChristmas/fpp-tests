@@ -243,7 +243,7 @@ www/api/controllers/pipewire.php	SaveStreamSlotVolume	3052	1	9	todo		auto: not e
 www/api/controllers/pipewire.php	SetStreamSlotVolume	3092	4	24	test	web/tests/pw-realtime-refusals.spec.ts web/tests/pw-answers-without-fppd.spec.ts web/tests/pw-not-saved-answers.spec.ts	an unknown slot; fppd refusing it runs on a second player, which a coverage run does not count
 www/api/controllers/pipewire.php	PipeWireEntityStates	3197	2	60	test	web/tests/pw-control-group-lists.spec.ts	half-made groups; what is left skips a group with no member list and ends early with no input groups file
 www/api/controllers/pipewire.php	SetPipeWireAudioMeters	3302	1	13	test	web/tests/pw-meters.spec.ts	2026-12-25: against the real fppd; left: fppd not answering
-www/api/controllers/pipewire.php	GetPipeWireAudioPreview	3331	10	57	todo		auto: not examined yet
+www/api/controllers/pipewire.php	GetPipeWireAudioPreview	3331	10	57	test	web/tests/pw-audio-preview-stop.spec.ts web/tests/pw-realtime-refusals.spec.ts	what is left is the shutdown cleanup, which runs after the coverage is saved, the two-minute limit, and proc_open failing
 www/api/controllers/pipewire.php	PipeWirePreviewKill	3477	2	8	todo		auto: not examined yet
 www/api/controllers/pipewire.php	GetPipeWireVolumeTargets	3501	1	43	test	web/tests/pw-control-group-lists.spec.ts	
 www/api/controllers/pipewire.php	GetStreamSlotStatus	3572	9	43	todo		auto: not examined yet
