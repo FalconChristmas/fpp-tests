@@ -759,3 +759,16 @@ def test_a_sequence_of_an_unknown_version_is_refused(fppd):
     lit = [d for _, d in during if any(d)]
     assert not lit, f"{len(lit)} frames of an unknown format went out, e.g. {lit[0][:12].hex()}"
     assert "unknown version 3.0" in fppd.log()
+
+
+def test_more_sparse_ranges_than_the_header_holds(fppd):
+    """A sparse sequence with one range whose header counts 200: the range it
+    has plays intact, on its own channels only.
+
+    Coverage, not a red check: no fix is behind it."""
+    frames = [bytes(30) + f[:60] + bytes(60) for f in noisy_frames(40)]
+    data = v2(frames, sparse=[(30, 60)])
+    data[22] = 200
+    during = play_bad_then_good(fppd, data)
+    assert_faithful(frames, during)
+    assert "claims 200 sparse ranges but only has room for" in fppd.log()
