@@ -986,8 +986,8 @@ www/js/fpp.js	(top level)	0	77	1183	todo		auto: not examined yet
 www/js/fpp.js	buildHttpURL	205	2	9	todo		auto: not examined yet
 www/js/fpp.js	CopyTextToClipboard	225	2	6	todo		auto: not examined yet
 www/js/fpp.js	fallback	226	2	12	todo		auto: not examined yet
-www/js/fpp.js	common_PageLoad_PostDOMLoad_ActionsSetup	371	2	82	todo		auto: not examined yet
-www/js/fpp.js	setViewPortControl	610	3	22	todo		auto: not examined yet
+www/js/fpp.js	common_PageLoad_PostDOMLoad_ActionsSetup	371	2	82	test	web/tests/header-swipe-and-resize.spec.ts	
+www/js/fpp.js	setViewPortControl	610	3	22	test	web/tests/header-swipe-and-resize.spec.ts	
 www/js/fpp.js	findPrefixedVariable	716	12	12	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	sortHTMLSelectByText	729	33	33	skip		dead: no caller in the fpp tree
 www/js/fpp.js	DoModalDialog	882	8	110	test	web/tests/dialog-options.spec.ts	
