@@ -415,7 +415,7 @@ www/api/controllers/plugin.php	RecordPluginPrivacyAccepted	3522	1	9	todo		auto: 
 www/api/controllers/plugin.php	MarkPluginPrivacyUninstalled	3541	0	12	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	ForgetPluginPrivacyAccepted	3560	7	7	test	web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginReinstallTarget	3578	3	11	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
-www/api/controllers/plugin.php	PluginCurrentBranch	3603	2	16	todo		auto: not examined yet
+www/api/controllers/plugin.php	PluginCurrentBranch	3603	2	16	test	web/tests/plugin-fallbacks.spec.ts	
 www/api/controllers/plugin.php	PluginFetchBranch	3633	1	6	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	PluginPendingPrivacy	3657	3	41	test	web/tests/plugin-reinstall-moved.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	GetPluginPrivacyStatus	3769	0	21	test	web/tests/plugin-reinstall-privacy-review.spec.ts	counts not refreshed since

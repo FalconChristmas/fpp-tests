@@ -72,3 +72,14 @@ function fppTestsHookPing() { return json('pong'); }
   writeFile(`${PLUGINS}/fpp-tests-hook/api.php`, src);
   expect(await (await request.get('/api/plugin/fpp-tests-hook/ping')).json()).toBe('pong');
 });
+
+test('a plugin on a branch whose name git takes and FPP does not says so when checked', async ({ request }) => {
+  const repo = newRepo('fpp-tests-oddbranch');
+  repo.init();
+  expect((await installPlugin(request, repo.info())).Status).toBe('OK');
+  const check = async () => (await request.post(`/api/plugin/${repo.name}/updates`, { timeout: 120_000 })).json();
+  expect(await check()).toMatchObject({ Status: 'OK' });
+  sh(`git -c safe.directory='*' -C ${repo.dir} checkout -q -b 'fix#12'`);
+  const r = await check();
+  expect(JSON.stringify(r)).toContain('unsupported branch name fix#12');
+});
