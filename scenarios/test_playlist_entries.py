@@ -1174,3 +1174,23 @@ def test_dynamic_entry_with_unusable_data_is_skipped_with_a_warning(fppd, data, 
     assert run(fppd, "P") == "12"
     warnings = status(fppd).get("warnings", [])
     assert any("Dynamic playlist" in w and warning in w for w in warnings), warnings
+
+
+@pytest.mark.parametrize("data, want", [
+    ({"leadIn": [step(5), step(6)]}, "1562"),
+    ({"leadOut": [step(5), step(6)]}, "1562"),
+    ({"playlistEntries": [step(5), step(6)]}, "1562"),
+    ({"mainPlaylist": [step(5)], "leadIn": [step(6)], "leadOut": [step(7)]}, "152"),
+    ({"name": "Nothing"}, "12"),
+    ("", "12"),
+], ids=["leadIn", "leadOut", "playlistEntries", "mainPlaylist first", "no list", "empty"])
+def test_dynamic_entry_takes_its_entries_from_the_first_list_there_is(fppd, data, want):
+    """A dynamic entry's data can hold its entries as mainPlaylist, leadIn,
+    leadOut or playlistEntries, the first of them that is there. With none,
+    or no data at all, there is nothing to play and the next entry follows.
+
+    Coverage, not a red check: no fix is behind it."""
+    path = fppd.write("tmp/dyn.json", data)
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), dynamic("file", dataFile=path), step(2)]))
+    fppd.start()
+    assert run(fppd, "P") == want
