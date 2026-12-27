@@ -49,3 +49,8 @@ test("restoring the Channel Outputs of a full backup takes the panel layout from
   test.fail(true, "processRestoreDataArray never gets the backup's system settings (FUTURE.md)");
   expect((await restore(request, FULL)).layout).toBe('5x3');
 });
+
+test('a backup of one row of panels with no stored layout gets its layout from the panels', async ({ request }) => {
+  test.fail(true, 'a highest row or column of 0 is taken for none (FUTURE.md)');
+  expect((await restore(request)).layout).toBe('2x1');
+});
