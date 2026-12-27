@@ -95,3 +95,10 @@ test("the player's own screen in kiosk mode has no links out of FPP; other brows
     restore();
   }
 });
+
+test("a script's address changes when the script does, and other addresses are left alone", () => {
+  const got = config({}, `echo json_encode(array_map('VersionedAssetURL', array('js/fpp.js', '/js/fpp.js',
+    'js/fpp.js?x=1', 'https://example.com/a.js', '//example.com/a.js', 'js/fpp-tests-none.js', '')));`);
+  const at = inPlayer('stat', '-c', '%Y', '/opt/fpp/www/js/fpp.js').trim();
+  expect(got).toEqual([`js/fpp.js?ref=${at}`, `/js/fpp.js?ref=${at}`, 'js/fpp.js?x=1', 'https://example.com/a.js', '//example.com/a.js', 'js/fpp-tests-none.js', '']);
+});
