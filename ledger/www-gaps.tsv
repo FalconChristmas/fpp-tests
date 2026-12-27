@@ -822,7 +822,7 @@ www/config.php	(top level)	0	178	532	test	web/tests/settings-file-legacy.spec.ts
 www/config.php	VersionedAssetURL	97	1	5	test	web/tests/config-start.spec.ts	
 www/config.php	LoadLocale	141	1	17	todo		auto: not examined yet
 www/config.php	ApprovedCape	174	9	9	todo		auto: not examined yet
-www/config.php	GetDirSetting	806	1	41	todo		auto: not examined yet
+www/config.php	GetDirSetting	806	1	41	test	web/tests/config-start.spec.ts	
 www/copystorage.php	(top level)	0	18	156	test	web/tests/file-copy-area-results.spec.ts	refused direction, failed, empty and kept areas, old progress feeds. Left: removing a stage a day old, by its change time, which a test cannot set without moving the clock
 www/credits.php	(inline script)	0	18	124	todo		auto: not examined yet
 www/currentmonitor.php	(inline script)	0	19	208	test	web/tests/cape-labels-on-pages.spec.ts	readings and banks; the rest is the header and menu script every page carries

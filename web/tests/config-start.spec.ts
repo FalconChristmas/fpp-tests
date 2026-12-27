@@ -41,12 +41,13 @@ test('folders and files moved by the settings file are used, and the old modes a
       'schedule' => $scheduleFile, 'universes' => $universeFile, 'processors' => $settings['outputProcessorsFile'], 'user' => $settings['emailguser'],
       'dirs' => array_map(function ($d) use ($settings) { return preg_replace('#/+$#', '', GetDirSetting($d)); },
         array('Music', 'Sequences', 'Playlists', 'Videos', 'Effects', 'Scripts', 'Logs', 'Uploads', 'Plugins')),
+      'docs' => GetDirSetting('Docs'),
       'event' => rtrim($settings['eventDirectory'], '/')));`);
   const master = read(['fppMode = "master"', 'volume = "42"', 'scheduleFile = "/fpp-tests/schedule"', 'universeFile = "/fpp-tests/universes"',
     'outputProcessorsFile = "/fpp-tests/processors"', 'emailguser = "fpp-tests"']);
   expect(master).toEqual({
     mode: 'player', sync: '1', volume: '42', schedule: '/fpp-tests/schedule', universes: '/fpp-tests/universes',
-    processors: '/fpp-tests/processors', user: 'fpp-tests', event: '/fpp-tests/event',
+    processors: '/fpp-tests/processors', user: 'fpp-tests', event: '/fpp-tests/event', docs: '/opt/fpp/docs',
     dirs: ['music', 'sequence', 'playlist', 'video', 'effect', 'script', 'log', 'upload', 'plugin'].map((d) => `/fpp-tests/${d}`),
   });
   // A bridge does not send sync; a remote stays one.
