@@ -384,7 +384,7 @@ www/api/controllers/plugin.php	ResolveUnverifiedPlugins	1014	4	25	test	web/tests
 www/api/controllers/plugin.php	CleanupPartialPluginInstall	1128	3	6	test	web/tests/plugin-install-oddities.spec.ts	
 www/api/controllers/plugin.php	InstallPlugin	1320	0	49	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-install-dependency-review.spec.ts web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	InstallPluginFromInfo	1413	6	168	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
-www/api/controllers/plugin.php	ResolveLocalDependencies	1768	3	60	todo		auto: not examined yet
+www/api/controllers/plugin.php	ResolveLocalDependencies	1768	3	60	test	web/tests/plugin-install-oddities.spec.ts	
 www/api/controllers/plugin.php	ResolveDependencyPlugins	1905	0	41	test	web/tests/plugin-install-dependency-review.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	SelectPluginVersion	2004	0	5	test	web/tests/plugin-helper-branches.spec.ts	branch and sha selected, and no versions entry
 www/api/controllers/plugin.php	SelectPluginVersionEntry	2031	1	27	test	web/tests/plugin-fallbacks.spec.ts	

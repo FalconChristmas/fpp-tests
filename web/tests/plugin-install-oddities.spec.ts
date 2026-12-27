@@ -56,3 +56,35 @@ test('an install that fails for a dependency takes the alias it made with it, an
     sh(`rm -f ${alias} /opt/fpp/www/fpp-tests-oddinfo.json`);
   }
 });
+
+test("a plugin's Python packages are installed while the window shows pip's output, and a failure refuses the plugin", async ({ request }) => {
+  const repo = newRepo('fpp-tests-odd-pip');
+  const deps = { dependencies: { python: ['fpp-tests-pydep==1.2', '--index-url=http://127.0.0.1:9/'] } };
+  repo.init(deps);
+  const pip = (rc: number) => writeFile('/usr/local/bin/python3', `#!/bin/sh
+[ "$1 $2" = "-m pip" ] || exec /usr/bin/python3 "$@"
+[ "$3" = install ] || { echo "pip 1.0"; exit 0; }
+echo "$*" >> /tmp/fpp-tests-pip.log
+echo "fpp-tests pip says hello"
+exit ${rc}
+`, '755');
+  try {
+    sh('rm -f /tmp/fpp-tests-pip.log');
+    pip(1);
+    const failed = await installPluginStreamed(request, repo.info(deps));
+    expect(failed).toContain('fpp-tests pip says hello');
+    expect(failed).toContain(`refusing to complete install of '${repo.name}'`);
+    expect(repo.installed()).toBe(false);
+
+    pip(0);
+    const out = await installPluginStreamed(request, repo.info(deps));
+    expect(out).toContain(`Installing Python package dependencies for ${repo.name} (pip)`);
+    expect(out).toContain('fpp-tests pip says hello');
+    expect(repo.installed(), out).toBe(true);
+    // A name that is an option is a name to pip too.
+    expect(readFile('/tmp/fpp-tests-pip.log').trim().split('\n').pop()).toBe(
+      '-m pip install --break-system-packages -- fpp-tests-pydep==1.2 --index-url=http://127.0.0.1:9/');
+  } finally {
+    sh('rm -f /usr/local/bin/python3 /tmp/fpp-tests-pip.log');
+  }
+});
