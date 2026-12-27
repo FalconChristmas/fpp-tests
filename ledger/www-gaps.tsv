@@ -982,7 +982,7 @@ www/js/fpp-update.js	FPPUpdate_Acknowledge	793	6	15	test	web/tests/update-outcom
 www/js/fpp-update.js	FPPUpdate_AcknowledgeOnClose	818	0	13	covered		auto: every line reached
 www/js/fpp-update.js	FPPUpdate_AddHideButton	836	8	17	test	web/tests/update-outcome-elsewhere.spec.ts	left: only a catch or a guard against something the pages always have
 www/js/fpp-update.js	FPPUpdate_Init	869	1	26	skip		one side of the choice of run that Dismiss acts on; dismissing is tested in update-progress-window
-www/js/fpp.js	(top level)	0	77	1183	todo		auto: not examined yet
+www/js/fpp.js	(top level)	0	77	1183	test	web/tests/dialog-options.spec.ts web/tests/header-swipe-and-resize.spec.ts web/tests/fpp-js-request-helpers.spec.ts web/tests/command-editor-lists-and-hosts.spec.ts	Not reached: 4620, an ipwho.is refusal told by success:false in the browser; 7925 is an empty function nothing calls.
 www/js/fpp.js	buildHttpURL	205	2	9	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	CopyTextToClipboard	225	2	6	todo		auto: not examined yet
 www/js/fpp.js	fallback	226	2	12	todo		auto: not examined yet
@@ -1166,8 +1166,8 @@ www/js/fpp.js	syntaxHighlight	11139	3	24	test	web/tests/fpp-js-value-helpers.spe
 www/js/fpp.js	CommandToJSON	11164	18	70	skip		2026-12-24: what is left needs an adjustable argument, and nothing passes configAdjustable=true to the command editor
 www/js/fpp.js	UpdateChildVisibility	11333	2	37	todo		auto: not examined yet
 www/js/fpp.js	UpdateGenericArgChildVisibility	11378	2	22	todo		auto: not examined yet
-www/js/fpp.js	CommandListSummary	11421	2	16	todo		auto: not examined yet
-www/js/fpp.js	LoadCommandListFromHiddenField	11450	2	9	todo		auto: not examined yet
+www/js/fpp.js	CommandListSummary	11421	2	16	test	web/tests/command-editor-lists-and-hosts.spec.ts	
+www/js/fpp.js	LoadCommandListFromHiddenField	11450	2	9	test	web/tests/command-editor-lists-and-hosts.spec.ts	
 www/js/fpp.js	ReopenOuterCommandEditorAfterCommandListPick	11466	0	0	gone		auto: no longer in the tree
 www/js/fpp.js	RenderCommandListRows	11472	0	39	covered		auto: every line reached
 www/js/fpp.js	CommandListRowSavedThenReopen	11504	0	0	gone		auto: no longer in the tree
@@ -1221,8 +1221,8 @@ www/js/fpp.js	RenderVarInsertHelper	13543	0	54	test	web/tests/set-variable-inser
 www/js/fpp.js	InsertAtCursor	13604	2	14	test	web/tests/set-variable-insert-helper.spec.ts	counts not refreshed since
 www/js/fpp.js	OnMultisyncChanged	13628	0	12	covered		auto: every line reached
 www/js/fpp.js	ReloadArgContentList	13644	2	11	todo		auto: not examined yet
-www/js/fpp.js	AddCustomMultisyncHost	13726	4	16	todo		auto: not examined yet
-www/js/fpp.js	SetMultisyncHosts	13745	4	25	todo		auto: not examined yet
+www/js/fpp.js	AddCustomMultisyncHost	13726	4	16	test	web/tests/command-editor-lists-and-hosts.spec.ts	
+www/js/fpp.js	SetMultisyncHosts	13745	4	25	test	web/tests/command-editor-lists-and-hosts.spec.ts	Not reached: 13750, a table without a host list.
 www/js/fpp.js	DisposeArgHelpTooltips	13790	2	11	todo		auto: not examined yet
 www/js/fpp.js	CommandSelectChanged	13802	9	93	todo		auto: not examined yet
 www/js/fpp.js	MoveEntryPropertiesToBottom	13916	4	15	todo		auto: not examined yet
