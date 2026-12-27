@@ -695,7 +695,7 @@ www/common.php	getSystemUUID	4841	2	15	test	web/tests/common-php-outcomes.spec.t
 www/common.php	getSystemUUIDSource	4906	3	16	test	web/tests/common-php-outcomes.spec.ts	left: a second call in the same request
 www/common.php	isValidSystemUUID	4954	1	22	test	web/tests/common-value-checks.spec.ts	non-strings, MAC:, BeagleBoard/GPB serial shape, denylist. Left: second denylist check (whitespace is refused first)
 www/common.php	GetSystemInfoJsonInternal	5041	11	91	test	web/tests/macos-system-info.spec.ts	left: the mode master, which config.php has turned into player by then
-www/common.php	read_directory_files	5187	2	22	skip		the oldest first: every caller that sorts asks for the newest first
+www/common.php	read_directory_files	5187	2	22	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	IsBackupBlobRef	5292	0	5	test	web/tests/backup-blob-store.spec.ts	strict shape; no caller in FPP uses it yet
 www/common.php	ExtractBackupBlobs	5321	0	22	test	web/tests/backup-blob-store.spec.ts	stored once and reused; a store that cannot be made (a file in the way) or written (/proc) leaves the data inline
 www/common.php	BackupBlobRefsInJson	5382	0	5	covered		auto: every line reached

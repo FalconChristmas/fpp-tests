@@ -234,3 +234,17 @@ echo json_encode(array(
   expect(got.output).toEqual(['eth0', 'wlan0', 'wlan1', '']);
   expect(got.redirected).toBe('ERROR: 192.0.2.7 redirected the reboot request (HTTP 302)\n');
 });
+
+test('the backups on a drive are listed oldest first, as the API says, and those on the player newest first', () => {
+  const DIR = '/tmp/fpp-tests-backup-order';
+  // By date, whatever their names say.
+  inPlayer('sh', '-c', `rm -rf ${DIR}; mkdir ${DIR}; cd ${DIR}
+    touch -d '2026-03-01' a.json; touch -d '2026-01-01' b.json; touch -d '2026-02-01' c.json`);
+  try {
+    expect(JSON.parse(php(`echo json_encode(array(array_keys(read_directory_files('${DIR}', false, true)),
+      array_keys(read_directory_files('${DIR}', false, true, 'asc'))));`))).toEqual([
+      ['b.json', 'c.json', 'a.json'], ['a.json', 'c.json', 'b.json']]);
+  } finally {
+    inPlayer('rm', '-rf', DIR);
+  }
+});
