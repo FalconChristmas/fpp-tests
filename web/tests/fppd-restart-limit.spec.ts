@@ -32,9 +32,10 @@ function restartPhpFpm(preload: string) {
 
 // What the stand-in systemd says: the unit's state, whether `systemctl
 // status` shows the limit message (else the journal does, or nothing does),
-// and how many seconds ago the unit went inactive.
-function systemd(state: string, where: 'status' | 'journal' | 'none', agoSec: number) {
-  putFile(STATE, `${state}\n${where}\n${agoSec}\n`);
+// and how many seconds ago the unit went inactive.  form: how the times are
+// given, a date and microseconds, or since boot and in seconds.
+function systemd(state: string, where: 'status' | 'journal' | 'none', agoSec: number, form: 'date' | 'monotonic' = 'date') {
+  putFile(STATE, `${state}\n${where}\n${agoSec}\n${form}\n`);
 }
 
 test.beforeAll(() => {
@@ -46,13 +47,13 @@ test.beforeAll(() => {
   const msg = 'Start request repeated too quickly.';
   putFile(STUBS[0], `#!/bin/sh
 # ${MARK}
-state=$(sed -n 1p ${STATE}); where=$(sed -n 2p ${STATE}); ago=$(sed -n 3p ${STATE})
+state=$(sed -n 1p ${STATE}); where=$(sed -n 2p ${STATE}); ago=$(sed -n 3p ${STATE}); form=$(sed -n 4p ${STATE})
 case "$*" in
   *ActiveState*) echo "$state" ;;
   "status fppd") echo "fppd.service - Falcon Player"; [ "$where" = status ] && echo "${msg}"; exit 3 ;;
-  *InactiveEnterTimestampMonotonic*) echo 0 ;;
-  *InactiveEnterTimestamp*) date -u -d "@$(( $(date +%s) - ago ))" '+%a %Y-%m-%d %H:%M:%S UTC' ;;
-  *StartLimitIntervalSec*) echo 200000000 ;;
+  *InactiveEnterTimestampMonotonic*) [ "$form" = monotonic ] && awk -v a="$ago" '{ printf "%d\\n", ($1 - a) * 1000000 }' /proc/uptime || echo 0 ;;
+  *InactiveEnterTimestamp*) [ "$form" = monotonic ] && echo n/a && exit; date -u -d "@$(( $(date +%s) - ago ))" '+%a %Y-%m-%d %H:%M:%S UTC' ;;
+  *StartLimitIntervalSec*) [ "$form" = monotonic ] && echo 90 || echo 200000000 ;;
 esac
 `);
   putFile(STUBS[1], `#!/bin/sh
@@ -103,6 +104,15 @@ test('a window that has run out is not blocked', async ({ request }) => {
   systemd('failed', 'status', 500);
   const body = await (await request.get('/api/system/fppd/restartStatus')).json();
   expect(body).toMatchObject({ blocked: false, remainingSec: 0 });
+});
+
+test('a time since boot and a limit in seconds are read as well', async ({ request }) => {
+  // No date: the box had no clock yet when fppd gave up.
+  systemd('failed', 'status', 30, 'monotonic');
+  const body = await (await request.get('/api/system/fppd/restartStatus')).json();
+  expect(body).toMatchObject({ blocked: true, intervalSec: 90 });
+  expect(body.remainingSec).toBeGreaterThan(50);
+  expect(body.remainingSec).toBeLessThanOrEqual(61);
 });
 
 test('the status poll carries the same verdict', async ({ request }) => {
