@@ -12,6 +12,7 @@ import pytest
 from fseq import solid_frames
 from show import CHANNELS, install, status
 from test_mqtt_control import HOST, PORT, broker, publish
+from test_playlist_commands import wait_in_pause
 from test_playlist_entries import pause, playlist, step, trace
 
 
@@ -152,3 +153,36 @@ def test_a_playing_sequence_publishes_its_length(fppd):
             fppd.wait_for(lambda: any(l.rstrip() == "playlist/sequence/secondsTotal"
                                       for l in s.got[playing:]), timeout=5,
                           what="secondsTotal to be emptied at the end; got " + str(s.got))
+
+
+def _start_p(fppd, repeat="false", **sections):
+    """fppd connected to the broker, playing P: step 1, then a pause."""
+    fppd.write("playlists/P.json", playlist("P", **sections))
+    fppd.settings(MQTTHost="127.0.0.1", MQTTPort=PORT, HostName=HOST)
+    fppd.start()
+    _connected(fppd)
+    fppd.command("Start Playlist", "P", repeat, "false")
+    wait_in_pause(fppd, "1")
+
+
+def test_next_and_prev_over_mqtt_move_the_playlist(fppd):
+    """set/playlist/<name>/next cuts the current entry short and plays the
+    next one, and .../prev goes back one: the entries play in that order, and
+    playlist/sectionPosition/status follows each move.
+
+    Coverage, not a red check: no fix is behind it."""
+    position = "playlist/sectionPosition/status "
+    with broker():
+        _start_p(fppd, main=[step(1), pause(60), step(2), pause(60), step(3), pause(60)])
+        with _Subscriber("playlist/sectionPosition/status") as s:
+            fppd.wait_for(lambda: s.got == [position + "1"], what="the retained position; got " + str(s.got))
+            for topic, want, positions in (("next", "12", "23"), ("next", "123", "45"), ("prev", "1233", "45")):
+                before = len(s.got)
+                publish(f"set/playlist/P/{topic}")
+                wait_in_pause(fppd, want)
+                try:
+                    fppd.wait_for(lambda: s.got[before:] == [position + p for p in positions], timeout=5,
+                                  what="the positions")
+                except TimeoutError:
+                    raise AssertionError(f"after {topic}, positions {list(positions)}: {s.got[before:]}") from None
+        fppd.command("Stop Now")
