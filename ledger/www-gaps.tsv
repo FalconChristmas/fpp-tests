@@ -1026,19 +1026,19 @@ www/js/fpp.js	HidePlaylistDetails	2631	5	5	skip		2026-12-24: nothing in FPP call
 www/js/fpp.js	PlaylistEntryTypeToString	2647	4	36	skip		the event, mqtt, plugin and volume cases are never reached: GetPlaylistRowHTML has thrown on such a type by then
 www/js/fpp.js	psiDetailsForEntrySimpleBranch	2742	0	24	test	web/tests/playlist-branch-rows.spec.ts	the row with simple details
 www/js/fpp.js	psiDetailsForEntrySimple	2804	11	62	todo		auto: not examined yet
-www/js/fpp.js	psiDetailsForEntry	2880	12	82	todo		auto: not examined yet
+www/js/fpp.js	psiDetailsForEntry	2880	12	82	test	web/tests/playlist-details-edges.spec.ts	Not reached: 2939-2947, arguments of type array, which no playlist entry type has.
 www/js/fpp.js	psiDetailsBranchDestination	2980	0	34	test	web/tests/playlist-branch-rows.spec.ts	offset and index destinations, both ways
 www/js/fpp.js	psiDetailsForEntryBranch	3018	10	51	test	web/tests/playlist-branch-rows.spec.ts	the test and both destinations, shown and kept by Save
 www/js/fpp.js	psiExtraMediaBadge	3115	0	36	test	web/tests/status-page-entry-details.spec.ts	counts not refreshed since
-www/js/fpp.js	GetPlaylistRowHTML	3159	4	102	todo		auto: not examined yet
+www/js/fpp.js	GetPlaylistRowHTML	3159	4	102	test	web/tests/playlist-details-edges.spec.ts	
 www/js/fpp.js	BranchItemToString	3288	17	17	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	PlaylistTypeChanged	3307	2	54	todo		auto: not examined yet
 www/js/fpp.js	PlaylistNameOK	3375	0	11	covered		auto: every line reached
 www/js/fpp.js	SetupPlaylistWarningToolTips	3432	2	9	todo		auto: not examined yet
-www/js/fpp.js	LoadPlaylistDetails	3442	1	19	todo		auto: not examined yet
+www/js/fpp.js	LoadPlaylistDetails	3442	1	19	test	web/tests/playlist-details-edges.spec.ts	
 www/js/fpp.js	CreateNewPlaylist	3463	36	36	skip		dead: its only caller is #txtNewPlaylistName in playlists.php's .playlistCreateContainer, which is hidden and never shown (New Playlist uses the #playlistAdd dialog)
 www/js/fpp.js	UpdatePlaylistDurations	3587	0	46	test	web/tests/playlist-details-edit.spec.ts	2026-12-24: the Global Pause Between Sequences in the length
-www/js/fpp.js	GetSequenceDuration	3647	5	43	todo		auto: not examined yet
+www/js/fpp.js	GetSequenceDuration	3647	5	43	test	web/tests/playlist-details-edges.spec.ts	
 www/js/fpp.js	SetPlaylistItemMetaData	3695	0	122	test	web/tests/playlist-entry-measured.spec.ts	media, Seq+Media and sub-playlist lengths, every not-found line, the image list failing; a name with markup rendered as HTML is a test.fail() (FUTURE.md)
 www/js/fpp.js	PopulatePlaylistItemDuration	3829	3	16	todo		auto: not examined yet
 www/js/fpp.js	AddPlaylistEntry	3849	17	136	test	web/tests/playlist-entry-bool-args.spec.ts	checkbox args (Script Blocking, Remap Reverse, Dynamic Drain Queue) saved true/false on Add, Edit Save and Save As New, in their own section; Insert with nothing selected refused. Left: the 'array' branch (no entry type has an array arg; its loop tests x < a.keys, not .length), the non-command 'args' branch and the .html() fallback (only Command has args; every arg type is handled above)
@@ -1091,7 +1091,7 @@ www/js/fpp.js	StartNextScheduledItemNow	6494	0	11	test	web/tests/player-control-
 www/js/fpp.js	ExtendSchedule	6506	0	10	test	web/tests/extend-schedule-popup.spec.ts	via ExtendSchedulePopup
 www/js/fpp.js	ExtendSchedulePopup	6517	0	22	test	web/tests/extend-schedule-popup.spec.ts	2026-11-13: seconds sent, range refusals, cancel; FAULT non-number sent as [null] (FUTURE.md)
 www/js/fpp.js	GetPlaylistArray	6544	2	19	todo		auto: not examined yet
-www/js/fpp.js	GetSequenceArray	6565	5	16	todo		auto: not examined yet
+www/js/fpp.js	GetSequenceArray	6565	5	16	test	web/tests/playlist-details-edges.spec.ts	
 www/js/fpp.js	GetMediaArray	6583	13	13	skip		2026-12-24: its only call is in a commented-out block
 www/js/fpp.js	GetFiles	6597	102	102	skip		dead: only filemanager.php calls GetFiles, and fpp-filemanager.js's own GetFiles (3 args) replaces this one there
 www/js/fpp.js	moveFile	6725	4	17	test	web/tests/filemanager-upload-outcomes.spec.ts	a move refused (a directory where the song would go) says why and keeps the upload; still unreached: the .fail() branch, for a move request that gets no JSON answer
@@ -1127,7 +1127,7 @@ www/js/fpp.js	RebootFPP	8852	6	25	test	web/tests/ui-failed-requests.spec.ts
 www/js/fpp.js	ShutdownFPP	8914	0	18	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
 www/js/fpp.js	UpgradePlaylist	8934	0	113	test	playlist-upgrade-old-entries.spec.ts	branch compInfo/branchType, dynamic data, mqtt, volume, Overlay Model Text conversions saved; AutoEnable bug test.fail
 www/js/fpp.js	PopulatePlaylistDetails	9111	6	117	todo		auto: not examined yet
-www/js/fpp.js	PopulatePlaylistDetailsEntries	9254	2	24	todo		auto: not examined yet
+www/js/fpp.js	PopulatePlaylistDetailsEntries	9254	2	24	test	web/tests/playlist-details-edges.spec.ts	
 www/js/fpp.js	SetVolume	9283	0	25	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
 www/js/fpp.js	SetFPPDmode	9325	1	10	test	web/tests/ui-failed-requests.spec.ts	
 www/js/fpp.js	GetFPPDmodeLocal	9362	4	9	todo		auto: not examined yet
