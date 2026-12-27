@@ -1360,7 +1360,7 @@ www/privacyDisclosures.inc	(top level)	0	1	3	todo		auto: not examined yet
 www/privacyTable.inc	(top level)	0	1	3	todo		auto: not examined yet
 www/proxies.php	(inline script)	0	21	291	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	
 www/rebootRemoteFPP.php	(top level)	0	5	46	test	web/tests/multisync-remote-reboot-helper.spec.ts	the reboot request, the 20 second wait and the status polls until the remote answers; a refused reboot reported as done is a test.fail() (FUTURE.md); left: the 180 second timeout message (too slow to wait for)
-www/rebuildfpp.php	(top level)	0	5	51	todo		auto: not examined yet
+www/rebuildfpp.php	(top level)	0	5	51	test	web/tests/rebuild-stops-service.spec.ts	left: macOS, where launchctl does the same
 www/recurringtasks.php	(inline script)	0	89	445	test	web/tests/recurring-tasks-page.spec.ts	save, refusals, unreadable file guard and reload failure are tested (recurring-tasks-page.spec.ts, recurring-tasks-presets.spec.ts). Left: Test Run popup and the result Variable viewer (241-388), low value
 www/resetConfig.php	(top level)	0	2	99	skip		A line saying the PipeWire services restarted, which systemctl in the player cannot; reset-config-audio-backend has the reset.
 www/restartRemoteFPPD.php	(top level)	0	1	64	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: a refused mode (502, no restart) and a refused restart after the mode was set
