@@ -79,6 +79,25 @@ for (const [type, typeId, on, shown] of [
   });
 }
 
+// Regression: 7d5b9077c (fpp#3453).  Such an answer has no values, only the
+// status_name the player's API adds.  A Falcon V4 and a Genius were skipped
+// and stayed at "Unreachable"; a Falcon V3 showed "Bridging" and "undefined".
+for (const [type, typeId] of [['FV3', 0x80], ['FV4', 0x88], ['Genius', 0xA0]] as const) {
+  test(`a ${type} that is back on but answers something else is no longer shown as Unreachable`, async ({ page, request }) => {
+    let answer: unknown = await unreachable(request, type, A);
+    await openMultiSyncPage(page, {
+      systems: [fppSystem(LOCAL, 'fpptests-local'), device(A, 'fpptests-device', typeId, type)],
+      status: (_ips, t) => (t === type ? { [A]: answer } : {}) });
+    const row = systemRow(page, A);
+    await refreshStats(page, type);
+    await expect(row).toContainText('Unreachable');
+    answer = { status_name: 'Running' };
+    await refreshStats(page, type);
+    await expect(row).toContainText('Running');
+    for (const text of ['Unreachable', 'undefined', 'Bridging']) await expect(row).not.toContainText(text);
+  });
+}
+
 // Regression: c83b64555 (fpp#3391).
 test('a WLED whose answer has no wifi block does not hide the one after it', async ({ page }) => {
   await openMultiSyncPage(page, {

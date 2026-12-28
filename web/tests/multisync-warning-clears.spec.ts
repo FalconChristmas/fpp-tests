@@ -6,6 +6,8 @@ import { LOCAL, fppStatus, fppSystem, openMultiSyncPage, refreshStats, systemRow
 //
 // Regression: e2cd51d0e (fpp#3361).  The page wrote the warnings only when
 // there were some, so the last ones stayed until the page was reloaded.
+// Since then an answer that is an error took a remote's warnings away as well,
+// until 7d5b9077c (fpp#3453).
 
 const REMOTE = '192.0.2.21';
 const WARNING = 'fpp-tests old warning';
@@ -20,11 +22,15 @@ test("a remote's warning goes away once the remote no longer reports it", async 
   const warnings = page.locator('#fppSystems tr.warning-row:visible');
   await expect(warnings).toHaveText([`${WARNING}fpp-tests other`]);
 
-  // The controls: one of the two goes, and a remote that can't be reached
-  // keeps what it had, as its row does.
+  // One of the two goes; a remote that answers with an error, or can't be
+  // reached, has not said that the other one is over.
   answer = { ...answer, current_sequence: 'between.fseq', warnings: [WARNING] };
   await refreshStats(page, 'FPP');
   await expect(row).toContainText('between');
+  await expect(warnings).toHaveText([WARNING]);
+  answer = { status_name: 'unknown', warnings: undefined, advancedView: undefined };
+  await refreshStats(page, 'FPP');
+  await expect(row).not.toContainText('between');
   await expect(warnings).toHaveText([WARNING]);
   answer = { status_name: 'unreachable', warnings: undefined, advancedView: undefined };
   await expect(async () => {
@@ -42,6 +48,12 @@ test("a remote's warning goes away once the remote no longer reports it", async 
   answer = { ...answer, warnings: [WARNING] };
   await refreshStats(page, 'FPP');
   await expect(warnings).toHaveText([WARNING]);
+
+  // One that wants a password now would never take it back.
+  answer = { status_name: 'password', warnings: undefined, advancedView: undefined };
+  await refreshStats(page, 'FPP');
+  await expect(row).toContainText('Protected');
+  await expect(warnings).toHaveCount(0);
 });
 
 for (const [then, what] of [['ends', 'its test mode ends'], ['off', 'it is switched off']] as const) {
