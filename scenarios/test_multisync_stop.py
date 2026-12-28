@@ -24,7 +24,6 @@ from fppd import Fppd
 from fseq import solid_frames, unique_frames, write_fseq
 from multisync import PORT, parse_sync, sync_packet
 from show import CHANNELS, ddp_output, playlist, sequence_entry, status
-from test_multisync_systems import send
 
 STEP_MS = 50
 REMOTE = "127.0.0.2"
