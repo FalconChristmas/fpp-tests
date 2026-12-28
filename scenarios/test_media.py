@@ -932,7 +932,8 @@ def test_stuck_teardowns_restart_fppd_before_they_pile_up(fppd, audio):
     fppd.wait_for(answers, timeout=60, interval=1, what="the restarted fppd to answer")
 
 
-def test_a_self_restart_resumes_a_manually_started_playlist(fppd, audio):
+@pytest.mark.parametrize("schedule", ["empty", "with another show due"])
+def test_a_self_restart_resumes_a_manually_started_playlist(fppd, audio, schedule):
     """A playlist started by hand, with no schedule behind it, is playing
     when stuck media teardowns make fppd restart itself; the restarted fppd
     picks the playlist back up instead of coming back idle.
@@ -941,36 +942,66 @@ def test_a_self_restart_resumes_a_manually_started_playlist(fppd, audio):
     scheduler restarted it); fppd's own recovery restart, which exists to
     keep the show going, left a manually started show stopped, and every
     synced remote on its last frame. (The reboot rung is off here, so a
-    device run can't reboot the box.)"""
+    device run can't reboot the box.)
+
+    A remote plays through the restart: it is told to start the show again,
+    and until then neither to stop nor to blank. But when the playlist was
+    started over one that the schedule has for now, the restarted fppd plays
+    that one, so the remote is told to stop.
+
+    Regression: b5cd0e10be for the latter: the remote was told no stop."""
     import shims
-    from show import install
+    from capture import UdpCapture
+    from multisync import PORT, parse_sync
+    from show import install, sequence_entry
+    from test_scheduler import schedule_entry, window
     install(fppd, unique_frames(3000, CHANNELS))  # 150 s: still playing at the restart
     write_tone_wav(os.path.join(fppd.media, "music", "Tone.wav"), 1)
-    fppd.settings(GStreamerWedgeRebootLimit="0")
+    due = schedule != "empty"
+    if due:
+        write_fseq(os.path.join(fppd.media, "sequences", "Due.fseq"), unique_frames(3000, CHANNELS))
+        fppd.write("playlists/Due.json", playlist("Due", [sequence_entry("Due.fseq")]))
+        fppd.write("config/schedule.json", [schedule_entry("Due", *window(-60, 600))])
+    fppd.settings(GStreamerWedgeRebootLimit="0", MultiSyncEnabled="1", MultiSyncRemotes="127.0.0.2")
     fppd.start(preload=[shims.build("slownull.c")], extra_env={"SLOWNULL_MS": "600000"})
-    fppd.command("Start Playlist", "Show", "true", "false")
-    fppd.wait_for(lambda: status(fppd).get("status_name") == "playing", timeout=15,
-                  what="the playlist to start")
-    for n in range(1, 5):
-        fppd.command("Play Media", "Tone.wav", "1", "0", "2")
-        fppd.wait_for(lambda: fppd.log().count("teardown wedged") >= n, timeout=40,
-                      interval=0.5, what=f"teardown {n} to be abandoned")
-    fppd.wait_for(lambda: "teardowns are still stuck, restarting fppd" in fppd.log(), timeout=30,
-                  interval=0.5, what="fppd to restart once four teardowns were stuck")
 
-    def playing():
-        try:
-            s = fppd.get("/fppd/status", timeout=5)
-        except Exception:
-            return None  # still coming back up
-        if fppd.log().count("Starting main processing loop") < 2:  # not the restarted one yet
-            return None
-        return s
-    s = fppd.wait_for(playing, timeout=60, interval=1, what="the restarted fppd to answer")
-    time.sleep(5)  # the main loop's resume runs on its first scheduler pass
-    s = status(fppd)
+    def plays(name):
+        s = status(fppd)
+        return s.get("status_name") == "playing" and s.get("current_playlist", {}).get("playlist") == name
+    if due:
+        fppd.wait_for(lambda: plays("Due"), timeout=15, what="the scheduled playlist to start")
+    fppd.command("Start Playlist", "Show", "true", "false")
+    fppd.wait_for(lambda: plays("Show"), timeout=15, what="the playlist to start")
+    with UdpCapture(PORT, "127.0.0.2") as cap:
+        for n in range(1, 5):
+            fppd.command("Play Media", "Tone.wav", "1", "0", "2")
+            fppd.wait_for(lambda: fppd.log().count("teardown wedged") >= n, timeout=40,
+                          interval=0.5, what=f"teardown {n} to be abandoned")
+        fppd.wait_for(lambda: "teardowns are still stuck, restarting fppd" in fppd.log(), timeout=30,
+                      interval=0.5, what="fppd to restart once four teardowns were stuck")
+
+        def playing():
+            try:
+                s = fppd.get("/fppd/status", timeout=5)
+            except Exception:
+                return None  # still coming back up
+            if fppd.log().count("Starting main processing loop") < 2:  # not the restarted one yet
+                return None
+            return s
+        s = fppd.wait_for(playing, timeout=60, interval=1, what="the restarted fppd to answer")
+        time.sleep(5)  # the main loop's resume runs on its first scheduler pass
+        s = status(fppd)
     assert s.get("status_name") == "playing", f"the restarted fppd is {s.get('status_name')}, not playing"
-    assert s.get("current_playlist", {}).get("playlist") == "Show", s.get("current_playlist")
+    assert s.get("current_playlist", {}).get("playlist") == ("Due" if due else "Show"), s.get("current_playlist")
+    lights = [(s.action, s.filename) for s in (parse_sync(t, p) for t, _, _, p in cap.snapshot())
+              if s and s.filename.endswith(".fseq") and s.action != "sync"]
+    blanks = [t for t, _, _, p in cap.snapshot() if p[:4] == b"FPPD" and p[4] == 0x03]
+    if due:
+        assert ("stop", "Show.fseq") in lights and ("start", "Due.fseq") in lights, lights
+        assert lights.index(("stop", "Show.fseq")) < lights.index(("open", "Due.fseq")), lights
+    else:
+        assert ("start", "Show.fseq") in lights, "the remote was not told to start the resumed show"
+        assert "stop" not in [a for a, _ in lights] and not blanks, f"told {lights} and {len(blanks)} blanks"
 
 
 def test_a_hardware_decoder_stuck_opening_counts_as_a_decoder_wedge(fppd, audio):
