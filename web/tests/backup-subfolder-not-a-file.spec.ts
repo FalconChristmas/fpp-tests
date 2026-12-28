@@ -34,3 +34,20 @@ test('a subfolder of scripts or playlists is not backed up as a file', async ({ 
     inPlayer('sh', '-c', `rmdir ${MEDIA}/scripts/${DIR} ${MEDIA}/playlists/${DIR}; rm -f ${MEDIA}/scripts/${SCRIPT}`);
   }
 });
+
+test('the temporary file of a playlist that is being saved is not in the backup', async ({ request }) => {
+  // Regression: e61d670223.  A playlist is saved to <name>.json.tmp.<pid>.<random>
+  // first, which then takes the old one's place.  A backup made at that moment,
+  // or after a power cut left the file there, had it as one more playlist.
+  const NAME = 'fpp-tests-backup-temp.json';
+  const TMP = `${NAME}.tmp.4711.0a1b2c3d`;
+  inPlayer('sh', '-c', `cd ${MEDIA}/playlists && echo '{"name": "fpp-tests-backup-temp"}' > ${NAME} && echo '{"na' > ${TMP}`);
+  try {
+    const dl = await request.post('/backup.php', { form: { btnDownloadConfig: '1', backuparea: 'show_setup' } });
+    const playlists = Object.keys(JSON.parse(await dl.text()).show_setup.playlist);
+    expect(playlists, 'the control: the playlist itself').toContain(NAME);
+    expect(playlists).not.toContain(TMP);
+  } finally {
+    inPlayer('sh', '-c', `rm -f ${MEDIA}/playlists/${NAME} ${MEDIA}/playlists/${TMP}`);
+  }
+});

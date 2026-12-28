@@ -22,7 +22,8 @@ export class SecondPlayer {
   }
 
   // extraEnv: more of web_serve.py's environment, e.g. FPP_TESTS_FPPD_MAY_EXIT.
-  start(timeoutMs = 180_000, extraEnv: Record<string, string> = {}) {
+  // extraArgs: more of docker run's options, e.g. a small --tmpfs.
+  start(timeoutMs = 180_000, extraEnv: Record<string, string> = {}, extraArgs: string[] = []) {
     const env = JSON.parse(docker('inspect', '-f', '{{json .Config.Env}}', container)) as string[];
     const tree = env.find((e) => e.startsWith('FPP_TREE='))!;
     const mounts = JSON.parse(docker('inspect', '-f', '{{json .Mounts}}', container)) as any[];
@@ -42,7 +43,7 @@ export class SecondPlayer {
       '--add-host', 'api.github.com:127.0.0.1', '--add-host', 'github.com:127.0.0.1',
       // NET_ADMIN: web_serve.py installs scripts/net_guard.py before fppd starts.
       '--cap-add', 'SYS_PTRACE', '--cap-add', 'SYS_NICE', '--cap-add', 'NET_ADMIN', '--tmpfs', '/tmp:rw,exec,nosuid,size=1g',
-      image, 'python3', '/tests/scripts/web_serve.py');
+      ...extraArgs, image, 'python3', '/tests/scripts/web_serve.py');
     const until = Date.now() + timeoutMs;
     while (!docker('logs', this.name).includes('READY')) {
       if (docker('inspect', '-f', '{{.State.Running}}', this.name).trim() !== 'true') {

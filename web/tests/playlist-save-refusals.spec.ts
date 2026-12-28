@@ -102,3 +102,34 @@ test('a save whose sections are not lists is refused as a bad playlist', async (
   expect(text).not.toContain('Fatal error');
   expect(r.status()).toBe(400);
 });
+
+const LOG = `${MEDIA}/logs/apache2-error.log`;
+const logged = (what: string) => inPlayer('sh', '-c', `grep -F '${what}' ${LOG} 2>/dev/null || true`).split('\n').filter((l) => l.includes(NAME)).length;
+
+for (const [what, path] of [['a save', `/api/playlist/${NAME}`], ['a create', '/api/playlists']]) {
+  test(`${what} of a playlist that can't be written as JSON says that it failed`, async ({ request }) => {
+    // Regression: af4338eec4.  1e999 is read as infinity, which JSON doesn't
+    // have.  The answer had the playlist in it, so it was a 500 with nothing in
+    // it, and nothing was logged.
+    const before = logged('unable to encode');
+    const r = await request.post(path, raw(`{"name": "${NAME}", "mainPlaylist": [{"type": "pause", "enabled": 1, "duration": 1e999}]}`));
+    expect(readFile(FILE)).toBe(SEEDED);
+    expect(r.status()).toBe(500);
+    const text = await r.text();
+    expect(text, 'an answer with nothing in it').not.toBe('');
+    expect(JSON.parse(text)).toEqual({ Status: 'Error', Message: 'Could not write the playlist' });
+    await expect.poll(() => logged('unable to encode'), { timeout: 5_000 }).toBeGreaterThan(before);
+  });
+}
+
+test('a save that can\'t open the old file to lock it logs that', async ({ request }) => {
+  // Regression: af4338eec4.  The save went on without a lock, and nothing said
+  // so.  php-fpm is root here and can open any normal file, but not a socket.
+  inPlayer('rm', FILE);
+  inPlayer('python3', '-c', `import socket; socket.socket(socket.AF_UNIX).bind('${FILE}')`);
+  const before = logged('unable to open');
+  const r = await request.post(`/api/playlist/${NAME}`, { data: { name: NAME, version: 4, leadIn: [], mainPlaylist: [pause(9)], leadOut: [] } });
+  expect(r.status()).toBe(200);
+  expect(JSON.parse(readFile(FILE)).mainPlaylist).toEqual([pause(9)]);
+  await expect.poll(() => logged('unable to open'), { timeout: 5_000 }).toBeGreaterThan(before);
+});

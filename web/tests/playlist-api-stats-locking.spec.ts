@@ -93,7 +93,7 @@ test.describe('file locking', () => {
     // Regression: 9c5cb0f8d.  The playlist API wrote with fopen("w"), which
     // empties the file at once and takes no lock, so a reader holding the
     // file mid-read saw it empty or half written.  The save now takes an
-    // exclusive lock (file_put_contents LOCK_EX) and waits for the reader.
+    // exclusive lock on the file (LockPlaylistFile) and waits for the reader.
     const old = playlist({ desc: 'before', mainPlaylist: [pause(1)] });
     expect((await request.post(`/api/playlist/${NAME}`, { data: old })).ok()).toBe(true);
     const before = inPlayer('cat', FILE);
@@ -126,5 +126,68 @@ test.describe('file locking', () => {
     expect(inPlayer('cat', FILE)).toBe(held);
     expect((await (await add).json()).Status).toBe('OK');
     expect(JSON.parse(inPlayer('cat', FILE)).mainPlaylist).toHaveLength(2);
+  });
+
+  // Each item added makes a configuration backup before it is answered, in a
+  // second PHP worker, so eight at a time stay well inside php-fpm's 25.
+  const N = 8;
+  for (const together of [false, true]) {
+    test(`${N} items added ${together ? 'at the same time' : 'one after another (the control)'} are all in the playlist`, async ({ request }) => {
+      // Regression: 12d14547ab.  Only the write took the lock: requests that
+      // had read the same version each wrote their own, and the last one won,
+      // though all were answered OK.
+      test.setTimeout(90_000);
+      expect((await request.post(`/api/playlist/${NAME}`, { data: playlist() })).ok()).toBe(true);
+      const add = async (i: number) => {
+        const r = await request.post(`/api/playlist/${NAME}/mainPlaylist/item`, { data: pause(i), timeout: 60_000 });
+        return { i, said: `${r.status()} ${(await r.json()).Status}` };
+      };
+      // A reader with the file locked for a moment makes the requests overlap
+      // every time rather than now and then.
+      docker('exec', '-d', container, 'flock', '-s', FILE, 'sleep', '2');
+      await expect.poll(() => {
+        try { inPlayer('flock', '-n', '-x', FILE, 'true'); return 'free'; } catch { return 'held'; }
+      }).toBe('held');
+      const all = Array.from({ length: N }, (_, i) => i + 1);
+      const answers = [];
+      if (together) answers.push(...await Promise.all(all.map(add)));
+      else for (const i of all) answers.push(await add(i));
+      expect(answers).toEqual(all.map((i) => ({ i, said: '200 OK' })));
+      const stored = JSON.parse(inPlayer('cat', FILE)).mainPlaylist.map((e: { duration: number }) => e.duration);
+      expect(stored.sort((a: number, b: number) => a - b), 'the items in the playlist').toEqual(all);
+    });
+  }
+
+  // A program holds the file locked for as long as the test needs it.
+  const hold = async (seconds: number) => {
+    docker('exec', '-d', container, 'flock', '-s', FILE, 'sleep', String(seconds));
+    await expect.poll(() => {
+      try { inPlayer('flock', '-n', '-x', FILE, 'true'); return 'free'; } catch { return 'held'; }
+    }).toBe('held');
+  };
+
+  test('deleting a playlist waits for the change that is being written', async ({ request }) => {
+    // Regression: 1d149c7d4b.  The delete took no lock: the change to the
+    // playlist that was under way then put its new file there again.
+    expect((await request.post(`/api/playlist/${NAME}`, { data: playlist() })).ok()).toBe(true);
+    await hold(3);
+    const del = request.delete(`/api/playlist/${NAME}`);
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(inPlayer('sh', '-c', `test -e ${FILE} && echo there || echo gone`).trim(), 'while the file is locked').toBe('there');
+    expect(await (await del).json()).toEqual({ Status: 'OK', Message: '' });
+    expect(inPlayer('sh', '-c', `test -e ${FILE} && echo there || echo gone`).trim(), 'after the delete').toBe('gone');
+  });
+
+  test('an item for a playlist that is deleted while the request waits is told so', async ({ request }) => {
+    // Regression: 1d149c7d4b.  It was only looked before the wait whether the
+    // playlist exists: the answer was 500 "Could not read playlist", as for a
+    // damaged file.
+    expect((await request.post(`/api/playlist/${NAME}`, { data: playlist() })).ok()).toBe(true);
+    await hold(3);
+    const add = request.post(`/api/playlist/${NAME}/mainPlaylist/item`, { data: pause(1) });
+    await new Promise((r) => setTimeout(r, 1000));
+    inPlayer('rm', FILE);
+    expect(await (await add).json()).toEqual({ Status: 'Error', Message: 'Playlist does not exist.' });
+    expect(inPlayer('sh', '-c', `test -e ${FILE} && echo there || echo gone`).trim()).toBe('gone');
   });
 });
