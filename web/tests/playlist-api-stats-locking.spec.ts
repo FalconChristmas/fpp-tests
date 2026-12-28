@@ -157,4 +157,37 @@ test.describe('file locking', () => {
       expect(stored.sort((a: number, b: number) => a - b), 'the items in the playlist').toEqual(all);
     });
   }
+
+  // A program holds the file locked for as long as the test needs it.
+  const hold = async (seconds: number) => {
+    docker('exec', '-d', container, 'flock', '-s', FILE, 'sleep', String(seconds));
+    await expect.poll(() => {
+      try { inPlayer('flock', '-n', '-x', FILE, 'true'); return 'free'; } catch { return 'held'; }
+    }).toBe('held');
+  };
+
+  test('deleting a playlist waits for the change that is being written', async ({ request }) => {
+    // Regression: 1d149c7d4b.  The delete took no lock: the change to the
+    // playlist that was under way then put its new file there again.
+    expect((await request.post(`/api/playlist/${NAME}`, { data: playlist() })).ok()).toBe(true);
+    await hold(3);
+    const del = request.delete(`/api/playlist/${NAME}`);
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(inPlayer('sh', '-c', `test -e ${FILE} && echo there || echo gone`).trim(), 'while the file is locked').toBe('there');
+    expect(await (await del).json()).toEqual({ Status: 'OK', Message: '' });
+    expect(inPlayer('sh', '-c', `test -e ${FILE} && echo there || echo gone`).trim(), 'after the delete').toBe('gone');
+  });
+
+  test('an item for a playlist that is deleted while the request waits is told so', async ({ request }) => {
+    // Regression: 1d149c7d4b.  It was only looked before the wait whether the
+    // playlist exists: the answer was 500 "Could not read playlist", as for a
+    // damaged file.
+    expect((await request.post(`/api/playlist/${NAME}`, { data: playlist() })).ok()).toBe(true);
+    await hold(3);
+    const add = request.post(`/api/playlist/${NAME}/mainPlaylist/item`, { data: pause(1) });
+    await new Promise((r) => setTimeout(r, 1000));
+    inPlayer('rm', FILE);
+    expect(await (await add).json()).toEqual({ Status: 'Error', Message: 'Playlist does not exist.' });
+    expect(inPlayer('sh', '-c', `test -e ${FILE} && echo there || echo gone`).trim()).toBe('gone');
+  });
 });
