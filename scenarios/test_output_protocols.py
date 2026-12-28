@@ -14,7 +14,7 @@ import pytest
 
 from fseq import unique_frames, write_fseq
 from packets import ACN_ID, ARTNET_PORT, DDP_PORT, E131_PORT, Sender, artdmx, parse_artdmx, parse_e131
-from show import playlist, sequence_entry
+from show import playlist, sequence_entry, status
 from udp import Listener
 
 
@@ -249,6 +249,39 @@ def test_deduplicate_keeps_working_for_ddp_and_e131(fppd, udp_type, port, name):
         with rx.lock:
             sent = sum(1 for t, p in rx.packets if t >= start)
     assert 2 <= sent <= 14, f"a static {name} universe was sent {sent} times in 3 s (keepalive is every 11th frame)"
+
+
+@pytest.mark.parametrize("dedup, type_, port, data", [
+    (0, 1, E131_PORT, lambda p: parse_e131(p)["data"]),
+    (1, 1, E131_PORT, lambda p: parse_e131(p)["data"]),
+    (1, 9, ARTNET_PORT, lambda p: parse_artdmx(p)["data"]),
+    (1, 5, DDP_PORT, lambda p: p[10:]),
+], ids=["E1.31-every-frame", "E1.31", "Art-Net", "DDP"])
+def test_a_deduplicated_output_ends_dark_after_a_stop(fppd, dedup, type_, port, data):
+    """A 20 fps sequence is lit on every other frame, and stopped 20 times
+    at points spread over those two frames. Once fppd is idle, the last
+    packet the controller was sent is dark, as without De-Duplicate.
+
+    Regression: 2b24244a19. Packets were compared with the last frame prepared,
+    not the last one sent. A stop after a lit frame, with a dark one already
+    prepared, threw that one away and then left the blank frame out as a
+    duplicate of it: 5 to 9 of 20 stops left the controller lit.
+    """
+    size = 200
+    frames = [bytes([0x40 if i % 2 else 0] * size) for i in range(600)]
+    left_on = []
+    with Listener(port) as rx:
+        play(fppd, frames, [output(type_, 1, 1, size, deDuplicate=dedup)])
+        for n in range(20):
+            fppd.wait_for(lambda: packets(rx) and any(data(packets(rx)[-1])), interval=0.01, what="a lit frame")
+            time.sleep(0.2 + n * 0.005)
+            fppd.command("Stop Now")
+            fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", what="idle")
+            time.sleep(0.4)  # the frames sent after a stop, 50 ms apart
+            if any(data(packets(rx)[-1])):
+                left_on.append(n)
+            fppd.command("Start Playlist", "Show", "false", "false")
+    assert not left_on, f"{len(left_on)} of 20 stops left the controller lit"
 
 
 KINET_PORT = 6038
