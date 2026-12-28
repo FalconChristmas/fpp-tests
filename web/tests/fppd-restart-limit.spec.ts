@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { container, inPlayer } from './container';
+import { container, frontdoor, inPlayer } from './container';
 import { putFile } from './settings-file';
 
 // When systemd gives up on fppd for restarting too fast ("Start request
@@ -117,7 +117,9 @@ test('a time since boot and a limit in seconds are read as well', async ({ reque
 
 test('the status poll carries the same verdict', async ({ request }) => {
   systemd('failed', 'status', 60);
-  const body = await (await request.get('/api/system/status')).json();
+  // fppd is only down for PHP here.  FPP 11's front door answers the poll itself
+  // while it reaches fppd, but not one with an escape in its query.
+  const body = await (await request.get(`/api/system/status${frontdoor ? '?php=%31' : ''}`)).json();
   expect(body.fppdRestartBlocked).toMatchObject({ blocked: true, intervalSec: 200 });
 });
 

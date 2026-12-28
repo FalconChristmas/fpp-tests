@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext } from '@playwright/test';
-import { container, inPlayer } from './container';
+import { container, frontdoor, inPlayer } from './container';
 import { putFile } from './settings-file';
 
 // What the status and info requests every open page polls make the player
@@ -98,7 +98,9 @@ test('the polled status and info requests start no shells and no git', async ({ 
     expect(withoutUname(all['/api/system/info']), 'api/system/info').toEqual([]);
     for (const url of ['/api/system/status?systemonly', '/api/system/status']) {
       // The interface list's one `ip`, run directly.
-      expect(withoutUname(all[url]), url).toEqual([['ip', 'php-fpm']]);
+      // FPP 11's front door may still have PHP's half of the answer, and run nothing.
+      const ran = withoutUname(all[url]);
+      if (!frontdoor || ran.length) expect(ran, url).toEqual([['ip', 'php-fpm']]);
     }
   } finally {
     inPlayer('sh', '-c', `cat /tmp/fpp-tests-pool.conf > ${POOL}`);
