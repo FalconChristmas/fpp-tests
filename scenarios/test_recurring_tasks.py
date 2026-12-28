@@ -149,7 +149,9 @@ def test_a_preset_tasks_error_goes_once_the_preset_is_back(fppd):
     fppd.post("/fppd/recurringtasks", test)
     before = task_status(fppd, "p")
     fppd.write("config/commandPresets.json", PRESETS)
-    assert fppd.post("/fppd/recurringtasks", test)["ok"] is True
+    # The presets are read again when fppd sees that the file changed.
+    fppd.wait_for(lambda: fppd.post("/fppd/recurringtasks", test)["ok"], timeout=15, interval=0.25,
+                  what="a run to find the preset again")
     after = task_status(fppd, "p")
     assert (before["lastOk"], after["lastOk"], after["lastError"]) == (False, True, ""), (before, after)
 
