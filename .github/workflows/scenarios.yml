@@ -638,6 +638,11 @@ jobs:
       FLAVOR: ${{ github.event.inputs.flavor != '' && github.event.inputs.flavor != 'coverage' && github.event.inputs.flavor != 'nightly' && github.event.inputs.flavor || 'asan' }}
       SHARD: ${{ matrix.shard }}
       SHARDS: ${{ (github.event.inputs.playwright_args != '' && github.event.inputs.playwright_args != null) && '1' || '4' }}
+      # What part of the tests, in percent, each shard gets. An even split by
+      # number gave shard 3 the slow ones: 59 to 67 minutes, the others 31 to 47.
+      # These make the four about equally long, going by the times of six runs
+      # from 25 to 28 December 2026. There must be one number per shard.
+      PWTEST_SHARD_WEIGHTS: "32:28:14:26"
     steps:
       - name: Checkout fpp-tests
         uses: actions/checkout@v6
@@ -788,6 +793,8 @@ jobs:
       FPP_REF: ${{ needs.ref.outputs.sha }}
       SHARD: ${{ matrix.shard }}
       SHARDS: ${{ (github.event.inputs.playwright_args != '' && github.event.inputs.playwright_args != null) && '1' || '4' }}
+      # As the web job's
+      PWTEST_SHARD_WEIGHTS: "32:28:14:26"
     steps:
       - name: Checkout fpp-tests
         uses: actions/checkout@v6
