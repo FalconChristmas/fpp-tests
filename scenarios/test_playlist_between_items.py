@@ -23,7 +23,7 @@ from fseq import solid_frames, write_fseq
 from show import playlist as show_playlist, sequence_entry
 from test_media_lifecycle import media_entry
 from test_playlist_commands import start, wait_idle, wait_trace
-from test_playlist_entries import pause, playlist, status, step, trace
+from test_playlist_entries import branch, pause, playlist, status, step, trace
 
 
 def slow_loop(fppd, ms=400):
@@ -286,3 +286,31 @@ def test_after_current_insert_is_prepared_while_the_immediate_one_ends(fppd, aud
     assert re.search(r"Using \S*Next\.wav prepared for slot 1", fppd.log()), "Next.wav was not prepared ahead"
     wait_idle(fppd)
     assert trace(fppd) == "182", trace(fppd)
+
+
+def test_next_as_a_branchs_playlist_hands_back_does_not_run_the_branch_again(fppd):
+    """A playlist whose last item is a Branch to another playlist: Next
+    Playlist Item after that one has ended, before the main loop's next pass
+    ends the first one too, ends it. The Branch has run and does not run
+    again.
+
+    Regression: 79c63c3cb7 (fpp#3305). A last Branch that wasn't playing was
+    taken for one still waiting in the global pause, and the other playlist
+    played twice."""
+    fppd.write("playlists/Other.json", {"name": "Other", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                        "mainPlaylist": [step(5)], "leadOut": []})
+    fppd.write("playlists/P.json", playlist("P", main=[
+        step(1), pause(2), branch("Loop", true_type="Playlist", trueBranchPlaylist="Other")]))
+    slow = slow_loop(fppd, ms=1000)
+    start(fppd, "P")
+    wait_trace(fppd, "1")
+    open(slow, "w").close()
+    try:
+        fppd.wait_for(lambda: trace(fppd) == "15" and
+                      status(fppd).get("current_playlist", {}).get("playlist") == "P",
+                      timeout=20, interval=0.02, what="P to be current again after Other")
+        fppd.command("Next Playlist Item")
+    finally:
+        os.unlink(slow)
+    wait_idle(fppd)
+    assert trace(fppd) == "15"
