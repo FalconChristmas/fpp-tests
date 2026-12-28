@@ -1,11 +1,15 @@
 """Where a master sends an FPP Command packet: to the one remote it names,
 and by multicast only when no other method is set up."""
 
+import json
 import time
+
+import pytest
 
 from capture import UdpCapture
 from multisync import PORT, fpp_command_packet
 from show import CHANNELS, ddp_output
+from test_conditions import FALSE, TRUE, set_variable, variable
 from test_multisync import parse_fpp_command
 from test_multisync_systems import interface, send
 from test_schedule_calendar import YEAR, ZONE, entry
@@ -101,3 +105,40 @@ def test_a_scheduled_command_can_go_to_other_hosts(fppd):
         fppd.start(fake_time=f"{YEAR}-06-10 12:00:00", tz=ZONE)
         fppd.wait_for(lambda: (FIRST, "Set Variable", ARGS) in commands(cap), timeout=20, interval=0.5,
                       what="the scheduled command to reach the remote")
+
+
+@pytest.mark.parametrize("mode", ["Sequential", "Parallel"])
+@pytest.mark.parametrize("branch", ["Then", "Otherwise"])
+def test_a_command_in_an_if_goes_to_its_hosts(fppd, branch, mode):
+    """A command marked multisyncCommand in an If's Then Run or Otherwise Run
+    list is sent to the host it names and not run here; one for every host is
+    sent and run here too; the list's plain commands run here only. It is
+    what the same command does when posted by itself.
+
+    Regression: 68d2897f5f. The If ran only the name and arguments of each
+    command, so all of them ran on this player and none was sent."""
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.settings(MultiSyncEnabled="1", MultiSyncRemotes=f"{FIRST},{SECOND}", DisableFakeNetworkBridges="1")
+    to_first = {"command": "Set Variable", "multisyncCommand": True, "multisyncHosts": FIRST, "args": ARGS}
+    to_all = {**set_variable("Everyone", "x"), "multisyncCommand": True, "multisyncHosts": ""}
+    local = {**set_variable("Local", "x"), "multisyncCommand": False, "multisyncHosts": ""}
+    lists = [json.dumps([to_first, to_all, local, set_variable("Last", "x")]), mode, "[]", "Sequential"]
+    if branch == "Otherwise":
+        lists = lists[2:] + lists[:2]
+    with UdpCapture(PORT, FIRST) as first, UdpCapture(PORT, SECOND) as second:
+        fppd.start()
+        fppd.post("/command", to_first)
+        assert variable(fppd, ARGS[0]) == "", "the command posted by itself ran here"
+        fppd.wait_for(lambda: commands(first), timeout=5, what="the command posted by itself to be sent")
+        fppd.post("/command", {"command": "If", "args": [json.dumps(TRUE if branch == "Then" else FALSE), *lists]})
+        fppd.wait_for(lambda: variable(fppd, "Last") == "x", timeout=5, what="the If's list to end")
+        here = {name: variable(fppd, name) for name in (ARGS[0], "Everyone", "Local")}
+        assert here == {ARGS[0]: "", "Everyone": "x", "Local": "x"}, f"ran on this player: {here}"
+        for cap in (first, second):
+            fppd.wait_for(lambda: ("", "Set Variable", to_all["args"]) in commands(cap), timeout=5,
+                          what="the command for every host to be sent")
+        time.sleep(0.2)  # for one that should not be
+        got_first, got_second = commands(first), commands(second)
+    one, everyone = (FIRST, "Set Variable", ARGS), ("", "Set Variable", to_all["args"])
+    assert got_first == [one, one, everyone], got_first
+    assert got_second == [everyone], got_second
