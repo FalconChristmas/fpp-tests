@@ -166,3 +166,18 @@ def test_a_new_layout_is_used_by_the_next_effect(fppd):
     fppd.command("Overlay Model Effect", "A", "Enabled", "Stop Effects")
     assert lights("B") == set(range(0, 20, 2))
     assert lights("A") == set(range(0, 20, 2))
+
+
+def test_a_plugin_reads_the_layout_the_way_it_could_before(fppd):
+    """LoadVirtualDisplayPositions(), called with a vector to fill as plugins
+    could since FPP 10.2, still gives the layout's positions, and false when
+    there is none.
+
+    Regression: 2015dbf8f5. 4460c5079d replaced it with one that returns shared
+    positions: a plugin built against the old one didn't load any more."""
+    from native_plugin import install
+    install(fppd, features=["NATIVE_LAYOUT"])
+    fppd.start()
+    assert fppd.command("Native Test Layout") == "none"
+    fppd.write("config/virtualdisplaymap", "100,100\n1,5,0,0,3,RGB\n2,6,0,3,3,RGB\n")
+    assert fppd.command("Native Test Layout") == "0 1 5, 3 2 6"

@@ -26,6 +26,8 @@
 //                          <y> <r> <g> <b>; "get" and "oget" <x> <y> answer
 //                          the pixel as "r g b, r g b w", "json" and "rle" the
 //                          model's data
+//   NATIVE_LAYOUT          "Native Test Layout" answers the pixel positions of
+//                          the xLights layout, "channel x y, ..."
 //   NATIVE_LEAKCHECK       "Native Test Leak Check" runs LeakSanitizer now
 //                          (fppd _exit()s, so its check at exit never runs):
 //                          "leaks" or "clean", the report going to log_path
@@ -101,6 +103,10 @@ struct SetValueAccess : public PixelOverlayModel {
 #if defined(NATIVE_MODEL)
 #include "common.h"
 #include "overlays/PixelOverlay.h"
+#include "overlays/PixelOverlayModel.h"
+#endif
+
+#if defined(NATIVE_LAYOUT)
 #include "overlays/PixelOverlayModel.h"
 #endif
 
@@ -236,6 +242,17 @@ public:
             (m->*(&SetValueAccess::setValue))((uint8_t)std::atoi(a[1].c_str()),
                                               std::atoi(a[2].c_str()), std::atoi(a[3].c_str()));
             return std::string("set");
+        });
+#endif
+#if defined(NATIVE_LAYOUT)
+        add("Native Test Layout", [](const std::vector<std::string>&) {
+            std::vector<std::pair<uint32_t, std::pair<float, float>>> positions;
+            std::string result = LoadVirtualDisplayPositions(positions) ? "" : "none";
+            for (const auto& [ch, at] : positions) {
+                result += (result.empty() ? "" : ", ") + std::to_string(ch) + " " +
+                          std::to_string((int)at.first) + " " + std::to_string((int)at.second);
+            }
+            return result;
         });
 #endif
 #if defined(NATIVE_MODEL)
