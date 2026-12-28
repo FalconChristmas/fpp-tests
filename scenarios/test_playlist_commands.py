@@ -233,18 +233,24 @@ def test_insert_a_range_with_a_sub_playlist(fppd, command, first, last, want):
     assert trace(fppd) == "1" + want + "2"
 
 
-@pytest.mark.parametrize("last, want", [("3", "132"), ("99", "133")], ids=["last_item", "past_the_last_item"])
+@pytest.mark.parametrize("last, want", [("3", "132"), ("4", "133"), ("99", "133")],
+                         ids=["the_branch", "an_empty_sub_playlist_behind_it", "past_the_last_item"])
 def test_insert_a_range_that_ends_in_a_branch(fppd, last, want):
-    """Q's last item is a Branch back to item 1. An insert that ends at that
-    item plays Q once. One whose end item Q doesn't have never comes to it,
-    so the Branch is followed, as without an end item.
+    """Q's item 3 is a Branch back to item 1, and item 4 a playlist with
+    nothing in it. An insert that ends at the Branch plays Q once. One that
+    ends at item 4, or at an item Q doesn't have, never comes to its end
+    item, so the Branch is followed, as without an end item.
 
-    Regression: af37ecd4c3. Since ff1113abbf the end item was the last
-    loaded entry, also for a number past the end: Q played once.
+    Regression: af37ecd4c3, and c6bbf29620 for the empty item. Since
+    ff1113abbf the insert ended at the last loaded entry, also if that was
+    not the end item: Q played once.
     """
+    fppd.write("playlists/S.json", {"name": "S", "repeat": 0, "loopCount": 0, "leadIn": [], "mainPlaylist": [],
+                                    "leadOut": []})
     fppd.write("playlists/Q.json", {"name": "Q", "repeat": 0, "loopCount": 0, "leadIn": [], "mainPlaylist": [
         step(3), pause(1), branch("Loop", true_type="Index", trueNextSection="main", trueNextItem=1,
-                                  iterationStart=1, iterationCount=1)], "leadOut": []})
+                                  iterationStart=1, iterationCount=1),
+        {"type": "playlist", "enabled": 1, "playOnce": 0, "name": "S"}], "leadOut": []})
     fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(2), step(2), pause(2)]))
     fppd.start()
     start(fppd, "P")
