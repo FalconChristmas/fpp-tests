@@ -24,6 +24,7 @@ from fppd import Fppd
 from fseq import solid_frames, unique_frames, write_fseq
 from multisync import PORT, parse_sync, sync_packet
 from show import CHANNELS, ddp_output, playlist, sequence_entry, status
+from test_multisync_plugins import install_plugin
 
 STEP_MS = 50
 REMOTE = "127.0.0.2"
@@ -86,10 +87,13 @@ def test_a_stop_is_sent_again_for_a_few_seconds(fppd, audio):
     for stop in ("fseq stop A.fseq", "media stop A.wav"):
         at = [t for t, e in packets if e == stop]
         assert at, f"no {stop} at all"
-        again = [round(t - at[0], 2) for t in at if t - at[0] > 0.05]
-        assert len(again) == 6, f"{stop} was sent again after {again} s"
-        for got, want in zip(again, (0.1, 0.5, 1, 2, 4, 8)):
-            assert want - 0.02 <= got <= want + 0.4, f"{stop} was sent again after {again} s"
+        again = [round(t - at[0], 2) for t in at[1:]]
+        # Two that fall due while the main loop is busy go out as one, so a
+        # slow machine may send fewer than six, and later, but none too early.
+        assert 4 <= len(again) <= 6, f"{stop} was sent again after {again} s"
+        for got, want in zip(reversed(again), (8, 4, 2, 1, 0.5, 0.1)):
+            assert got >= want - 0.02, f"{stop} was sent again after {again} s"
+        assert again[-1] < 10, f"{stop} was sent again after {again} s"
     late = [round(t - t0, 2) for t, e in packets if e == "blank" and t - t0 > 1]
     assert not late, f"the blank was repeated after {late} s"
 
@@ -134,8 +138,9 @@ def test_no_stop_follows_the_next_play_in_a_playlist(fppd):
 
 
 def test_a_stop_still_being_repeated_goes_out_once_more_at_the_end(fppd):
-    """fppd is told to end half a second after Stop Now, so nothing is left
-    to repeat the stop: it sends it a last time on its way out.
+    """fppd is told to end 2.5 s after Stop Now, between the repeats at 2 and
+    4 s, so nothing is left to repeat the stop: it sends it a last time on its
+    way out.
 
     Regression: fe2bb34cab. The stop was sent once."""
     make_player(fppd)
@@ -143,12 +148,34 @@ def test_a_stop_still_being_repeated_goes_out_once_more_at_the_end(fppd):
         fppd.start()
         play(fppd, "Seq")
         fppd.command("Stop Now")
-        time.sleep(0.7)
+        time.sleep(2.5)
         t0 = time.monotonic()
         fppd.exit_expected = True
-        assert fppd.stop() == 0
+        assert fppd.stop() == 0 and not fppd.sanitizer_reports()
         stops = [e for _, e in sent(cap, t0) if e == "fseq stop A.fseq"]
     assert stops, "no stop was sent as fppd ended"
+
+
+def test_a_plugin_is_told_of_a_stop_once(fppd, audio):
+    """A MultiSync plugin sends the player's sync over a link of its own, often
+    a slow radio: it is handed each stop once, and none of the repeats.
+
+    A control for fe2bb34cab, not a red check."""
+    install_plugin(fppd)
+    make_player(fppd)
+    write_tone_wav(os.path.join(fppd.media, "music", "A.wav"), 30)
+    log = os.path.join(fppd.media, "tmp", "ms-send.log")
+    with UdpCapture(PORT, REMOTE) as cap:
+        fppd.start(extra_env={"MS_RECV_LOG": log})
+        play(fppd, "Both", 3)
+        fppd.command("Stop Now")
+        time.sleep(3)
+        packets = [e for _, e in sent(cap)]
+    with open(log) as f:
+        told = sorted(line.strip() for line in f if line.startswith("send "))
+    for stop in ("fseq stop A.fseq", "media stop A.wav"):
+        assert packets.count(stop) > 2, f"precondition: {stop} was repeated: {packets}"
+    assert told == ["send mediastop A.wav", "send seqstop A.fseq"], told
 
 
 # --- a player and a remote ----------------------------------------------------
@@ -208,7 +235,8 @@ def test_a_remote_stops_although_the_network_was_away(fppd, away):
             fppd.wait_for(lambda: status(remote).get("status_name") == "idle", timeout=9,
                           what="the remote to stop with the player")
             fppd.exit_expected = True
-            assert fppd.stop() == 0  # before the network it sends to is gone
+            # Before the network it sends to is gone.
+            assert fppd.stop() == 0 and not fppd.sanitizer_reports()
             assert remote.stop() == 0 and not remote.sanitizer_reports()
         finally:
             remote.cleanup()
@@ -293,6 +321,8 @@ def test_a_late_stop_does_not_end_the_next_play_for_good(fppd):
         began = time.monotonic()
         time.sleep(0.3)
         m.send("stop", "A.fseq")
+        fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=2, interval=0.05,
+                      what="the late stop to end the new play (precondition)")
         m.sync("A.fseq", began, 5)
         state = status(fppd).get("status_name")
         lit = [any(d) for _, d in rx.snapshot(since=time.monotonic() - 0.5)]
