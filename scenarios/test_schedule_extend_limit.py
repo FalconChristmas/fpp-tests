@@ -236,3 +236,122 @@ def test_an_extended_playlist_that_ends_early_is_not_played_again(fppd, limits):
     # It has ended by then; a second run would go on for 17 s more
     time.sleep(started + 33 - time.monotonic())
     assert not playing(fppd), "the playlist was started again"
+
+
+def start_playlists(fppd, clock, entries):
+    """fppd with its clock at `clock` and a schedule of playlists that stop
+    hard: Show, which has priority, and Late."""
+    start_show(fppd, [entry(7, start, end, playlist=name, stopType=1) for name, start, end in entries],
+               f"{DAY} {clock}")
+
+
+def plays(fppd, name, timeout=15):
+    fppd.wait_for(lambda: status(fppd).get("current_playlist", {}).get("playlist") == name,
+                  timeout=timeout, interval=0.2, what=f"{name or 'nothing'} to play")
+
+
+def on_now(fppd):
+    """What plays until when: the playlist the player plays, with the player's
+    stop time, and any the schedule still has to start."""
+    now = clock_now(fppd)
+    return [(i["args"][0], datetime.datetime.fromtimestamp(i["endTime"], TZ).strftime("%H:%M:%S"))
+            for i in fppd.get("/fppd/schedule")["schedule"]["items"] if i["startTime"] <= now < i["endTime"]]
+
+
+def stays(fppd, name, seconds):
+    """`name` plays, or nothing, and nothing else for that long."""
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        got = status(fppd).get("current_playlist", {}).get("playlist")
+        assert got == name, f"{got or 'nothing'} plays at {clock_now(fppd)}, not {name or 'nothing'}"
+        time.sleep(0.3)
+
+
+@pytest.mark.parametrize("extended", ["show", "longer_playlist"])
+def test_a_playlist_behind_a_show_ends_once(fppd, extended):
+    """Late, on from 11:50 to 12:10, is interrupted by Show from 12:01 to
+    12:02 and starts again after it. A first extension of a minute, with a
+    limit that ends long before 12:10, is made while Show plays, or while
+    Late plays before it. The schedule is saved once that limit is over, and
+    shortly before 12:10 Extend Schedule by 20 s with a Limit of a minute.
+    Late stops at 12:10:20, and is not started again.
+
+    Regression: 8f2126db20 (fpp#3400). The first minute counted for Late's
+    end in the schedule although the player wasn't playing it, or played it
+    in an earlier run: it came back until 12:11:20."""
+    start_playlists(fppd, "12:00:50", [("Show", "12:01:00", "12:02:00"), ("Late", "11:50:00", "12:10:00")])
+    if extended == "longer_playlist":
+        assert fppd.command("Extend Schedule", "60", "5") == "Schedule Updated"
+    plays(fppd, "Show")
+    show_end = "12:02:00"
+    if extended == "show":
+        assert fppd.command("Extend Schedule", "60", "90") == "Schedule Updated"
+        show_end = "12:03:00"
+    shortly_before(fppd, f"{DAY} {show_end}")
+    plays(fppd, "Late")
+    reload_schedule(fppd)
+    shortly_before(fppd, f"{DAY} 12:10:00")
+    extend_all(fppd, [(20, 60)])
+    assert on_now(fppd) == [("Late", "12:10:20")]
+    shortly_before(fppd, f"{DAY} 12:10:20")
+    plays(fppd, "")
+    stays(fppd, "", 5)
+
+
+def test_a_playlist_that_was_shortened_does_not_come_back(fppd):
+    """Show, on until 12:10, is shortened to 12:01 without a Limit, and Late
+    starts. Extending Late, with a Limit that reaches 12:10, doesn't bring
+    Show back.
+
+    Regression: 8f2126db20 (fpp#3400). The schedule didn't know that Show
+    was over, moved its end and started it again."""
+    start_playlists(fppd, "12:00:50", [("Show", "12:00:00", "12:10:00"), ("Late", "11:50:00", "12:30:00")])
+    assert status(fppd)["current_playlist"]["playlist"] == "Show"
+    assert fppd.command("Extend Schedule", "-540") == "Schedule Updated"
+    plays(fppd, "Late")
+    assert fppd.command("Extend Schedule", "60", "900") == "Schedule Updated"
+    stays(fppd, "Late", 5)
+
+
+def test_taking_an_extension_back_without_a_limit_ends_the_playlist(fppd):
+    """Show ends at 12:02. It is extended by a minute with a Limit, and just
+    after 12:02 that is taken back without one: it stops, and stays stopped.
+
+    Regression: 8f2126db20 (fpp#3400). The schedule didn't know about an
+    extension without a Limit and played Show again until 12:03."""
+    start_playlists(fppd, "12:01:40", [("Show", "12:00:00", "12:02:00")])
+    extend_all(fppd, [(60, 300)])
+    assert on_now(fppd) == [("Show", "12:03:00")]
+    wait_clock(fppd, f"{DAY} 12:02:02")
+    assert fppd.command("Extend Schedule", "-60") == "Schedule Updated"
+    plays(fppd, "")
+    stays(fppd, "", 5)
+
+
+def test_an_extension_in_the_second_a_playlist_ends_leaves_it_ended(fppd):
+    """Show ends at 12:01 and Late starts. A command at 12:01 extends the
+    schedule: Late plays longer, and Show doesn't come back.
+
+    Regression: 8f2126db20 (fpp#3400). An entry that ended in that very
+    second still counted as running."""
+    start_show(fppd, [entry(7, "12:00:00", "12:01:00", stopType=1),
+                      entry(7, "12:01:00", "12:10:00", playlist="Late", stopType=1),
+                      entry(7, "12:01:00", "12:01:00", playlist="", command="Extend Schedule",
+                            args=["60", "3600"], repeat=0)], f"{DAY} 12:00:50")
+    plays(fppd, "Late", timeout=20)
+    fppd.wait_for(lambda: ("Late", "12:11:00") in on_now(fppd), timeout=6, interval=0.2,
+                  what="the command to extend Late")
+    stays(fppd, "Late", 5)
+    assert on_now(fppd) == [("Late", "12:11:00")]
+
+
+def test_extensions_during_an_inserted_playlist_count_for_the_scheduled_one(fppd):
+    """Two extensions while a playlist is inserted into Show move Show's end
+    in the schedule as far as in the player, also when only the second one's
+    Limit reaches it."""
+    fppd.write("playlists/Insert.json", playlist("Insert", main=[pause(600)]))
+    start_playlists(fppd, "12:00:05", [("Show", "12:00:00", "12:10:00")])
+    fppd.command("Insert Playlist Immediate", "Insert", "0", "0", "false")
+    plays(fppd, "Insert")
+    extend_all(fppd, [(60, 5), (60, 3600)])
+    assert on_now(fppd) == [("Insert", "12:12:00"), ("Show", "12:12:00")]
