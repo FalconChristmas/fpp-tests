@@ -89,6 +89,36 @@ def test_an_upgraded_plugin_has_the_commands_of_its_new_version(fppd, callbacks)
     assert names(fppd) == ["CmdOnly Goodbye"]
 
 
+def test_loading_a_plugin_again_replaces_its_commands(fppd):
+    """A load with no unload before it, of a plugin that has only commands:
+    the ones in its descriptions.json now, not also those from before.
+
+    Regression: 8046af18ed (fpp#3357). The old version's commands stayed."""
+    d = commands_plugin(fppd, callbacks=False)
+    fppd.start()
+    assert names(fppd) == ["CmdOnly Hello"]
+    with open(os.path.join(d, "commands", "descriptions.json"), "w") as f:
+        json.dump([{"name": "CmdOnly Goodbye", "script": "hello.sh", "args": []}], f)
+    lifecycle(fppd, NAME, "load")
+    assert names(fppd) == ["CmdOnly Goodbye"]
+
+
+def test_a_native_plugin_is_not_blamed_for_the_commands_fppd_registered(fppd):
+    """A C++ plugin with a descriptions.json too: fppd registers those
+    commands and takes them back at the unload. The log doesn't ask the
+    plugin to do it in its shutdown().
+
+    Regression: c2f223f750 (fpp#3357)."""
+    commands_plugin(fppd, callbacks=False)
+    plugin_build.build_and_install(fppd, "abiplugin.cpp", NAME)
+    fppd.start()
+    assert names(fppd) == ["CmdOnly Hello"]
+    lifecycle(fppd, NAME, "unload")
+    assert names(fppd) == []
+    fppd.wait_for(lambda: f"Unloaded plugin {NAME}" in fppd.log(), what="the unload in the log")
+    assert "registered at unload" not in fppd.log()
+
+
 def load_warnings(fppd):
     return [w for w in fppd.get("/fppd/status").get("warnings", []) if "Could not load plugin" in w]
 
