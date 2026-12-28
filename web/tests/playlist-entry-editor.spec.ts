@@ -311,24 +311,27 @@ test('a sequence whose header song is here in another format picks that file', a
   }
 });
 
-test('a sequence whose header song has an accented name picks that file', async ({ page }) => {
-  // Regression: FalconChristmas/fpp#3388, fixed in 5856c60e95.  fsequtils gave
-  // the name as "<binary data of length N>", and no song was picked.
-  test.skip(!container, "puts files in the run-web.sh container's media");
-  const P = 'fpp-tests-match-accent';
-  const song = `${P}-F\u00fcr Elise.mp3`;
-  const music = [`${MEDIA}/music/${song}`, `${MEDIA}/music/${P}-before.mp3`];
-  const seqs = [`${MEDIA}/sequences/${P}-seq.fseq`, `${MEDIA}/sequences/${P}-other.fseq`];
-  inPlayer('touch', ...music);
-  putFile(seqs[0], fseqV2({ stepMs: 50, channels: 3, frames: 100, headers: [['mf', Buffer.from(`${song}\0`, 'utf8')]] }));
-  putFile(seqs[1], fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
-  try {
-    const modal = await chooseSequence(page, `${P}-other.fseq`, `${P}-seq.fseq`, `${P}-before.mp3`);
-    await expect(modal.locator('select.arg_mediaName')).toHaveValue(song);
-  } finally {
-    inPlayer('rm', '-f', ...music, ...seqs);
-  }
-});
+// An upload through the page loses the letters outside ASCII; a file copied to
+// the player keeps them.
+for (const [how, stored] of [['copied', 'F\u00fcr Elise.mp3'], ['uploaded', 'Fr Elise.mp3']]) {
+  test(`a sequence whose header song has an accented name picks that song, ${how}`, async ({ page }) => {
+    // Regression: FalconChristmas/fpp#3388, fixed in 5856c60e95.  fsequtils gave
+    // the name as "<binary data of length N>", and no song was picked.
+    test.skip(!container, "puts files in the run-web.sh container's media");
+    const P = 'fpp-tests-match-accent';
+    const music = [`${MEDIA}/music/${P}-${stored}`, `${MEDIA}/music/${P}-before.mp3`];
+    const seqs = [`${MEDIA}/sequences/${P}-seq.fseq`, `${MEDIA}/sequences/${P}-other.fseq`];
+    inPlayer('touch', ...music);
+    putFile(seqs[0], fseqV2({ stepMs: 50, channels: 3, frames: 100, headers: [['mf', Buffer.from(`${P}-F\u00fcr Elise.mp3\0`, 'utf8')]] }));
+    putFile(seqs[1], fseqV2({ stepMs: 50, channels: 3, frames: 100 }));
+    try {
+      const modal = await chooseSequence(page, `${P}-other.fseq`, `${P}-seq.fseq`, `${P}-before.mp3`);
+      await expect(modal.locator('select.arg_mediaName')).toHaveValue(`${P}-${stored}`);
+    } finally {
+      inPlayer('rm', '-f', ...music, ...seqs);
+    }
+  });
+}
 
 test('a sequence with an .mp3 and an .mp4 of its name picks the .mp3', async ({ page }) => {
   // Regression: FalconChristmas/fpp#3233, fixed in adaa0c002.  Of several
