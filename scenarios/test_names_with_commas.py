@@ -57,12 +57,16 @@ def test_a_playlist_plays_a_sequence_with_a_comma(fppd):
 
 
 @pytest.mark.parametrize("sent", ["StartSequence,Bells.fseq,0", "StartSequence,Bells.fseq,0,",
-                                  "StartSequence,Bells.fseq,0,,"])
+                                  "StartSequence,Bells.fseq,0,,", "StartSequence,Bells.fseq,0,\n",
+                                  "StartSequence,Bells.fseq,,0"])
 def test_the_command_socket_starts_a_sequence(fppd, sent):
-    """Commas at the end are ignored. None and one are the controls.
+    """Commas at the end are ignored, also in front of a line end, and so are
+    more than one before the second. None and one at the end are the controls;
+    all pass on master.
 
     Regression: with two, nothing played after 8471a789b5. Fixed by
-    a088ed4d9d.
+    a088ed4d9d. With a line end after the comma, or two before the second,
+    nothing played until 5228d4dd54.
     """
     write_sequence(fppd, "Bells.fseq")
     fppd.start()
