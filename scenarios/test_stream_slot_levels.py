@@ -66,3 +66,35 @@ def test_volume_adjust_works_on_a_slot_with_a_volume(fppd, audio, slot_volume, c
     ratio = peaks[1] / peaks[0]
     assert 0.86 <= ratio <= 0.92, \
         f"with slot volume {slot_volume}, Volume Adjust -100 played at {ratio:.3f} of 0's level"
+
+
+def test_a_huge_volume_adjust_on_a_silent_slot_costs_no_cpu(fppd, audio):
+    """A 5.1 file with a Volume Adjust far out of range, on a slot at volume
+    0, plays without keeping a thread of fppd busy.
+
+    Regression: ac4197709d. Zero times an infinite gain is not a number,
+    and the thread that starts the file set that level again and again until
+    the file ended, as it never equals itself."""
+    write_media(fppd, 6, 0.8)
+    fppd.start()
+    fppd.command("Set Slot Volume", "1", "0", timeout=10)
+    fppd.command("Play Media", "Tone.wav", "1", "1000000", "1", timeout=10)
+    fppd.wait_for(lambda: (slot_status(fppd, 1) or {}).get("secondsElapsed", 0) >= 1, timeout=15, what="the file to play")
+
+    def cpu():
+        """Seconds of CPU time by thread."""
+        out = {}
+        for tid in os.listdir(f"/proc/{fppd.proc.pid}/task"):
+            try:
+                with open(f"/proc/{fppd.proc.pid}/task/{tid}/stat") as f:
+                    fields = f.read().rpartition(")")[2].split()
+            except OSError:
+                continue  # it has ended
+            out[tid] = (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+        return out
+    before = cpu()
+    time.sleep(3)
+    busy = {tid: t - before[tid] for tid, t in cpu().items() if tid in before}
+    fppd.command("Stop All Media", timeout=10)
+    print(f"CPU time in 3 s: {sorted(busy.values(), reverse=True)[:5]}")
+    assert busy and max(busy.values()) < 1, f"a thread was busy for {max(busy.values()):.2f} s of 3 s"
