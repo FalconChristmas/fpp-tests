@@ -405,6 +405,32 @@ def test_sequence_gaps_are_counted_as_errors(fppd):
 MAX = 8192 * 1024  # FPPD_MAX_CHANNELS
 
 
+@pytest.mark.parametrize("numbers, lost", [
+    (list(range(1, 21)), "0"),
+    ([1, 2, 5, 6], "1"),
+    ([254, 255, 0, 1, 2, 5], "1"),
+    ([254, 255, 1, 2, 4], "1"),
+    ([253, 254, 0, 1, 2], "1"),
+    ([254, 255, 0, 5, 6], "1"),
+    ([0] * 20, "0"),
+], ids=["numbered", "a gap", "a wrap over 0 and a gap", "a wrap to 1 and a gap", "a gap before 0", "a gap after 0",
+        "not numbered"])
+def test_an_artnet_sender_that_does_not_number_its_packets_has_no_errors(fppd, numbers, lost):
+    """ArtDMX's Sequence field is 0 from a sender that doesn't use it, so its
+    packets have no gaps to count; a numbered sender's gaps still are.
+
+    Regression: fb3591ac81. Every packet after the first was compared with
+    the last number plus 1 and counted as an error. And 4af5e3fdc4: that first
+    left out the gaps next to a 0, which a numbered sender can use too."""
+    setup(fppd)
+    fppd.start()
+    universe = str(ARTNET_UNIVERSE)
+    send([artdmx(ARTNET_UNIVERSE, bytes(ARTNET_SIZE), seq=n) for n in numbers], ARTNET_PORT)
+    fppd.wait_for(lambda: stats(fppd)[universe]["packetsReceived"] == str(len(numbers)), what="every packet counted")
+    errors = stats(fppd)[universe]["errors"]
+    assert errors == lost, f"{len(numbers)} packets arrived, {lost} gaps, but {errors} are counted as errors"
+
+
 def malformed():
     good = bytes([0x44]) * 20
     full = e131(10, good)
@@ -1117,3 +1143,65 @@ def test_per_packet_lines_stay_out_of_the_crash_ring(fppd, tmp_path):
     assert not packets and not syncs, (
         f"{len(packets)} unconfigured-universe and {len(syncs)} sync lines of {len(lines)} in the ring:\n"
         + "\n".join((packets + syncs)[:5]))
+
+
+@pytest.mark.parametrize("start", [E131_START, 301], ids=["same channels", "other channels"])
+@pytest.mark.parametrize("saved", [1000, None, "no key"], ids=["1000", "null", "no key"])
+def test_an_input_timeout_that_is_cleared_goes_back_to_the_default(fppd, saved, start):
+    """The timeout is 9 s and is then saved blank (null, as the page writes
+    it) while fppd runs: input expires after the default 1 s from then on, as
+    it does when 1000 is saved, on the same channels or on others. Another
+    universe is renumbered in the same save, which shows when it was loaded.
+
+    Regression: d2babfcb92. A load only ever set the timeout, so a blank one
+    left the last value in use until fppd was restarted."""
+    setup(fppd, timeout=9000)
+    data = bytes([0x7F]) * E131_SIZE
+    with Listener(OUT_PORT) as out:
+        fppd.start()
+        with Sender(lambda n: [(e131(10, data, seq=n), E131_PORT)]):
+            wait_output(fppd, out, lambda f: region(f, E131_START, E131_SIZE) == data, "the E1.31 data")
+            config = inputs(e131_start=start)
+            if saved != "no key":
+                config["channelInputs"][0]["timeout"] = saved
+            config["channelInputs"][0]["universes"][1]["id"] = ARTNET_UNIVERSE + 1
+            fppd.write("config/ci-universes.json", config)
+            fppd.wait_for(lambda: str(ARTNET_UNIVERSE + 1) in stats(fppd), what="the new config to be loaded")
+            wait_output(fppd, out, lambda f: region(f, start, E131_SIZE) == data, "the data on its channels")
+            time.sleep(0.5)
+        stopped = time.monotonic()
+        wait_output(fppd, out, lambda f: not any(region(f, start, E131_SIZE)),
+                    "the input to go dark after the sender stopped", timeout=15)
+        took = time.monotonic() - stopped
+    assert 0.5 < took < 4, f"timeout saved as {saved}: the input went dark {took:.1f} s after the sender stopped"
+
+
+def test_the_input_timeout_does_not_outlive_the_inputs(fppd):
+    """The network inputs, with a 9 s timeout, are switched off while fppd
+    runs. DMX on a serial port goes by that timeout too: what arrives there
+    from then on expires after the default 1 s.
+
+    Regression: d2babfcb92, which covers this load too."""
+    from serial import PtyReader
+    slots = bytes([0x7F] * 100)
+    with PtyReader() as pty, Listener(OUT_PORT) as out:
+        setup(fppd, timeout=9000)
+        fppd.write("config/ci-dmx.json", {"channelInputs": [{
+            "type": "dmx", "enabled": 1, "device": pty.device, "startAddress": 501, "channelCount": 100}]})
+        fppd.start()
+        fppd.wait_for(lambda: str(ARTNET_UNIVERSE) in stats(fppd), what="the inputs to be on")
+        config = inputs(timeout=9000)
+        config["channelInputs"][0]["enabled"] = 0
+        fppd.write("config/ci-universes.json", config)
+        fppd.wait_for(lambda: str(ARTNET_UNIVERSE) not in stats(fppd), what="the inputs to be off")
+        time.sleep(0.5)  # they are gone from the list just before the file is read
+
+        def lit():
+            os.write(pty.master, b"\x00" + slots)
+            return region(last(out), 501, 100) == slots
+        fppd.wait_for(lit, interval=0.03, what="the DMX slots on their channels")
+        stopped = time.monotonic()
+        wait_output(fppd, out, lambda f: not any(region(f, 501, 100)),
+                    "the DMX slots to go dark after the sender stopped", timeout=15)
+        took = time.monotonic() - stopped
+    assert took < 4, f"the input went dark {took:.1f} s after the sender stopped"
