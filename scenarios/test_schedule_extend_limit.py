@@ -41,11 +41,11 @@ def starts(fppd, entry_id):
             for i in fppd.get("/fppd/schedule")["schedule"]["items"] if i["id"] == entry_id]
 
 
-def start_show(fppd, schedule, now):
+def start_show(fppd, schedule, now, late=600):
     """fppd with its clock at `now`, in the middle of the scheduled playlist
-    Show."""
-    for name in ("Show", "Late"):
-        fppd.write(f"playlists/{name}.json", playlist(name, main=[pause(600)]))
+    Show. Late is `late` seconds long."""
+    for name, seconds in (("Show", 600), ("Late", late)):
+        fppd.write(f"playlists/{name}.json", playlist(name, main=[pause(seconds)]))
     fppd.write("config/schedule.json", schedule)
     fppd.start(fake_time=now, tz=ZONE)
     fppd.wait_for(lambda: playing(fppd), timeout=15, what="the scheduled playlist to start")
@@ -238,11 +238,13 @@ def test_an_extended_playlist_that_ends_early_is_not_played_again(fppd, limits):
     assert not playing(fppd), "the playlist was started again"
 
 
-def start_playlists(fppd, clock, entries):
+def start_playlists(fppd, clock, entries, late_once=0):
     """fppd with its clock at `clock` and a schedule of playlists that stop
-    hard: Show, which has priority, and Late."""
-    start_show(fppd, [entry(7, start, end, playlist=name, stopType=1) for name, start, end in entries],
-               f"{DAY} {clock}")
+    hard: Show and Late, the first one with priority. With `late_once` Late
+    doesn't repeat and is that many seconds long."""
+    schedule = [entry(7, start, end, playlist=name, stopType=1, repeat=0 if late_once and name == "Late" else 1)
+                for name, start, end in entries]
+    start_show(fppd, schedule, f"{DAY} {clock}", late=late_once or 600)
 
 
 def plays(fppd, name, timeout=15):
@@ -267,18 +269,21 @@ def stays(fppd, name, seconds):
         time.sleep(0.3)
 
 
-@pytest.mark.parametrize("extended", ["show", "longer_playlist"])
-def test_a_playlist_behind_a_show_ends_once(fppd, extended):
+@pytest.mark.parametrize("extended, end", [("show", "12:10:20"), ("longer_playlist", "12:11:20")],
+                         ids=["show", "longer_playlist"])
+def test_a_playlist_behind_a_show_ends_once(fppd, extended, end):
     """Late, on from 11:50 to 12:10, is interrupted by Show from 12:01 to
     12:02 and starts again after it. A first extension of a minute, with a
     limit that ends long before 12:10, is made while Show plays, or while
-    Late plays before it. The schedule is saved once that limit is over, and
-    shortly before 12:10 Extend Schedule by 20 s with a Limit of a minute.
-    Late stops at 12:10:20, and is not started again.
+    Late plays before it, which then goes on until 12:11. The schedule is
+    saved once that limit is over, and shortly before Late's end Extend
+    Schedule by 20 s with a Limit of a minute. Late stops 20 s later, and is
+    not started again.
 
     Regression: 8f2126db20 (fpp#3400). The first minute counted for Late's
     end in the schedule although the player wasn't playing it, or played it
-    in an earlier run: it came back until 12:11:20."""
+    in an earlier run: it came back until 12:11:20. 5a548a4427 keeps a minute
+    that Late itself was given for the time after the show."""
     start_playlists(fppd, "12:00:50", [("Show", "12:01:00", "12:02:00"), ("Late", "11:50:00", "12:10:00")])
     if extended == "longer_playlist":
         assert fppd.command("Extend Schedule", "60", "5") == "Schedule Updated"
@@ -290,10 +295,10 @@ def test_a_playlist_behind_a_show_ends_once(fppd, extended):
     shortly_before(fppd, f"{DAY} {show_end}")
     plays(fppd, "Late")
     reload_schedule(fppd)
-    shortly_before(fppd, f"{DAY} 12:10:00")
+    shortly_before(fppd, f"{DAY} {end[:-2]}00")
     extend_all(fppd, [(20, 60)])
-    assert on_now(fppd) == [("Late", "12:10:20")]
-    shortly_before(fppd, f"{DAY} 12:10:20")
+    assert on_now(fppd) == [("Late", end)]
+    shortly_before(fppd, f"{DAY} {end}")
     plays(fppd, "")
     stays(fppd, "", 5)
 
@@ -346,12 +351,178 @@ def test_an_extension_in_the_second_a_playlist_ends_leaves_it_ended(fppd):
 
 
 def test_extensions_during_an_inserted_playlist_count_for_the_scheduled_one(fppd):
-    """Two extensions while a playlist is inserted into Show move Show's end
-    in the schedule as far as in the player, also when only the second one's
-    Limit reaches it."""
+    """While a playlist is inserted into Show, which is on until 12:10, Show is
+    extended, and then shortened to 12:01 without a Limit. Both stop then and
+    Late plays. When that is stopped by hand, Show doesn't come back.
+
+    Regression: 8f2126db20 (fpp#3400). The schedule didn't know that Show
+    was over, and started it again until 12:10."""
     fppd.write("playlists/Insert.json", playlist("Insert", main=[pause(600)]))
-    start_playlists(fppd, "12:00:05", [("Show", "12:00:00", "12:10:00")])
+    start_playlists(fppd, "12:00:40", [("Show", "12:00:00", "12:10:00"), ("Late", "11:50:00", "12:30:00")])
     fppd.command("Insert Playlist Immediate", "Insert", "0", "0", "false")
     plays(fppd, "Insert")
     extend_all(fppd, [(60, 5), (60, 3600)])
-    assert on_now(fppd) == [("Insert", "12:12:00"), ("Show", "12:12:00")]
+    assert on_now(fppd)[0] == ("Insert", "12:12:00")
+    assert fppd.command("Extend Schedule", "-660") == "Schedule Updated"
+    plays(fppd, "Late", timeout=25)
+    fppd.command("Stop Now")
+    plays(fppd, "")
+    stays(fppd, "", 5)
+
+
+def times(fppd, entry_id):
+    """When the schedule has an entry today, as (start, end)."""
+    clock = lambda t: datetime.datetime.fromtimestamp(t, TZ).strftime("%Y-%m-%d %H:%M:%S")
+    found = [(clock(i["startTime"]), clock(i["endTime"]))
+             for i in fppd.get("/fppd/schedule")["schedule"]["items"] if i["id"] == entry_id]
+    return [(a[11:], b[11:]) for a, b in found if a.startswith(DAY)]
+
+
+def gone(fppd, entry_id):
+    fppd.wait_for(lambda: not times(fppd, entry_id), timeout=6, interval=0.2,
+                  what=f"entry {entry_id} to be skipped today")
+
+
+@pytest.mark.parametrize("back, moved_to, loaded", [
+    ([75], "12:10:00", True),
+    ([60], "12:09:45", True),
+    ([75], "12:10:00", False),
+    ([5, 5, 50], "12:09:45", True),
+], ids=["all_of_it", "part_of_it", "before_the_schedule_is_loaded", "in_steps"])
+def test_undoing_a_shortening_brings_a_command_back(fppd, back, moved_to, loaded):
+    """A command is due at 12:10:00. At 12:09:05 Extend Schedule by -75 s
+    moves it to 12:08:45, which has passed, so it is skipped. Taking all or
+    part of that back puts it at a time still to come, and it runs then.
+
+    Regression: 5a548a4427 (fpp#3400). It counted as one that had run at
+    12:08:45 and stayed there. (Before b501bca726 it came back.)"""
+    start_show(fppd, [entry(7, "12:00:00", "13:00:00"), command_entry("12:10:00")], f"{DAY} 12:09:05")
+    assert fppd.command("Extend Schedule", "-75", "14400") == "Schedule Updated"
+    if loaded:
+        gone(fppd, 1)
+    for seconds in back[:-1]:
+        extend_all(fppd, [(seconds, 14400)])
+        assert times(fppd, 1) == [], "the command is back at a time that has passed"
+    extend(fppd, back[-1], 14400, 1, f"{DAY} {moved_to}")
+    shortly_before(fppd, f"{DAY} {moved_to}")
+    runs_at(fppd, f"{DAY} {moved_to}")
+
+
+def test_a_command_that_ran_early_is_not_run_again(fppd):
+    """A command due at 12:02:05 is moved to 12:01:05 and runs then. Undoing
+    that doesn't run it a second time at 12:02:05.
+
+    Regression: b501bca726 (fpp#3400). Undoing it put the command back at
+    12:02:05."""
+    start_show(fppd, [entry(7, "12:00:00", "13:00:00"), command_entry("12:02:05")], f"{DAY} 12:00:05")
+    extend(fppd, -60, 3600, 1, f"{DAY} 12:01:05")
+    shortly_before(fppd, f"{DAY} 12:01:05")
+    runs_at(fppd, f"{DAY} 12:01:05")
+    fppd.command("Set Variable", "ran", "Value", "once")
+    extend_all(fppd, [(60, 3600)])
+    shortly_before(fppd, f"{DAY} 12:02:05")
+    wait_clock(fppd, f"{DAY} 12:02:08")
+    assert variable(fppd, "ran") == "once", "the command ran again"
+
+
+@pytest.mark.parametrize("seconds", [75, 720], ids=["start_has_passed", "end_has_passed_too"])
+def test_undoing_a_shortening_brings_a_waiting_playlist_back(fppd, seconds):
+    """Late, 12:10 to 12:20, waits behind Show. At 12:09:05 Extend Schedule
+    moves its start, or all of it, to a time that has passed. Undoing that
+    puts it back at 12:10 to 12:20.
+
+    Regression: 5a548a4427 (fpp#3400). What had been moved into the past stayed
+    there. (Before b501bca726 it came back.)"""
+    start_playlists(fppd, "12:09:05", [("Show", "12:00:00", "13:00:00"), ("Late", "12:10:00", "12:20:00")])
+    assert fppd.command("Extend Schedule", str(-seconds), "14400") == "Schedule Updated"
+    fppd.wait_for(lambda: times(fppd, 1) == ([("12:08:45", "12:18:45")] if seconds == 75 else []),
+                  timeout=6, interval=0.2, what="Late to move")
+    assert fppd.command("Extend Schedule", str(seconds), "14400") == "Schedule Updated"
+    fppd.wait_for(lambda: times(fppd, 1) == [("12:10:00", "12:20:00")], timeout=6, interval=0.2,
+                  what="Late to be back at its own times")
+
+
+def test_undoing_a_shortening_does_not_play_a_playlist_again(fppd):
+    """Late, 12:10 to 12:20 and without repeat, starts at once when it is
+    moved to 12:08:45, and ends after 5 s. Undoing the move while Show plays
+    on doesn't play it a second time, now or at 12:10.
+
+    Regression: b501bca726 (fpp#3400). It went back to 12:10. From then until
+    5a548a4427 it started again at once, as its end had moved."""
+    start_playlists(fppd, "12:09:05", [("Late", "12:10:00", "12:20:00"), ("Show", "12:00:00", "13:00:00")],
+                    late_once=5)
+    assert fppd.command("Extend Schedule", "-75", "14400") == "Schedule Updated"
+    plays(fppd, "Late")
+    plays(fppd, "Show")
+    assert fppd.command("Extend Schedule", "75", "14400") == "Schedule Updated"
+    stays(fppd, "Show", 4)
+    assert times(fppd, 0) == [], "Late is planned again"
+    shortly_before(fppd, f"{DAY} 12:10:00")
+    stays(fppd, "Show", 11)
+
+
+def test_an_extension_counts_only_for_the_playlist_that_plays(fppd):
+    """Late runs from 16:00 to 22:30, with Show on top of it from 20:00 to
+    20:30. Extending Show by 15 minutes says nothing about Late's end: when
+    Late is extended by 5 minutes at 22:00, it ends at 22:35, and the
+    schedule doesn't start it again.
+
+    Regression: 8f2126db20 (fpp#3400). The schedule had it end at 22:50."""
+    start_playlists(fppd, "20:00:05", [("Show", "20:00:00", "20:30:00"), ("Late", "16:00:00", "22:30:00")])
+    extend_all(fppd, [(900, 3600)])
+    assert sorted(on_now(fppd)) == [("Late", "22:30:00"), ("Show", "20:45:00")]
+    fppd.set_clock(f"{DAY} 22:00:00")
+    plays(fppd, "Late")
+    extend_all(fppd, [(300, 3600)])
+    assert on_now(fppd) == [("Late", "22:35:00")]
+    shortly_before(fppd, f"{DAY} 22:35:00")
+    plays(fppd, "")
+    stays(fppd, "", 5)
+
+
+def test_shortening_one_run_leaves_the_others(fppd):
+    """Show starts every 30 minutes from 12:00 to 14:00. Shortening the first
+    run by 10 minutes, without a Limit, ends that one at 12:20; the last one
+    is still 13:30 to 14:00.
+
+    Regression: 5a548a4427 (fpp#3400). The last run ended at 13:50."""
+    start_show(fppd, [entry(7, "12:00:00", "14:00:00", repeat=3000)], f"{DAY} 12:00:05")
+    extend_all(fppd, [(-600, 0)])
+    assert show_ends(fppd) == "12:20"
+    assert times(fppd, 0) == [("12:00:00", "12:20:00"), ("12:30:00", "13:00:00"),
+                              ("13:00:00", "13:30:00"), ("13:30:00", "14:00:00")]
+
+
+def test_undoing_a_shortening_keeps_the_times_of_repeated_commands(fppd):
+    """A command every 10 minutes from 12:10 to 12:40. Moved back 75 s at
+    12:09:05, its first time has passed; undone, it runs at 12:10 again and
+    not from 12:18:45 on.
+
+    Regression: 5a548a4427 (fpp#3400). The start stayed at 12:08:45."""
+    tick = command_entry("12:10:00")
+    tick.update(endTime="12:40:00", repeat=1000)
+    start_show(fppd, [entry(7, "12:00:00", "13:00:00"), tick], f"{DAY} 12:09:05")
+    assert fppd.command("Extend Schedule", "-75", "14400") == "Schedule Updated"
+    fppd.wait_for(lambda: f"{DAY} 12:18:45" in starts(fppd, 1), timeout=6, interval=0.2, what="the command to move")
+    assert f"{DAY} 12:08:45" not in starts(fppd, 1), "a time that has passed is still planned"
+    extend(fppd, 75, 14400, 1, f"{DAY} 12:10:00")
+    assert starts(fppd, 1)[:3] == [f"{DAY} 12:10:00", f"{DAY} 12:20:00", f"{DAY} 12:30:00"]
+
+
+@pytest.mark.parametrize("repeat", [1, 0], ids=["repeating", "once"])
+def test_a_playlist_finishing_its_last_song_is_not_started_again(fppd, repeat):
+    """Show stops gracefully at 12:01, and its last item goes on until about
+    12:01:15. An extension while it does leaves it stopping: it ends then,
+    and doesn't start again.
+
+    Regression: 5a548a4427 (fpp#3400). The schedule moved Show's end to 12:02,
+    and it was played again from the beginning."""
+    fppd.write("playlists/Show.json", playlist("Show", main=[pause(25)]))
+    fppd.write("config/schedule.json", [entry(7, "12:00:00", "12:01:00", repeat=repeat)])
+    fppd.start(fake_time=f"{DAY} 12:00:50", tz=ZONE)
+    plays(fppd, "Show")
+    fppd.wait_for(lambda: "stopping" in status(fppd).get("status_name"), timeout=15, interval=0.2,
+                  what="Show to stop gracefully")
+    assert fppd.command("Extend Schedule", "60", "300") == "Schedule Updated"
+    plays(fppd, "", timeout=25)
+    stays(fppd, "", 5)
