@@ -465,3 +465,37 @@ def test_only_a_v2_1_file_is_written_with_more_than_255_blocks(tmp_path):
         assert hdr["minor"] == minor, hdr
         bad = [i for i in range(count) if got[i] != frames[i]]
         assert not bad, f"-f {fmt}: frames {bad[:20]} wrong of {count}"
+
+
+@pytest.mark.parametrize("version", [1, 2])
+@pytest.mark.parametrize("media", ["Fur Elise.mp3", "Für Elise.mp3", "聖誕.mp3", "Party \U0001f384.mp3"],
+                         ids=["ascii", "accented", "chinese", "emoji"])
+def test_json_gives_the_media_name_as_it_is(tmp_path, version, media):
+    """The name of a sequence's song comes out of -j as it is in the file,
+    whatever letters it has. GET /api/sequence/<name>/meta hands it to the web
+    pages, which look for that file.
+
+    Regression, every name but the plain ASCII one: 5856c60e95 (fpp#3388). It
+    came out as "<binary data of length N>"."""
+    path = write_fseq(str(tmp_path / "Show.fseq"), unique_frames(4, 12), version=version, media=media)
+    with open(path, "rb") as f:
+        assert media.encode() in f.read(), "the name is not in the file, so this proves nothing"
+    assert info(path)["variableHeaders"]["mf"] == media
+
+
+@pytest.mark.parametrize("value", [
+    b"F\xfcr Elise.mp3", b"cut off \xc3", b"two for one \xc0\xaf", b"surrogate \xed\xa0\x80",
+    b"past the end \xf4\x90\x80\x80", b"bell \x07", b"line\nbreak",
+], ids=["latin-1", "cut_off", "overlong", "surrogate", "too_high", "control_character", "line_break"])
+def test_json_stays_valid_whatever_a_header_holds(tmp_path, value):
+    """A value that is not text (not valid UTF-8, or with control characters)
+    is described instead of printed, so that the output is still JSON."""
+    path = str(tmp_path / "Show.fseq")
+    name = "x" * len(value)
+    write_fseq_reference(path, unique_frames(4, 12), media=name)
+    with open(path, "rb") as f:
+        data = f.read()
+    assert data.count(name.encode()) == 1
+    with open(path, "wb") as f:
+        f.write(data.replace(name.encode(), value))
+    assert info(path)["variableHeaders"]["mf"].startswith("<binary data of length")
