@@ -64,6 +64,33 @@ test('the playlist picker loads without blocking the page, and the playlist pick
     { timeout: 10_000 }).toBe(NAME);
 });
 
+test('the picker shows the playlist that is playing, though its list arrives after the status', async ({ page, request }) => {
+  // Regression: e3bf2cb1bc (#3467).  The status sets the picker when the playing
+  // entry changes; the list came in after that and put "-- Select Playlist or
+  // Sequence --" back until the next entry, and Play then asked for a playlist.
+  const r = await request.post(`/api/playlist/${NAME}`, {
+    data: { name: NAME, version: 4, desc: '', repeat: 0, loopCount: 0, leadIn: [], leadOut: [], playlistInfo: {},
+            mainPlaylist: [{ type: 'pause', enabled: 1, playOnce: 0, duration: 60 }] },
+  });
+  expect(r.ok()).toBe(true);
+  await request.get(`/api/playlist/${NAME}/start`);
+  await expect.poll(async () => (await (await request.get('/api/fppd/status')).json()).current_playlist?.playlist).toBe(NAME);
+
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/playlists\/validate$/, async (route: Route) => {
+    await released;
+    await route.continue();
+  });
+  await page.goto('/index.php', { waitUntil: 'commit' });
+  // The status is in and the playlist's entries are on the page; only then the list.
+  await expect(page.locator('#tblPlaylistMainPlaylist tr')).toHaveCount(1);
+  release();
+  const select = page.locator('#playlistSelect');
+  await expect(select.locator(`option[value="${NAME}"]`)).toHaveCount(1);
+  await expect(select).toHaveValue(NAME);
+});
+
 for (const late of [false, true]) {
   test(`the playing playlist is selected, and Play starts the selected row, when the list of playlists comes in ${late ? 'after' : 'before'} the rows`, async ({ page, request }) => {
     // Regression: 85cf9251d9.  The playing playlist was selected when its rows
