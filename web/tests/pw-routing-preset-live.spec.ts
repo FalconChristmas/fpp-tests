@@ -143,6 +143,57 @@ test('a preset that is missing, or has nothing to apply to, is refused', async (
     .toMatchObject({ status: 'error', message: 'Invalid preset or config data' });
 });
 
+test('a preset sets the levels of groups whose names have a quote, without a restart', async ({ request }) => {
+  // Regression: 4a47b92460. A name saved by an older FPP: the running nodes
+  // are named without the quotes, and the preset looked for others.
+  writeFile(OUTPUT_GROUPS, { groups: [{ id: 1, name: 'The "Yard"', channels: 2, enabled: true, members: [] }] });
+  writeFile(INPUT_GROUPS, { inputGroups: [{ id: 1, name: 'Bob "Main"', enabled: true, channels: 2, outputs: [1], routing: {},
+    members: [{ type: 'fppd_stream', sourceId: 'fppd_stream_1' }] }] });
+  writeFile(`${PRESETS}/Low.json`, { name: 'Low', routing: [{ inputGroupId: 1, outputs: [1], routing: { 1: { volume: 30 } } }] });
+  standInPwDump([routeNode(80, 'fpp_group_the_yard', {}),
+    routeNode(81, 'output.fpp_input_bob_main_fpp_group_the_yard', { 'node.target': 'fpp_group_the_yard' })]);
+  standInCommand('pw-cli', '');
+  standInAt('/usr/bin/systemctl', 'exit 0\n');
+
+  const r = await request.post('/api/pipewire/audio/routing/presets/live-apply', { ...liveApply('Low'), timeout: 180_000 });
+  expect(await r.json()).toMatchObject({ status: 'OK', liveApplied: true, volumeChanges: 1 });
+  expect(commandLog('pw-cli')).toEqual(['set-param 81 Props { channelVolumes: [ 0.3, 0.3 ] }']);
+  expect(commandLog('systemctl').filter((l) => /restart/.test(l))).toEqual([]);
+  expect(JSON.parse(readFile(INPUT_GROUPS)).inputGroups[0].name).toBe('Bob "Main"');
+});
+
+for (const [what, before, routing] of [
+  ['adds a route', [1], {}],
+  ['unmutes a route', [1, 2], { 2: { volume: 80, mute: true } }],
+] as const) {
+  test(`a preset that ${what} switches the video source too`, async ({ request }) => {
+    // Regression: 8abaefda11. A preset applied in full stored the source and
+    // didn't write the consumer list, which is what fppd reads.
+    setUp({ name: 'Both', routing: [{ inputGroupId: 1, outputs: [1, 2], routing: { 2: { volume: 80 } } }],
+      videoRouting: [{ groupId: 1, videoSource: 'fpp_video_src_3_c' }] });
+    writeFile(INPUT_GROUPS, { inputGroups: [{ id: 1, name: 'Bus', enabled: true, channels: 2, outputs: before, routing,
+      members: [{ type: 'fppd_stream', sourceId: 'fppd_stream_1' }] }] });
+    writeFile(VIDEO_GROUPS, { videoOutputGroups: [{ id: 1, name: 'Wall', enabled: true, videoSource: 'fpp_video_src_1_a',
+      members: [{ type: 'overlay', overlayModel: 'fpp-tests wall' }] }] });
+    const sources = (f: string) => JSON.parse(readFile(f) || '[]').map((c: { sourceNode: string }) => c.sourceNode);
+    expect((await request.post('/api/pipewire/video/groups/apply')).ok()).toBe(true);
+    expect(sources(VIDEO_CONSUMERS)).toEqual(['fpp_video_src_1_a']);
+    standInPwDump([routeNode(70, 'fpp_group_out', {}), routeNode(71, 'fpp_group_side', {}),
+      routeNode(72, 'output.fpp_input_bus_fpp_group_out', { 'node.target': 'fpp_group_out' })]);
+    // The consumer list as it is when PipeWire, and after it fppd, restarts.
+    const AT_RESTART = '/tmp/fpp-tests-consumers-at-restart.json';
+    standInAt('/usr/bin/systemctl', `case "$*" in "restart fpp-pipewire.service") cp ${VIDEO_CONSUMERS} ${AT_RESTART} ;; esac\nexit 0\n`);
+
+    const r = await request.post('/api/pipewire/audio/routing/presets/live-apply', { ...liveApply('Both'), timeout: 180_000 });
+    expect(r.ok(), await r.text()).toBe(true);
+    expect(await r.json(), 'applied in full').not.toHaveProperty('liveApplied');
+    expect(JSON.parse(readFile(VIDEO_GROUPS)).videoOutputGroups[0].videoSource).toBe('fpp_video_src_3_c');
+    expect(sources(AT_RESTART), 'the source fppd is restarted with').toEqual(['fpp_video_src_3_c']);
+    expect(sources(VIDEO_CONSUMERS)).toEqual(['fpp_video_src_3_c']);
+    inPlayer('rm', '-f', AT_RESTART);
+  });
+}
+
 test('a preset that changes outputs or EQ bands is saved and the input groups applied in full', async ({ request }) => {
   setUp({ name: 'Rewire', routing: [
     // One band fewer on the bus, and the Mic given EQ and sent somewhere else.

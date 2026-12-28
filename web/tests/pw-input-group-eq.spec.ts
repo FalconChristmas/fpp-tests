@@ -122,6 +122,7 @@ test('each mixer control gets the state of the node that carries its audio', asy
       { type: 'capture', name: 'Deck' },                       // output.-prefixed loopback
       { type: 'capture' },                                     // no loopback: the bus
     ] },
+    { id: 3, name: 'Line In 2' },
   ] });
   standInPwDump([
     node(1, 'fppd_stream_1', 'running'),
@@ -132,9 +133,11 @@ test('each mixer control gets the state of the node that carries its audio', asy
     node(6, 'fpp_loopback_ig1_usb_mic', 'error'),
     node(7, 'fpp_input_line_in', 'idle'),
     node(8, 'output.fpp_loopback_ig2_deck', 'running'),
-    // Routing paths: found by node.target, and the bus name in theirs.
-    node(9, 'output.fpp_route_ig_1.0', 'running', 'fpp_group_front_speakers'),
-    node(10, 'output.fpp_input_line_in.1', 'suspended', 'fpp_group_yard'),
+    // Routing paths: found by the name combine-stream gives them, and node.target.
+    node(9, 'output.fpp_route_ig_1_fpp_group_front_speakers', 'running', 'fpp_group_front_speakers'),
+    node(10, 'output.fpp_input_line_in_fpp_group_yard', 'suspended', 'fpp_group_yard'),
+    // Not one of Line In, whose own route there is muted (fixed in c11650cc1b).
+    node(15, 'output.fpp_input_line_in_2_fpp_group_front_speakers', 'running', 'fpp_group_front_speakers'),
     node(11, 'output.something_else', 'error', 'fpp_group_front_speakers'),
     { id: 12, type: 'PipeWire:Interface:Node', info: { props: { 'node.name': 'fpp_no_state' } } },
     { id: 13, type: 'PipeWire:Interface:Node', info: { state: 'running', props: {} } },
@@ -145,7 +148,7 @@ test('each mixer control gets the state of the node that carries its audio', asy
   expect(r.status).toBe('OK');
   expect(r.nodes).toMatchObject({ fppd_stream_1: 'running', fpp_no_state: 'unknown' });
   expect(Object.keys(r.nodes)).not.toContain('not_a_node');
-  expect(Object.keys(r.nodes)).toHaveLength(12);
+  expect(Object.keys(r.nodes)).toHaveLength(13);
 
   expect(r.entities).toEqual({
     'slot:1': 'running', 'slot:2': 'idle', 'slot:3': 'unknown', 'slot:4': 'unknown', 'slot:5': 'unknown',
@@ -156,6 +159,7 @@ test('each mixer control gets the state of the node that carries its audio', asy
     'route:1:1': 'running', 'route:1:2': 'unknown',
     'input:2:0': 'running', 'input:2:1': 'idle',
     'route:2:1': 'unknown', 'route:2:2': 'suspended',
+    'route:3:1': 'running', 'route:3:2': 'unknown',
   });
 });
 

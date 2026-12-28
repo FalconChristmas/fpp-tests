@@ -4,7 +4,7 @@ import { container, inPlayer } from './container';
 import { settleAfterApply } from './pipewire-conf';
 import { CONFIG, cleanupPipeWire, readFile, writeFile } from './pw-helpers';
 import { filterParams, node, stopPipeWire } from './pw-live';
-import { describe, graph, loadGeneratedConf, peakThrough, pw, reaches, standInNode } from './pw-load';
+import { type Graph, describe, graph, loadGeneratedConf, peakThrough, pw, reaches, standInNode } from './pw-load';
 import { setSettingInFile, snapshotSettings } from './settings-file';
 
 // Input group EQ and routing presets on a running PipeWire: what the running
@@ -83,20 +83,26 @@ for (const how of ['the slider', 'a routing preset'] as const) {
 }
 
 // "not routed" is the control: the preset adds the output group.
-for (const [before, group] of [
-  ['not routed', { outputs: [1] }],
-  ['routed but muted', { outputs: [1, 2], routing: { 2: { volume: 80, mute: true } } }],
+const MUTED = { outputs: [1, 2], routing: { 2: { volume: 80, mute: true } } };
+for (const [before, group, others] of [
+  ['not routed', { outputs: [1] }, []],
+  ['routed but muted', MUTED, []],
+  ['routed but muted, next to one of "Bus 2",', MUTED,
+    [bus({ id: 2, name: 'Bus 2', outputs: [2], members: [{ type: 'fppd_stream', sourceId: 'fppd_stream_2' }] })]],
 ] as const) {
   test(`a preset that turns on a route that was ${before} brings its sound`, async ({ request }) => {
     // Regression: fda0d7dcf9. A muted route is left out of the graph at an
     // apply, and a preset that unmuted it only looked for its stream there.
+    // c11650cc1b: and took the stream of "Bus 2" for it.
     writeFile(`${CONFIG}/pipewire-audio-groups.json`, { groups: [outputGroup(1, 'Out'), outputGroup(2, 'Side')] });
-    await applyInputGroups(request, [bus(group)]);
+    await applyInputGroups(request, [bus(group), ...others]);
     const load = () => loadGeneratedConf([standInNode('fpp_group_out'), standInNode('fpp_group_side')],
-      ['fpp_input_bus', 'output.fpp_input_bus_fpp_group_out']);
+      ['fpp_input_bus', 'output.fpp_input_bus_fpp_group_out', ...(others.length ? ['output.fpp_input_bus_2_fpp_group_side'] : [])]);
     load();
+    // From the route's own stream: reaches() takes those of "Bus 2" for the bus's too.
+    const sideHeard = (g: Graph) => reaches(g, 'output.fpp_input_bus_fpp_group_side', 'fpp_group_side');
     await expect.poll(() => reaches(graph(), 'fpp_input_bus', 'fpp_group_out')).toBe(true);
-    expect(reaches(graph(), 'fpp_input_bus', 'fpp_group_side'), 'Side is silent before the preset').toBe(false);
+    expect(sideHeard(graph()), 'Side is silent before the preset').toBe(false);
 
     writeFile(`${CONFIG}/routing-presets/Side On.json`, { name: 'Side On', routing: [{ inputGroupId: 1, inputGroupName: 'Bus',
       outputs: [1, 2], routing: { 2: { volume: 80, mute: false } }, effects: {} }] });
@@ -108,7 +114,7 @@ for (const [before, group] of [
       await settleAfterApply(request);
       load();
     }
-    await expect.poll(() => reaches(graph(), 'fpp_input_bus', 'fpp_group_side'), {
+    await expect.poll(() => sideHeard(graph()), {
       message: `Side gets the bus's sound; the API said ${JSON.stringify(answer)}\n${describe(graph())}`,
     }).toBe(true);
   });

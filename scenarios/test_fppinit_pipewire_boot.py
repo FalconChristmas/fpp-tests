@@ -203,6 +203,32 @@ def test_input_groups_and_vban_streams_come_back_after_an_os_upgrade(fppinit):
     assert [c for c in fppinit.calls() if c.startswith("systemctl restart fpp-pipewire")], out[-2500:]
 
 
+def test_a_route_gets_its_own_level_beside_one_of_a_longer_name(fppinit):
+    """Input groups "Mix 2" (route at 60%) and "Mix" (route at 30%) into one
+    output group: at boot each route's stream is set to its own level.
+
+    Regression: fpp c11650cc1b. The streams of "Mix" were looked for by how
+    their names begin, which is also how those of "Mix 2" do, so the route of
+    "Mix 2" was set to 60% and then to 30%."""
+    maps = usb_box(fppinit)
+    set_setting(fppinit, MediaBackend="pipewire")
+    fppinit.root_file("/usr/bin/php", "#!/bin/sh\nexit 0\n")
+    fppinit.write("config/pipewire-audio-groups.json", {"groups": [
+        {"id": 1, "name": "Yard", "enabled": True, "channels": 2, "members": []}]})
+    fppinit.write("config/pipewire-input-groups.json", {"inputGroups": [
+        {"id": n, "name": name, "enabled": True, "channels": 2, "outputs": [1],
+         "routing": {"1": {"volume": level}}, "members": []}
+        for n, name, level in ((2, "Mix 2", 60), (1, "Mix", 30))]})
+    fppinit.stub_output("pw-dump", "", json.dumps([
+        {"id": i, "type": "PipeWire:Interface:Node", "info": {"props": {
+            "node.name": f"output.fpp_input_{bus}_fpp_group_yard", "node.target": "fpp_group_yard"}}}
+        for i, bus in ((51, "mix"), (52, "mix_2"))]))
+    out = boot(fppinit, maps)
+    sets = [c for c in fppinit.calls() if c.startswith("pw-cli set-param")]
+    assert sets == ["pw-cli set-param 52 Props { channelVolumes: [ 0.6, 0.6 ] }",
+                    "pw-cli set-param 51 Props { channelVolumes: [ 0.3, 0.3 ] }"], out[-3000:]
+
+
 def regenerate(sb):
     """scripts/regenerate_pipewire_groups as a boot runs it, as root."""
     r = sb._run(["php", "-d", "short_open_tag=1", "/opt/fpp/scripts/regenerate_pipewire_groups", "--force"],
