@@ -7,6 +7,7 @@ import subprocess
 import threading
 import time
 
+import plugin_build
 import pytest
 
 from show import status
@@ -155,7 +156,9 @@ def test_an_older_state_does_not_replace_a_newer_one(fppd, noticed):
     """The network stops passing data without closing the connection. One
     change of a retained state is sent before fppd notices, so libmosquitto
     has it and no answer to it, and one after. Once the broker is back, it
-    ends up with the newer one. The keepalive took 95 s to notice here.
+    ends up with the newer one. In the second case fppd's own
+    keepalive has to notice: it isn't told that the broker has given up on it
+    (after 95 s). That took 148 s here.
 
     Regression: the messages FPP held went out from inside the connect
     callback, and libmosquitto sends again what was never answered right
@@ -169,7 +172,7 @@ def test_an_older_state_does_not_replace_a_newer_one(fppd, noticed):
         assert connected(fppd), "control: fppd has not noticed yet"
         if noticed == "when it is closed":
             relay.cut()
-        fppd.wait_for(lambda: not connected(fppd), timeout=200, what="fppd to see the drop")
+        fppd.wait_for(lambda: not connected(fppd), timeout=240, what="fppd to see the drop")
         print(f"seen after {time.monotonic() - stalled:.0f} s")
         fppd.command("MQTT", f"{BASE}/lamp", "OFF", "true")
         relay.restore()
@@ -179,6 +182,36 @@ def test_an_older_state_does_not_replace_a_newer_one(fppd, noticed):
         heard = [p for _, _, p in got.stop()]
         assert heard == ["ON", "OFF"], heard
         assert retained("lamp") == "OFF"
+
+
+def load_publish_plugin(fppd):
+    plugin_build.build_and_install(fppd, "mqttpublishplugin.cpp", "fpp-mqttpublish")
+
+
+def test_a_plugin_is_not_told_that_a_held_message_failed(fppd):
+    """PublishRaw() answers 1 for a message that waits for the broker, as it
+    does for one that goes out at once, and the message arrives. For a QoS 0
+    message, which is not kept, it answers 0.
+
+    Regression: it answered 0, "failed", for a message that was sent later,
+    so a plugin that tried again until it worked got it sent many times.
+    Fixed by 7305734941.
+    """
+    load_publish_plugin(fppd)
+    with through_relay(fppd) as relay:
+        assert str(fppd.command("MQTT Publish Raw", f"{BASE}/before", "x", "1")) == "1"
+        relay.cut()
+        fppd.wait_for(lambda: not connected(fppd), timeout=15, what="fppd to see the drop")
+        got = _Recorder("bell")
+        held = str(fppd.command("MQTT Publish Raw", f"{BASE}/bell", "ring", "1"))
+        assert str(fppd.command("MQTT Publish Raw", f"{BASE}/bell", "lost", "0")) == "0"
+        relay.restore()
+        fppd.wait_for(lambda: connected(fppd), timeout=30, interval=0.2, what="fppd to reconnect")
+        fppd.wait_for(lambda: got.got, timeout=10, what="the held message")
+        time.sleep(0.5)
+        heard = [p for _, _, p in got.stop()]
+    assert heard == ["ring"], "control: the held message, and not the one with QoS 0"
+    assert held == "1", f"PublishRaw() answered {held} for a message that was sent"
 
 
 def test_the_mqtt_command_works_with_a_prefix_that_is_not_a_topic(fppd):
@@ -237,6 +270,26 @@ def test_start_playlist_over_mqtt_with_a_list(fppd):
         fppd.wait_for(lambda: playing(fppd) == "Show", timeout=5, what="Show to play")
 
 
+def test_a_list_has_the_same_trigger_as_a_plain_payload(fppd):
+    """command/run says "internal" for a command run by a set/command topic,
+    whether the payload is one argument or a list of them.
+
+    Regression: a list ran the way the web page's commands do, so its trigger
+    was "ui". Fixed by 4a97092742.
+    """
+    fppd.settings(MQTTHost="127.0.0.1", MQTTPort=PORT, HostName=HOST)
+    with broker():
+        fppd.start()
+        _connected(fppd)
+        got = _Recorder("command/run")
+        time.sleep(0.5)
+        publish("set/command/Volume Set", "41")
+        publish("set/command/Volume Set", '["42"]')
+        fppd.wait_for(lambda: len(got.got) >= 2, timeout=5, what="the two commands")
+        ran = {json.loads(p)["args"][0]: json.loads(p)["trigger"] for _, _, p in got.stop()}
+    assert ran == {"41": "internal", "42": "internal"}
+
+
 def test_payloads_that_are_not_a_list_stay_one_argument(fppd):
     """A payload that only looks like a list, a JSON object, and a list next to
     arguments in the topic are each one plain argument. All but "[2024]
@@ -292,16 +345,18 @@ def test_a_playlist_with_an_apostrophe_starts_over_mqtt(fppd, name):
     ("WHO=Ann,MODE=2", "Ann|2"),
     ('"WHO=Ann, Bob",MODE=2', "Ann, Bob|2"),
     ("WHO='Ann, Bob',MODE=2", "'Ann, Bob'|2"),
+    ('WHO="Ann, Bob"by,MODE=2', '"Ann, Bob"by|2'),
     ("WHO=it's,MODE=2", "it's|2"),
     ("WHO=Ann's,MODE=Bob's", "Ann's|Bob's"),
-], ids=["plain", "quoted entry", "quoted value", "apostrophe", "two apostrophes"])
+], ids=["plain", "quoted entry", "quoted value", "letter after quotes", "apostrophe", "two apostrophes"])
 def test_quotes_in_run_scripts_environment(fppd, env, want):
     """Run Script's Environment Variables: a comma between quotes doesn't
     split, and an apostrophe is an ordinary letter. The first three are the
-    controls.
+    controls; the fourth passes on master.
 
     Regression: an apostrophe opened a quoted text, so WHO=it's,MODE=2 set
-    only WHO. Fixed by b544d17644.
+    only WHO. Fixed by b544d17644, which took the second quote of "Ann, Bob"by
+    for an apostrophe as well. Fixed by 455d865e17.
     """
     fppd.write("scripts/env.sh", f'#!/bin/bash\necho "$WHO|$MODE" > {fppd.media}/env.out\n')
     os.chmod(os.path.join(fppd.media, "scripts", "env.sh"), 0o755)
@@ -331,3 +386,21 @@ def test_the_slower_of_two_publish_frequencies_is_kept(fppd, playlist_every):
         times = [t for t, _, _ in got.stop()]
     gaps = [round(b - a, 1) for a, b in zip(times, times[1:])]
     assert len(gaps) >= 2 and sorted(gaps)[len(gaps) // 2] < 6.5, f"seconds between statuses: {gaps}"
+
+
+def test_a_slow_publish_is_followed_by_a_pause(fppd):
+    """With MQTTStatusFrequency 1 and a status that takes 1.2 s to publish, as
+    on a loaded small device, the thread still sleeps between two of them.
+
+    Regression: the next status was always due already, so the thread went on
+    without a pause (the time measured is what collecting the status takes).
+    Before 905651b6d2 it always slept one period. Fixed by 29f8a08802.
+    """
+    load_publish_plugin(fppd)
+    fppd.settings(MQTTStatusFrequency="1")
+    fppd.start()
+
+    def pauses():
+        return [int(ms) for ms in str(fppd.command("Status Publish Pauses")).split(",") if ms]
+    fppd.wait_for(lambda: len(pauses()) >= 3, timeout=30, what="four statuses")
+    assert min(pauses()) >= 950, f"milliseconds between statuses: {pauses()}"

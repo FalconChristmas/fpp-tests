@@ -31,7 +31,8 @@ class Relay:
     connection drop and its reconnects refused); restore() listens again.
     stall() closes nothing, but what is sent from then on over the
     connections there are gets lost, and there are no new ones (a cable
-    pulled behind a switch: neither side is told)."""
+    pulled behind a switch: neither side is told, not even when the other
+    one gives up and closes)."""
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -70,6 +71,8 @@ class Relay:
             while True:
                 data = src.recv(65536)
                 if not data:
+                    if src in self.stalled:
+                        return  # the other side doesn't hear of that either
                     break
                 if src not in self.stalled:
                     dst.sendall(data)
