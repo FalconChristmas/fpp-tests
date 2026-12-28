@@ -6,8 +6,8 @@ Entries append digits to a trace (see test_playlist_entries.py).
 
 import pytest
 
-from test_playlist_commands import start, wait_idle, wait_in_pause, wait_trace
-from test_playlist_entries import branch, pause, status, step, trace
+from test_playlist_commands import start, status_name, wait_idle, wait_in_pause, wait_trace
+from test_playlist_entries import branch, pause, playlist, status, step, trace
 from test_schedule_calendar import YEAR, ZONE
 
 GAP = 3000
@@ -77,7 +77,8 @@ def test_next_after_stop_gracefully_in_the_global_pause(fppd, in_gap, lead_out, 
 
     Regression, in the global pause: a07ec985a8 (fpp#3305). Next ended the
     pause without finishing the item waiting behind it, and the playlist
-    stayed "stopping gracefully" until Stop Now."""
+    stayed "stopping gracefully" until Stop Now. Since c21882edd7 (fpp#3365)
+    Stop Gracefully ends the pause itself, mostly before Next gets there."""
     if in_gap:
         play(fppd, [step(1), step(2), step(3)], lead_out)
         wait_in_gap(fppd, "1")
@@ -89,6 +90,58 @@ def test_next_after_stop_gracefully_in_the_global_pause(fppd, in_gap, lead_out, 
     fppd.command("Next Playlist Item")
     ends(fppd)
     assert trace(fppd) == want
+
+
+@pytest.mark.parametrize("lead_out, want", [([], "1"), ([step(9), step(8)], "198")], ids=["no_lead_out", "lead_out"])
+@pytest.mark.parametrize("in_gap", [False, True], ids=["while_an_item_plays", "in_the_global_pause"])
+def test_stop_gracefully_plays_no_further_item(fppd, in_gap, lead_out, want):
+    """Stop Gracefully lets the item that is playing finish and goes to the
+    lead-out, all of which plays, or ends the playlist if it has none. In the
+    global pause between two items nothing is playing, so no further item of
+    the main section plays.
+
+    Regression, in the global pause: c21882edd7 (fpp#3365). The item waiting
+    behind the pause was played in full first."""
+    if in_gap:
+        play(fppd, [step(1), step(2), step(3)], lead_out)
+        wait_in_gap(fppd, "1")
+    else:
+        play(fppd, [step(1), pause(4), step(2), step(3)], lead_out, gap=500)
+        wait_in_pause(fppd, "1")
+        fppd.wait_for(lambda: not in_the_gap(fppd), what="the pause item to start")
+    fppd.command("Stop Gracefully")
+    ends(fppd)
+    assert trace(fppd) == want
+
+
+def test_stop_gracefully_in_the_global_pause_of_the_lead_out_plays_the_rest_of_it(fppd):
+    """Stop Gracefully plays the lead-out, so in a global pause between two of
+    its items the second one still plays."""
+    play(fppd, [step(1)], [step(8), step(9)])
+    wait_in_gap(fppd, "18")
+    fppd.command("Stop Gracefully")
+    ends(fppd)
+    assert trace(fppd) == "189"
+
+
+def test_stop_gracefully_between_two_passes_of_instant_items(fppd):
+    """A repeating playlist whose items take no time waits, to run a pass a
+    second. Stop Gracefully in that wait plays no further pass.
+
+    Regression: c21882edd7 (fpp#3365)."""
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), step(2)]))
+    fppd.start()
+    start(fppd, "P", True)
+    # The wait begins when the playlist is back at its first item, number 2
+    # after the lead-in's one. A stop that lands before that finds the second
+    # item still current.
+    fppd.wait_for(lambda: (trace(fppd) or "").endswith("2") and status(fppd)["current_playlist"]["index"] == "2",
+                  interval=0.02, what="the wait after a pass")
+    fppd.command("Stop Gracefully")
+    assert status_name(fppd) in ("stopping gracefully", "idle")
+    stopped = trace(fppd)
+    ends(fppd)
+    assert trace(fppd) == stopped, "a pass ran after the stop"
 
 
 OPEN, CLOSED = f"{YEAR}-06-10 21:58:00", f"{YEAR}-06-10 22:03:00"
