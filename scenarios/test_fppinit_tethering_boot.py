@@ -65,8 +65,8 @@ def test_enabled_tethering_with_no_interface_files_writes_the_access_point(fppin
 ], ids=["none_saved", "all_set", "empty_password", "empty_name", "empty_country"])
 def test_a_cleared_tether_setting_uses_its_default(fppinit, saved, want):
     """The access point's name, password and country, as the Network page saves
-    them. A cleared field, saved as "", stands for the default as much as one
-    never saved.
+    them, and the country given to the Wi-Fi driver. A cleared field, saved as
+    "", stands for the default as much as one never saved.
 
     Regression, the empty ones: 4fc3c89ea6 (fpp#3356). hostapd.conf got two
     quote characters for a value, too short for a password."""
@@ -76,6 +76,8 @@ def test_a_cleared_tether_setting_uses_its_default(fppinit, saved, want):
     assert_clean(run(fppinit, "setupNetwork", net=True))
     conf = dict(l.partition("=")[::2] for l in (fppinit.written(HOSTAPD_CONF) or "").splitlines())
     assert tuple(conf.get(k) for k in ("ssid", "wpa_passphrase", "country_code")) == want, conf
+    regions = [c for c in fppinit.calls() if "iw reg set" in c]
+    assert regions and all(c.endswith(f"iw reg set {want[2]}") for c in regions), regions
 
 
 def test_an_empty_tether_interface_uses_the_adapter_there_is(fppinit):
