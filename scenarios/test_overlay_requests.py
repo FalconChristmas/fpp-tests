@@ -49,10 +49,10 @@ def test_raw_pixels_of_any_value_are_drawn(fppd, first, ctype):
 @pytest.mark.parametrize("ctype", ["application/octet-stream", "application/x-www-form-urlencoded", "application/json"])
 def test_pixels_in_json_are_drawn_without_a_json_content_type(fppd, ctype):
     """Pixels as base64 in JSON are read as JSON under any content type, and
-    also when the JSON is as long as the raw pixels would be, unless it is sent
-    as application/octet-stream: then it is raw pixels.
+    also when the JSON is as long as the raw pixels would be.
 
-    A control for d7ea83350b; only its last part, the raw pixels, fails before."""
+    A control for d7ea83350b, and a regression check of 4b298a934e: the JSON sent
+    as application/octet-stream and as long as the pixels was drawn as pixels."""
     setup(fppd, [matrix()])
     fppd.start()
     pixel = bytes([7, 8, 9])
@@ -65,7 +65,21 @@ def test_pixels_in_json_are_drawn_without_a_json_content_type(fppd, ctype):
     request("PUT", "/overlays/model/M/data", bytes(CHANNELS), "application/octet-stream")
     code, answer = request("PUT", "/overlays/model/M/data", body, ctype)
     assert code == 200, f"{code}: {answer}"
-    assert raw_data()[:3] == (body[:3] if ctype == "application/octet-stream" else pixel)
+    assert raw_data()[:3] == pixel
+
+
+@pytest.mark.parametrize("first", [122, 123])
+def test_a_picture_of_the_wrong_size_is_told_the_right_one(fppd, first):
+    """Raw pixels, sent as such, that are too short for the model are refused
+    with the number of bytes it needs, whatever the first one is.
+
+    Regression: 4b298a934e. With a first pixel value of 123 the answer was "Could
+    not parse the JSON body"."""
+    setup(fppd, [matrix()])
+    fppd.start()
+    code, answer = request("PUT", "/overlays/model/M/data", bytes([first] * (CHANNELS - 1)), "application/octet-stream")
+    assert code == 400
+    assert f"needs {CHANNELS} " in json.loads(answer)["Message"], answer
 
 
 @pytest.mark.parametrize("full", [False, True], ids=["room", "full"])
@@ -117,9 +131,9 @@ def test_a_save_with_no_room_keeps_the_saved_models(fppd, full):
         f"answered {code} {answer}; the file is now {names}; models now {live}, after a restart {again}; left: {left}"
 
 
-def put_text(name, font):
+def put_text(name, font, **other):
     body = {"Message": "HH", "Color": "#FF0000", "Font": font, "FontSize": 12, "AntiAlias": False,
-            "Position": "Right to Left", "PixelsPerSecond": 5, "AutoEnable": True}
+            "Position": "Right to Left", "PixelsPerSecond": 5, "AutoEnable": True, **other}
     return request("PUT", f"/overlays/model/{urllib.parse.quote(name)}/text", json.dumps(body).encode(),
                    "application/json")
 
@@ -142,9 +156,52 @@ def test_a_text_that_cannot_be_drawn_is_not_answered_ok(fppd, bad):
     if bad:
         assert not on(fppd, "M")
         assert code == 400, f"no text is shown, and the answer is {code} {answer}"
-        assert json.loads(answer) == {"Status": "Error", "Message": "Could not start effect: Text"}
+        assert json.loads(answer) == {"Status": "Error", "Message": "Could not find font 'No-Such-Font'"}
     else:
         assert code == 200 and on(fppd, "M"), f"{code} {answer}"
+
+
+@pytest.fixture
+def broken_font():
+    """A font that is listed, but whose file is no font."""
+    path = "/usr/local/share/fonts/fpp-tests-broken.ttf"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(b"no font" * 100)
+    except OSError as e:
+        pytest.skip(f"can't install a font here: {e}")
+    yield "fpp-tests-broken"
+    os.unlink(path)
+
+
+@pytest.mark.parametrize("position", ["Center", "Right to Left"])
+@pytest.mark.parametrize("why", ["installed", "unreadable font", "too long"])
+def test_a_text_that_fails_while_it_is_drawn_is_not_answered_ok(fppd, broken_font, why, position):
+    """PUT .../text answers an error, too, when the text fails only after its
+    font was found: a font file that can't be read, or a scrolling text of
+    tens of millions of pixels. Centred, that one is cut off at the model's
+    edges and is drawn. The command answers the same, and a model that was
+    enabled for the text is disabled again.
+
+    Regression: 6100e3150d, too long. The effect logged that and reported that
+    it had started. And 9925e03569, unreadable font: fppd crashed."""
+    font = start(fppd)
+    assert broken_font in fppd.get("/overlays/fonts")
+    fppd.command("Overlay Model State", "M", "Disabled")
+    text = {"unreadable font": {"font": broken_font},
+            "too long": {"font": font, "Message": "W" * 3000, "FontSize": 100}}.get(why, {"font": font})
+    code, answer = put_text("M", Position=position, **text)
+    if why == "installed" or (why, position) == ("too long", "Center"):
+        assert code == 200, answer
+        return
+    assert not on(fppd, "M")
+    assert code == 400, f"no text is shown, and the answer is {code} {answer}"
+    assert json.loads(answer) == {"Status": "Error", "Message": "Could not start effect: Text"}
+    with pytest.raises(urllib.error.HTTPError) as e:
+        fppd.command("Overlay Model Text", "M", "#FF0000", text["font"], str(text.get("FontSize", 12)), "false",
+                     position, "5", "true", text.get("Message", "HH"))
+    assert "Could not start effect" in e.value.body
 
 
 @pytest.mark.parametrize("name", ["Tree left", "Tree, left"])
@@ -171,3 +228,30 @@ def test_a_model_with_a_comma_in_its_name_takes_overlay_requests(fppd, name):
     assert not any(raw_data(quoted))
     fppd.command("Overlay Model State", "Tree left,Other" if "," not in name else "Other", "TransparentRGB")
     assert state("Other") == 3
+
+
+def test_a_list_of_models_stays_a_list(fppd):
+    """A command for the list "A,B" reaches the models A and B, also when
+    there is a third one named "A,B", and doesn't read the xLights submodels,
+    which can be a large file, to find that out. That one is read when a name
+    in the list is no loaded model.
+
+    Regression: 5b1050f83d. The whole of the list was looked up as one name
+    first."""
+    setup(fppd, [matrix(n, start=1 + 3 * i, width=1, height=1) for i, n in enumerate(["A", "B", "A,B"])])
+    # an entry with no name: reading the file raises a warning
+    fppd.write("config/xlights-submodels.json", {"source": "xlights", "version": 1, "submodels": [{}]})
+    fppd.start()
+
+    def states():
+        return {m["Name"]: m["isActive"] for m in fppd.get("/overlays/models")}
+
+    def read():
+        return any("xlights-submodels.json" in w for w in fppd.get("/fppd/warnings"))
+    fppd.command("Overlay Model State", "A,B", "Transparent")
+    assert states() == {"A": 2, "B": 2, "A,B": 0}
+    assert not read(), "the submodels were read for a list of ordinary models"
+    with pytest.raises(urllib.error.HTTPError) as e:
+        fppd.command("Overlay Model State", "A,C", "Transparent")
+    assert "No model found: C" in e.value.body
+    assert read()
