@@ -410,14 +410,18 @@ MAX = 8192 * 1024  # FPPD_MAX_CHANNELS
     ([1, 2, 5, 6], "1"),
     ([254, 255, 0, 1, 2, 5], "1"),
     ([254, 255, 1, 2, 4], "1"),
+    ([253, 254, 0, 1, 2], "1"),
+    ([254, 255, 0, 5, 6], "1"),
     ([0] * 20, "0"),
-], ids=["numbered", "a gap", "a wrap over 0 and a gap", "a wrap to 1 and a gap", "not numbered"])
+], ids=["numbered", "a gap", "a wrap over 0 and a gap", "a wrap to 1 and a gap", "a gap before 0", "a gap after 0",
+        "not numbered"])
 def test_an_artnet_sender_that_does_not_number_its_packets_has_no_errors(fppd, numbers, lost):
     """ArtDMX's Sequence field is 0 from a sender that doesn't use it, so its
     packets have no gaps to count; a numbered sender's gaps still are.
 
     Regression: fb3591ac81. Every packet after the first was compared with
-    the last number plus 1 and counted as an error."""
+    the last number plus 1 and counted as an error. And 4af5e3fdc4: that first
+    left out the gaps next to a 0, which a numbered sender can use too."""
     setup(fppd)
     fppd.start()
     universe = str(ARTNET_UNIVERSE)
@@ -1141,16 +1145,16 @@ def test_per_packet_lines_stay_out_of_the_crash_ring(fppd, tmp_path):
         + "\n".join((packets + syncs)[:5]))
 
 
+@pytest.mark.parametrize("start", [E131_START, 301], ids=["same channels", "other channels"])
 @pytest.mark.parametrize("saved", [1000, None, "no key"], ids=["1000", "null", "no key"])
-def test_an_input_timeout_that_is_cleared_goes_back_to_the_default(fppd, saved):
+def test_an_input_timeout_that_is_cleared_goes_back_to_the_default(fppd, saved, start):
     """The timeout is 9 s and is then saved blank (null, as the page writes
     it) while fppd runs: input expires after the default 1 s from then on, as
-    it does when 1000 is saved. The universes move in the same save, so the
-    data on their new channels shows that it was loaded.
+    it does when 1000 is saved, on the same channels or on others. Another
+    universe is renumbered in the same save, which shows when it was loaded.
 
     Regression: d2babfcb92. A load only ever set the timeout, so a blank one
     left the last value in use until fppd was restarted."""
-    start = 301
     setup(fppd, timeout=9000)
     data = bytes([0x7F]) * E131_SIZE
     with Listener(OUT_PORT) as out:
@@ -1160,8 +1164,10 @@ def test_an_input_timeout_that_is_cleared_goes_back_to_the_default(fppd, saved):
             config = inputs(e131_start=start)
             if saved != "no key":
                 config["channelInputs"][0]["timeout"] = saved
+            config["channelInputs"][0]["universes"][1]["id"] = ARTNET_UNIVERSE + 1
             fppd.write("config/ci-universes.json", config)
-            wait_output(fppd, out, lambda f: region(f, start, E131_SIZE) == data, "the data on its new channels")
+            fppd.wait_for(lambda: str(ARTNET_UNIVERSE + 1) in stats(fppd), what="the new config to be loaded")
+            wait_output(fppd, out, lambda f: region(f, start, E131_SIZE) == data, "the data on its channels")
             time.sleep(0.5)
         stopped = time.monotonic()
         wait_output(fppd, out, lambda f: not any(region(f, start, E131_SIZE)),
