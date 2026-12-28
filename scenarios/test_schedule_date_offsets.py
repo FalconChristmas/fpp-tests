@@ -31,6 +31,7 @@ Left out, as fpp gets it wrong (PROBLEMS.md #12):
   Thanksgiving goes through the same ResolveDate roll-forward logic.
 """
 
+import bisect
 import datetime
 import os
 import re
@@ -38,7 +39,8 @@ import re
 import pytest
 
 from show import status
-from test_holidays import scheduled_days, show
+from test_holidays import islamic_date, scheduled_days, show
+from test_lunar_holidays import diwali_new_moon, new_moon, passover, rosh_hashanah
 from test_schedule_calendar import TZ, YEAR, ZONE, entry
 from test_schedule_config import easter, warnings
 
@@ -162,11 +164,11 @@ def local_midnight(day):
     return int(datetime.datetime(day.year, day.month, day.day, tzinfo=TZ).timestamp())
 
 
-def range_days(fppd, first, last):
+def range_days(fppd, first, last, args=""):
     """{entry id: the set of days it runs on} from first to last inclusive,
     from the calendar's /fppd/schedule/range."""
     got = fppd.get(f"/fppd/schedule/range?start={local_midnight(first)}"
-                   f"&end={local_midnight(last + DAY) - 1}")["schedule"]["items"]
+                   f"&end={local_midnight(last + DAY) - 1}{args}")["schedule"]["items"]
     days = {}
     for i in got:
         days.setdefault(i["id"], set()).add(
@@ -537,7 +539,9 @@ def test_an_offset_that_crosses_new_year_goes_with_its_holiday(fppd, now, dates,
 
 @pytest.mark.parametrize("now, offset, first, last", [
     ("2031-01-05", 0, "2031-01-05", "2031-01-24"),  # Eid al-Fitr is on January 25
+    ("2030-12-20", 0, "2030-12-26", "2031-01-08"),  # the second Ramadan of 2030
     ("2033-11-15", 0, "2033-11-23", "2033-12-04"),  # Ramadan starts on November 23
+    ("2033-12-15", 0, "2033-12-15", "2033-12-24"),  # the second Eid of 2033 is on December 23
     ("2034-03-01", 0, None, None),
     ("2033-12-04", 20, "2033-12-13", "2033-12-23"),
     ("2034-06-01", 20, None, None),
@@ -546,14 +550,16 @@ def test_an_offset_that_crosses_new_year_goes_with_its_holiday(fppd, now, dates,
 def test_ramadan_to_eid_in_the_years_that_have_one_of_them_twice(fppd, now, offset, first, last, shown_by):
     """From Ramadan, or 20 days into it, to the day after Eid al-Fitr: 2030
     has two Ramadans and 2033 two Eids, and fppd's tables hold only the first.
-    In the 20 days from `now` the entry runs during Ramadan, and not in the
-    spring after. (In the second Eid's own week, up to December 31, 2033, it
-    does go on: that needs the date.)
+    In the 20 days from `now` the entry runs during Ramadan, up to the day
+    after Eid, and not in the spring after.
 
     Regression: c38e7f7dea. With the second Eid of 2033 missing the entry ran
     every night until the next one, in December 2034, and with the second
-    Ramadan of 2030 missing it did not run in January 2031. And d60f1f3e48:
-    the twelve days from Ramadan + 20 still ran for the year."""
+    Ramadan of 2030 missing it did not run in January 2031. d60f1f3e48: the
+    twelve days from Ramadan + 20 still ran for the year. And 6cebdafa42: the
+    second Ramadan and the second Eid themselves were not there, so nothing
+    ran from December 26 to 31, 2030, and the entry went on after Eid until
+    December 31, 2033."""
     now = datetime.date.fromisoformat(now)
     show(fppd)
     fppd.settings(Locale="Global")
@@ -584,3 +590,109 @@ def test_a_range_from_a_shifted_holiday_to_february_29(fppd):
     fppd.start(fake_time=f"{now} 12:00:00", tz=ZONE)
     want = {now + n * DAY for n in range(7)}
     assert scheduled_days(fppd) == want == range_days(fppd, now, now + 20 * DAY)[0]
+
+
+@pytest.mark.parametrize("shown_by", ["live_schedule", "calendar"])
+def test_the_month_of_ramadan_after_new_year(fppd, shown_by):
+    """From Ramadan to 29 days after it: Ramadan starts on December 15, 2031,
+    so on January 5, 2032 the entry runs until the 13th.
+
+    Regression: 6cebdafa42. It stopped on January 2, 29 days after the Ramadan
+    that starts in December 2032, as the days near the missing second Ramadan
+    of 2030 went by the month and day in their own year."""
+    now = datetime.date(2032, 1, 5)
+    show(fppd)
+    fppd.settings(Locale="Global")
+    fppd.write("config/schedule.json", [entry(7, "19:00:00", "20:00:00", startDate="Ramadan",
+                                              endDate="Ramadan", endDateOffset=29)])
+    fppd.start(fake_time=f"{now} 12:00:00", tz=ZONE)
+    until = now + 19 * DAY
+    if shown_by == "calendar":
+        got = range_days(fppd, now, until).get(0, set())
+    else:
+        got = {d for d in scheduled_days(fppd) if d <= until}
+    assert [str(d) for d in sorted(got)] == [str(now + n * DAY) for n in range(9)]
+
+
+def chinese_new_year(year):
+    """The new moon in China (UTC+8) from January 21 to February 20."""
+    first = datetime.date(year, 1, 21)
+    k = int((year - 2000) * 12.3685) - 2
+    moons = ((new_moon(k + n) + datetime.timedelta(hours=8)).date() for n in range(6))
+    return next(d for d in moons if first <= d <= first + 30 * DAY)
+
+
+# The Global locale's holidays, by calendars worked out here. Good to a day:
+# Ramadan and Eid go by observation, and Diwali is on its new moon's day or
+# the day before.
+HOLIDAYS = {
+    "NewYearsDay": fixed(1, 1), "ChineseNewYear": chinese_new_year, "Passover": passover,
+    "Easter": easter, "RoshHashanah": rosh_hashanah, "Diwali": diwali_new_moon,
+    "ChristmasEve": fixed(12, 24), "Christmas": fixed(12, 25), "NewYearsEve": fixed(12, 31),
+}
+TABLE_YEARS = range(2024, 2036)
+ISLAMIC = {"Ramadan": 9, "EidAlFitr": 10}
+
+
+def test_every_range_between_holidays_runs_from_one_to_the_next(fppd):
+    """Entries from each holiday to each other one, and to itself, with day
+    offsets, for the years fppd has dates for (2026 to 2035): each runs from
+    every start to the first end that follows it, and on no other day.
+
+    The days a holiday falls on are fppd's own, from entries for that one
+    day, checked against calendars worked out here. The second Ramadan of
+    2030 and the second Eid of 2033, which fppd's tables don't have, are the
+    tabular Islamic calendar's. The ranges are then put together here, from
+    the lists of days. The entries are disabled, as only the calendar is
+    asked.
+
+    Regression: 6cebdafa42. Around those two dates, ranges with Ramadan or Eid in
+    them were days off, in 2030 to 2034. Also guards 21f75334f3, c38e7f7dea
+    and d60f1f3e48."""
+    names = [*HOLIDAYS, *ISLAMIC]
+    ranges = [(s, 0, e, 1) for s in names for e in names]
+    ranges += [(s, -30, e, 10) for s in names for e in names if {s, e} & {*ISLAMIC}]
+    ranges += [(n, a, n, b) for n in names for a, b in ((0, 29), (20, 40))]
+    ranges += [("Ramadan", 20, "EidAlFitr", 1), ("EidAlFitr", 5, "Ramadan", -5)]
+    show(fppd)
+    fppd.settings(Locale="Global")
+    fppd.write("config/schedule.json", [
+        entry(7, "19:00:00", "20:00:00", enabled=0, startDate=s, startDateOffset=a, endDate=e, endDateOffset=b)
+        for s, a, e, b in [(n, 0, n, 0) for n in names] + ranges])
+    fppd.start(fake_time=f"{YEAR}-01-01 12:00:00", tz=ZONE)
+
+    ran = {}
+    starts = [datetime.date(y, m, 1) for y in TABLE_YEARS for m in (1, 4, 7, 10)]
+    for first, after in zip(starts, starts[1:] + [datetime.date(TABLE_YEARS[-1] + 1, 1, 1)]):
+        for i, days in range_days(fppd, first, after - DAY, "&includeDisabled=1").items():
+            ran.setdefault(i, set()).update(days)
+
+    falls_on = {}
+    for i, name in enumerate(names):
+        days = falls_on[name] = sorted(ran[i])
+        if name in ISLAMIC:
+            dates = [islamic_date(h, ISLAMIC[name]) for h in range(1440, 1465)]
+            dates = [d for d in dates if d.year in TABLE_YEARS]
+            missing = [d for prev, d in zip(dates, dates[1:]) if d.year == prev.year]
+            assert len(missing) == 1, (name, missing)
+            days[:] = sorted({*days, *missing})
+        else:
+            dates = [HOLIDAYS[name](y) for y in TABLE_YEARS]
+        assert len(days) == len(dates) and all(abs(d - w) <= DAY for d, w in zip(days, dates)), \
+            f"{name}: {[str(d) for d in days]}, expected about {[str(d) for d in dates]}"
+
+    # Two years in, whatever is still going on started and ended in the table
+    first = datetime.date(TABLE_YEARS[0] + 2, 1, 1)
+    last = datetime.date(TABLE_YEARS[-1], 12, 31) - 30 * DAY  # after that 2036's dates count too
+    wrong = []
+    for i, (s, a, e, b) in enumerate(ranges, len(names)):
+        ends = [d + b * DAY for d in falls_on[e]]
+        want = set()
+        for start in (d + a * DAY for d in falls_on[s]):
+            n = bisect.bisect_left(ends, start)
+            end = ends[n] if n < len(ends) else last
+            want.update(start + k * DAY for k in range((end - start).days + 1))
+        off = sorted(d for d in want ^ ran.get(i, set()) if first <= d <= last)
+        if off:
+            wrong.append(f"{s} {a:+d} to {e} {b:+d}: {len(off)} days, the first {off[0]}")
+    assert not wrong, f"{len(wrong)} of {len(ranges)} ranges are wrong:\n" + "\n".join(wrong)
