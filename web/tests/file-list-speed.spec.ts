@@ -58,7 +58,8 @@ for (const [what, list, value, shown] of [
       const few = await time(500);
       const many = await time(4000);
       console.log(`${what}: 500 in ${few} ms, 4000 in ${many} ms`);
-      expect(many, `500 took ${few} ms`).toBeLessThan(16 * few);
+      // A list this short takes a few ms, so a moment's pause must not count.
+      expect(many, `500 took ${few} ms`).toBeLessThan(Math.max(16 * few, 1000));
     } finally {
       clean(list);
     }
@@ -93,16 +94,21 @@ for (const [what, list, value, shown] of [
 }
 
 // One read now stands for the whole list, so it must not see a cache that is
-// being written: storing a length empties the file first, under its lock.
-test('songs listed while a length is being stored still have theirs', async ({ request }) => {
-  const cache = `${MEDIA}/config/${LISTS.songs.cache}`;
-  try {
-    make(LISTS.songs, 3, 200);
-    docker('exec', '-d', container, 'flock', '-x', cache, 'sh', '-c',
-      `cp ${cache} /tmp/fpp-tests-cache; : > ${cache}; sleep 1.5; cat /tmp/fpp-tests-cache > ${cache}; rm /tmp/fpp-tests-cache`);
-    await expect.poll(() => inPlayer('stat', '-c', '%s', cache).trim()).toBe('0');
-    expect(Object.values(await listed(request, LISTS.songs))).toEqual(['03m:20s', '03m:20s', '03m:20s']);
-  } finally {
-    clean(LISTS.songs);
-  }
-});
+// being written: storing a value empties the file first, under its lock.
+for (const [what, list, value, shown] of [
+  ['songs', LISTS.songs, 200, '03m:20s'],
+  ['sequences', LISTS.sequences, 40, 40],
+] as const) {
+  test(`${what} listed while one's value is being stored still have theirs`, async ({ request }) => {
+    const cache = `${MEDIA}/config/${list.cache}`;
+    try {
+      make(list, 3, value);
+      docker('exec', '-d', container, 'flock', '-x', cache, 'sh', '-c',
+        `cp ${cache} /tmp/fpp-tests-cache; : > ${cache}; sleep 1.5; cat /tmp/fpp-tests-cache > ${cache}; rm /tmp/fpp-tests-cache`);
+      await expect.poll(() => inPlayer('stat', '-c', '%s', cache).trim()).toBe('0');
+      expect(Object.values(await listed(request, list))).toEqual([shown, shown, shown]);
+    } finally {
+      clean(list);
+    }
+  });
+}
