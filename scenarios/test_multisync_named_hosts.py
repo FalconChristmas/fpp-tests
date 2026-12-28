@@ -41,6 +41,16 @@ def commands(wire):
     return [(dst, c[0]) for dst, c in got if c]
 
 
+def commands_sent(wire, expected):
+    """commands(), once there are as many as `expected` (or there haven't
+    been for 5 s), and any that come right after them."""
+    until = time.monotonic() + 5
+    while len(commands(wire)) < expected and time.monotonic() < until:
+        time.sleep(0.05)
+    time.sleep(0.5)
+    return commands(wire)
+
+
 @pytest.mark.parametrize("mode, sent, reaches", [
     (REMOTE, ["10.77.0.50,10.77.0.51"], HOSTS),
     (PLAYER, ["10.77.0.50", "10.77.0.51"], HOSTS),
@@ -64,8 +74,7 @@ def test_a_command_reaches_every_host_it_names(fppd, mode, sent, reaches):
         two_other_systems(fppd, mode)
         for hosts in sent:
             send_command(fppd, hosts)
-        time.sleep(1)
-        got = commands(wire)
+        got = commands_sent(wire, len(reaches))
         ran_here = variable(fppd, "V") == "x"
     assert sorted(dst for dst, _ in got) == reaches, f"a command for {sent} was sent to {got or 'nobody'}"
     assert ran_here == ("stage" in sent[0]), "it runs here only when this system is named"
@@ -89,8 +98,7 @@ def test_a_command_is_still_multicast(fppd, hosts):
         wait_listed(fppd, HOSTS[0])
         send_command(fppd, hosts)
         send_command(fppd, hosts)
-        time.sleep(1)
-        named = [host.split(",")[0] for _, host in commands(wire)]
+        named = [host.split(",")[0] for _, host in commands_sent(wire, 2)]
         log = fppd.log()
     assert named == [hosts.split(",")[0]] * 2
     assert log.count("Could not look up the address of stray") == (1 if hosts else 0), "logged once, not for every command"
@@ -118,8 +126,7 @@ def test_a_command_by_name_goes_to_an_address_the_host_can_be_reached_at(fppd, a
             send(ping_packet(address, "peer", mode=PLAYER, uuid="M-peer"))
             wait_listed(fppd, address)
         send_command(fppd, "peer")
-        time.sleep(1)
-        got = commands(wire)
+        got = commands_sent(wire, 1)
     assert [dst for dst, _ in got] == [now]
 
 
@@ -164,6 +171,56 @@ def test_a_name_that_takes_long_to_look_up_holds_nobody_up(fppd, stall):
             assert commands(wire)[1:] == [("239.70.80.80", "aaa-slow")]
 
 
+def test_a_slow_name_delays_no_other_name(fppd):
+    """Two commands name three hosts that have to be looked up: one whose
+    lookup takes a minute (no name server answers), one that is found, and one
+    that takes the minute again. The one that is found gets both at once.
+
+    Regression: the names were looked up one after the other, so it got the
+    first after a minute. Fixed by 2031c6a4cf.
+    """
+    known = os.path.join(fppd.media, "tmp", "resolves-now")
+    os.makedirs(os.path.dirname(known), exist_ok=True)
+    open(known, "w").close()
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.settings(MultiSyncEnabled="1", DisableFakeNetworkBridges="1")
+    with interface("10.77.0.1"), UdpCapture(PORT, iface="fpptest0") as wire:
+        fppd.start(preload=[shims.build("lategai.c")],
+                   extra_env={"LATEGAI_NAME": "found", "LATEGAI_ADDRESS": HOSTS[0], "LATEGAI_FILE": known,
+                              "LATEGAI_STALLS": "slow", "LATEGAI_STALL_S": "60"})
+        send_command(fppd, "slow,found")
+        send_command(fppd, "found,slow")
+        got = commands_sent(wire, 2)
+    assert got == [(HOSTS[0], "found," + HOSTS[0])] * 2
+
+
+def test_the_commands_for_a_slow_name_are_sent_once_and_in_order(fppd):
+    """Five commands are given for a host while its name is looked up, which
+    fails after 2 s. All of them are then multicast for it, once each though
+    the name is listed twice, in the order they were given.
+
+    Regression: a name listed twice that can't be looked up was sent each
+    command twice. Fixed by 2031c6a4cf.
+    """
+    known = os.path.join(fppd.media, "tmp", "resolves-now")
+    os.makedirs(os.path.dirname(known), exist_ok=True)
+    open(known, "w").close()
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.settings(MultiSyncEnabled="1", MultiSyncMulticast="1", DisableFakeNetworkBridges="1")
+    with interface("10.77.0.1"), UdpCapture(PORT, "239.70.80.80", iface="fpptest0") as wire:
+        fppd.start(preload=[shims.build("lategai.c")],
+                   extra_env={"LATEGAI_FILE": known, "LATEGAI_STALLS": "slow", "LATEGAI_STALL_S": "2"})
+        for n in range(5):
+            fppd.post("/command", {"command": "Set Variable", "multisyncCommand": True,
+                                   "multisyncHosts": "slow, slow", "args": ["V", "Value", str(n)]})
+
+        def got():
+            return [c[2][2] for _, _, _, p in wire.snapshot() if (c := parse_fpp_command(p))]
+        fppd.wait_for(lambda: len(got()) >= 5, timeout=15, interval=0.1, what="the five commands")
+        time.sleep(0.5)
+        assert got() == ["0", "1", "2", "3", "4"]
+
+
 @pytest.mark.parametrize("hosts, sent, ran", [
     ("other.local", [HOSTS[0]], False),
     ("other.local,10.77.0.50", [HOSTS[0]], False),
@@ -191,8 +248,9 @@ def test_a_host_runs_a_command_that_names_it_as_dns_does(fppd, hosts, sent, ran)
                    extra_env={"LATEGAI_NAME": name, "LATEGAI_FILE": known,
                               "LATEGAI_ADDRESS": HOSTS[0] if name == "other.local" else "10.77.0.1"})
         send_command(fppd, hosts)
-        time.sleep(1.5)
-        got = commands(wire)
+        if ran:
+            fppd.wait_for(lambda: variable(fppd, "V") == "x", timeout=5, what="the command to run here")
+        got = commands_sent(wire, len(sent))
         ran_here = variable(fppd, "V") == "x"
     assert [dst for dst, _ in got] == sent, got
     assert all(dst in host.split(",") for dst, host in got), f"packets name {[h for _, h in got]}, sent to {sent}"
@@ -219,6 +277,34 @@ def test_a_command_that_cannot_be_sent_is_logged(fppd):
             assert 'FPP Command "Set Variable" not sent to 192.0.2.7' in fppd.log()
     finally:
         subprocess.run(["ip", "route", "del", *route], capture_output=True)
+
+
+def test_a_ping_to_one_host_is_tried_once(fppd):
+    """No packet can be sent, as on a Wi-Fi interface whose buffer is full. A
+    system asks who is there, and fppd's answer to it alone is tried once. A
+    command for it is tried again for a moment.
+
+    Regression: pings were tried again for 2 ms as well, each, on the main
+    loop. Fixed by 0f3739cdd9.
+    """
+    tried = os.path.join(fppd.media, "tmp", "tried")
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.settings(MultiSyncEnabled="1", DisableFakeNetworkBridges="1")
+
+    def tries():
+        if not os.path.exists(tried):
+            return 0
+        with open(tried) as f:
+            return f.read().split().count(HOSTS[0])
+    with interface("10.77.0.1"):
+        fppd.start(preload=[shims.build("co_failsendto.c")],
+                   extra_env={"CO_FAILSENDTO_PORT": str(PORT), "CO_FAILSENDTO_LOG": tried})
+        send(ping_packet(HOSTS[0], "peer-50", mode=PLAYER, uuid="M-50", discover=True))
+        fppd.wait_for(tries, timeout=10, interval=0.1, what="the answer")
+        time.sleep(0.5)
+        assert tries() == 1
+        send_command(fppd, HOSTS[0])
+        assert tries() > 2, "control: a command is tried again"
 
 
 NAME, OTHER = "late-remote", "127.0.0.3"
