@@ -22,12 +22,10 @@ ask ScheduleEntry::DateRangeIncludes(), which also knows the year an offset
 date lands in: "Thanksgiving +40" in January is that of the Thanksgiving
 before.
 
-Left out, as fpp gets it wrong (PROBLEMS.md #12):
+Left out of the single cases:
 
 - Diwali, the commit's own roll-forward example, is not used: its date comes
-  only from fppd's lookup table, and a lunar holiday that has passed rolls
-  to next year's yearless month and day, which this year also matches
-  (PROBLEMS.md #12), so an exact set of days can't be asserted for it.
+  only from fppd's lookup table. The scenario over all holidays covers it.
   Thanksgiving goes through the same ResolveDate roll-forward logic.
 """
 
@@ -647,7 +645,7 @@ def test_every_range_between_holidays_runs_from_one_to_the_next(fppd):
     asked.
 
     Regression: 6cebdafa42. Around those two dates, ranges with Ramadan or Eid in
-    them were days off, in 2030 to 2034. Also guards 21f75334f3, c38e7f7dea
+    them were days off, from late 2030 to January 2035. Also guards 21f75334f3, c38e7f7dea
     and d60f1f3e48."""
     names = [*HOLIDAYS, *ISLAMIC]
     ranges = [(s, 0, e, 1) for s in names for e in names]

@@ -85,7 +85,7 @@ def test_a_repeating_entry_past_midnight_ends_at_its_end_time(fppd, last, after_
 
     Regression: e5995bf2b9 (fpp#3308). Each start was checked against the end
     date by its own date, so those after midnight were dropped; and by then
-    a holiday like Memorial Day had moved on to next year's date."""
+    Memorial Day, when it falls on May 31, had moved on to next year's date."""
     day = memorial_day(YEAR) if last == "MemorialDay" else datetime.date(YEAR, 12, 31)
     dates = {"12-31": (str(day), str(day)),
              "next year": (str(day), f"{YEAR + 1}-12-31")}.get(last, (last, last))
