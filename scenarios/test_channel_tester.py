@@ -113,6 +113,34 @@ def test_single_channel_chase(fppd):
         assert positions == {0, 1, 2, 3}, f"the chase did not walk its 4 positions: {positions}"
 
 
+@pytest.mark.parametrize("last_channel, value, size", [(12, 77, 4), (12, 127, 4), (12, 128, 4), (12, 255, 4),
+                                                       (5, 77, 4), (4, 77, 4), (3, 77, 4)],
+                         ids=["77", "127", "128", "255 (the page's default)", "a range longer than the chase size",
+                              "a range as long as the chase size", "a range shorter than the chase size"])
+def test_single_channel_chase_goes_on_after_the_first_walk(fppd, last_channel, value, size):
+    """Channels 1 to last_channel chased at `value`, 100 ms a step: long after
+    the first walk, the frames still show every step of the chase and nothing
+    else.
+
+    Regression: ffd5770c9c. Channel 1 was lit again only if the channel one chase
+    size in was seen to hold the chase value. As a signed char it never did
+    from 128 up, and a range no longer than the chase size has no such
+    channel: the chase went dark after one walk. The level part shows only
+    where char is signed, so not on a Pi or a BeagleBone."""
+    setup(fppd)
+    steps = {bytes(value if i < last_channel and i % size == step else 0 for i in range(CHANNELS))
+             for step in range(size)}
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        start_test(fppd, 100, "Single Channel Chase", f"1-{last_channel}", str(value), str(size))
+        wait_output(fppd, rx, any, "the chase")
+        time.sleep(2)
+        since = time.monotonic()
+        time.sleep(1.5)
+        frames = {f for _, f in rx.snapshot(since)}
+    assert frames == steps, f"lit channels, 2 s into the chase: {sorted(lit(f) for f in frames)}"
+
+
 @pytest.mark.parametrize("size", ["0", "-3", "99999999"])
 def test_single_channel_chase_with_a_bad_size(fppd, size):
     """A chase size below 2 or past channel space is clamped, not obeyed.
