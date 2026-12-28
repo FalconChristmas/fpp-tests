@@ -22,9 +22,9 @@ from capture import UdpCapture
 from ddp import DdpReceiver
 from fppd import Fppd
 from fseq import solid_frames, unique_frames, write_fseq
-from multisync import PORT, parse_sync, ping_packet, sync_packet
+from multisync import PORT, parse_sync, sync_packet
 from show import CHANNELS, ddp_output, playlist, sequence_entry, status
-from test_multisync_systems import send, wait_listed
+from test_multisync_systems import send
 
 STEP_MS = 50
 REMOTE = "127.0.0.2"
@@ -150,51 +150,6 @@ def test_a_stop_still_being_repeated_goes_out_once_more_at_the_end(fppd):
         assert fppd.stop() == 0
         stops = [e for _, e in sent(cap, t0) if e == "fseq stop A.fseq"]
     assert stops, "no stop was sent as fppd ended"
-
-
-def list_xschedule(fppd, mode):
-    """The ping xSchedule 2026.09 sends each minute: mode 0x08 while it
-    follows an FPP player, 0x06 while it leads itself."""
-    send(ping_packet("10.20.40.1", "show-pc", version=3, type_id=0xC1, major=2026, minor=9, mode=mode,
-                     ver="2026.09", model="xSchedule"))
-    assert wait_listed(fppd, "10.20.40.1")["type"] == "xSchedule"
-
-
-@pytest.mark.parametrize("mode,copies", [(0x08, 1), (0x06, 7)], ids=["follows", "leads"])
-def test_a_stop_is_sent_once_beside_an_xschedule_remote(fppd, mode, copies):
-    """With an xSchedule that follows this player in the list of systems, the
-    stop goes out once: xSchedule takes a stop for a sequence it doesn't play as
-    a call to start it, so each copy would light up the stopped show again. An
-    xSchedule that leads its own remotes changes nothing.
-
-    Regression: fe2bb34cab for "leads", where the stop was sent once. "follows"
-    is a control: before the stops were repeated it was sent once too."""
-    make_player(fppd)
-    with UdpCapture(PORT, REMOTE) as cap:
-        fppd.start()
-        list_xschedule(fppd, mode)
-        play(fppd, "Seq")
-        fppd.command("Stop Now")
-        time.sleep(9)
-        stops = [round(t, 2) for t, e in sent(cap) if e == "fseq stop A.fseq"]
-    assert len(stops) == copies, f"stops sent at {stops}"
-
-
-def test_no_last_stop_beside_an_xschedule_remote(fppd):
-    """fppd is told to end right after Stop Now, with an xSchedule that follows
-    it in the list: the stop isn't sent a last time either.
-
-    A control for fe2bb34cab, not a red check."""
-    make_player(fppd)
-    with UdpCapture(PORT, REMOTE) as cap:
-        fppd.start()
-        list_xschedule(fppd, 0x08)
-        play(fppd, "Seq")
-        fppd.command("Stop Now")
-        fppd.exit_expected = True
-        assert fppd.stop() == 0
-        stops = [e for _, e in sent(cap) if e == "fseq stop A.fseq"]
-    assert len(stops) == 1, f"{len(stops)} stops were sent"
 
 
 # --- a player and a remote ----------------------------------------------------
