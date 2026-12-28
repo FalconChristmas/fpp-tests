@@ -14,7 +14,10 @@ import time
 
 import pytest
 
-from show import install, status
+import shims
+from ddp import DdpReceiver
+from fseq import write_fseq
+from show import ddp_output, install, playlist, sequence_entry, status
 from test_output_config import B64
 
 PORT = 32339
@@ -234,6 +237,31 @@ def test_the_preview_goes_dark_with_the_lights(fppd, stop, interval):
     finally:
         viewer.close()
     assert not left_lit, f"{len(left_lit)} of 8 times the last picture sent was still lit (rounds {left_lit})"
+
+
+def test_a_page_that_connects_while_all_is_dark_is_cleared(fppd):
+    """A page that loses its connection keeps the last picture it got. When it
+    is back, the lights dark by then and frames still coming, the first
+    picture it gets is the black one, whatever other viewers have been sent.
+
+    Regression: eb26b1b497. The black frame had gone to the viewers of that
+    moment, and the one that came back got only pings."""
+    display(fppd, [(0, 0, 0, 0), (1, 0, 0, 3)])
+    fppd.start()
+    wait_listening(fppd)
+    fppd.request("PUT", "/overlays/range/1-6", {"Value": 120})
+    first = Viewer()
+    try:
+        fppd.wait_for(lambda: {colour(120): {"0", "1"}} in first.messages, what="the lit picture")
+        fppd.request("PUT", "/overlays/range/1-6", {"Value": 0})
+        fppd.wait_for(lambda: {"000": {"0", "1"}} in first.messages, what="the black picture")
+        time.sleep(0.5)
+        got = events(1)
+    finally:
+        first.close()
+    assert got, "nothing at all was sent to the page that connected"
+    assert [frame(d) for e, d in got if e == "message"] == [{"000": {0, 1}}], \
+        f"sent to a page that connected in the dark: {got[:5]}"
 
 
 def test_update_interval_limits_the_frame_rate(fppd):
