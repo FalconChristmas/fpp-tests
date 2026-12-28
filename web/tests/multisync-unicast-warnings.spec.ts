@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { container } from './container';
+import { LOCAL as PLAYER, fppSystem, openMultiSyncPage, refreshStats, systemRow } from './multisync-page';
 
 // A remote ticked for unicast sync while sync already goes to every remote
 // (multicast or broadcast) gets a warning row under it on the MultiSync page.
@@ -60,4 +61,40 @@ test('a remote ticked for unicast while multicast is on is warned about, and not
   await page.locator('.fppSystemsUiSettingsToggle').click();
   await page.locator('#MultiSyncMulticast').uncheck();
   await expect(warning).toHaveCount(0);
+});
+
+test('the warning stays under a controller in remote mode when the controller answers, and when it is off', async ({ page }) => {
+  // Regression: 7d5b9077c (fpp#3453).  Each answer of a controller replaced all
+  // warnings under its row, this one of the page's own too, and it came back
+  // with the next answer of the FPP systems.
+  await put(page, 'MultiSyncEnabled', '1');
+  await put(page, 'MultiSyncUnicast', '0');
+  await put(page, 'MultiSyncBroadcast', '0');
+  await put(page, 'MultiSyncMulticast', '1');
+  await put(page, 'MultiSyncRemotes', REMOTE);
+  const P = { BS: 60, T1: 300, T2: 300, V1: 124, V2: 50, TS: 0, U: 100, BR: 16 };
+  let answer: unknown;
+  await openMultiSyncPage(page, {
+    systems: [fppSystem(PLAYER, 'fpptests-local'), fppSystem(REMOTE, 'fpptests-falcon', {
+      typeId: 0x88, type: 'Falcon F16V4', model: 'Falcon F16V4', version: '2.0', uuid: '' })],
+    status: (_ips, type) => (type === 'FV4' && answer ? { [REMOTE]: answer } : {}),
+  });
+  const warnings = page.locator('#fppSystems tr.warning-row:visible');
+  const unicast = `Having Unicast checked when Multicast is enabled (view options below) is discouraged: ${REMOTE}`;
+  await expect(warnings).toHaveText([unicast]);
+  // From here on the FPP systems leave the page waiting, so nothing but the
+  // controller's answers touches the warnings.
+  await page.route(/\/api\/system\/status\?type=FPP/, () => {});
+
+  for (const [now, inRow, own] of [
+    [{ status_name: 'idle', P }, '12.4v', ''],
+    [{ status_name: 'idle', P: { ...P, TS: 1, V1: 125 } }, '12.5v', 'Controller Test mode is active'],
+    [{ status_name: 'idle', P: { ...P, V1: 126 } }, '12.6v', ''],
+    [{ status_name: 'unreachable' }, 'Unreachable', ''],
+  ] as const) {
+    answer = now;
+    await refreshStats(page, 'FV4');
+    await expect(systemRow(page, REMOTE)).toContainText(inRow);
+    await expect(warnings).toHaveText([own + unicast]);
+  }
 });
