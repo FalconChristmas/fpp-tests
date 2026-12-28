@@ -535,25 +535,31 @@ def test_an_offset_that_crosses_new_year_goes_with_its_holiday(fppd, now, dates,
     assert [str(d) for d in sorted(got)] == [str(d) for d in sorted(want)]
 
 
-@pytest.mark.parametrize("now, first, last", [
-    ("2031-01-05", "2031-01-05", "2031-01-24"),  # Eid al-Fitr is on January 25
-    ("2033-11-15", "2033-11-23", "2033-12-04"),  # Ramadan starts on November 23
-    ("2034-03-01", None, None),
+@pytest.mark.parametrize("now, offset, first, last", [
+    ("2031-01-05", 0, "2031-01-05", "2031-01-24"),  # Eid al-Fitr is on January 25
+    ("2033-11-15", 0, "2033-11-23", "2033-12-04"),  # Ramadan starts on November 23
+    ("2034-03-01", 0, None, None),
+    ("2033-12-04", 20, "2033-12-13", "2033-12-23"),
+    ("2034-06-01", 20, None, None),
 ])
 @pytest.mark.parametrize("shown_by", ["live_schedule", "calendar"])
-def test_ramadan_to_eid_in_the_years_that_have_one_of_them_twice(fppd, now, first, last, shown_by):
-    """From Ramadan to the day after Eid al-Fitr: 2030 has two Ramadans and
-    2033 two Eids, and fppd's tables hold only the first. In the 20 days from
-    `now` the entry runs during Ramadan, and not in the spring after.
+def test_ramadan_to_eid_in_the_years_that_have_one_of_them_twice(fppd, now, offset, first, last, shown_by):
+    """From Ramadan, or 20 days into it, to the day after Eid al-Fitr: 2030
+    has two Ramadans and 2033 two Eids, and fppd's tables hold only the first.
+    In the 20 days from `now` the entry runs during Ramadan, and not in the
+    spring after. (In the second Eid's own week, up to December 31, 2033, it
+    does go on: that needs the date.)
 
     Regression: c38e7f7dea. With the second Eid of 2033 missing the entry ran
     every night until the next one, in December 2034, and with the second
-    Ramadan of 2030 missing it did not run in January 2031."""
+    Ramadan of 2030 missing it did not run in January 2031. And d60f1f3e48:
+    the twelve days from Ramadan + 20 still ran for the year."""
     now = datetime.date.fromisoformat(now)
     show(fppd)
     fppd.settings(Locale="Global")
     fppd.write("config/schedule.json", [entry(7, "19:00:00", "20:00:00", startDate="Ramadan",
-                                              endDate="EidAlFitr", endDateOffset=1)])
+                                              startDateOffset=offset, endDate="EidAlFitr",
+                                              endDateOffset=1)])
     fppd.start(fake_time=f"{now} 12:00:00", tz=ZONE)
     until = now + 19 * DAY
     if shown_by == "calendar":
