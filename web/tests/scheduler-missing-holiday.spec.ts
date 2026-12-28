@@ -93,6 +93,16 @@ test('the row keeps the name of a missing holiday, warns, and can be moved to a 
   await expect(row.locator('.schDateTimeWarning')).toHaveCount(1);
 });
 
+test('a missing holiday whose name starts with a digit is marked too', async ({ page, request }) => {
+  // Regression: fpp ad6fbcd32d (FalconChristmas/fpp#3329).  The page took
+  // 4thofFppTests, made from "4th of Fpp Tests", for a date.
+  const name = '4thofFppTests';
+  expect((await request.post('/api/schedule', { data: [{ ...entry, startDate: name, endDate: name }] })).ok()).toBe(true);
+  const row = await openScheduler(page);
+  await expect(row.locator('select.holStartDate option:checked')).toHaveText(`${name} (missing)`);
+  await expect(row.locator('.schDateTimeWarning')).toHaveCount(2);
+});
+
 test('a holiday in the list, and a date, are not marked', async ({ page, request }) => {
   expect((await request.post('/api/configfile/user-holidays.json', { data: HOLIDAY })).ok()).toBe(true);
   expect((await request.post('/api/schedule', { data: [{ ...entry, endDate: `${new Date().getFullYear() + 1}-12-31` }] })).ok()).toBe(true);

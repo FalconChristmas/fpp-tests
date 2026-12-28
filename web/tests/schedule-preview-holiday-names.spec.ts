@@ -34,34 +34,38 @@ test.describe('schedule preview holiday names', () => {
     await request.delete(`/api/playlist/${PLAYLIST}`);
   });
 
-  test('an occurrence on a holiday is labelled with the holiday\'s name', async ({ page, request }) => {
-    // Regression: 229cdb45d (#2077).  The preview compared the entry's
-    // date with the occurrence's in full, which held only while fppd gave
-    // holidays a year (the year fppd's roll-forward picked, the bug fixed in
-    // the same commit); with yearless holidays no occurrence matched, and
-    // no holiday was ever named.  Also guards aa115948a: the preview names
-    // a user holiday only because it merges user-holidays.json into the
-    // locale's holidays, and fppd schedules it only because GetLocale() does.
-    // Two days from the player's today, with no year: a holiday every year.
-    const [month, day] = inPlayer('date', '-d', '+2 days', '+%m %d').trim().split(' ').map(Number);
-    const r = await request.post('/api/configfile/user-holidays.json', { data: [{ ...HOLIDAY, month, day }] });
-    expect(r.ok()).toBe(true);
-    const sch = await request.post('/api/schedule', { data: [{
-      enabled: 1, day: 7, playlist: PLAYLIST, startTime: '19:00:00', endTime: '20:00:00',
-      startDate: HOLIDAY.shortName, endDate: HOLIDAY.shortName, repeat: 0, stopType: 1 }] });
-    expect(sch.ok()).toBe(true);
-    // fppd knows the holiday once a reload has run after the file changed.
-    const mmdd = month * 100 + day;
-    await expect.poll(async () => {
-      await request.post('/api/schedule/reload');
-      const s = (await (await request.get('/api/fppd/schedule')).json()).schedule;
-      return [Object.values(s.entries ?? {}).map((e: any) => e.startDateInt), s.items.map((i: any) => i.startDateInt % 10000)];
-    }, { timeout: 15_000 }).toEqual([[mmdd], [mmdd]]);
+  for (const shortName of [HOLIDAY.shortName, '4thofFppTests']) {
+    test('an occurrence on a holiday is labelled with the holiday\'s name: ' + shortName, async ({ page, request }) => {
+      // Regression: 229cdb45d (#2077).  The preview compared the entry's
+      // date with the occurrence's in full, which held only while fppd gave
+      // holidays a year (the year fppd's roll-forward picked, the bug fixed in
+      // the same commit); with yearless holidays no occurrence matched, and
+      // no holiday was ever named.  Also guards aa115948a: the preview names
+      // a user holiday only because it merges user-holidays.json into the
+      // locale's holidays, and fppd schedules it only because GetLocale() does.
+      // Regression, 4thof...: ad6fbcd32d (FalconChristmas/fpp#3329).  A name that
+      // starts with a digit was taken for a date, by fppd and by the preview.
+      // Two days from the player's today, with no year: a holiday every year.
+      const [month, day] = inPlayer('date', '-d', '+2 days', '+%m %d').trim().split(' ').map(Number);
+      const r = await request.post('/api/configfile/user-holidays.json', { data: [{ ...HOLIDAY, shortName, month, day }] });
+      expect(r.ok()).toBe(true);
+      const sch = await request.post('/api/schedule', { data: [{
+        enabled: 1, day: 7, playlist: PLAYLIST, startTime: '19:00:00', endTime: '20:00:00',
+        startDate: shortName, endDate: shortName, repeat: 0, stopType: 1 }] });
+      expect(sch.ok()).toBe(true);
+      // fppd knows the holiday once a reload has run after the file changed.
+      const mmdd = month * 100 + day;
+      await expect.poll(async () => {
+        await request.post('/api/schedule/reload');
+        const s = (await (await request.get('/api/fppd/schedule')).json()).schedule;
+        return [Object.values(s.entries ?? {}).map((e: any) => `${e.startDate} ${e.startDateInt}`), s.items.map((i: any) => i.startDateInt % 10000)];
+      }, { timeout: 15_000 }).toEqual([[`${shortName} ${mmdd}`], [mmdd]]);
 
-    // lint: fragment, the preview's rows, which fpp.js loads into its dialog as they are
-    await page.goto('/schedulePreview.php');
-    const rows = page.locator('table.schedulePreviewTable tbody tr', { hasText: PLAYLIST });
-    await expect(rows.first()).toBeVisible();
-    await expect(rows.first()).toContainText(`(${HOLIDAY.name})`);
-  });
+      // lint: fragment, the preview's rows, which fpp.js loads into its dialog as they are
+      await page.goto('/schedulePreview.php');
+      const rows = page.locator('table.schedulePreviewTable tbody tr', { hasText: PLAYLIST });
+      await expect(rows.first()).toBeVisible();
+      await expect(rows.first()).toContainText(`(${HOLIDAY.name})`);
+    });
+  }
 });
