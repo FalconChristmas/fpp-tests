@@ -42,12 +42,14 @@ def test_next_skips_the_whole_dynamic_item(fppd, entries, after, want):
     assert trace(fppd) == want
 
 
-def test_next_on_a_last_dynamic_item_that_drains_its_queue_ends_the_playlist(fppd):
+@pytest.mark.parametrize("entries", [(pause(60), step(5), pause(60)), (pause(60),)], ids=["three_entries", "one_entry"])
+def test_next_on_a_last_dynamic_item_that_drains_its_queue_ends_the_playlist(fppd, entries):
     """The same with Drain Queue on, which reads the file again when its
     entries have played: Next is not a reason to.
 
-    Regression: ea94b38fd0 (fpp#3367)."""
-    next_in_the_dynamic_item(fppd, drainQueue=1)
+    Regression: ea94b38fd0 (fpp#3367). With one entry the file was read again
+    and the entry played once more; with three the next one played."""
+    next_in_the_dynamic_item(fppd, entries=entries, drainQueue=1)
     ends(fppd)
     assert trace(fppd) == "1"
 
