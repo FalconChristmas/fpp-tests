@@ -525,7 +525,7 @@ def wait_daemon(pid, timeout):
                 with open(f"/proc/{pid}/status") as f:
                     if "\nState:\tZ" in f.read():
                         return None
-            except FileNotFoundError:
+            except (FileNotFoundError, ProcessLookupError):  # gone, or reaped since the open
                 return None
         time.sleep(0.2)
     return False
