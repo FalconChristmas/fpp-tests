@@ -108,7 +108,7 @@ def test_a_native_plugin_is_not_blamed_for_the_commands_fppd_registered(fppd):
     commands and takes them back at the unload. The log doesn't ask the
     plugin to do it in its shutdown().
 
-    Regression: c2f223f750 (fpp#3357)."""
+    Regression: c2f223f750 (fpp#3430)."""
     commands_plugin(fppd, callbacks=False)
     plugin_build.build_and_install(fppd, "abiplugin.cpp", NAME)
     fppd.start()
