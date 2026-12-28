@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
-import { MEDIA, readFile, settingInFile, snapshotSettings } from './settings-file';
+import { php } from './privacy-helpers';
+import { MEDIA, putFile, readFile, settingInFile, snapshotSettings } from './settings-file';
 
 // A setting changed to a value that is the same number written another way
 // ("0123456" to "123456", "1e3" to "1000") is saved like any other.
@@ -46,3 +47,13 @@ test("a plugin's setting changed from 007 to 7 is saved", async ({ request }) =>
     expect(readFile(PLUGIN_FILE)).toBe(`Code = "${v}"\n`);
   }
 });
+
+// Regression: bbf014fc8 (fpp#3452).  As text, PHP's false is empty: over a
+// stored 0 or 1 an empty value was written.
+for (const [stored, value, saved] of [['0', 'false', '0'], ['1', 'false', '0'], ['1', 'true', '1'], ['0', 'true', '1']]) {
+  test(`${value} from a plugin's PHP over a stored ${stored} is saved as ${saved}`, () => {
+    putFile(PLUGIN_FILE, `Enabled = "${stored}"\n`);
+    expect(php(`echo var_export(WriteSettingToFile('Enabled', ${value}, '${PLUGIN}'), true);`)).toBe('true');
+    expect(readFile(PLUGIN_FILE)).toBe(`Enabled = "${saved}"\n`);
+  });
+}
