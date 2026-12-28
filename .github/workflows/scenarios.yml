@@ -122,11 +122,17 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
+      # Every shard builds the same tree, so one cache per flavor and run is
+      # enough: shard 1 of a run on main saves it below, and every shard, the
+      # web job and the pull requests start from it. Not coverage: its objects
+      # name the directory they were built in, which has the commit in its
+      # name, so another commit's are never used.
       - name: Restore ccache
-        uses: actions/cache@v5
+        if: env.FLAVOR != 'coverage'
+        uses: actions/cache/restore@v5
         with:
           path: .ccache
-          key: ccache-${{ env.FLAVOR }}-${{ github.run_id }}-${{ matrix.shard }}
+          key: ccache-${{ env.FLAVOR }}-${{ github.run_id }}
           restore-keys: ccache-${{ env.FLAVOR }}-
 
       # TSan maps its shadow at fixed addresses and dies on start ("unexpected
@@ -139,6 +145,7 @@ jobs:
       - name: Build fpp and run scenarios
         env:
           FPP_TESTS_CCACHE: .ccache
+          CCACHE_MAXSIZE: 300M
           PYTEST_ARGS: ${{ github.event.inputs.pytest_args }}
           # A NOPCH build failure fails the run, except for an fpp ref asked
           # for by hand, which may be an old commit that needs the PCH.
@@ -151,6 +158,19 @@ jobs:
             FILES=$(python3 scripts/shard.py --flavor "$FLAVOR" "$SHARD" "$SHARDS")
           fi
           ./run.sh --fpp fpp --ref HEAD --flavor "$FLAVOR" $NOPCH -v -rA $PYTEST_ARGS $FILES
+
+      # Also when a scenario failed: the objects are good all the same (a
+      # compile that fails leaves none). Only from main and for fpp's master:
+      # what a pull request or a run on an old commit saves would push out
+      # what the others start from (GitHub keeps 10 GB per repository).
+      - name: Save ccache
+        if: >-
+          !cancelled() && env.FLAVOR != 'coverage' && matrix.shard == 1 && github.ref == 'refs/heads/main' &&
+          (github.event_name == 'schedule' || github.event.inputs.fpp_ref == 'master')
+        uses: actions/cache/save@v5
+        with:
+          path: .ccache
+          key: ccache-${{ env.FLAVOR }}-${{ github.run_id }}
 
       # The container writes the artifacts as root, some of them unreadable
       # to the runner user that uploads them.
@@ -631,14 +651,13 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
+      # The scenarios job's: it builds the same tree.
       - name: Restore ccache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: .ccache
-          key: ccache-web-${{ env.FLAVOR }}-${{ github.run_id }}-${{ matrix.shard }}
-          restore-keys: |
-            ccache-web-${{ env.FLAVOR }}-
-            ccache-${{ env.FLAVOR }}-
+          key: ccache-${{ env.FLAVOR }}-${{ github.run_id }}
+          restore-keys: ccache-${{ env.FLAVOR }}-
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -656,6 +675,7 @@ jobs:
       - name: Build fpp, serve the UI and run the suite
         env:
           FPP_TESTS_CCACHE: .ccache
+          CCACHE_MAXSIZE: 300M
           PLAYWRIGHT_ARGS: ${{ github.event.inputs.playwright_args }}
           NOPCH: ${{ (github.event_name != 'workflow_dispatch' || github.event.inputs.fpp_ref == 'master') && '--nopch' || '' }}
         # PLAYWRIGHT_ARGS and SHARDARG are left unquoted on purpose, to split
@@ -781,15 +801,6 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
-      - name: Restore ccache
-        uses: actions/cache@v5
-        with:
-          path: .ccache
-          key: ccache-web-coverage-${{ github.run_id }}-${{ matrix.shard }}
-          restore-keys: |
-            ccache-coverage-
-            ccache-web-coverage-
-
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
@@ -806,7 +817,6 @@ jobs:
       - name: Build fpp, serve the UI and run the suite with coverage
         continue-on-error: true
         env:
-          FPP_TESTS_CCACHE: .ccache
           PLAYWRIGHT_ARGS: ${{ github.event.inputs.playwright_args }}
           NOPCH: ${{ (github.event_name != 'workflow_dispatch' || github.event.inputs.fpp_ref == 'master') && '--nopch' || '' }}
         # PLAYWRIGHT_ARGS and SHARDARG are left unquoted on purpose, to split

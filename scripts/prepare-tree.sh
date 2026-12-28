@@ -27,11 +27,14 @@ TREE="/work/$(echo "$SHA" | cut -c1-12)-$FLAVOR$TREE_SUFFIX"
 IMAGE_ID=$(docker image inspect -f '{{.Id}}' "$ENV_IMAGE")
 
 # ccache lives in a named volume, or in a host directory when
-# FPP_TESTS_CCACHE is set (CI caches that directory between runs).
+# FPP_TESTS_CCACHE is set (CI caches that directory between runs, and sets
+# CCACHE_MAXSIZE so that it stays small).
 CCACHE_MOUNT="fpp-tests-ccache:/ccache"
+CCACHE_LIMIT=""
 if [ -n "$FPP_TESTS_CCACHE" ]; then
     mkdir -p "$FPP_TESTS_CCACHE"
     CCACHE_MOUNT="$(cd "$FPP_TESTS_CCACHE" && pwd):/ccache"
+    CCACHE_LIMIT="-e CCACHE_MAXSIZE"
 fi
 # fppd's exit path visits every descriptor up to the open-file limit, and
 # some Docker setups (WSL's) default it to 2^30: under TSan that takes longer
@@ -52,7 +55,7 @@ for h in github.com www.github.com api.github.com codeload.github.com \
     raw.githubusercontent.com objects.githubusercontent.com; do
     LOOPBACK_HOSTS="$LOOPBACK_HOSTS --add-host $h:127.0.0.1"
 done
-DOCKER="docker run --rm --ulimit nofile=1048576:1048576 -v fpp-tests-work:/work -v $CCACHE_MOUNT -e FPP_TESTS_IMAGE=$IMAGE_ID -e FPP_TESTS_NOPCH $LOOPBACK_HOSTS"
+DOCKER="docker run --rm --ulimit nofile=1048576:1048576 -v fpp-tests-work:/work -v $CCACHE_MOUNT -e FPP_TESTS_IMAGE=$IMAGE_ID -e FPP_TESTS_NOPCH $CCACHE_LIMIT $LOOPBACK_HOSTS"
 
 # Each built tree is ~190MB (build-fpp.sh drops the objects); keep the most
 # recently used FPP_TESTS_KEEP_TREES. A run holds a shared lock on its tree
