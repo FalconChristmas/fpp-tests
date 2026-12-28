@@ -112,6 +112,66 @@ def test_preset_task_triggers_its_preset(fppd):
                   what="the preset task to run")
 
 
+PRESETS = {"commands": [{"name": "Mark", "command": "Set Variable",
+                         "args": ["mark", "Value", "7"], "multisyncCommand": False}]}
+
+
+def preset_task(preset):
+    return {"name": "p", "enabled": True, "intervalMS": 60000, "type": "preset", "preset": preset}
+
+
+@pytest.mark.parametrize("preset, error", [("Mark", ""), ("Gone", "Gone"), ("", "No Command Preset")],
+                         ids=["there", "gone", "none_selected"])
+def test_a_preset_tasks_status_says_whether_the_preset_ran(fppd, preset, error):
+    """A preset task whose Command Preset was renamed or deleted, or that has
+    none, shows an error; one whose preset ran is OK.
+
+    Regression: 484fec5815 (fpp#3387). Every run was recorded as OK."""
+    fppd.write("config/commandPresets.json", PRESETS)
+    fppd.write("config/recurringtasks.json", [preset_task(preset)])
+    fppd.start()
+    fppd.wait_for(lambda: (task_status(fppd, "p") or {}).get("hasRun"), what="the task's first run")
+    st = task_status(fppd, "p")
+    assert variable(fppd, "mark") == (None if error else "7")
+    assert st["lastOk"] is (not error) and error in st["lastError"], st
+
+
+def test_a_preset_tasks_error_goes_once_the_preset_is_back(fppd):
+    """The status is the last run's: an error without the preset, and OK on the
+    next run with the preset there again.
+
+    Regression, the error: 484fec5815 (fpp#3387)."""
+    fppd.write("config/commandPresets.json", {"commands": []})
+    fppd.start()
+    test = {"command": "test", "task": preset_task("Mark")}
+    fppd.write("config/recurringtasks.json", [dict(preset_task("Mark"), enabled=False)])
+    fppd.post("/fppd/recurringtasks", {"command": "reload"})
+    fppd.post("/fppd/recurringtasks", test)
+    before = task_status(fppd, "p")
+    fppd.write("config/commandPresets.json", PRESETS)
+    # The presets are read again when fppd sees that the file changed.
+    fppd.wait_for(lambda: fppd.post("/fppd/recurringtasks", test)["ok"], timeout=15, interval=0.25,
+                  what="a run to find the preset again")
+    after = task_status(fppd, "p")
+    assert (before["lastOk"], after["lastOk"], after["lastError"]) == (False, True, ""), (before, after)
+
+
+@pytest.mark.parametrize("task, ok", [
+    (preset_task("Mark"), True),
+    ({"name": "p", "type": "command", "command": "No Such Command", "args": []}, False),
+    (preset_task("Gone"), False),
+], ids=["preset_there", "command_not_there", "preset_gone"])
+def test_a_test_run_says_whether_the_preset_was_there(fppd, task, ok):
+    """A Test Run (POST /api/fppd/recurringtasks) of a preset task whose preset
+    is gone is answered with an error, as one of a command there is not.
+
+    Regression, the preset that is gone: 484fec5815 (fpp#3387)."""
+    fppd.write("config/commandPresets.json", PRESETS)
+    fppd.start()
+    r = fppd.post("/fppd/recurringtasks", {"command": "test", "task": task})
+    assert r["ok"] is ok and bool(r["error"]) is not ok, r
+
+
 def test_disabled_task_and_interval_floor(fppd, endpoint):
     """A disabled task never runs, and an interval below the 30 s floor runs
     at the floor, not continuously."""
