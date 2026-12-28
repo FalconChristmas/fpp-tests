@@ -77,7 +77,8 @@ def test_next_after_stop_gracefully_in_the_global_pause(fppd, in_gap, lead_out, 
 
     Regression, in the global pause: a07ec985a8 (fpp#3305). Next ended the
     pause without finishing the item waiting behind it, and the playlist
-    stayed "stopping gracefully" until Stop Now."""
+    stayed "stopping gracefully" until Stop Now. Since c21882edd7 (fpp#3365)
+    Stop Gracefully ends the pause itself, mostly before Next gets there."""
     if in_gap:
         play(fppd, [step(1), step(2), step(3)], lead_out)
         wait_in_gap(fppd, "1")
@@ -131,7 +132,11 @@ def test_stop_gracefully_between_two_passes_of_instant_items(fppd):
     fppd.write("playlists/P.json", playlist("P", main=[step(1), step(2)]))
     fppd.start()
     start(fppd, "P", True)
-    fppd.wait_for(lambda: trace(fppd).startswith("12"), interval=0.02, what="the first pass")
+    # The wait begins when the playlist is back at its first item, number 2
+    # after the lead-in's one. A stop that lands before that finds the second
+    # item still current.
+    fppd.wait_for(lambda: (trace(fppd) or "").endswith("2") and status(fppd)["current_playlist"]["index"] == "2",
+                  interval=0.02, what="the wait after a pass")
     fppd.command("Stop Gracefully")
     assert status_name(fppd) in ("stopping gracefully", "idle")
     stopped = trace(fppd)
