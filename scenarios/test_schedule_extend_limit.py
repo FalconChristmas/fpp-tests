@@ -526,3 +526,67 @@ def test_a_playlist_finishing_its_last_song_is_not_started_again(fppd, repeat):
     assert fppd.command("Extend Schedule", "60", "300") == "Schedule Updated"
     plays(fppd, "", timeout=25)
     stays(fppd, "", 5)
+
+
+def test_undoing_a_shortening_brings_the_other_runs_back(fppd):
+    """Show starts every 10 minutes from 12:00 to 12:40. At 12:25:05 Extend
+    Schedule by -15 minutes ends the run that plays, and leaves no time for
+    another one. Undoing that while Late plays brings back the run at 12:30.
+
+    Regression: b476daecd6 (fpp#3400). The end of all runs stayed at 12:25, so
+    Late went on. (Before b501bca726 it came back.)"""
+    for name in ("Show", "Late"):
+        fppd.write(f"playlists/{name}.json", playlist(name, main=[pause(600)]))
+    fppd.write("config/schedule.json", [entry(7, "12:00:00", "12:40:00", repeat=1000, stopType=1),
+                                        entry(7, "11:50:00", "13:30:00", playlist="Late", stopType=1)])
+    fppd.start(fake_time=f"{DAY} 12:25:05", tz=ZONE)
+    plays(fppd, "Show")
+    assert fppd.command("Extend Schedule", "-900", "14400") == "Schedule Updated"
+    plays(fppd, "Late")
+    gone(fppd, 0)
+    assert fppd.command("Extend Schedule", "900", "14400") == "Schedule Updated"
+    fppd.wait_for(lambda: times(fppd, 0)[-1:] == [("12:30:00", "12:40:00")], timeout=6, interval=0.2,
+                  what="the run at 12:30 to be back")
+    shortly_before(fppd, f"{DAY} 12:30:00")
+    stays(fppd, "Late", 4)
+    plays(fppd, "Show")
+
+
+def test_a_later_extension_does_not_bring_a_skipped_command_back(fppd):
+    """A command due at 12:10 is skipped: at 12:09:05 Extend Schedule by -75 s
+    moves it to a time that has passed. An extension of an hour at 12:40 has
+    nothing to do with it, as its own time has passed too.
+
+    Regression: b476daecd6 (fpp#3400). The command was planned at 13:08:45, in
+    the middle of the show. (Before b501bca726 it wasn't.)"""
+    start_show(fppd, [entry(7, "12:00:00", "14:00:00"), command_entry("12:10:00")], f"{DAY} 12:09:05")
+    assert fppd.command("Extend Schedule", "-75", "600") == "Schedule Updated"
+    gone(fppd, 1)
+    fppd.set_clock(f"{DAY} 12:40:00")
+    extend_all(fppd, [(3600, 600)])
+    assert show_ends(fppd) == "14:58"
+    assert times(fppd, 1) == [], "the command is planned again"
+
+
+@pytest.mark.parametrize("late, seconds, back", [
+    ({"startTime": "12:09:35", "endTime": "12:20:00"}, 20, [("12:09:35", "12:20:00")]),
+    ({"startTime": "12:09:35", "endTime": "12:10:00"}, 45, [("12:09:35", "12:10:00")]),
+    ({"startTime": "12:10:00", "endTime": "12:20:00", "repeat": 500}, 45,
+     [("12:10:00", "12:15:00"), ("12:15:00", "12:20:00")]),
+], ids=["start_of_a_waiting_playlist", "end_of_a_waiting_playlist", "start_of_a_repeating_one"])
+def test_undoing_works_until_the_own_time_has_passed(fppd, late, seconds, back):
+    """Late waits behind Show. At 12:09:05 Extend Schedule moves its start or
+    end to 12:09:15, which passes while Show plays. Undoing that puts Late back
+    at its own times, as those are still ahead.
+
+    Regression: b476daecd6 (fpp#3400). A time that had passed was over, also for
+    a playlist that hadn't played. (Before b501bca726 it came back.)"""
+    schedule = [entry(7, "12:00:00", "13:00:00", stopType=1), entry(7, "", "", playlist="Late", stopType=1)]
+    schedule[1].update(late)
+    start_show(fppd, schedule, f"{DAY} 12:09:05")
+    assert fppd.command("Extend Schedule", str(-seconds), "14400") == "Schedule Updated"
+    wait_clock(fppd, f"{DAY} 12:09:18")
+    assert times(fppd, 1) != back, "the extension didn't move Late"
+    assert fppd.command("Extend Schedule", str(seconds), "14400") == "Schedule Updated"
+    time.sleep(2.5)  # loaded on the scheduler's next pass
+    assert times(fppd, 1) == back
