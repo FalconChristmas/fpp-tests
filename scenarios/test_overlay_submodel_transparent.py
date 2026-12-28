@@ -9,6 +9,7 @@ from ddp import DdpReceiver
 from fseq import solid_frames
 from show import install
 from test_overlay_image_effect import flat, write_png
+from test_overlay_model_reload import post_models
 from test_overlays import CHANNELS, WIDTH, fill, keeps_sending, matrix, put, setup, submodel, wait_output
 
 X0, Y0, W, H = 3, 2, 4, 2
@@ -251,3 +252,78 @@ def test_a_submodel_turned_on_again_is_whole(fppd, state):
         wait_output(fppd, rx, lambda f: not any(f[at:at + 6]), "the second submodel to be gone")
         fppd.command("Overlay Model State", "Below", state)
         wait_output(fppd, rx, lambda f: f == corner(red), "the first submodel again", timeout=3)
+
+
+@pytest.mark.parametrize("state", ["Transparent", "TransparentRGB"])
+@pytest.mark.parametrize("data, x2, y2, w, h", [("1,2,1", 1, 0, 2, 1), ("1;2;1", 0, 1, 1, 2)], ids=["row", "column"])
+def test_a_node_under_two_submodels_stays_lit(fppd, state, data, x2, y2, w, h):
+    """Node 1 of a custom model is in two cells of its grid, each under a
+    transparent submodel of its own. The first submodel lights it. The second
+    one draws its other pixel, again and again, and is black on node 1, which
+    stays lit.
+
+    Regression: 73baf91c64. Of the first submodel only the cells under the second one
+    were looked at, so node 1 went dark."""
+    width, height = (1, 3) if ";" in data else (3, 1)
+    red, blue = (200, 0, 0), (0, 0, 200)
+    setup(fppd, [dict(matrix(width=width, height=height), Orientation="custom", data=data, ChannelCount=6),
+                 submodel("One", "M", 0, 0, 1, 1), submodel("Two", "M", x2, y2, w, h)])
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        fppd.command("Overlay Model State", "Two", state)
+        fppd.command("Overlay Model Fill", "One", state, "#C80000")
+        wait_output(fppd, rx, lambda f: f[:6] == bytes(red + (0, 0, 0)), "the first submodel")
+        since = time.monotonic()
+        for rgb in (blue, (0, 0, 0), blue, (0, 0, 0), blue):
+            put(fppd, "model/Two/pixel", {"X": 0, "Y": 0, "RGB": list(rgb)})
+            wait_output(fppd, rx, lambda f: f[3:6] == bytes(rgb), "the second submodel's pixel")
+        assert {f[:3] for _, f in rx.snapshot(since)} == {bytes(red)}, "node 1 went dark"
+        # and it is not stuck: with the first one cleared it is dark
+        fppd.command("Overlay Model Clear", "One")
+        wait_output(fppd, rx, lambda f: f[:6] == bytes((0, 0, 0) + blue), "the first submodel to be gone", timeout=3)
+
+
+def test_a_submodel_put_in_another_state_is_drawn_in_it(fppd):
+    """An opaque submodel with one lit pixel is made transparent: the parent's
+    picture is seen around that pixel. Made opaque again, it is black there.
+
+    Regression: 73baf91c64. The new state was not used until the submodel or its
+    parent drew something."""
+    red, green = (200, 0, 0), (0, 150, 0)
+    setup(fppd, [matrix(), submodel("Corner", "M", X0, Y0, 2, 1)])
+    at = (Y0 * WIDTH + X0) * 3
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        fill(fppd, "M", green)
+        fppd.command("Overlay Model State", "Corner", "Enabled")
+        put(fppd, "model/Corner/pixel", {"X": 0, "Y": 0, "RGB": list(red)})
+        for state, rest in (("Enabled", (0, 0, 0)), ("TransparentRGB", green), ("Enabled", (0, 0, 0))):
+            fppd.command("Overlay Model State", "Corner", state)
+            wait_output(fppd, rx, lambda f: f[at:at + 6] == bytes(red + rest), f"the submodel {state}", timeout=3)
+
+
+@pytest.mark.parametrize("gone", ["Below", "M"], ids=["submodel removed", "parent replaced"])
+def test_a_submodel_is_drawn_after_the_models_were_reloaded(fppd, gone):
+    """Two submodels overlap. The lower one is removed, or their parent is
+    replaced by one wired from another corner, while fppd runs. The upper one is drawn
+    again: it is there, alone, and nothing that was freed is used (ASan)."""
+    red, blue = (200, 0, 0), (0, 0, 200)
+    below, above = submodel("Below", "M", X0, Y0, W, H), submodel("Above", "M", X0, Y0, W, H)
+    setup(fppd, [matrix(), below, above])
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        fppd.command("Overlay Model Fill", "Below", "TransparentRGB", "#C80000")
+        fppd.command("Overlay Model Fill", "Above", "TransparentRGB", "#0000C8")
+        wait_output(fppd, rx, lambda f: f == corner(blue), "both submodels")
+        if gone == "Below":
+            post_models(fppd, [matrix(), above])
+        else:
+            post_models(fppd, [dict(matrix(), StartCorner="BL"), below, above])
+        for rgb, colour in (("#00C800", (0, 200, 0)), ("#0000C8", blue)):
+            fppd.command("Overlay Model Fill", "Above", "TransparentRGB", rgb)
+            wait_output(fppd, rx, lambda f: sum(f[i:i + 3] == bytes(colour) for i in range(0, CHANNELS, 3)) == W * H,
+                        "the upper submodel")
+            keeps_sending(rx)
+        fppd.command("Overlay Model Clear", "Above")
+        wait_output(fppd, rx, lambda f: bytes(blue) not in [f[i:i + 3] for i in range(0, CHANNELS, 3)],
+                    "the upper submodel to be gone", timeout=3)
