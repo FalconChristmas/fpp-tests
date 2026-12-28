@@ -8,6 +8,7 @@ import pytest
 from ddp import DdpReceiver
 from framebuffer import FakeFb
 from test_fbdev import MODEL, fb_model
+from test_overlay_model_reload import post_models
 from test_overlays import CHANNELS, WIDTH, effect, fill, keeps_sending, matrix, setup, submodel, wait_output
 
 
@@ -87,7 +88,7 @@ def test_submodels_stay_on_a_parent_that_runs_an_effect(fppd):
         effect(fppd, "M", "Blink", Speed="200", Intensity="50", Color1="#00003C", Color2="#000046")
         wait_output(fppd, rx, lambda f: f[-1] in (60, 70), "the effect")
         since = time.monotonic()
-        time.sleep(2)
+        assert rx.wait_frames(40, since=since), "output stopped"
         frames = [f for _, f in rx.snapshot(since)]
     assert {f[-1] for f in frames} == {60, 70}, "the effect stands still"
     # The effect draws on its own thread, so a frame can catch it at work
@@ -118,9 +119,10 @@ def test_the_submodel_drawn_last_stays_on_top_when_the_parent_changes(fppd, last
             assert rx.last()[:6] == bytes(colour[last] * 2), f"{last} is no longer on top"
 
 
-def test_a_submodel_of_a_submodel_stays_when_that_is_filled_anew(fppd):
-    """Inner lies on Middle, which lies on model M. Middle is filled anew:
-    Inner is still on top of it.
+@pytest.mark.parametrize("anew", ["Middle", "M"])
+def test_a_submodel_of_a_submodel_stays_when_what_is_below_is_filled_anew(fppd, anew):
+    """Inner lies on Middle, which lies on model M. Middle, or M, is filled
+    anew: what lies above is still on top of it.
 
     Regression: ec65ba0bfa. Middle, drawn first, was clean when Inner looked
     whether it had changed."""
@@ -132,10 +134,100 @@ def test_a_submodel_of_a_submodel_stays_when_that_is_filled_anew(fppd):
         fill(fppd, "Middle", (0, 50, 0))
         fill(fppd, "Inner", red)
         wait_output(fppd, rx, lambda f: f[:12] == bytes((0, 50, 0) + red * 2 + (0, 50, 0)), "all three")
-        fill(fppd, "Middle", (0, 60, 0))
-        wait_output(fppd, rx, lambda f: f[:3] == bytes((0, 60, 0)), "the new fill")
+        middle = (0, 60, 0) if anew == "Middle" else (0, 50, 0)
+        rest = (0, 0, 50) if anew == "Middle" else (0, 60, 0)
+        fill(fppd, anew, (0, 60, 0))
+        at = 0 if anew == "Middle" else 12
+        wait_output(fppd, rx, lambda f: f[at:at + 3] == bytes((0, 60, 0)), "the new fill")
         keeps_sending(rx)
-        assert rx.last()[3:9] == bytes(red * 2), "the inner submodel is gone"
+        assert rx.last()[:15] == bytes(middle + red * 2 + middle + rest), "a submodel is gone"
+
+
+@pytest.mark.parametrize("order", [("Inner", "Middle", "Right"), ("Middle", "Inner", "Right"),
+                                   ("Right", "Inner", "Middle", "Right"), ("Right", "Middle", "Inner")],
+                         ids=" then ".join)
+def test_a_model_and_a_submodel_with_its_own_are_filled_at_once(fppd, order):
+    """Middle and Right lie side by side on model M, and Inner lies on Middle.
+    They are lit in `order`, one frame after the other. Then one command
+    fills M and Middle: Inner and Right are still on top.
+
+    Regression: c991806c2f. Drawing Inner drew Middle too and marked M as clean
+    before Right had looked whether it had changed, so Right was gone."""
+    colour = {"Middle": (0, 50, 0), "Inner": (200, 0, 0), "Right": (0, 0, 200)}
+    at = {"Middle": 0, "Inner": 3, "Right": 18}
+    setup(fppd, [matrix(), submodel("Middle", "M", 0, 0, 4, 1), submodel("Inner", "Middle", 1, 0, 2, 1),
+                 submodel("Right", "M", 6, 0, 2, 1)])
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        fill(fppd, "M", (0, 0, 50))
+        for name in order:
+            fill(fppd, name, colour[name])
+            wait_output(fppd, rx, lambda f: f[at[name]:at[name] + 3] == bytes(colour[name]), name)
+            rx.wait_frames(3, since=time.monotonic())
+        fppd.command("Overlay Model Fill", "M,Middle", "Enabled", "#003C00")
+        wait_output(fppd, rx, lambda f: f[-3:] == bytes((0, 60, 0)), "the new fill")
+        keeps_sending(rx)
+        new, row = (0, 60, 0), rx.last()[:27]
+        assert row == bytes(new + colour["Inner"] * 2 + new * 3 + colour["Right"] * 2 + new)
+
+
+def many_submodels(start=1):
+    """A model M with 100 submodels on the same pixels, which take a good part
+    of a frame to draw."""
+    return [matrix(start=start, width=128, height=128)] + [submodel(f"S{i}", "M", 60, 0, 60, 120) for i in range(100)]
+
+
+def test_a_submodel_stays_when_its_parent_changes_while_others_are_drawn(fppd):
+    """N, with the submodel On N, is filled while the many submodels of model M
+    are drawn: On N is still there, every time.
+
+    Regression: c991806c2f. On N had been looked at already, and N was clean once
+    it was drawn, so its fill covered the submodel for good."""
+    setup(fppd, many_submodels(start=151) + [matrix("N"), submodel("On N", "N", 0, 0, 2, 1)])
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        fill(fppd, "On N", (200, 0, 0))
+        for i in range(100):
+            fill(fppd, f"S{i}", (200, 0, 0))
+        for i in range(40):
+            # The first time makes them the ones drawn last, so that On N is
+            # looked at before them the second time
+            for blue in (100, 200):
+                fill(fppd, "M", (0, 0, blue))
+                if blue == 100:
+                    rx.wait_frames(3, since=time.monotonic())
+            time.sleep(0.003 * (i % 9))  # another moment of the frame each time
+            fill(fppd, "N", (0, 0, 101 + i))
+            wait_output(fppd, rx, lambda f: f[-1] == 101 + i, "the fill")
+            wait_output(fppd, rx, lambda f: f[:6] == bytes((200, 0, 0) * 2), f"the submodel in round {i}", timeout=2)
+
+
+def test_a_model_cleared_and_turned_off_under_its_submodels_goes_dark(fppd):
+    """During a playlist's pause, a filled model with many lit submodels is
+    cleared and then disabled, again and again: its fill is gone every time.
+    With the fault it stayed after about one round in five.
+
+    Regression: c991806c2f. The model was marked as clean once the first
+    submodel was drawn, long before it went out. Disabling takes a clean
+    model for one that has gone out, so the clear was lost."""
+    setup(fppd, many_submodels())
+    fppd.write("playlists/Pause.json", {"name": "Pause", "repeat": 0, "loopCount": 0, "leadIn": [], "leadOut": [],
+                                        "mainPlaylist": [{"type": "pause", "enabled": 1, "playOnce": 0,
+                                                          "duration": 600}]})
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        # With no playlist the channels are blanked before every frame
+        fppd.command("Start Playlist", "Pause", "false", "false")
+        fppd.wait_for(lambda: fppd.get("/fppd/status")["status_name"] == "playing", what="the playlist")
+        for i in range(100):
+            fill(fppd, f"S{i}", (200, 0, 0))
+        for i in range(40):
+            fill(fppd, "M", (0, 0, 200))
+            wait_output(fppd, rx, lambda f: f[:3] == bytes((0, 0, 200)), "the fill")
+            time.sleep(0.003 * (i % 9))  # another moment of the frame each time
+            fppd.command("Overlay Model Clear", "M")
+            fppd.command("Overlay Model State", "M", "Disabled")
+            wait_output(fppd, rx, lambda f: not any(f[:3]), f"the fill to be gone in round {i}", timeout=2)
 
 
 def test_submodels_of_a_framebuffer_are_all_on_the_display(fppd):
@@ -163,6 +255,30 @@ def test_submodels_of_a_framebuffer_are_all_on_the_display(fppd):
     fill(fppd, MODEL, (0, 0, 60))
     fppd.wait_for(lambda: shown()[2] == (0, 0, 60), what="the new fill on the display")
     fppd.wait_for(lambda: shown() == (red, green, (0, 0, 60)), timeout=3, what="both submodels on the new fill")
+
+
+@pytest.mark.parametrize("parent_filled", [False, True], ids=["alone", "and filled"])
+def test_a_framebuffer_added_after_its_submodel_was_lit_shows_it(fppd, parent_filled):
+    """A submodel is filled while the framebuffer it lies on is not defined
+    yet. The framebuffer is added, without a restart: the display shows the
+    submodel, and the framebuffer's own fill around it.
+
+    Regression: c991806c2f. The framebuffer was not active, as nothing had told
+    it of the submodel, so it was never drawn."""
+    fb = FakeFb(fppd)
+    fb_model(fppd)
+    path, left = "config/model-overlays.json", submodel("Left", MODEL, 0, 0, 8, 8)
+    with open(f"{fppd.media}/{path}") as f:
+        screen = json.load(f)["models"]
+    fppd.write(path, {"autoCreate": False, "models": [left]})
+    fb.start()
+    fill(fppd, "Left", (200, 0, 0))
+    post_models(fppd, screen + [left])
+    if parent_filled:
+        fill(fppd, MODEL, (0, 0, 60))
+    want = (200, 0, 0), (0, 0, 60) if parent_filled else (0, 0, 0)
+    fppd.wait_for(lambda: fb.mode() and (fb.pixels()[1][1], fb.pixels()[20][40]) == want, timeout=5,
+                  what="the submodel on the display")
 
 
 def test_a_custom_model_node_number_of_more_than_ten_characters_is_ignored(fppd):
