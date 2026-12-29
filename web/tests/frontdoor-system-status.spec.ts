@@ -11,7 +11,7 @@ import { putFile, setSettingInFile, snapshotSettings } from './settings-file';
 // What it must not do is answer differently.  A query with an escape in it is
 // still PHP's to answer, so both answers are there to compare.
 //
-// Added by: fpp 26d12655a.
+// Added by: fpp 26d12655a; 8930cc651 asks PHP once a minute.
 
 test.skip(!container || !frontdoor, "run-web.sh --frontdoor's player: the front door is FPP 11's");
 
@@ -91,6 +91,17 @@ test('polls that find nothing changed do not each run PHP', async ({ request }) 
     inPlayer('sh', '-c', `: > ${log}`);
     await Promise.all(Array.from({ length: 30 }, () => get(request)));
     expect(runs()).toBeLessThanOrEqual(2);
+
+    // Nor do they as time passes, and what changes with it is still told.
+    inPlayer('sh', '-c', `: > ${log}`);
+    const cpu = new Set<number>();
+    const until = Date.now() + 16_000;
+    while (Date.now() < until) {
+      cpu.add((await get(request)).advancedView.Utilization.CPU);
+      await new Promise((r) => setTimeout(r, 1_000));
+    }
+    expect(runs()).toBeLessThanOrEqual(1);
+    expect(cpu.size, [...cpu].join(' ')).toBeGreaterThan(1);
   } finally {
     inPlayer('mv', '-f', `${ip}.fpp-tests`, ip);
     inPlayer('rm', '-f', log);
