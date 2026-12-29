@@ -231,6 +231,32 @@ def test_a_scheduled_show_about_to_end_and_a_restart(fppd, audio):
     check_told_to_stop(cap, at, *STOP_SONG, then_plays=True)
 
 
+@pytest.mark.parametrize("left", [6, -3], ids=["just before", "after"])
+def test_an_extended_show_that_a_restart_ends(fppd, audio, left):
+    """Extend Schedule lets a scheduled song play past its end on the schedule,
+    and fppd is restarted just before that end, or after it. The new fppd knows
+    nothing of the extension and won't go on with the song for long, or at all,
+    so the remote is told to stop.
+
+    Regression: 4b1521dbb5. The old fppd's schedule still had the extension, so
+    just before the end the song was taken for one that goes on. After the end
+    passes on both sides as long as a load drops a show whose own end has passed,
+    extended or not; with fpp#3400 a load keeps it."""
+    player(fppd)
+    begin, end = window(-60, 20)
+    fppd.write("config/schedule.json", [schedule_entry("Song", begin, end)])
+    with UdpCapture(PORT, REMOTE) as cap:
+        fppd.start()
+        wait_told(fppd, cap, "fseq start Song.fseq")
+        assert fppd.command("Extend Schedule", "300", "3600") == "Schedule Updated"
+        fppd.wait_for(lambda: time.time() > end.timestamp() - left, timeout=60, what="the time of the restart")
+        # The control: it plays, also past its end on the schedule.
+        assert status(fppd).get("status_name") == "playing"
+        at = restarted(fppd, lambda: fppd.command("Restart FPPD"))
+        time.sleep(2)
+    check_told_to_stop(cap, at, *STOP_SONG, then_plays=left > 0)
+
+
 @pytest.mark.parametrize("schedule", ["alone", "over an earlier one"])
 def test_a_scheduled_show_that_resumes_is_not_stopped(fppd, audio, schedule):
     """A song the schedule started plays when fppd is restarted, and the new
