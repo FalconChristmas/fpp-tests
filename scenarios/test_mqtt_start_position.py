@@ -25,7 +25,7 @@ def ask(fppd, item, name="P"):
         time.sleep(0.3)  # a retained confirmation of the one before
         before = len(s.got)
         publish(f"set/playlist/{name}/startPosition", str(item))
-        fppd.wait_for(lambda: CONFIRMED + str(item) in s.got[before:], timeout=5, interval=0.05,
+        fppd.wait_for(lambda: CONFIRMED + str(item).strip() in s.got[before:], timeout=5, interval=0.05,
                       what=f"fppd to confirm item {item}; got {s.got}")
 
 
@@ -149,8 +149,8 @@ def test_a_number_the_playlist_does_not_have_changes_nothing(fppd):
         # 0 reset | 1 step 1, 2 pause, 3 step 2, 4 step 3, 5 an empty playlist
         _start_p(fppd, main=[step(1), pause(8), step(2), step(3),
                              {"type": "playlist", "enabled": 1, "playOnce": 0, "name": "None"}])
-        ask(fppd, 4)
-        for item in ("-1", "5", "6", "4294967300", "99999999999999999999", "four", ""):
+        ask(fppd, "4\n")  # the line end is no part of the number
+        for item in ("-1", "5", "6", "4294967300", "99999999999999999999", "four", "3x", "3.9", ""):
             ask_refused(fppd, item)
         assert trace(fppd) == "1"
         wait_idle(fppd)
