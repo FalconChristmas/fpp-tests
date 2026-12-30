@@ -76,15 +76,20 @@ async function lateReading(page: Page, asked: string[]) {
 }
 
 // Answers the CPU readings with counters, as /proc/stat's, that went on by
-// this much load (%) since the last.  Returns what sets the load.
-async function routeCpu(page: Page, percent: number) {
-  const cpu = [0, 0, 0, 0];
+// this much load (%) since the last.  `counters` is where they start: user,
+// nice, system, idle, iowait.  Returns what sets the load and, if given, new
+// counters to go on from.
+async function routeCpu(page: Page, percent: number, counters = [0, 0, 0, 0, 0]) {
+  let cpu = [...counters];
   await page.route('**/system-stats.php?cpu=1', (r) => {
     cpu[0] += percent;
     cpu[3] += 100 - percent;
     return r.fulfill({ json: { cpu, load: [0, 0, 0] } });
   });
-  return (p: number) => { percent = p; };
+  return (p: number, from?: number[]) => {
+    percent = p;
+    if (from) cpu = [...from];
+  };
 }
 
 test('the library is counted on load and once a minute, not with every CPU reading', async ({ page }) => {
@@ -170,6 +175,63 @@ test('when every CPU reading is late the gauge still moves', async ({ page }) =>
   expect(await gauge.textContent(), 'the first late reading is only a baseline').toBe('80%');
   await lateReading(page, asked);
   expect(await gauge.textContent(), 'the second moves it').toBe('40%');
+});
+
+// A reboot shortly after an earlier boot: one counter is lower than before and
+// another is so much higher that the total still went up.
+for (const { lower, before, after, during } of [
+  { lower: 'idle', before: 80, after: [10, 0, 0, 0, 0], during: 100 },
+  { lower: 'user', before: 20, after: [0, 0, 0, 10, 0], during: 0 },
+]) {
+  test(`after a reboot that left the ${lower} counter lower the CPU gauge starts again`, async ({ page }) => {
+    const load = await routeCpu(page, before);
+    const asked = await open(page);
+    const gauge = page.locator('#cpuValue');
+    await expect(gauge).toHaveText(`${before}%`);
+    load(during, after);
+    await readings(page, asked, 1);
+    // Not 168% or -68%, which the difference across the reboot came to.
+    expect(await gauge.textContent(), 'the first reading after it is only a baseline').toBe(`${before}%`);
+    load(40);
+    await readings(page, asked, 1);
+    expect(await gauge.textContent(), 'the load now, with none of the old in it').toBe('40%');
+  });
+}
+
+test('when the reading after a reboot is late the CPU gauge still moves', async ({ page }) => {
+  const load = await routeCpu(page, 80);
+  const asked = await open(page);
+  const gauge = page.locator('#cpuValue');
+  await expect(gauge).toHaveText('80%');
+  load(100, [10, 0, 0, 0, 0]);
+  await readings(page, asked, 1);
+  expect(await gauge.textContent(), 'the first reading after it is only a baseline').toBe('80%');
+  load(40);
+  await lateReading(page, asked);
+  expect(await gauge.textContent(), 'the late one moves it').toBe('40%');
+});
+
+test('an iowait counter that goes down is no reboot, and takes the CPU gauge no lower than 0', async ({ page }) => {
+  // The kernel can lower iowait as it runs.  The first reading is 50 of 150.
+  const load = await routeCpu(page, 0, [0, 0, 0, 0, 50]);
+  const asked = await open(page);
+  const gauge = page.locator('#cpuValue');
+  await expect(gauge).toHaveText('33%');
+  load(0, [0, 0, 0, 100, 0]);
+  await readings(page, asked, 1);
+  expect(await gauge.textContent(), 'an idle reading averaged with the last, not -20%').toBe('20%');
+});
+
+test('an iowait counter that goes down takes nothing off the load the CPU gauge shows', async ({ page }) => {
+  // The first reading is 100 of 150: 50 user and 50 iowait.
+  const load = await routeCpu(page, 50, [0, 0, 0, 0, 50]);
+  const asked = await open(page);
+  const gauge = page.locator('#cpuValue');
+  await expect(gauge).toHaveText('67%');
+  load(50, [50, 0, 0, 50, 0]);
+  await readings(page, asked, 1);
+  // 40% if the 50 that iowait lost cancel the 50 that user gained.
+  expect(await gauge.textContent(), 'a 50% reading averaged with the last').toBe('60%');
 });
 
 test('a CPU reading that never comes is given up after 15 s, and the next one is made', async ({ page }) => {
