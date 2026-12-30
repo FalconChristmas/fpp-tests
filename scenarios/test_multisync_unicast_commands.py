@@ -142,3 +142,38 @@ def test_a_command_in_an_if_goes_to_its_hosts(fppd, branch, mode):
     one, everyone = (FIRST, "Set Variable", ARGS), ("", "Set Variable", to_all["args"])
     assert got_first == [one, one, everyone], got_first
     assert got_second == [everyone], got_second
+
+
+def test_a_command_for_this_host_alone_runs_here_and_is_not_sent(fppd):
+    """A MultiSync command that names only this player, by its host name or
+    its address, runs here and goes to none of its remotes -- also when it
+    is too big for a packet, as it needs none. One too big for another host
+    alone neither goes out nor runs here, and the next command is fine.
+
+    Coverage, not a red check: no fix is behind it."""
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.settings(HostName="fpp-under-test", MultiSyncEnabled="1", MultiSyncRemotes=FIRST,
+                  DisableFakeNetworkBridges="1")
+
+    def ask(host, name, value):
+        fppd.post("/command", {"command": "Set Variable", "multisyncCommand": True, "multisyncHosts": host,
+                               "args": [name, "Value", value, "1", "0", "100", ""]})
+    big = "x" * 1600
+    with interface("10.77.0.1"), UdpCapture(PORT, FIRST) as cap:
+        fppd.start()
+        ask("fpp-under-test", "ByName", "1")
+        ask("10.77.0.1", "ByAddress", "2")
+        ask("fpp-under-test", "BigHere", big)
+        ask(FIRST, "BigThere", big)
+        ask(FIRST, "There", "3")
+        fppd.wait_for(lambda: any(c[2][0] == "There" for c in commands(cap)), timeout=5,
+                      what="the command for the remote to reach it")
+        fppd.wait_for(lambda: variable(fppd, "BigHere") == big, timeout=5, what="the big command to run here")
+        time.sleep(0.5)
+        names = [c[2][0] for c in commands(cap)]
+        assert variable(fppd, "ByName") == "1"
+        assert variable(fppd, "ByAddress") == "2"
+        assert not variable(fppd, "BigThere") and not variable(fppd, "There"), \
+            "a command for another host ran here"
+    assert names == ["There"], f"sent to the remote: {names}"
+    assert "too large for a MultiSync packet, not sent" in fppd.log()
