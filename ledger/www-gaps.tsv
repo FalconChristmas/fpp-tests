@@ -24,8 +24,8 @@ scripts/generateEEPROM	GetOptions	235	2	11	skip		CLI (scripts/generateEEPROM), n
 scripts/generateEEPROM	UsageJSON	272	0	17	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 scripts/generateEEPROM	Usage	291	1	53	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 scripts/handle_boot_actions	(top level)	0	6	25	skip		Run at boot, not from the web: scenarios/test_boot_actions.py has the restore that is tried once more (125-129). 130-131 grow the filesystem and reboot at once; line 1 is the #! line.
-scripts/handle_boot_actions	HandleSettings	15	10	35	test	scenarios/test_boot_actions.py	2026-12-24: password off when the setting is gone, screensaver, NTP server, services, broker; a scenario, which web coverage does not count; left: Force HDMI, Kiosk, BBB HDMI, OS password
-scripts/handle_boot_actions	HandleExpandFS	62	8	8	skip		2026-12-24: grows the real partition, then /sbin/reboot -f
+scripts/handle_boot_actions	HandleSettings	15	10	35	test	scenarios/test_boot_actions.py	2026-12-30: OS password, a repaired restore, Force HDMI and its resolutions, password off when the setting is gone, screensaver, NTP server, services, broker; a scenario, which web coverage does not count; left: Kiosk, BBB HDMI
+scripts/handle_boot_actions	HandleExpandFS	62	8	8	skip		2026-12-30: looks dead: nothing in fpp queues expandfs any more. Grows the real partition, then /sbin/reboot -f
 scripts/handle_boot_actions	RunSettings	91	1	5	skip		Run at boot, not from the web: scenarios/test_boot_actions.py has a restore cut short by its time limit.
 scripts/media_report.php	(top level)	0	3	278	test	web/tests/media-report-video-images.spec.ts	videos, images, cover art, unreadable files, rates above/below configured, --summary, --budget, missing folder, bad option. Left: line 1, the non-CLI die, SCRIPT_NAME already set
 scripts/media_report.php	audioRates	118	0	11	test	web/tests/media-report-video-images.spec.ts	reached through the report on stand-in ffprobe output

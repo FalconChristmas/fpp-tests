@@ -167,3 +167,68 @@ def test_a_restore_that_hangs_is_cut_short_and_tried_once_more_next_boot(fppinit
     took, out = run()
     assert "Performing boot action: settings-retry" in out, out[-3000:]
     assert "BootActions" not in media_settings(fppinit), media_settings(fppinit)
+
+
+# chpasswd's own stub notes only that it was called, not for which password.
+CHPASSWD = "#!/bin/sh\ncat >> /var/tmp/fpp-tests-chpasswd\n"
+
+
+def run_actions(sb, actions, **settings):
+    """The boot with `actions` queued. Returns the passwords it set."""
+    sb.settings(BootActions=actions, **settings)
+    sb.root_file("/usr/sbin/chpasswd", CHPASSWD)
+    r = sb._run(["php", "-d", "short_open_tag=1", "/opt/fpp/scripts/handle_boot_actions"], timeout=180, media_home=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "BootActions" not in media_settings(sb), "the action was not consumed"
+    return (sb.written("/var/tmp/fpp-tests-chpasswd") or "").splitlines()
+
+
+def test_an_upgrade_sets_the_os_password_the_user_chose(fppinit):
+    """After an FPPOS upgrade the fpp user's password is the one in the
+    settings, shell characters and all. With none chosen, or the password
+    turned off, it is the default one.
+
+    Coverage, not a red check: no fix is behind it."""
+    password = "it's $HOME & \\more"
+    assert run_actions(fppinit, "settings", osPasswordEnable="1", osPassword=password) == [f"fpp:{password}"]
+    assert run_actions(fppinit, "settings", osPasswordEnable="0", osPassword=password) == ["fpp:falcon"]
+    assert run_actions(fppinit, "settings") == ["fpp:falcon"]
+
+
+def test_a_repaired_restore_leaves_the_passwords_nobody_set_alone(fppinit):
+    """The restore upgrade 165 queues on a player that has run for a while
+    applies the settings the user saved, and doesn't reset an OS or UI
+    password that isn't in them: it may have been changed by hand. A password
+    that is in them is set.
+
+    Coverage, not a red check: no fix is behind it."""
+    conf = "<RequireAny>\n  <RequireAll>\n    Require valid-user\n  </RequireAll>\n</RequireAny>\n"
+    fppinit.write("config/ui-password-config.conf", conf)
+    fppinit.root_file("/etc/fpp/platform", "Raspberry Pi\n")
+    with open(os.path.join(fppinit.boot, "cmdline.txt"), "w") as f:
+        f.write("console=tty1 root=/dev/mmcblk0p2 rootwait\n")
+    assert run_actions(fppinit, "settings-repair", screensaver="1", screensaverTimeout="7") == []
+    assert fppinit.media_file("config/ui-password-config.conf") == conf
+    assert "consoleblank=7" in fppinit.boot_file("cmdline.txt"), "the saved settings were not applied"
+    assert run_actions(fppinit, "settings-repair", osPasswordEnable="1", osPassword="mine") == ["fpp:mine"]
+
+
+def test_an_upgrade_restores_the_forced_hdmi_output(fppinit):
+    """Force HDMI and its two resolutions are back in the Pi's cmdline.txt
+    after an FPPOS upgrade, once each however often the restore runs, and
+    the options the kernel needs to boot are still there.
+
+    Coverage, not a red check: no fix is behind it."""
+    fppinit.root_file("/etc/fpp/platform", "Raspberry Pi\n")
+    boot = "console=tty1 root=/dev/mmcblk0p2 rootwait"
+    with open(os.path.join(fppinit.boot, "cmdline.txt"), "w") as f:
+        f.write(boot + "\n")
+    for _ in range(2):
+        run_actions(fppinit, "settings", ForceHDMI="1", ForceHDMIResolution="1920x1080@60",
+                    ForceHDMIResolutionPort2="1280x720@60")
+        text = fppinit.boot_file("cmdline.txt")
+        words = text.split()
+        assert len(text.splitlines()) == 1 and set(boot.split()) <= set(words), text
+        assert [w for w in words if w.startswith("vc4.force_hotplug=")] == ["vc4.force_hotplug=0x03"], text
+        assert sorted(w for w in words if w.startswith("video=")) == \
+            ["video=HDMI-A-1:1920x1080@60", "video=HDMI-A-2:1280x720@60"], text
