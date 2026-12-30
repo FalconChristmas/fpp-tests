@@ -238,3 +238,35 @@ def test_strings_with_the_same_settings_share_a_table_across_saves(fppd):
     fppd.write(fppd.strings_config, {"channelOutputs": [output(fppd, ports)]})
     after = fppd.wait_for(tables, timeout=15, what="the ports to be set up again")
     assert after == before
+
+
+# --- colour order --------------------------------------------------------
+
+RGB = ["RGB", "RBG", "GBR", "GRB", "BGR", "BRG"]
+ORDERS = RGB + [o + "W" for o in RGB] + ["W" + o for o in RGB] + ["W"]
+
+
+def test_every_colour_order_is_sent_in_that_order(fppd):
+    """Each of the 19 orders on the page, on 8 and on 16 bit pixels: the
+    sequence always has red, green, blue (and white) in that order, and the
+    port is sent them in the order's. fppd's log gives the string the name
+    that was picked."""
+    def wire(order, size):
+        channels = "W" if order == "W" else "RGBW"[:len(order)]
+        out = b""
+        for pixel in range(3):
+            for colour in order:
+                value = pixel * len(order) + channels.index(colour) + 1
+                out += bytes([value] * size)  # full brightness: 16 bits is the byte twice
+        return out
+    ports, expected = [], []
+    for size, protocol in ((1, "ws2811"), (2, "ucs8904")):
+        for o in ORDERS:
+            ports.append(port(vs(pixels=3, colorOrder=o, description=f"order {o}"), protocol=protocol))
+            expected.append((f"{o} on {protocol}", wire(o, size)))
+    start(fppd, output(fppd, ports), LogLevel_ChannelOut="debug")
+    light(fppd, range(1, 13))
+    check_bytes(fppd, expected)
+    named = re.findall(r"description   : order (\w+)\n(?:.*\n){4}.*color order   : (\w+)", fppd.log())
+    assert {a for a, _ in named} == set(ORDERS), named
+    assert all(a == b for a, b in named), named
