@@ -4,6 +4,7 @@ crash handling has wedged. Each is shown against a wedge that would last
 for ever without it."""
 
 import ctypes
+import fcntl
 import os
 import platform
 import re
@@ -172,6 +173,45 @@ def test_a_main_loop_stall_names_the_call_it_is_stuck_in(fppd):
     resumed = [l for l in log.splitlines() if "Main loop watchdog: loop resumed" in l]
     assert all("stalled in 'epoll/callbacks'" in l for l in stalled), stalled
     assert all("(was in 'epoll/callbacks')" in l for l in resumed), resumed
+
+
+def test_the_resumed_line_names_the_call_that_stalled(fppd):
+    """The main loop stalls outside its wait: the scheduler reloads
+    schedule.json, which this test holds locked, as a save that got stuck
+    would. The stall line names 'scheduler', and so does the line once the
+    loop moves again.
+
+    Regression: 275928882 (fpp#3500). The resumed line named whatever call
+    the loop was in when the watchdog next looked, up to two seconds after
+    it moved on. That is nearly always
+    'epoll/callbacks', where a healthy loop waits, so the scenario above,
+    which stalls it there, could not tell the two apart."""
+    fppd.write("config/schedule.json", [])
+    fppd.settings(MainLoopStallTimeout="2", MainLoopStallRestartTimeout="120")
+    fppd.start()
+    time.sleep(1)
+
+    def lines():
+        """The calls named by the stall lines and by the resumed lines."""
+        log = fppd.log()
+        return (re.findall(r"Main loop watchdog: no main loop iteration for \d+ seconds, stalled in '([^']*)'", log),
+                re.findall(r"Main loop watchdog: loop resumed \(was in '([^']*)'\)", log))
+
+    def all_resumed():
+        stalled, resumed = lines()
+        return (stalled, resumed) if len(stalled) == len(resumed) else None
+
+    # A stall while fppd started, on a slow machine: the watchdog logs no
+    # second one until it has said that the first is over. It can take over
+    # 40 s to say so, as gdb's stack dump comes first.
+    fppd.wait_for(all_resumed, timeout=60, interval=0.5, what="an earlier stall to end")
+    with open(os.path.join(fppd.media, "config", "schedule.json")) as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        fppd.post("/fppd/schedule", {"command": "reload"})
+        fppd.wait_for(lambda: "scheduler" in lines()[0], timeout=30, interval=0.5,
+                      what="the watchdog to say the loop is stalled in the scheduler")
+    stalled, resumed = fppd.wait_for(all_resumed, timeout=60, interval=0.5, what="the watchdog's resumed line")
+    assert resumed == stalled
 
 
 def test_a_restart_timeout_turned_off_while_running_holds(fppd):
