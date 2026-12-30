@@ -270,3 +270,65 @@ def test_every_colour_order_is_sent_in_that_order(fppd):
     named = re.findall(r"description   : order (\w+)\n(?:.*\n){4}.*color order   : (\w+)", fppd.log())
     assert {a for a, _ in named} == set(ORDERS), named
     assert all(a == b for a, b in named), named
+
+
+# --- where each pixel goes -----------------------------------------------
+
+N = None  # a null pixel
+LAYOUTS = [
+    ("nulls at both ends", dict(pixels=4, nullNodes=2, endNulls=1), [N, N, 0, 1, 2, 3, N]),
+    ("reversed", dict(pixels=5, reverse=1), [4, 3, 2, 1, 0]),
+    ("reversed between nulls", dict(pixels=3, reverse=1, nullNodes=1, endNulls=2), [N, 2, 1, 0, N, N]),
+    ("zigzag", dict(pixels=12, zigZag=4), [0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 11]),
+    ("zigzag of an odd number", dict(pixels=6, zigZag=3), [0, 1, 2, 5, 4, 3]),
+    ("zigzag with a short last run", dict(pixels=10, zigZag=4), [0, 1, 2, 3, 7, 6, 5, 4, 8, 9]),
+    ("zigzag after nulls", dict(pixels=4, zigZag=2, nullNodes=1), [N, 0, 1, 3, 2]),
+    ("zigzag, reversed", dict(pixels=6, zigZag=3, reverse=1), [3, 4, 5, 2, 1, 0]),
+    ("zigzag of the whole string", dict(pixels=4, zigZag=4), [0, 1, 2, 3]),
+    ("zigzag of one", dict(pixels=4, zigZag=1), [0, 1, 2, 3]),
+    ("groups", dict(pixels=6, groupCount=3), [0, 0, 0, 1, 1, 1]),
+    ("groups that don't come out even", dict(pixels=7, groupCount=3), [0, 0, 0, 1, 1, 1, 2]),
+    ("groups of one", dict(pixels=3, groupCount=1), [0, 1, 2]),
+    ("one group", dict(pixels=3, groupCount=3), [0, 0, 0]),
+    ("groups, reversed", dict(pixels=5, groupCount=2, reverse=1), [2, 1, 1, 0, 0]),
+    ("groups, zigzag", dict(pixels=8, groupCount=2, zigZag=4), [0, 0, 1, 1, 3, 3, 2, 2]),
+]
+
+
+def pixel(node, width, start=0):
+    """The bytes of the string's `node`th pixel in the sequence, where
+    channel n (from 1) holds n."""
+    return bytes(width) if node is N else bytes(start + node * width + i + 1 for i in range(width))
+
+
+@pytest.mark.parametrize("order", ["RGB", "RGBW", "W"])
+def test_nulls_groups_zigzag_and_direction_put_each_pixel_in_its_place(fppd, order):
+    """Null pixels, grouping, zigzag and Reverse, alone and together, on
+    three, four and single channel pixels: every pixel of the sequence goes
+    to the pixel of the string it should, whole, and the nulls stay dark."""
+    start(fppd, output(fppd, [port(vs(colorOrder=order, **settings)) for _, settings, _ in LAYOUTS]))
+    light(fppd, range(1, 61))
+    check_bytes(fppd, [(name, b"".join(pixel(n, len(order)) for n in nodes)) for name, _, nodes in LAYOUTS])
+
+
+def test_the_strings_sharing_a_port_each_keep_their_own_settings(fppd):
+    """Five virtual strings on one port, each with another colour order,
+    layout, brightness and start channel, on 8 and on 16 bit pixels: they are
+    sent one after the other in the order listed, each by its own settings
+    alone. Zigzag folds are counted from the string's first pixel, not the
+    port's."""
+    strings = [vs(start=30, pixels=2, colorOrder="GRB", endNulls=1),
+               vs(start=0, pixels=4, zigZag=2, brightness=20, nullNodes=1),
+               vs(start=0, pixels=0),
+               vs(start=12, pixels=3, colorOrder="WRGB", reverse=1),
+               vs(start=40, pixels=4, colorOrder="W", groupCount=2)]
+    full = [32, 31, 33, 35, 34, 36, 0, 0, 0]
+    dim = [0, 0, 0, 1, 2, 3, 4, 5, 6, 10, 11, 12, 7, 8, 9]
+    rest = [24, 21, 22, 23, 20, 17, 18, 19, 16, 13, 14, 15, 41, 41, 42, 42]
+    # a fifth, to the nearest whole level; at 16 bits full brightness is 257 * n
+    narrow = bytes(full) + bytes((2 * v + 5) // 10 for v in dim) + bytes(rest)
+    wide = (b"".join(bytes([v, v]) for v in full) + b"".join(((514 * v + 5) // 10).to_bytes(2, "big") for v in dim)
+            + b"".join(bytes([v, v]) for v in rest))
+    start(fppd, output(fppd, [port(*strings), port(*strings, protocol="ucs8903")]))
+    light(fppd, range(1, 61))
+    check_bytes(fppd, [("8 bit", narrow), ("16 bit", wide)])
