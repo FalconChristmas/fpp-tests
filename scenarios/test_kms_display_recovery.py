@@ -11,9 +11,10 @@ import time
 import pytest
 
 import fakedrm
+import shims
 from test_framebuffer_teardown import H, W, matrix
-from test_kms_display_changes import (HDMI, draw, modesets, no_display_warnings, picture_of, play_video, send, start,
-                                      wait_shows, wait_warned)
+from test_kms_display_changes import (HDMI, draw, modesets, no_display_warnings, picture_of, play_video, send, shows,
+                                      start, wait_shows, wait_warned)
 from test_video import make_video
 
 
@@ -44,11 +45,41 @@ def test_a_display_that_refuses_to_light_when_plugged_back_is_tried_again(fppd):
     fppd.wait_for(lambda: "modeset failed" in fppd.log(), timeout=30,
                   what="the card to refuse the display (precondition)")
     os.unlink(flag)
-    img = None
-    for seed in range(2, 6):
-        img = picture_of(seed)
+    img = picture_of(2)
+    # Sent until it shows: one sent while another is being drawn can be lost
+    # (test_a_picture_sent_while_another_is_drawn_is_shown).
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline and not shows(fppd, img):
         send(fppd, img)
-    wait_shows(fppd, img, "a picture on the display once the card allows it", timeout=10)
+        time.sleep(0.5)
+    wait_shows(fppd, img, "a picture on the display once the card allows it", timeout=5)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="fpp bug: PixelOverlayModelFB::doOverlay() clears dirtyBuffer after the copy, not before it")
+def test_a_picture_sent_while_another_is_drawn_is_shown(fppd):
+    """A still picture is sent to a display model while the one before it is
+    being drawn: it shows once that is done, with nothing else sent.
+
+    fppd copies a picture to the display's buffer, then marks the model as
+    drawn, one that arrived during the copy included. fb_drawhold.c holds it
+    in between; without it, pictures a few milliseconds apart lose the second
+    now and then."""
+    flag = os.path.join(fppd.media, "tmp", "drawhold")
+    preload, env = fakedrm.start_env(fppd)
+    env["FB_DRAWHOLD"] = flag
+    start(fppd, env=([*preload, shims.build("fb_drawhold.c")], env))
+    draw(fppd, 1, "a picture sent on its own (precondition)")
+    open(flag, "w").close()
+    try:
+        first, second = picture_of(2), picture_of(3)
+        send(fppd, first)
+        fppd.wait_for(lambda: os.path.exists(flag + ".held"), timeout=10, interval=0.02,
+                      what="the first picture's draw to be held (precondition)")
+        send(fppd, second)
+    finally:
+        os.unlink(flag)
+    wait_shows(fppd, second, "the picture sent during the draw", timeout=5)
 
 
 def test_the_no_display_warning_goes_with_the_output(fppd):
