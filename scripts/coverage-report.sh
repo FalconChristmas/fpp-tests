@@ -30,7 +30,9 @@ if [ $# -gt 0 ]; then
         SOURCE="$SOURCE --add-tracefile $t"
     done
 else
-    SOURCE="--gcov-ignore-errors=all --gcov-ignore-parse-errors=all -j $(nproc)"
+    SOURCE="--gcov-ignore-errors=all --gcov-ignore-parse-errors=all -j $(nproc) $TREE/src"
+    # fpp sources a scenario compiled itself (scenarios/rgbpanels.py).
+    [ -d "$TREE/.fpp-tests-objs" ] && SOURCE="$SOURCE $TREE/.fpp-tests-objs"
 fi
 gcovr -r "$TREE/src" $FILTER $SOURCE \
     --json "$OUT/coverage.json" --html-details "$OUT/html/index.html" \
