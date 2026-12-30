@@ -88,11 +88,14 @@ test('a command is listed with its arguments, between the playlists around it', 
   ]);
   const rows = await texts(await openPreview(page));
   const start = rows.findIndex((t) => t.includes(`Start Playing - ${A}`));
-  const cmd = rows.findIndex((t) => t.includes('Volume Set - 40'));
-  const end = rows.findIndex((t) => t.includes(`End Playing - ${A}`));
-  expect([start, cmd, end].every((i) => i >= 0), rows.slice(0, 6).join('\n')).toBe(true);
-  expect(start).toBeLessThan(cmd);
-  expect(cmd).toBeLessThan(end);
+  expect(start, rows.slice(0, 6).join('\n')).toBeGreaterThanOrEqual(0);
+  // From the first start on: between 12:00 and 12:30 today's start is past and
+  // today's command comes before it.
+  expect(rows.slice(start, start + 3)).toEqual([
+    expect.stringContaining(`Start Playing - ${A}`),
+    expect.stringContaining('Volume Set - 40'),
+    expect.stringContaining(`End Playing - ${A}`),
+  ]);
 });
 
 test('an empty schedule says Nothing Scheduled', async ({ page, request }) => {
