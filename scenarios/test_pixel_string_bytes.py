@@ -404,3 +404,63 @@ def test_receivers_that_cannot_do_what_is_configured_are_warned_about(fppd):
     for what in ("16 bit protocol not supported with v1/v2 smart receivers on port 1",
                  "invalid smart receiver count on port 2, using 6"):
         assert any(what in w for w in said), said
+
+
+# --- protocols and limits ------------------------------------------------
+
+def test_a_tm1814_port_is_sent_the_drive_current_that_is_set(fppd):
+    """TM1814 ports at 10 and 20 mA, below and above what the part can do,
+    and on a line the cape inverts: the frame starts with the level for that
+    current, two steps a milliamp from 6.5 mA and 63 at most, four times and
+    then its complement. The part's line idles high, so all of it is sent
+    inverted, unless the cape inverts it as well."""
+    cases = [(10, 7, False), (20, 27, False), (1, 0, False), (100, 63, False), (10, 7, True)]
+    ports, expected = [], []
+    for mA, level, cape in cases:
+        ports.append(port(vs(pixels=2, colorOrder="WRGB"), protocol="tm1814", tm1814MilliAmps=mA,
+                          cape={"inverted": cape}))
+        plain = bytes([level] * 4 + [255 - level] * 4 + [4, 1, 2, 3, 8, 5, 6, 7])
+        expected.append((f"{mA} mA{', cape inverts' if cape else ''}",
+                         plain if cape else bytes(255 - b for b in plain)))
+    start(fppd, output(fppd, ports))
+    light(fppd, range(1, 9))
+    check_bytes(fppd, expected)
+
+
+def test_a_string_setting_out_of_range_is_named_and_the_other_outputs_run(fppd):
+    """Outputs that each have one string with a setting no string can have:
+    the warning names the setting, the output is left out, and the good one
+    beside them is sent its pixels."""
+    bad = [
+        ("vs.pixelCount < 0", vs(pixels=-1)),
+        ("vs.pixelCount > MAX_PIXEL_STRING_LENGTH", vs(pixels=1601)),
+        ("vs.startChannel < 0", vs(start=-1)),
+        ("vs.startChannel > FPPD_MAX_CHANNELS", vs(start=FPPD_MAX_CHANNELS + 1)),
+        ("vsEnd > FPPD_MAX_CHANNELS", vs(start=FPPD_MAX_CHANNELS - 11)),
+        ("vs.startNulls < 0", vs(nullNodes=-1)),
+        ("vs.startNulls > MAX_PIXEL_STRING_LENGTH", vs(nullNodes=1601)),
+        ("vs.endNulls < 0", vs(endNulls=-1)),
+        ("vs.endNulls > MAX_PIXEL_STRING_LENGTH", vs(endNulls=1601)),
+        ("(vs.startNulls + vs.pixelCount + vs.endNulls) > MAX_PIXEL_STRING_LENGTH",
+         vs(pixels=1000, nullNodes=300, endNulls=301)),
+        ("vs.reverse < 0", vs(reverse=-1)),
+        ("vs.reverse > 1", vs(reverse=2)),
+        ("vs.groupCount < 0", vs(groupCount=-1)),
+        ("vs.groupCount > vs.pixelCount", vs(groupCount=5)),
+        ("vs.zigZag > vs.pixelCount", vs(zigZag=5)),
+        ("vs.zigZag < 0", vs(zigZag=-1)),
+    ]
+    # the last 4 pixels there are, and as many pixels and nulls as fit
+    good = [port(vs()), port(vs(start=FPPD_MAX_CHANNELS - 12)), port(vs(pixels=1000, nullNodes=300, endNulls=300))]
+    ports = [port(s) for _, s in bad]
+    # on the second receiver of a chain as well
+    ports.append(chain(5, 0))
+    ports[-1]["virtualStringsB"] = [vs(reverse=2)]
+    start(fppd, output(fppd, good), *(output(fppd, [p], first=10 + n) for n, p in enumerate(ports)))
+    light(fppd, range(1, 13))
+    lit = bytes(range(1, 13))
+    check_bytes(fppd, [("good", lit), ("last channels", bytes(12)), ("full", bytes(900) + lit + bytes(3888))])
+    said = fppd.get("/fppd/status").get("warnings", [])
+    missing = [what for what, _ in bad if not any(w.endswith("Invalid PixelString Config: " + what) for w in said)]
+    assert not missing, f"no warning for {missing} in {said}"
+    assert [n for n in range(10, 10 + len(ports)) if sent(fppd, n) is not None] == []
