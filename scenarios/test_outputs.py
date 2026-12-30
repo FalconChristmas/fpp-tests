@@ -4,6 +4,7 @@ Outputs point at 127.0.0.1 and a udp.Listener counts what arrives. Test mode
 keeps channel data flowing at a steady rate while a scenario saves configs.
 """
 
+import contextlib
 import os
 import time
 
@@ -11,6 +12,8 @@ import pytest
 
 import shims
 from fppd import sanitizer
+from fseq import unique_frames
+from show import install
 from udp import Listener
 
 GENERIC_PORT = 5000
@@ -598,10 +601,10 @@ class EchoRequests:
 
 def test_failing_sends_keep_one_ping_in_flight_per_controller(fppd):
     """A controller that answers its pings but whose channel data cannot be
-    sent is pinged again on every third failed frame, and once per
-    universe. Those re-requests share the ping already in flight: ten
-    universes to one controller, with every send to it failing (sendfail.so)
-    for ten seconds of test mode, put a few pings on the wire, not hundreds.
+    sent is pinged again while the sends fail. Those re-requests share the
+    ping already in flight: ten universes to one controller, with every send
+    to it failing (sendfail.so) for ten seconds of test mode, put a few pings
+    on the wire, not hundreds.
     slowping.so holds the ping thread up a second after each wake-up, so
     each ping is in flight that long.
 
@@ -609,6 +612,11 @@ def test_failing_sends_keep_one_ping_in_flight_per_controller(fppd):
     list again and sent another ping, with no check for one in flight: about
     70 pings a second here, each copy with its own timeout and callback,
     which on a device ran fppd out of file descriptors.
+
+    The re-requests then came on every third failed frame, and once per
+    universe. Since 1e490b242 they come once a second at most, too few to
+    fail this without 5bccf7ffd: it guards that commit only on a tree from
+    before 1e490b242.
     """
     address = "127.0.0.2"
     fppd.write("config/co-universes.json", {"channelOutputs": [{
@@ -633,6 +641,48 @@ def test_failing_sends_keep_one_ping_in_flight_per_controller(fppd):
     # c70531ab8: the log names the controller by its address, not by the
     # hex key the sockets are filed under.
     assert all("(IP: 127.0.0.2 " in line for line in failed), failed[:2]
+
+
+@pytest.mark.parametrize("threaded", [2, 3], ids=["one thread", "a thread each"])
+def test_a_failing_destination_has_the_controllers_pinged_once_a_second(fppd, threaded):
+    """While every send to one controller fails (sendfail.so), all the
+    controllers are pinged again to see what is online, once a second and not
+    every third frame: over ten seconds of a 40 fps sequence, each of four
+    controllers that answer at once gets about ten pings. Both ways of
+    sending, from the output thread and from a thread per destination.
+
+    Regression: 1e490b242. Three failed sends in a row had the output thread
+    ping every controller and start counting again, so a destination that kept
+    failing had them all pinged about 13 times a second here: some 130 pings
+    each. (5bccf7ffd keeps one ping in flight per controller, which bounds
+    nothing when the answer is back before the next round.)
+    """
+    failing = "127.0.0.2"
+    good = [f"127.0.0.{n}" for n in range(21, 25)]
+    install(fppd, unique_frames(2400, 15), step_ms=25)
+    fppd.write("config/co-universes.json", {"channelOutputs": [{
+        "type": "universes", "enabled": 1, "startChannel": 1, "channelCount": 15,
+        "threaded": threaded,
+        "universes": [{"active": 1, "description": address, "id": n + 1,
+                       "startChannel": 1 + 3 * n, "channelCount": 3, "type": 1,
+                       "address": address, "priority": 0, "monitor": 1, "deDuplicate": 0}
+                      for n, address in enumerate([failing, *good])],
+    }]})
+    with contextlib.ExitStack() as stack:
+        pings = {address: stack.enter_context(EchoRequests(address)) for address in good}
+        fppd.start(preload=[shims.build("sendfail.c")], extra_env={"SENDFAIL_ADDR": failing})
+        fppd.command("Start Playlist", "Show", "true", "false")
+        fppd.wait_for(lambda: f"failed for UDP output (IP: {failing} " in fppd.log(),
+                      what="the sends to one controller to fail")
+        start = time.monotonic()
+        time.sleep(10)
+        sent = {address: p.count_since(start) for address, p in pings.items()}
+    # Ten or eleven rounds. Nothing adds to them: each round also restarts the
+    # 15 s until a controller's regular ping. 15 leaves room for the sleep to
+    # overrun.
+    assert max(sent.values()) <= 15, f"pings to each controller in 10 s: {sent}"
+    # Still pinged while the sends fail: that is what finds one that is gone.
+    assert min(sent.values()) >= 5, f"pings to each controller in 10 s: {sent}"
 
 
 def test_reload_waits_for_a_running_ping_callback(fppd):
