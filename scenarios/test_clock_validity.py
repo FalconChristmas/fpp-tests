@@ -206,3 +206,19 @@ def test_a_playlist_ending_on_a_wrong_clock_does_not_start_the_schedule(fppd):
         fppd.wait_for(lambda: current() != "Short", timeout=20, interval=0.1, what="that playlist to end")
         time.sleep(3)
         assert not playing(fppd), f"{current()} was started on a wrong clock (stopped by hand: {stop})\n{fppd.tail()}"
+
+
+def test_the_schedule_starts_once_the_clock_is_set(fppd):
+    """Booted before the newest release, with an enabled entry covering now:
+    when time sync puts the clock right, the banner goes and the entry
+    starts, with nothing restarted. This is every boot of a player with no
+    RTC whose network is slow to come up. Coverage, not a red check."""
+    install(fppd, latest_release(fppd), "11:00:00", "13:00:00")
+    start_before_release(fppd)
+    fppd.wait_for(lambda: CLOCK_WARNING in warnings(fppd), timeout=15, what="the clock banner")
+    assert not playing(fppd), "playing before the clock was set, so this proves nothing"
+
+    day = latest_release(fppd) + datetime.timedelta(days=30)
+    fppd.set_clock(f"{day.isoformat()} 12:00:00")
+    fppd.wait_for(lambda: playing(fppd), timeout=15, what="the entry to start on the corrected clock")
+    fppd.wait_for(lambda: CLOCK_WARNING not in warnings(fppd), timeout=15, what="the clock banner to clear")
