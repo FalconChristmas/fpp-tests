@@ -332,3 +332,75 @@ def test_the_strings_sharing_a_port_each_keep_their_own_settings(fppd):
     start(fppd, output(fppd, [port(*strings), port(*strings, protocol="ucs8903")]))
     light(fppd, range(1, 61))
     check_bytes(fppd, [("8 bit", narrow), ("16 bit", wide)])
+
+
+# --- smart receivers -----------------------------------------------------
+
+ON, OFF = b"\xff", b"\0"
+KEYS = ["virtualStrings", "virtualStringsB", "virtualStringsC", "virtualStringsD", "virtualStringsE",
+        "virtualStringsF"]
+
+
+def chain(kind, *receivers, **over):
+    """A port with a string of 2 pixels on each receiver (0 to 5) in
+    `receivers`, reading 6 channels a receiver."""
+    p = port(differentialType=kind, **over)
+    for r in range(6):
+        p[KEYS[r]] = [vs(start=r * 6, pixels=2)] if r in receivers else []
+    return p
+
+
+def data(r):
+    return bytes(range(r * 6 + 1, r * 6 + 7))
+
+
+V1 = [ON * 18 + OFF * 18, OFF * 18 + ON * 36 + OFF * 18, OFF * 18 + ON * 54 + OFF * 18]
+GAP = OFF * 10
+DARK = bytes(3)  # one pixel, so that the receiver sees something
+
+
+def test_smart_receiver_chains_are_sent_their_markers_and_strings(fppd):
+    """Chains of v1, v2 and Falcon receivers: v1 receivers know their strings
+    by the length of the marker ahead of them, v2 ones by a gap, and Falcon
+    ones need neither. The line is let go for exactly the dark parts of a
+    marker and at the end. A receiver with nothing on it is sent one dark
+    pixel, so the ones after it still count right, unless it is the last."""
+    cases = [
+        ("one v1", chain(1, 0), V1[0] + data(0), [(18, 0), (36, 1), (42, 0)]),
+        ("three v1", chain(3, 0, 1, 2), V1[0] + data(0) + V1[1] + data(1) + V1[2] + data(2),
+         [(18, 0), (36, 1), (42, 0), (60, 1), (96, 0), (114, 1), (120, 0), (138, 1), (192, 0), (210, 1), (216, 0)]),
+        ("v1, first empty", chain(2, 1), V1[0] + DARK + V1[1] + data(1), None),
+        ("v1, last empty", chain(2, 0), V1[0] + data(0), [(18, 0), (36, 1), (42, 0)]),
+        ("one v2", chain(4, 0), data(0), [(6, 0)]),
+        ("six v2", chain(9, *range(6)), GAP.join(data(r) for r in range(6)),
+         [(at + d, d // 10) for at in range(6, 86, 16) for d in (0, 10)] + [(86, 0)]),
+        ("v2, first empty", chain(5, 1), DARK + GAP + data(1), None),
+        ("v2, middle empty", chain(6, 0, 2), data(0) + GAP + DARK + GAP + data(2), None),
+        ("v2, last empty", chain(6, 0, 1), data(0) + GAP + data(1), [(6, 0), (16, 1), (22, 0)]),
+        ("v2, all empty", chain(6), b"", []),
+        ("three Falcon V5", chain(12, 0, 1, 2), data(0) + data(1) + data(2), [(18, 0)]),
+        ("two Falcon V4", chain(17, 0, 1), data(0) + data(1), [(12, 0)]),
+        ("two Falcon V4, 16 bit", chain(17, 0, 1, protocol="ucs8903"),
+         b"".join(bytes([v, v]) for v in data(0) + data(1)), [(24, 0)]),
+        ("no receiver", chain(0, 0, 1), data(0), [(6, 0)]),
+    ]
+    start(fppd, output(fppd, [c[1] for c in cases]))
+    light(fppd, range(1, 37))
+    check_bytes(fppd, [(c[0], c[2]) for c in cases])
+    for n, (name, _, _, gpio) in enumerate(cases):
+        if gpio is not None:
+            assert [(int(a), int(b)) for a, b in info(fppd, n, "gpio")] == gpio, name
+
+
+def test_receivers_that_cannot_do_what_is_configured_are_warned_about(fppd):
+    """A v2 chain with a 16 bit protocol: the user is told it is not
+    supported, and is sent whole 8 bit data with its gaps rather than a mix.
+    A Falcon V4 port with a receiver count past the six there are: told as
+    well, and all six are sent their strings."""
+    start(fppd, output(fppd, [chain(5, 0, 1, protocol="ucs8903"), chain(25, *range(6))]))
+    light(fppd, range(1, 37))
+    check_bytes(fppd, [("16 bit v2", data(0) + GAP + data(1)), ("ten V4", b"".join(data(r) for r in range(6)))])
+    said = fppd.get("/fppd/status").get("warnings", [])
+    for what in ("16 bit protocol not supported with v1/v2 smart receivers on port 1",
+                 "invalid smart receiver count on port 2, using 6"):
+        assert any(what in w for w in said), said
