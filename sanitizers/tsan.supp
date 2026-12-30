@@ -245,6 +245,9 @@ called_from_lib:libpipewire-0.3.so
 # to this plugin, and reads as an unlock of an unlocked mutex: seen from
 # PipeWireOutputStream::WaitDrained()'s flush.
 called_from_lib:libgstpipewire.so
+# x265enc, the same way: its object lock's unlock as VideoOutputManager starts
+# an H.265 RTP pipeline (test_video_rtp_loop.py).
+called_from_lib:libgstx265.so
 # PipeWire's audio converter plugin and the libsamplerate resampler under it
 # (AES67Manager's pipelines, torn down by StopAllPipelines() while the graph's
 # data thread is still releasing its buffers): the converter's state moves
@@ -263,6 +266,9 @@ called_from_lib:libgstopenh264.so
 called_from_lib:libgstfaad.so
 race:libopenh264.so.8
 race:libfaad.so.2
+# ...and libde265, whose decoder is freed by the thread that stops the
+# pipeline (test_video_rtp_loop.py), once GLib has ended its streaming thread.
+race:libde265.so.0
 called_from_lib:libgstplayback.so
 called_from_lib:libgstvolume.so
 # The video paths (test_video.py): demux, decode, the test source, and RTP
