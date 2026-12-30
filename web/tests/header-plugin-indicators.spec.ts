@@ -102,3 +102,62 @@ test("a plugin's javascript: header link does nothing, and a plain one still ope
   await good.click();
   await expect(page).toHaveURL(/\/about\.php$/);
 });
+
+// Open a page whose status polls carry the plugin indicators the test last
+// gave, none to begin with; the returned function gives new ones, and polls
+// at once rather than in up to 30 s.
+async function openWithIndicators(page: Page) {
+  let given: object[] = [];
+  await page.route('**/api/system/status**', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    return route.fulfill({ response, json: { ...json, pluginHeaderIndicators: given } });
+  });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto('/about.php');
+  // The page's own tooltip setup, which sweeps every title, has run.
+  await page.waitForFunction(() => document.readyState === 'complete' && !!(window as any).lastStatusJSON
+    && [...document.querySelectorAll('[data-bs-toggle="tooltip"]')].some((e) => (window as any).bootstrap.Tooltip.getInstance(e)));
+  return async (indicators: object[]) => {
+    given = indicators;
+    await page.evaluate(() => (window as any).LoadSystemStatus());
+  };
+}
+
+test('an indicator that arrives leaves the plain titles on the page alone', async ({ page }) => {
+  // Regression: an early commit of fpp#3475 (never on master) made every title
+  // on the page a Bootstrap tooltip when an indicator arrived, so the playlist
+  // editor's entries lost their plain ones.  The element here stands for one a
+  // page adds after its setup.
+  const give = await openWithIndicators(page);
+  await page.evaluate(() => {
+    const plain = document.createElement('span');
+    plain.id = 'fppTestsPlainTitle';
+    plain.title = 'fpp-tests plain title';
+    document.body.append(plain);
+  });
+  await give([{ pluginName: 'fpp-tests-hdr-arrives', visible: true, tooltip: 'fpp-tests arrives' }]);
+  // Drawn and given its tooltip in one go: once it is there, any sweep has run.
+  await expect(page.locator('#header_plugin_indicators .pluginIndicator')).toHaveCount(1, { timeout: 15_000 });
+  const plain = page.locator('#fppTestsPlainTitle');
+  await expect(plain).toHaveAttribute('title', 'fpp-tests plain title');
+  expect(await plain.evaluate((e) => !!(window as any).bootstrap.Tooltip.getInstance(e)), 'made a tooltip').toBe(false);
+});
+
+test("an indicator's open tooltip goes away with the indicator", async ({ page }) => {
+  // Regression: with the same early commit, when the last indicator went while
+  // the mouse was on it, its tooltip stayed on screen.  Before fpp#3475 an
+  // indicator that arrives after the page's setup has no such tooltip at all.
+  const give = await openWithIndicators(page);
+  await give([{ pluginName: 'fpp-tests-hdr-goes', visible: true, tooltip: 'fpp-tests goes away' }]);
+  const ind = page.locator('#header_plugin_indicators .pluginIndicator');
+  await expect(ind).toHaveCount(1, { timeout: 15_000 });
+  await ind.hover();
+  // By its text: the rest of the header closes up under the mouse, which may
+  // open another tooltip.
+  const tip = page.locator('.tooltip', { hasText: 'fpp-tests goes away' });
+  await expect(tip).toBeVisible();
+  await give([]);
+  await expect(ind).toHaveCount(0, { timeout: 15_000 });
+  await expect(tip).toHaveCount(0);
+});

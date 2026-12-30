@@ -12,8 +12,8 @@ async function noStatus(page: Page) {
 }
 
 test("the header's FPP mode and player state are in the page as served", async ({ page, request }) => {
-  // Feature: 9d2e87087.  The page carries the status PHP read from the local
-  // API (lastStatusJSON) and the mode, so the header renders before, and
+  // Feature: 9d2e87087.  The page carries fppd's status, read by PHP
+  // (lastStatusJSON), and the mode, so the header renders before, and
   // without, any status request of its own.
   const html = await (await request.get('/index.php')).text();
   expect(html.includes('<span id="fppModeDropdownButtonModeText">Player</span>'), 'the mode in the footer').toBe(true);
