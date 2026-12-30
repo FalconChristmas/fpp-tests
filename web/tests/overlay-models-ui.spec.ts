@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
+import { modalSettled } from './dialogs';
 import { MEDIA, exists, putFile, readFile, settingInFile } from './settings-file';
 
 // The overlay model pickers and the Pixel Overlay Models page with xLights
@@ -33,7 +34,8 @@ async function command(request, name: string, ...args: string[]) {
 async function startBars(request, model: string) {
   const desc = await (await request.get('/api/overlays/effects/Bars')).json();
   await command(request, 'Overlay Model Effect', model, 'Enabled', 'Bars',
-    ...desc.args.map((a) => String(a.default ?? '')));
+    // Long enough not to end by itself while a test looks.
+    ...desc.args.map((a) => (a.name === 'time' ? '60000' : String(a.default ?? ''))));
 }
 
 async function stopEffects(request, model: string) {
@@ -115,6 +117,70 @@ test('Running Effects lists the effects running and Stop All stops them', async 
   }
 });
 
+// Coverage: no fix is behind it.
+test("Running Effects' Stop stops that model's effect and no other, and the list goes on while fppd is away", async ({ page, request }) => {
+  await startBars(request, MODEL);
+  await startBars(request, SUB);
+  try {
+    await page.goto('/pixeloverlaymodels.php');
+    await page.locator('#btnRunningEffects').click();
+    await modalSettled(page, 'runningFxModal');
+    const body = page.locator('#runningFxBody');
+    const row = (name: string) => body.locator('tbody tr', { has: page.locator('code', { hasText: new RegExp(`^${name}$`) }) });
+    await expect(row(MODEL)).toHaveCount(1);
+    await row(SUB).locator('button', { hasText: 'Stop' }).click();
+    await expect(row(SUB)).toHaveCount(0);
+    await expect(row(MODEL)).toHaveCount(1);
+    const running = (await (await request.get('/api/overlays/running')).json()).map((m: any) => m.Name);
+    expect(running).toContain(MODEL);
+    expect(running).not.toContain(SUB);
+
+    await page.route('**/api/overlays/running', (r) => r.fulfill({ status: 500, body: '' }));
+    await expect(body).toContainText('Could not load running effects');
+    await page.unroute('**/api/overlays/running');
+    await expect(row(MODEL)).toHaveCount(1);
+  } finally {
+    await stopEffects(request, MODEL);
+    await stopEffects(request, SUB);
+  }
+});
+
+// Puts the models file back as it was.  The submodel and group are named
+// again after it, or the pickers above would not find them (see the last test).
+async function restoreModels(request, file: string, before: string) {
+  await request.post('/api/models', { data: Buffer.from(before), headers: { 'Content-Type': 'application/json' } });
+  putFile(file, before);
+  await stopEffects(request, SUB);
+  await stopEffects(request, GROUP);
+}
+
+// The control is the same model without the apostrophe.
+for (const name of ['fpp-tests Santas Sleigh', "fpp-tests Santa's Sleigh"]) {
+  test(`Running Effects' Stop stops the effect on a model named ${name}`, async ({ page, request }) => {
+    const file = `${MEDIA}/config/model-overlays.json`;
+    const before = readFile(file);
+    const { models } = JSON.parse(before);
+    const running = async () => (await (await request.get('/api/overlays/running')).json()).map((m: any) => m.Name);
+    try {
+      const r = await request.post('/api/models', { data: { models: [...models, { ...models[0], Name: name, StartChannel: 1001 }] } });
+      expect(r.ok(), await r.text()).toBe(true);
+      await startBars(request, name);
+      await expect.poll(running).toContain(name);
+      await page.goto('/pixeloverlaymodels.php');
+      await page.locator('#btnRunningEffects').click();
+      await modalSettled(page, 'runningFxModal');
+      const row = page.locator('#runningFxBody tbody tr', { hasText: name });
+      await expect(row).toHaveCount(1);
+      if (name.includes("'")) test.fail(true, "fpp bug: the name's apostrophe ends the button's onclick, and it does nothing");
+      await row.locator('button', { hasText: 'Stop' }).click();
+      await expect.poll(running, { timeout: 5_000 }).not.toContain(name);
+    } finally {
+      await command(request, 'Overlay Model Effect', name, 'Enabled', 'Stop Effects');
+      await restoreModels(request, file, before);
+    }
+  });
+}
+
 // Regression: 06ab87fcc. A command sent to other players by MultiSync
 // reloads each argument's list from those players, from the URL the
 // argument was drawn with; until that URL asked for submodels, a model
@@ -185,3 +251,35 @@ test("an xLights model's preview draws its layout", async ({ page }) => {
     if (had) putFile(map, before); else inPlayer('rm', '-f', map);
   }
 });
+
+// Saving a model has fppd drop the submodels and groups it has built, to
+// build them again when next named.  The pickers' list is how they get named.
+for (const used of [false, true]) {
+  test(`a submodel ${used ? 'that has been used' : 'not used yet (the control)'} is still offered after a model is added`, async ({ request }) => {
+    const file = `${MEDIA}/config/model-overlays.json`;
+    const before = readFile(file);
+    const { models } = JSON.parse(before);
+    // Another submodel, that nothing has named since fppd started.
+    const subs = `${MEDIA}/config/xlights-submodels.json`;
+    const subsBefore = readFile(subs);
+    const all = JSON.parse(subsBefore);
+    const fresh = `fpp-tests-fresh-${used ? 'used' : 'unused'}-${Date.now()}`;
+    all.submodels.push({ ...all.submodels[0], Name: fresh, DisplayName: fresh });
+    const names = async () => (await request.get('/api/models?simple=true&submodels=true')).json();
+    try {
+      putFile(subs, JSON.stringify(all));
+      await expect.poll(names, { timeout: 15_000 }).toContain(fresh);
+      if (used) await stopEffects(request, fresh);
+      expect(await names()).toContain(fresh);
+      const r = await request.post('/api/models', { data: { models: [...models, { ...models[0], Name: 'fpp-tests-added', StartChannel: 1001 }] } });
+      expect(r.ok(), await r.text()).toBe(true);
+      await expect.poll(names).toContain('fpp-tests-added');
+      if (used) test.fail(true, 'fpp bug: one that was built and dropped is left out of the list until something names it');
+      expect(await names()).toContain(fresh);
+    } finally {
+      putFile(subs, subsBefore);
+      await expect.poll(names, { timeout: 15_000 }).not.toContain(fresh);
+      await restoreModels(request, file, before);
+    }
+  });
+}
