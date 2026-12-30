@@ -125,3 +125,24 @@ test('a dependency plugin that fails to install is named', async ({ request }) =
   expect(out).toContain("dependency plugin 'fpp-tests-depgone' could not be installed");
   expect(exists(`${PLUGINS}/fpp-tests-depgone/pluginInfo.json`)).toBe(false);
 });
+
+test('plugins that need each other are each installed once', async ({ request }) => {
+  // Coverage, not a red check: no fix is behind it.  Two plugins that name
+  // each other, and one that names itself too, must not send the installer
+  // round and round.
+  const deps = { a: ['fpp-tests-cycleb'], b: ['fpp-tests-cyclea', 'fpp-tests-cycleb'] };
+  const a = repo('fpp-tests-cyclea', { dependencies: { plugins: deps.a } });
+  const b = repo('fpp-tests-cycleb', { dependencies: { plugins: deps.b } });
+  seedPluginList([['fpp-tests-cyclea', INFO('fpp-tests-cyclea')], ['fpp-tests-cycleb', INFO('fpp-tests-cycleb')]]);
+  serveInfos({
+    'fpp-tests-cyclea': a.info({ dependencies: { plugins: deps.a } }),
+    'fpp-tests-cycleb': b.info({ dependencies: { plugins: deps.b } }),
+  });
+  const before = [a, b].map((r) => historyOf(r.name).length);
+
+  const out = await installPluginStreamed(request, a.info({ dependencies: { plugins: deps.a } }));
+  expect(a.installed(), out).toBe(true);
+  expect(b.installed(), out).toBe(true);
+  expect(out).not.toContain('too deep');
+  expect([a, b].map((r, i) => historyOf(r.name).slice(before[i]).map((e) => e.action)), out).toEqual([['install'], ['install']]);
+});

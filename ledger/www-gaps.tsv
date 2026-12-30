@@ -383,7 +383,7 @@ www/api/controllers/plugin.php	PluginWarmListDetached	990	1	9	untestable		a syst
 www/api/controllers/plugin.php	ResolveUnverifiedPlugins	1014	4	25	test	web/tests/plugin-source-settled.spec.ts	left: two requests settling at once
 www/api/controllers/plugin.php	CleanupPartialPluginInstall	1128	3	6	test	web/tests/plugin-install-oddities.spec.ts	
 www/api/controllers/plugin.php	InstallPlugin	1320	0	49	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-install-dependency-review.spec.ts web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
-www/api/controllers/plugin.php	InstallPluginFromInfo	1413	6	168	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-operations-partway.spec.ts	counts not refreshed since
+www/api/controllers/plugin.php	InstallPluginFromInfo	1413	6	168	test	web/tests/plugin-upgrade-script-failed.spec.ts web/tests/plugin-operations-partway.spec.ts web/tests/plugin-dependency-plugins.spec.ts	plugins that need each other, and themselves, are each installed once; left: an info with no repoName
 www/api/controllers/plugin.php	ResolveLocalDependencies	1768	3	60	test	web/tests/plugin-install-oddities.spec.ts	
 www/api/controllers/plugin.php	ResolveDependencyPlugins	1905	0	41	test	web/tests/plugin-install-dependency-review.spec.ts	counts not refreshed since
 www/api/controllers/plugin.php	SelectPluginVersion	2004	0	5	test	web/tests/plugin-helper-branches.spec.ts	branch and sha selected, and no versions entry
