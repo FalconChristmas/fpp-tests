@@ -112,6 +112,20 @@ test('a format request for an unknown filesystem, a bad device name or a mounted
   expect(inPlayer('sh', '-c', `test -e ${PWNED} && echo y || echo n`).trim()).toBe('n');
 });
 
+test('a partition in use as swap is not formatted', async ({ request }) => {
+  // Coverage, not a red check: no fix is behind it.  Swap has no mount point,
+  // so only /proc/swaps, which PHP asks grep about, shows that it is in use.
+  standInDisks();
+  install('grep', `case "$*" in\n  *\\ /proc/swaps) printf '/dev/sdz2 partition 1048572 0 -2\\n' | exec /usr/bin/grep "$1" "$2" ;;\nesac\nexec /usr/bin/grep "$@"`);
+  const out = await format(request, 'ext4', 'sdz2');
+  expect(out).toContain("ERROR: Refusing to format 'sdz2' - ERROR: sdz2 is a swap partition");
+  expect(out).not.toContain('Command:');
+  expect(calls(), 'the swap partition was formatted').toEqual([]);
+  // The control: the partition beside it is not in the list.
+  await format(request, 'ext4', 'sdz5');
+  expect(calls().some((c) => /^mkfs\.ext4 .*\/dev\/sdz5$/.test(c))).toBe(true);
+});
+
 test('a format of a free partition retypes and formats that partition, NVMe included', async ({ request }) => {
   // Regression: cc5c3ea23, the receiving end: format_storage.sh is given the
   // filesystem and the device as two words, and works out the disk and the
