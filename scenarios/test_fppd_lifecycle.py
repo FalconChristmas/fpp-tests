@@ -191,6 +191,10 @@ def test_sigint_after_a_system_call_begun_during_startup(fppd):
     import signal as signals
     from fppd import describe_rc
     done = os.path.join(fppd.media, "tmp", "system-done")
+    # GStreamer's first run looks at its plugins in a child process, and waits
+    # there for every other child too: the system() would end before fppd is up.
+    fppd.start()
+    fppd.stop()
     # Longer than the start takes, so it ends with the server already up.
     fppd.start(preload=[shims.build("life_startupsystem.c", libs=("-ldl", "-lpthread"))],
                extra_env={"LIFE_SYSTEM_DONE": done, "LIFE_SYSTEM_SECONDS": "8"})
