@@ -704,7 +704,9 @@ def test_fppd_stops_while_an_apply_waits_for_the_lock(fppd, ptp):
     """fppd is stopped while an "AES67 Apply" waits up to 30 s for ptp4l to
     lock: the wait ends and fppd exits. The wait looked for a flag that is set
     only after the HTTP server has gone, which waits for the Apply's request,
-    so the stop took the whole 30 s."""
+    so the stop took the whole 30 s.
+
+    Regression: 25fc95e06."""
     import threading
     ptp.answer(port_state="LISTENING", gm_present="false")
     write_config(fppd)

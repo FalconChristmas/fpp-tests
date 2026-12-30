@@ -797,7 +797,9 @@ def test_an_extended_header_cut_short(fppd):
 def test_a_sequence_with_an_unknown_compression_type_is_refused(fppd, ctype):
     """A zstd sequence (compression type 1) plays; the same file saying type 3,
     which no FPP knows, is refused with a warning that names it, and its
-    compressed bytes are not put on the lights as channel data."""
+    compressed bytes are not put on the lights as channel data.
+
+    Regression: 7f516a1f1."""
     pytest.importorskip("zstandard")
     frames = noisy_frames(40)
     data = v2(frames, compression="zstd")

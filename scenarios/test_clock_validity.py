@@ -185,7 +185,7 @@ def test_a_playlist_ending_on_a_wrong_clock_does_not_start_the_schedule(fppd):
     preset of a box with no RTC) plays, and when it ends, or is stopped, the
     entry still does not start.
 
-    Regression: the main loop asked the scheduler what should be playing
+    Regression: 552802ba7. The main loop asked the scheduler what should be playing
     whenever a playlist ended, whatever the clock said, so the entry the gate
     was holding started then."""
     install(fppd, latest_release(fppd), "11:00:00", "13:00:00")

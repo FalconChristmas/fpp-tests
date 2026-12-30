@@ -261,7 +261,9 @@ def test_a_youtube_input_with_sound_comes_back_after_an_error_and_its_end(fppd, 
 def test_an_input_that_fails_after_it_has_run_warns_until_it_is_back(fppd, audio, kind):
     """An input whose stream ends, and whose server then refuses it: a warning
     names the input until it shows a picture again. The error used to go to
-    the log only, so the UI said nothing of a dead camera."""
+    the log only, so the UI said nothing of a dead camera.
+
+    Regression: 0c264367a."""
     warning = "Video input 'Test' failed to start"
     with served_bars(fppd, seconds=3) as url:
         path = os.path.join(fppd.media, "videos", "Bars.mkv")

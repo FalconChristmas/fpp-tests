@@ -132,7 +132,7 @@ def test_the_version_is_a_wled_version_and_fpps_is_in_release(fppd):
     FPP's "10.5", and from 16.0 on expects the light capabilities in each
     segment.  FPP's own version is info.release.
 
-    Fix: FalconChristmas/fpp#3292."""
+    Regression: dba8ecedd (fpp#3292)."""
     start(fppd)
     info = json.loads(http("GET", "/json/info")[1])
     assert re.fullmatch(r"\d+\.\d+\.\d+", info["ver"]), info["ver"]
