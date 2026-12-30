@@ -568,6 +568,21 @@ jobs:
           python3 scripts/ci-summary.py artifacts "${{ steps.report.outputs.artifact-url }}" >> "$GITHUB_STEP_SUMMARY"
           exit "${{ steps.merge.outputs.status }}"
 
+      # A skip looks like a pass, so one for a reason not in
+      # scripts/allowed-skips.tsv fails the job. Only on fpp master: an older
+      # tree lacks things the scenarios skip for.
+      - name: Check the skips
+        if: >-
+          always() && hashFiles('artifacts/junit.xml') != '' &&
+          contains(fromJSON('["asan", "tsan", "coverage"]'), env.FLAVOR) &&
+          (github.event_name == 'schedule' || github.event_name == 'pull_request' ||
+           (github.event_name == 'workflow_dispatch' && github.event.inputs.fpp_ref == 'master'))
+        run: |
+          status=0
+          python3 scripts/check-skips.py artifacts/junit.xml "$FLAVOR" > skips.md || status=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < skips.md
+          exit "$status"
+
       - name: Upload the results
         if: always()
         uses: actions/upload-artifact@v7

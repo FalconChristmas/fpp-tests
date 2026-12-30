@@ -117,6 +117,10 @@ with the most unreached lines. The nightly run also publishes the
 night so far, the latest coverage report line by line, and the web UI's PHP and JS coverage. It is the place to look for
 something to test: the directories and files with the most code no test reaches.
 
+A skip looks like a pass, so in those runs a scenario may skip only for a reason listed in
+`scripts/allowed-skips.tsv`; any other fails the job and is named in its summary
+(`scripts/check-skips.py`). A new scenario that can't run in Docker adds its reason there.
+
 Under TSan, a data race fails the scenario like any other sanitizer report, except for the
 known races listed in `sanitizers/tsan.supp`, each with what it is and how it should be
 fixed. A new race turns the nightly run red. When you fix one of the listed races, delete

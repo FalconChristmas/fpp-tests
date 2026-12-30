@@ -1,0 +1,101 @@
+# Why a scenario may skip in the Docker runs (run.sh), for scripts/check-skips.py.
+#
+# A skip looks like a pass, so a test that starts skipping by accident (another
+# test's leftovers, a tool gone from the image) would go unseen. A skip whose
+# reason is not here fails the results job. A new test that can't run in Docker
+# adds its reason, in the same change.
+#
+#   flavors <TAB> reason
+#
+# flavors: all, or a comma-separated list of asan, tsan, coverage. reason: the
+# whole first line of the skip's message, where * stands for any text.
+all	a BeagleBone's four user LEDs
+all	a Pi 5 with its own RTC enabled and a cape clock as rtc1
+all	a PocketBeagle2 build of fppinit
+all	a Raspberry Pi 5 with its RP1 PWM chip
+all	a Raspberry Pi build of fppinit
+all	an AM335x BeagleBone Black
+all	bootConfig edits config.txt, on a Pi
+all	DPIPixels is built for a Raspberry Pi
+all	FPP 11 only
+all	libfpp-co-BBB48String.so is not built (not a BeagleBone build)
+all	libfpp-co-BBBSerial.so is not built (not a BeagleBone build)
+all	libfpp-co-BBShiftString.so is not built (not a BeagleBone build)
+all	libfpp-co-matrix-LEDscapeMatrix.so is not built (not a BeagleBone build)
+all	logrotate is not installed
+all	macOS only
+all	needs a BBE under run-local.sh
+all	needs a BeagleBone under run-local.sh
+all	needs a BeagleBone under run-local.sh --host-pru
+all	needs a display connected on HDMI-A-1
+all	needs a Pi with the Epson projector's EDID on HDMI-A-1
+all	needs a PocketBeagle 2 under run-local.sh
+all	needs a PocketBeagle2
+all	needs a real card and FPP_TESTS_SONGS: run-local.sh --host-audio
+all	needs a real sound card and a display: run-local.sh --host-audio, FPP_TESTS_VIDEO_OUT
+all	needs a real sound card: run-local.sh --host-audio
+all	needs a real, non-HDMI sound card (run-local.sh on a device)
+all	needs a USB sound card (run-local.sh on a device)
+all	needs a USB sound card and an onboard one (run-local.sh on a device)
+all	needs a V4L2 H.264 decoder (Pi 4)
+all	needs a vc4 HDMI card and its DRM connector (a Pi)
+all	needs a vc4 HDMI connector (a Pi)
+all	needs an AM335x BeagleBone
+all	needs an AM335x BeagleBone under run-local.sh
+all	needs an original PocketBeagle
+all	needs displays connected on both HDMI-A-1 and HDMI-A-2
+all	needs HDMI-A-1 and HDMI-A-2
+all	needs run-local.sh --host-audio on a device whose Simple graph plays into a card that is not the first in its 95 conf
+all	needs run-local.sh --host-audio on a device whose Simple graph plays into one card
+all	needs the onboard card as card 0 (a Pi)
+all	no /dev/rtc0 here to stand for the RTC's device
+all	no /home/fpp/media here
+all	no device tree here to stand a Pi Zero 2 W's model in
+all	no fbtft framebuffer (try `dtoverlay piscreen` on a Pi)
+all	no fpp user
+all	no fpp user here
+all	no HDMI-A-2 connector here
+all	no matrix-RGBMatrix output in a Raspberry Pi build here
+all	no mkfs.vfat
+all	no real pinctrl here (run-local.sh keeps one on a device)
+all	no rpi-eeprom-update here (a Raspberry Pi has one)
+all	no sfdisk
+all	no signed cape EEPROM image at /home/fpp/media/tmp/eeprom.bin
+all	no SPI-nRF24L01 output in a Raspberry Pi build here
+all	no SPIws2801 output in this build (Raspberry Pi only)
+all	not a Raspberry Pi
+all	not a Raspberry Pi 0-3 on full KMS (the load limit is only enforced there)
+all	PiGPIOUtils is built for a Raspberry Pi
+all	Raspberry Pi header lines
+all	Raspberry Pi header pins
+all	running as root: a read-only directory is still writable
+all	spixels is built for a Raspberry Pi
+all	the boot filesystem check is the Pi profile's
+all	the cape overlay handling is a PocketBeagle2's
+all	the cape overlay is a Pi config.txt one
+all	the cape overlay line is a Pi's config.txt
+all	the cape overlay line is config.txt's, on a Pi
+all	the default scale is a PocketBeagle2's
+all	the internal RTC check is a PocketBeagle2's
+all	the kernel console is not a serial tty here
+all	the power check is built for a Raspberry Pi
+all	the string config mapped here is a Pi one
+all	the tree's pinctrl is not built (make -C capes/drivers/pinctrl pinctrl)
+all	upgrade 160 doesn't run here
+asan,tsan	flipguard interposes free(); run on a build without a sanitizer
+asan,tsan	needs a build without a sanitizer: ASan and TSan intercept dlopen(), so fppd finds its plugins only through LD_LIBRARY_PATH, which then finds their dependencies too
+asan,tsan	needs two free plain header GPIOs (a Raspberry Pi)
+asan,tsan	no gpioinfo
+coverage	needs a sanitizer build: its allocator is what is told to refuse
+coverage	no HDMI-A-1 connector here
+coverage	only ASan and TSan builds need LD_LIBRARY_PATH
+tsan	a flip-rate test; TSan's fppd can't make 50 frames a second (* measured), and the lock test below covers this under TSan
+tsan	a live stream under TSan can't keep time
+tsan	GStreamer's v4l2 plugin trips TSan with a mutex unlock it can't follow
+tsan	the crash handler is signal-unsafe by design
+tsan	the crash handler is signal-unsafe by design (test_crash_reports.py)
+tsan	timing scenarios; see above
+tsan	timing scenarios; see test_aes67_wire.py
+tsan	TSan defers the signal; see above
+tsan	under TSan the refills run past the 100 ms frame budget, which is a send failure by design
+tsan,coverage	needs LeakSanitizer (an ASan build)
