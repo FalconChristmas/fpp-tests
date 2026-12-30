@@ -95,6 +95,31 @@ def test_a_tm1814_port_leads_with_its_constant_current_words(fppd):
     assert data == bytes([0xC0] * 4 + [0x3F] * 4 + [0xBF] * 12), data.hex(" ")
 
 
+def test_a_16_bit_protocol_sends_two_bytes_a_channel_on_the_full_range_curve(fppd):
+    """A UCS8903 port, a 16 bit part, sends each channel as two bytes, high
+    byte first, with brightness and gamma worked out over the full 16 bit
+    range: 50% at gamma 2 of 255, 128 and 3 is 32768, 8256 and 5. An 8 bit
+    curve widened afterwards would lose the dimmest step altogether.
+
+    Coverage, not a red check: no fix is behind it."""
+    p = port_config(fppd, 2, protocol="ucs8903")
+    p["virtualStrings"][0].update(brightness=50, gamma="2.0")
+    start(fppd, p)
+    levels = [255, 128, 3]
+    for ch, v in enumerate(levels, 1):
+        fppd.request("PUT", f"/overlays/range/{ch}-{ch}", {"Value": v})
+    want = [50 * 655.35 * (v / 255) ** 2 for v in levels] + [0, 0, 0]
+
+    def sent():
+        d = wire(fppd)
+        got = [int.from_bytes(d[i:i + 2], "big") for i in range(0, len(d), 2)] if d else []
+        return len(got) == 6 and all(abs(g - w) <= 1 for g, w in zip(got, want))
+    try:
+        fppd.wait_for(sent, timeout=10, what="the 16 bit levels")
+    except TimeoutError:
+        raise AssertionError(f"on the wire: {(wire(fppd) or b'').hex(' ')}, wanted {want}") from None
+
+
 def test_the_port_number_test_cycles_red_green_blue(fppd):
     """The port number test lights the pixels beyond the port's number in
     turn red, green and blue, in that order, and the port's own pixels
