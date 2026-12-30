@@ -5,7 +5,8 @@
  * every later one fails with EAI_NONAME without asking the real resolver.
  * On fppd's ping threads (FPP-PingThread, FPP-PingLookup) a failing lookup
  * first appends a line to $SLOWGAI_FILE and sleeps $SLOWGAI_MS (default
- * 30000), as one does with no reachable DNS server.
+ * 30000), as one does with no reachable DNS server; with $SLOWGAI_ALL set, on
+ * every thread.
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -31,7 +32,7 @@ int getaddrinfo(const char* node, const char* service, const struct addrinfo* hi
     }
     char name[17] = { 0 };
     prctl(PR_GET_NAME, name);
-    if (strncmp(name, "FPP-Ping", 8) == 0) {
+    if (getenv("SLOWGAI_ALL") || strncmp(name, "FPP-Ping", 8) == 0) {
         const char* file = getenv("SLOWGAI_FILE");
         FILE* f = file ? fopen(file, "a") : NULL;
         if (f) {
