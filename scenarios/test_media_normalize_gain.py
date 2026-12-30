@@ -11,6 +11,8 @@ import os
 import statistics
 import time
 
+import pytest
+
 import shims
 from audio import RATE, rms_windows, write_tone_wav
 from show import status
@@ -18,12 +20,12 @@ from show import status
 GAINS = "config/media_gain.json"
 
 
-def level(fppd, audio, name, seconds=3):
-    """The steady RMS of `name` played with Play Media."""
+def level(fppd, audio, name, seconds=3, adjust=0):
+    """The steady RMS of `name` played with Play Media, at its Volume Adjust."""
     fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=10,
                   what="the player to be idle")
     rec = audio.record()
-    fppd.command("Play Media", name, "1", "0", "1")
+    fppd.command("Play Media", name, "1", str(adjust), "1")
     time.sleep(seconds + 1.5)
     samples = rec.stop()
     loud = [i for i, x in enumerate(samples) if abs(x) > 0.01]
@@ -135,3 +137,29 @@ def test_a_media_gain_json_that_is_no_use_does_not_stop_the_music(fppd, audio):
     fppd.write(GAINS, {"Song.wav": {"gainDb": -6.0, "size": size}})
     quiet = level(fppd, audio, "Song.wav")
     assert -6.6 <= db(quiet / plain) <= -5.4, f"put right, it played {db(quiet / plain):+.1f} dB, expected -6"
+
+
+def adjusted_levels(fppd, audio, *adjusts):
+    """What Play Media's Volume Adjust does to a song, in dB against the same
+    song played at 0: {adjust: dB}."""
+    tones(fppd, "Song.wav")
+    fppd.start()
+    levels = {a: level(fppd, audio, "Song.wav", adjust=a) for a in (0, *adjusts)}
+    return {a: round(db(levels[a] / levels[0]), 2) for a in adjusts}
+
+
+def test_play_medias_volume_adjust_goes_the_right_way(fppd, audio):
+    """Play Media's Volume Adjust, which the command offers from -100 to 100:
+    -100 plays the song quieter than 0 does, and 100 louder. The control for
+    the test below."""
+    got = adjusted_levels(fppd, audio, -100, 100)
+    assert got[-100] < -0.5 and got[100] > 0.5, got
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="the adjustment is taken as hundredths of a dB, so the whole range is +/-1 dB")
+def test_play_medias_volume_adjust_can_be_heard(fppd, audio):
+    """At -100, the lowest Volume Adjust the command offers, a song is at
+    least 6 dB quieter. It is 1 dB quieter, which nobody would notice."""
+    got = adjusted_levels(fppd, audio, -100)
+    assert got[-100] <= -6, got
