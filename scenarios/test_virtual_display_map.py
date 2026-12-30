@@ -121,6 +121,63 @@ def test_each_pixel_of_the_preview_has_its_own_colour_order(fppd, order):
     assert "invalid color '#GG0000'" in fppd.log()
 
 
+def last_lights(fppd, tail, cpp, values, end="\n"):
+    """The colours the preview shows for the last lines of a map, one for
+    each of `tail`: "<cpp>,<colour>" lines with `values` on their channels.
+    An RGB line, which must be right, comes before each."""
+    lines, sent, want = ["100,100"], [], {}
+    for i, (colour, v) in enumerate(zip(tail, values)):
+        lines += [f"{i * 5},50,{len(sent)},3,RGB", f"{i * 5},10,{len(sent) + 3},{cpp},{colour}"]
+        want[location(i * 5, 50, 100)] = code((D, D, D))
+        sent += [D, D, D, *v]
+    http_display(fppd, lines, len(sent))
+    with open(os.path.join(fppd.media, "config", "virtualdisplaymap"), "w", newline="") as f:
+        f.write("\n".join(lines) + end)
+    fppd.start()
+    wait_for_display(fppd)
+    set_channels(fppd, sent)
+    fppd.wait_for(lambda: want.items() <= colours(sse_messages(1.5)).items(), timeout=30, what="the lines before")
+    shown = colours(sse_messages(1.5))
+    return [shown.get(location(i * 5, 10, 100)) for i in range(len(tail))]
+
+
+UNKNOWN = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "fpp bug: InitializePixelMap() doesn't know the colour and keeps the one of the line before"))
+
+
+@pytest.mark.parametrize("orders", [
+    ["RGBW"],
+    pytest.param(["RBGW", "GBRW", "GRBW", "BRGW", "BGRW"], marks=UNKNOWN),
+    pytest.param(["WRGB", "WRBG", "WGBR", "WGRB", "WBRG", "WBGR"], marks=UNKNOWN),
+], ids=["RGBW", "white-last", "white-first"])
+def test_a_four_channel_pixel_is_shown_in_its_own_order(fppd, orders):
+    """A pixel in each four-channel colour order xLights offers, its white
+    off: the preview shows its red, green and blue.
+
+    xLights writes the first word of the model's string type into the map:
+    a model of "GRBW Nodes" (SK6812, say) is GRBW. RGBW, the one fppd knows,
+    is the control."""
+    channel = {"R": A, "G": B, "B": C, "W": 0}
+    got = last_lights(fppd, orders, 4, [[channel[c] for c in o] for o in orders])
+    wrong = {o: g for o, g in zip(orders, got) if g != code((A, B, C))}
+    assert not wrong, f"not {code((A, B, C))}: {wrong}"
+
+
+@pytest.mark.parametrize("end", [
+    "\n",
+    pytest.param("", marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+        "fpp bug: InitializePixelMap() cuts the last character of a line that has no line feed"))),
+    pytest.param("\r\n", marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+        "fpp bug: InitializePixelMap() leaves the carriage return on the colour"))),
+], ids=["newline", "no-newline", "crlf"])
+def test_the_last_line_of_a_map_edited_by_hand(fppd, end):
+    """The last light of a map keeps its colour order when an editor left no
+    line feed after it, or ended the line as Windows does. The preview page
+    reads both. xLights writes neither: a plain line feed is the control."""
+    got = last_lights(fppd, ["BGR"], 3, [(A, B, C)], end)
+    assert got == [code((C, B, A))], f"the last light shows as {got}, not {code((C, B, A))}"
+
+
 @pytest.fixture
 def background():
     """A function writing a w x h image of pixels(x, y) where the displays
