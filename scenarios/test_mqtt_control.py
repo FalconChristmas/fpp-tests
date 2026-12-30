@@ -737,3 +737,28 @@ def test_the_system_topics_ask_the_player_to_shut_down_or_reboot(fppd, topic, pa
         api.shutdown()
         api.server_close()
     assert set(seen) == {("POST", path)}, seen
+
+
+def test_the_restart_topic_restarts_fppd(fppd):
+    """system/fppd/restart restarts fppd in place, and the new one is on the
+    broker again. Coverage, not a red check."""
+    with broker():
+        fppd.settings(MQTTHost="127.0.0.1", MQTTPort=PORT, HostName=HOST)
+        fppd.start()
+        publish_until(fppd, "system/fppd/nonsense", lambda: "Invalid request in fppd_callback" in fppd.log(),
+                      "fppd to hear the broker")
+        fppd.wait_for(lambda: status(fppd)["uptimeTotalSeconds"] >= 3, timeout=10, what="fppd to have been up a while")
+        before = status(fppd)["uptimeTotalSeconds"]
+        publish("system/fppd/restart")
+
+        def restarted():
+            try:
+                return status(fppd)["uptimeTotalSeconds"] < before
+            except (OSError, ValueError):
+                return False
+
+        fppd.wait_for(restarted, timeout=60, interval=0.2, what="a new fppd to answer")
+        heard = fppd.log().count("Invalid request in fppd_callback")
+        publish_until(fppd, "system/fppd/nonsense",
+                      lambda: fppd.log().count("Invalid request in fppd_callback") > heard,
+                      "the new fppd to hear the broker")
