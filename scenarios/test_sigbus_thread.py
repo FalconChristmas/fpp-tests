@@ -21,6 +21,7 @@ def test_a_sigbus_on_another_thread_ends_only_that_thread(fppd):
     its API, and warns that the video thread crashed."""
     throw_plugin.install(fppd, source="sigbusplugin.cpp", name="fpp-sigbus")
     fppd.start()
+    fppd.crash_expected = signal.SIGBUS
     assert fppd.get("/sigbus/thread", timeout=60) == "survived"
     fppd.check_alive()
     assert fppd.get("/fppd/status").get("status_name") == "idle"
@@ -40,6 +41,7 @@ def test_a_second_sigbus_on_another_thread_ends_only_that_thread_too(fppd):
     report."""
     throw_plugin.install(fppd, source="sigbusplugin.cpp", name="fpp-sigbus")
     fppd.start()
+    fppd.crash_expected = signal.SIGBUS
     assert fppd.get("/sigbus/thread", timeout=60) == "survived"
     assert fppd.get("/sigbus/thread", timeout=60) == "survived"
     fppd.check_alive()
@@ -62,6 +64,7 @@ def test_a_fault_in_the_ending_threads_cleanup_ends_fppd_instead_of_looping(fppd
     os.makedirs(os.path.dirname(marker), exist_ok=True)
     throw_plugin.install(fppd, source="sigbusplugin.cpp", name="fpp-sigbus")
     fppd.start()
+    fppd.crash_expected = signal.SIGBUS
     fppd.exit_expected = True
     try:
         fppd.get(f"/sigbus/refault?marker={marker}", timeout=60)

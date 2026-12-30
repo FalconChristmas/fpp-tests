@@ -36,6 +36,7 @@ def test_crash_report_keeps_its_stack_when_fppd_is_out_of_file_descriptors(fppd)
     if hard != resource.RLIM_INFINITY and hard < held + 64:
         pytest.skip(f"hard limit {hard} leaves the handler no room above the {held} descriptors fppd holds")
     resource.prlimit(pid, resource.RLIMIT_NOFILE, (held - 8, hard))
+    fppd.crash_expected = signal.SIGABRT
     fppd.proc.send_signal(signal.SIGABRT)
     try:
         rc = fppd.proc.wait(timeout=180)

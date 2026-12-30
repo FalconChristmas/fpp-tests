@@ -52,6 +52,7 @@ def run_crash_handler(fppd):
     it exits with _exit(-1) once the report is written."""
     fppd.settings(ShareCrashData="0")
     fppd.start()
+    fppd.crash_expected = signal.SIGABRT
     fppd.proc.send_signal(signal.SIGABRT)
     try:
         # The report script is bounded at 300 s inside fppd; a test report
@@ -229,6 +230,7 @@ def test_crash_on_the_warnings_thread_exits_through_the_handler(fppd):
     """
     fppd.settings(ShareCrashData="0")
     fppd.start()
+    fppd.crash_expected = signal.SIGSEGV
     thread_kill(fppd.proc.pid, "FPP-Warnings", signal.SIGSEGV)
     try:
         rc = fppd.proc.wait(timeout=180)
@@ -487,6 +489,7 @@ def test_crash_report_resolves_the_fallback_stack_to_lines(fppd, tmp_path):
     os.makedirs(crashes, exist_ok=True)
     fppd.settings(ShareCrashData="0")
     fppd.start(extra_env={"PATH": f"{stub}:{os.environ['PATH']}"})
+    fppd.crash_expected = signal.SIGABRT
     fppd.proc.send_signal(signal.SIGABRT)
     try:
         rc = fppd.proc.wait(timeout=180)
@@ -516,6 +519,7 @@ def crash_with_curl_stub(fppd, tmp_path, share):
     os.makedirs(os.path.join(fppd.media, "crashes"), exist_ok=True)
     fppd.settings(ShareCrashData=share)
     fppd.start(extra_env={"PATH": f"{stub}:{os.environ['PATH']}"})
+    fppd.crash_expected = signal.SIGABRT
     fppd.proc.send_signal(signal.SIGABRT)
     try:
         rc = fppd.proc.wait(timeout=180)
@@ -731,6 +735,7 @@ def test_crash_context_records_the_playlist_and_the_registers(fppd, tmp_path):
     # The snapshot is refreshed on the main loop's next pass over the
     # playlist (Process()); the section switch itself records the old one.
     time.sleep(1)
+    fppd.crash_expected = signal.SIGABRT
     fppd.proc.send_signal(signal.SIGABRT)
     try:
         rc = fppd.proc.wait(timeout=180)
@@ -770,6 +775,7 @@ def test_crash_handler_skips_the_destructors_that_can_hang(fppd, tmp_path):
     ran = tmp_path / "destructor"
     fppd.settings(ShareCrashData="-1")
     fppd.start(preload=[shims.build("hangatexit.c")], extra_env={"HANGATEXIT_FILE": str(ran)})
+    fppd.crash_expected = signal.SIGABRT
     fppd.proc.send_signal(signal.SIGABRT)
     try:
         rc = fppd.proc.wait(timeout=60)
