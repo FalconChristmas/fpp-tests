@@ -251,6 +251,27 @@ def test_deduplicate_keeps_working_for_ddp_and_e131(fppd, udp_type, port, name):
     assert 2 <= sent <= 14, f"a static {name} universe was sent {sent} times in 3 s (keepalive is every 11th frame)"
 
 
+@pytest.mark.parametrize("udp_type, port", [(1, E131_PORT), (9, ARTNET_PORT), (5, DDP_PORT)],
+                         ids=["E1.31", "Art-Net", "DDP"])
+def test_deduplicate_sees_a_change_in_the_last_channel_alone(fppd, udp_type, port):
+    """With deDuplicate on, a universe in which only the last channel changes
+    is sent every frame, not only as a keepalive: the comparison with the
+    frame sent before reaches the universe's last byte.
+
+    Not a regression: written for fpp#3482, which made the comparison a
+    memcmp. The other scenarios change every channel or none, so a length one
+    byte short would go unnoticed there."""
+    frames = [bytes([0x40] * 199 + [0x80 if i % 2 else 0x10]) for i in range(200)]  # 10 s
+    with Listener(port) as rx:
+        play(fppd, frames, [output(udp_type, 1, 1, 200, deDuplicate=1)])
+        time.sleep(1)
+        start = time.monotonic()
+        time.sleep(2)
+        with rx.lock:
+            sent = sum(1 for t, p in rx.packets if t >= start)
+    assert sent >= 30, f"sent {sent} times in 2 s at 20 fps, though its last channel changes every frame"
+
+
 @pytest.mark.parametrize("dedup, type_, port, data", [
     (0, 1, E131_PORT, lambda p: parse_e131(p)["data"]),
     (1, 1, E131_PORT, lambda p: parse_e131(p)["data"]),
