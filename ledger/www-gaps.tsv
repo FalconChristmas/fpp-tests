@@ -541,7 +541,7 @@ www/api/controllers/system.php	SystemVolumeAdjustLock	1236	1	5	skip		a log line 
 www/api/controllers/system.php	SystemSetAudio	1259	1	23	test	web/tests/status-and-update-activity-edges.spec.ts	
 www/api/controllers/system.php	SystemParseVolumeTarget	1313	0	8	test	web/tests/api-volume-target-read.spec.ts	the flat key and the object form
 www/api/controllers/system.php	SystemGetTargetVolume	1336	0	54	test	web/tests/api-volume-target-read.spec.ts	slots, sinks (group, filter node, node target), input members and routing paths; unknown targets, missing and malformed config
-www/api/controllers/system.php	SystemSetTargetedAudio	1430	8	27	test	web/tests/api-volume-target-write.spec.ts	live PipeWire: sink targets flat and object form, adjust clamp, bad targets 400, master untouched; test.fail x2 no level is 75 (FUTURE.md)
+www/api/controllers/system.php	SystemSetTargetedAudio	1430	8	27	test	web/tests/api-volume-target-write.spec.ts web/tests/api-volume-target-bus.spec.ts	live PipeWire: sink targets flat and object form, adjust clamp, bad targets 400, master untouched; route and input targets on a mix bus; test.fail x2 no level is 75 (FUTURE.md)
 www/api/controllers/system.php	SystemGetAudio	1484	4	25	test	web/tests/fppd-start-stop-api.spec.ts	the saved level with fppd stopped, on a second player, so not in the coverage counts
 www/api/controllers/system.php	SystemGetStatus	1556	5	95	test	web/tests/status-and-update-activity-edges.spec.ts	
 www/api/controllers/system.php	GetFPPDRestartBlocked	1775	9	45	test	web/tests/fppd-restart-limit.spec.ts	
