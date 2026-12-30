@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
+import { php } from './privacy-helpers';
 import { BACKUPS, MEDIA, putFile, readFile } from './settings-file';
 
 // A settings backup with something in it JSON can't hold.
@@ -47,4 +48,22 @@ test('a backup that can\'t be encoded is reported as failed and leaves no empty 
   for (const n of added) inPlayer('rm', '-f', `${BACKUPS}/${n}`);
   expect(body.success, JSON.stringify(body)).toBe(false);
   expect(added).toEqual([]);
+});
+
+// Regression: 292b44f3f.  The request for an automatic backup was JSON that
+// could not be encoded, so an empty one was sent: the backup was made without
+// its comment and what set it off.
+test("an automatic backup set off by a file with such a letter in its name keeps its comment", () => {
+  const list = () => inPlayer('ls', BACKUPS).split('\n').filter((f) => f.endsWith('.json'));
+  const before = list();
+  const comment = 'Config File Lumi\\xe8res.json was uploaded/modified.';
+  expect(php(`echo var_export(GenerateBackupViaAPI("${comment}", "config_file/Lumi\\xe8res.json"), true);`)).toBe('true');
+  const made = list().filter((f) => !before.includes(f));
+  try {
+    const backups = made.map((f) => JSON.parse(readFile(`${BACKUPS}/${f}`)));
+    expect(backups.map((b) => [b.backup_comment, b.backup_trigger_source])).toContainEqual(
+      ['Config File Lumi\ufffdres.json was uploaded/modified.', 'config_file/Lumi\ufffdres.json']);
+  } finally {
+    for (const f of made) inPlayer('rm', '-f', `${BACKUPS}/${f}`);
+  }
 });
