@@ -1,5 +1,6 @@
 """If Not Running on a playlist that waits under one inserted into it: it is
-running, so nothing is started or inserted. Five commands take the option.
+running, so nothing is started or inserted. Five playlist commands
+take the option.
 
 Entries append digits to a trace (see test_playlist_entries.py). Only the
 Outer playlist's lead-in resets it.
@@ -104,6 +105,19 @@ def test_from_an_entry_of_the_inserted_playlist(fppd):
     fppd.command(IMMEDIATE, "Inner", "-1", "-1", "false")
     wait_idle(fppd)
     assert trace(fppd) == "17" + THE_REST
+
+
+def test_while_the_playlists_stop_gracefully(fppd):
+    """The outer playlist is still running after Stop Gracefully: with If Not
+    Running it isn't started again, and both play their lead-outs and end.
+
+    Regression: ab7820357."""
+    inner_in_outer(fppd)
+    fppd.command("Stop Gracefully", "false")
+    fppd.wait_for(lambda: status_name(fppd) == "stopping gracefully", what="the graceful stop")
+    send(fppd, "Start Playlist", "Outer")
+    wait_idle(fppd)
+    assert trace(fppd) == "1793"
 
 
 @pytest.mark.parametrize("command", STARTS + INSERTS)
