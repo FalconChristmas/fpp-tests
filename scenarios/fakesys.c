@@ -63,9 +63,20 @@ static const char* map(const char* path, char* out, size_t len) {
     return path;
 }
 
+/* Looked up as the library loads, not on first use: a sanitizer report opens
+ * files through these, and a dlsym() from inside TSan's report path corrupts
+ * its allocator (see fakedrm.c).  The lookup on use stays for a call made
+ * before the constructor runs. */
+#define REAL_FNS(X) X(stat) X(lstat) X(stat64) X(lstat64) X(access) X(open) X(open64) X(openat) \
+    X(openat64) X(fopen) X(fopen64) X(opendir)
+#define REAL_DECL(name) static __typeof__(&name) real_##name;
+REAL_FNS(REAL_DECL)
 #define REAL(name) \
-    static __typeof__(name)* real_##name; \
-    if (!real_##name) real_##name = (__typeof__(name)*)dlsym(RTLD_NEXT, #name)
+    if (!real_##name) real_##name = (__typeof__(&name))dlsym(RTLD_NEXT, #name)
+#define REAL_RESOLVE(name) REAL(name);
+__attribute__((constructor)) static void resolve_real(void) {
+    REAL_FNS(REAL_RESOLVE)
+}
 
 int stat(const char* path, struct stat* st) {
     REAL(stat);
