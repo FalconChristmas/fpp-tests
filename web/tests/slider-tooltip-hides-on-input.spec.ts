@@ -24,9 +24,13 @@ async function openStatusPage(page: Page) {
   return slider;
 }
 
+// Bootstrap takes the show class off to fade a tooltip out, and can leave the
+// transparent element in the page, which Playwright counts as visible.
+const shownTip = (page: Page) => page.locator('.tooltip.show', { hasText: 'Master volume' });
+
 test('dragging the volume slider puts its tooltip away, uncovering the number', async ({ page }) => {
   const slider = await openStatusPage(page);
-  const tip = page.locator('.tooltip', { hasText: 'Master volume' });
+  const tip = shownTip(page);
 
   // The control: hovering still shows the help.
   await slider.hover();
@@ -53,7 +57,7 @@ test('dragging the volume slider puts its tooltip away, uncovering the number', 
 
 test('changing the volume slider from the keyboard puts its tooltip away', async ({ page }) => {
   const slider = await openStatusPage(page);
-  const tip = page.locator('.tooltip', { hasText: 'Master volume' });
+  const tip = shownTip(page);
 
   await slider.focus();
   await expect(tip).toBeVisible();
