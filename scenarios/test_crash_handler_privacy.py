@@ -297,3 +297,29 @@ def test_a_password_setting_stays_out_of_the_log_and_the_ring(fppd):
         "no setting was logged into the ring: this proves nothing"
     found = [l for t in [log, *texts.values()] for l in t.splitlines() if "LEAK" in l]
     assert not found, "secrets logged:\n" + "\n".join(found[:10])
+
+
+def test_a_report_on_request_keeps_only_the_newest_other_one(fppd):
+    """Building a report on request leaves two in crashes/: the new one and
+    the newest of those before it, by time and not by name (the names start
+    with FPP's version, and "10.0" sorts before "9.5"). A crash's report is
+    never the one removed. Coverage, not a red check."""
+    fppd.settings(ShareCrashData="0")
+    fppd.start()
+    crashes = os.path.join(fppd.media, "crashes")
+    os.makedirs(crashes, exist_ok=True)
+    now = time.time()
+    ages = {"fpp-Docker-9.4-x-2026-01-01_00-00-00-manual.zip": 3,
+            "fpp-Docker-9.5-x-2026-02-01_00-00-00-manual.zip": 2,
+            "fpp-Docker-10.0-x-2026-03-01_00-00-00-manual.zip": 1,
+            "fpp-Docker-9.4-x-2025-12-01_00-00-00.zip": 4}
+    for name, days in ages.items():
+        path = os.path.join(crashes, name)
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("note", name)
+        os.utime(path, (now - days * 86400,) * 2)
+    r = post_report(fppd)
+    assert r.get("Status") == "OK", r
+    left = {os.path.basename(p) for p in reports_in(fppd)}
+    assert left == {r["File"], "fpp-Docker-10.0-x-2026-03-01_00-00-00-manual.zip",
+                    "fpp-Docker-9.4-x-2025-12-01_00-00-00.zip"}, left
