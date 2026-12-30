@@ -141,7 +141,7 @@ www/api/controllers/files.php	MovePluginFile	612	3	29	test	web/tests/file-api-ed
 www/api/controllers/files.php	GetFileImpl	726	2	60	test	web/tests/file-api-edges.spec.ts	expected to fail: an unknown directory answers an empty 200
 www/api/controllers/files.php	ServeFileRange	870	5	55	test	web/tests/file-api-edges.spec.ts	a file the browser has already. Left: 32-bit PHP, and a file that vanishes or stops reading part way
 www/api/controllers/files.php	findFile	969	0	14	test	web/tests/files-path-helpers.spec.ts	Latin-1 name, URL-encoded name, decoded separator refused
-www/api/controllers/files.php	MoveFile	1009	16	58	test	upload-move-destinations.spec.ts	every destination, fseq.gz unpack, script CRLF, eeprom; rename-failure branches untested
+www/api/controllers/files.php	MoveFile	1009	16	58	test	upload-move-destinations.spec.ts web/tests/upload-move-refused.spec.ts	every destination, fseq.gz unpack, script CRLF, eeprom; each kind that cannot be put in its folder is said not to be and stays in upload/; left: a name that findFile() turns into a path
 www/api/controllers/files.php	GetZipDir	1129	4	32	skip		zip downloads are being deprecated (user, 2026-11-12): no new tests
 www/api/controllers/files.php	ZipLogs	1203	1	28	untestable		a system log PHP cannot read: it runs as root in the player
 www/api/controllers/files.php	ZipConfigs	1300	1	14	test	web/tests/file-api-edges.spec.ts	
