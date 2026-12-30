@@ -98,6 +98,24 @@ def test_effect_stop_by_exact_name(fppd, command, name, stopped, left):
     assert running(fppd) == left
 
 
+def test_a_list_that_is_also_a_files_name_is_that_file_and_the_log_says_so(fppd):
+    """With a file "Red,Blue", Effect Stop "Red,Blue" means that one effect,
+    which isn't running, and leaves Red and Blue. At debug level the log says
+    why nothing stopped.
+
+    Regression: 955befd7a. The log didn't say."""
+    outputs_only(fppd)
+    for n in ("Red", "Blue", "Red,Blue"):
+        write_eseq(fppd, n, solid(20, SIZE, 0x44), START)
+    fppd.settings(LogLevel_Effect="debug")
+    fppd.start()
+    for n in ("Red", "Blue"):
+        effect_start(fppd, n)
+    fppd.command("Effect Stop", "Red,Blue")
+    assert running(fppd) == ["Blue", "Red"]
+    assert 'There is a file "Red,Blue", so that is one effect and not a list' in fppd.log()
+
+
 @pytest.mark.parametrize("kind", ["effect", "sequence"])
 def test_stopping_an_effect_that_has_ended_stops_no_other(fppd, kind):
     """Effect Stop "Red, Green" while only Red runs, but there is an effect
