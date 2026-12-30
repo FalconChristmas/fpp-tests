@@ -12,7 +12,7 @@ import subprocess
 import pytest
 
 import shims
-from test_video import SOURCE, hdmi_consumer, setup, source
+from test_video import SOURCE, hdmi_consumer, make_video, setup, source
 
 DISPLAY = (800, 600)
 
@@ -101,3 +101,26 @@ def test_stretch_without_a_display_size_falls_back_to_fit(fppd, audio):
     w, h, top, mid = show(fppd, "stretch", size=(0, 0))
     assert (w, h) == (320, 180), f"the display got {w}x{h}"
     assert "asked for stretch but the display size is unknown" in fppd.log()
+
+
+@pytest.mark.parametrize("scaling, size, want", [
+    ("fit", (320, 180), (320, 180)), ("fill", (320, 180), (240, 180)), ("fill", (240, 320), (240, 180)),
+    ("stretch", (320, 180), DISPLAY)], ids=["fit", "fill-wide", "fill-tall", "stretch"])
+def test_a_played_video_is_fitted_filled_or_stretched(fppd, audio, scaling, size, want):
+    """A video file, wider or taller than the 4:3 display, played to a group
+    whose HDMI member is set to fit, fill or stretch: fit hands the display
+    the picture as it is, fill a centre crop in the display's shape (trimmed
+    at the sides or at top and bottom), stretch one of the display's exact
+    size, with no bands.
+
+    Coverage, not a red check: no fix is behind it."""
+    make_video(os.path.join(fppd.media, "videos", "Clip.mkv"), seconds=4, width=size[0], height=size[1])
+    member = hdmi_consumer(1, source=None, connector_id=77, card="", group=4)
+    member["scaling"] = scaling
+    member["width"], member["height"] = DISPLAY
+    setup(fppd, [member])
+    fppd.start(extra_env=kms_env(fppd))
+    fppd.command("Play Media", "Clip.mkv", "1", "0", "1", "HDMI-A-1")
+    w, h, top, mid = fppd.wait_for(lambda: shapes(fppd), timeout=20, what="the display's first frame")[0]
+    assert (w, h) == want, f"the display got {w}x{h}"
+    assert top > LIT and mid > LIT, f"top {top}, middle {mid}: the picture has bands"
