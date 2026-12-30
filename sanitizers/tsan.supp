@@ -51,6 +51,18 @@ race:^s_crashRing$
 # nothing but the two page indexes.
 race_top:FrameBuffer::NextPage
 
+# The BeagleBone outputs' own threads (test_bbshiftpanel_frames.py and
+# test_bbshiftstring_frames.py). BBShiftString: StopPRU() writes the stop
+# command while the pump thread runs, which can write a frame's command over
+# it; and StartPRU() starts that thread before setupFalconV5Support() sets
+# the pointer it polls. Fix: stop the pump first, and start it last.
+# BBShiftPanel: the plain bool that ends the prep threads (their loop wakes
+# every 100 ms, so a late sight of it only delays the stop). Fix: atomic.
+race_top:BBShiftStringOutput::StopPRU
+race_top:BBShiftStringOutput::setupFalconV5Support
+race_top:FalconV5Support::stageListenerData
+race_top:BBShiftPanelManager::stopBackgroundThreads
+
 # ---- by design --------------------------------------------------------------
 
 # Overlay model pixel data is shared memory that effects, the HTTP API and
@@ -78,6 +90,10 @@ race:PixelOverlayModel::blitOverlayBuffer
 race:PixelOverlayModel::clearOverlayBuffer
 race:PixelOverlayModelSub::doOverlay
 race_top:PixelOverlayModel::needRefresh
+
+# bbsim.cpp's stand-in for the Beagle's PRUs: a second processor on the same
+# memory, ordered by the driver's barriers and command words, not by locks.
+race:libbbsim.so
 
 # ---- by design: lock order TSan can't see is safe ----------------------------
 

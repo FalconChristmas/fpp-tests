@@ -120,8 +120,16 @@ static mode_t mode_arg(int flags, va_list ap) {
     return (flags & (O_CREAT | O_TMPFILE)) ? (mode_t)va_arg(ap, int) : 0;
 }
 
+/* Found as this loads: TSan opens files as it writes a report, and a dlsym()
+ * in there frees the thread's last dlerror() with TSan's own allocator, which
+ * then hangs the process instead of reporting. */
+static __typeof__(open)* real_open;
+__attribute__((constructor)) static void find_open(void) {
+    real_open = (__typeof__(open)*)dlsym(RTLD_NEXT, "open");
+}
+
 int open(const char* path, int flags, ...) {
-    REAL(open);
+    if (!real_open) find_open();
     va_list ap;
     va_start(ap, flags);
     mode_t mode = mode_arg(flags, ap);
