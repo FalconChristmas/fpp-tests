@@ -13,7 +13,7 @@ scripts/genXlightsSubmodels.php	expandToken	87	16	16	skip		dev bridge tool run b
 scripts/genXlightsSubmodels.php	expandLine	115	5	5	skip		dev bridge tool run by hand, as its top level: no UI, API or script calls it
 scripts/generateEEPROM	(top level)	0	3	33	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 scripts/generateEEPROM	GenerateEEPROM	60	2	16	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
-scripts/generateEEPROM	CloneEEPROM	87	10	10	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
+scripts/generateEEPROM	CloneEEPROM	87	10	10	skip		2026-12-30: dead: nothing calls it, the top level has the same code
 scripts/generateEEPROM	DumpEEPROMInfo	105	0	8	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 scripts/generateEEPROM	ExtractFiles	119	0	7	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
 scripts/generateEEPROM	ParseJSONConfig	133	5	22	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
@@ -50,7 +50,7 @@ scripts/plugin_update_check.php	(top level)	0	11	90	test	web/tests/plugin-update
 scripts/plugin_update_check.php	PluginSweepDueList	46	0	13	test	web/tests/plugin-update-check-due.spec.ts	2026-12-24: fresh, old, failed and future-dated answers
 scripts/plugin_update_check.php	PluginSweepRecord	72	0	14	test	web/tests/api-odd-inputs.spec.ts	
 scripts/plugin_update_check.php	PluginSweepOne	94	0	19	test	web/tests/api-odd-inputs.spec.ts	
-scripts/regenerate_pipewire_groups	(top level)	0	23	108	test	web/tests/pw-regenerate-groups.spec.ts	2026-12-24: output and input groups written, exit 2 when changed and 0 when not, Simple mode removing the input groups' config; left: the skip without --force when the cached config has no warnings, a corrupt groups file
+scripts/regenerate_pipewire_groups	(top level)	0	23	108	test	web/tests/pw-regenerate-groups.spec.ts; scenarios/test_fppinit_pipewire_boot.py	2026-12-30: output and input groups written, exit 2 when changed and 0 when not, Simple mode removing the input groups' config; the scenario has the resolved sink stored with the file's owner kept, and a groups file cut short; left: the skip without --force
 scripts/regenerate_pipewire_groups	json	61	1	1	skip		stands in for the API's json(), whose answer the script does not use
 scripts/upgradeCapeFirmware	(top level)	0	124	171	test	scenarios/test_cape_firmware_upgrade.py	2026-12-30: refusal, backup and restore, a cut at each write, a missing or damaged image, failed writes, a first virtual EEPROM; also scenarios/test_cape_identity.py. Scenarios, which web coverage does not count
 scripts/upgradeCapeFirmware	find_eeprom_offsets	25	14	17	test	scenarios/test_cape_identity.py	2026-12-24: the signature carried across an in-place upgrade; a scenario, which web coverage does not count

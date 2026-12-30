@@ -8,6 +8,7 @@ for the next, as a box carries it from one boot to the next
 A running fpp-pipewire is told to the stub systemctl by service().
 """
 
+import json
 import os
 import re
 import stat
@@ -200,3 +201,49 @@ def test_input_groups_and_vban_streams_come_back_after_an_os_upgrade(fppinit):
     assert fppinit.written(vban) is None, "the deleted stream's config is still loaded"
     assert fppinit.written(groups) == "# my input groups\n"
     assert [c for c in fppinit.calls() if c.startswith("systemctl restart fpp-pipewire")], out[-2500:]
+
+
+def regenerate(sb):
+    """scripts/regenerate_pipewire_groups as a boot runs it, as root."""
+    r = sb._run(["php", "-d", "short_open_tag=1", "/opt/fpp/scripts/regenerate_pipewire_groups", "--force"],
+                media_home=True)
+    return r.returncode, r.stdout + r.stderr
+
+
+def test_regenerating_the_groups_at_boot_leaves_them_the_users_and_whole(fppinit):
+    """The boot resolves a group's sound card to its sink and stores that in
+    the user's groups file, as root: the file keeps its owner, so the web UI
+    can still save it, and everything else in it. The config is written for
+    PipeWire. A groups file cut short leaves that config alone.
+
+    Coverage, not a red check: no fix is behind it."""
+    path = os.path.join(fppinit.media, "config", "pipewire-audio-groups.json")
+    member = {"cardId": "Device", "channels": 2, "volume": 61, "channelMapping": None}
+    group = {"id": 1, "name": "Yard", "enabled": True, "channels": 2, "volume": 74, "members": [member]}
+    set_setting(fppinit, MediaBackend="pipewire")
+    fppinit.clear("/etc/pipewire/pipewire.conf.d/9[4-7]-fpp-*.conf")
+    fppinit.root_file("/etc/pipewire/pipewire.conf.d/.keep", "")
+    fppinit.root_file("/usr/bin/pw-dump", "#!/bin/sh\ncat << 'E'\n" + json.dumps([{
+        "id": 40, "type": "PipeWire:Interface:Node",
+        "info": {"state": "idle", "props": {"node.name": "fpp_alsa_device", "media.class": "Audio/Sink",
+                                            "audio.channels": 2}}}]) + "\nE\n")
+    fppinit.write("config/pipewire-audio-groups.json", {"groups": [group]})
+    os.chown(path, 1234, 1235)
+    rc, out = regenerate(fppinit)
+    assert rc == 2, f"exit {rc}, not 2 for a changed config\n{out}"
+    stored = json.loads(fppinit.media_file("config/pipewire-audio-groups.json"))
+    assert stored == {"groups": [dict(group, members=[dict(member, nodeTarget="fpp_alsa_device")])]}, out
+    st = os.stat(path)
+    assert (st.st_uid, st.st_gid) == (1234, 1235), f"the groups file now belongs to {st.st_uid}:{st.st_gid}"
+    conf = fppinit.written(GROUPS)
+    assert 'node.target = "fpp_alsa_device"' in conf, conf
+
+    cached = fppinit.media_file("config/pipewire-audio-groups.conf")
+    assert cached == conf
+    fppinit.root_file(GROUPS, conf)
+    text = json.dumps(stored)
+    fppinit.write("config/pipewire-audio-groups.json", text[:len(text) // 2])
+    rc, out = regenerate(fppinit)
+    assert rc == 0, f"exit {rc}: the audio would be restarted for nothing\n{out}"
+    assert fppinit.media_file("config/pipewire-audio-groups.conf") == cached
+    assert fppinit.written(GROUPS) in (None, conf), "PipeWire's config was changed"
