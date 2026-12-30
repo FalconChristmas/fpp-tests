@@ -52,7 +52,7 @@ scripts/plugin_update_check.php	PluginSweepRecord	72	0	14	test	web/tests/api-odd
 scripts/plugin_update_check.php	PluginSweepOne	94	0	19	test	web/tests/api-odd-inputs.spec.ts	
 scripts/regenerate_pipewire_groups	(top level)	0	23	108	test	web/tests/pw-regenerate-groups.spec.ts	2026-12-24: output and input groups written, exit 2 when changed and 0 when not, Simple mode removing the input groups' config; left: the skip without --force when the cached config has no warnings, a corrupt groups file
 scripts/regenerate_pipewire_groups	json	61	1	1	skip		stands in for the API's json(), whose answer the script does not use
-scripts/upgradeCapeFirmware	(top level)	0	124	171	skip		covered by scenarios/test_cape_identity.py (run outside the web coverage)
+scripts/upgradeCapeFirmware	(top level)	0	124	171	test	scenarios/test_cape_firmware_upgrade.py	2026-12-30: refusal, backup and restore, a cut at each write, a missing or damaged image, failed writes, a first virtual EEPROM; also scenarios/test_cape_identity.py. Scenarios, which web coverage does not count
 scripts/upgradeCapeFirmware	find_eeprom_offsets	25	14	17	test	scenarios/test_cape_identity.py	2026-12-24: the signature carried across an in-place upgrade; a scenario, which web coverage does not count
 scripts/upgradeCapeFirmware	mintCapeSerial	70	1	1	test	scenarios/test_cape_identity.py	2026-12-24: a blank EEPROM gets a serial of its own; a scenario, which web coverage does not count
 scripts/upgradeCapeFirmware	blankCapeChecksum	79	17	17	test	scenarios/test_cape_identity.py	2026-12-24: the image's cs record blanked in place; a scenario, which web coverage does not count
