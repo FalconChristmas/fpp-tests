@@ -48,12 +48,14 @@ all	needs HDMI-A-1 and HDMI-A-2
 all	needs run-local.sh --host-audio on a device whose Simple graph plays into a card that is not the first in its 95 conf
 all	needs run-local.sh --host-audio on a device whose Simple graph plays into one card
 all	needs the onboard card as card 0 (a Pi)
+all	needs two free plain header GPIOs (a Raspberry Pi)
 all	no /dev/rtc0 here to stand for the RTC's device
 all	no /home/fpp/media here
 all	no device tree here to stand a Pi Zero 2 W's model in
 all	no fbtft framebuffer (try `dtoverlay piscreen` on a Pi)
 all	no fpp user
 all	no fpp user here
+all	no gpioinfo
 all	no HDMI-A-2 connector here
 all	no matrix-RGBMatrix output in a Raspberry Pi build here
 all	no mkfs.vfat
@@ -84,8 +86,6 @@ all	the tree's pinctrl is not built (make -C capes/drivers/pinctrl pinctrl)
 all	upgrade 160 doesn't run here
 asan,tsan	flipguard interposes free(); run on a build without a sanitizer
 asan,tsan	needs a build without a sanitizer: ASan and TSan intercept dlopen(), so fppd finds its plugins only through LD_LIBRARY_PATH, which then finds their dependencies too
-asan,tsan	needs two free plain header GPIOs (a Raspberry Pi)
-asan,tsan	no gpioinfo
 coverage	needs a sanitizer build: its allocator is what is told to refuse
 coverage	no HDMI-A-1 connector here
 coverage	only ASan and TSan builds need LD_LIBRARY_PATH
