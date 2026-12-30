@@ -50,17 +50,7 @@ def layout(shapes):
     return models, ch, unused
 
 
-def crashes(name, level, w, h):
-    """The effects that run out of bounds here, each in a test of its own in
-    test_wled_matrix_bugs.py: only for them is a shape left out."""
-    small = w * h < 128
-    return {"WLED - Fire 2012": h <= 2,
-            "WLED - PS 1D Balance": level == "min" and small,
-            "WLED - PS Hourglass": level == "min" and small,
-            "WLED - PS Ballpit": level == "max" and w < 6}.get(name, False)
-
-
-# Black whatever their settings, also in test_wled_matrix_bugs.py.
+# Black whatever their settings, in test_wled_matrix_bugs.py.
 DARK = {"WLED - Distortion Waves", "WLED - Firenoise", "WLED - TV Simulator"}
 
 
@@ -94,8 +84,7 @@ def test_every_effect_on_awkward_matrices(fppd, level, part):
         for i, name in enumerate(names):
             args = [value(a, level) for a in describe(fppd, name)]
             for s, (w, h) in enumerate(SHAPES):
-                if not crashes(name, level, w, h):
-                    start(fppd, f"M{s}x{i % COPIES}", name, args)
+                start(fppd, f"M{s}x{i % COPIES}", name, args)
             fppd.check_alive()
             time.sleep(0.05)
         since = time.monotonic()

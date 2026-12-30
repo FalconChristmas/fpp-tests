@@ -1,10 +1,8 @@
 """Every WLED effect on strips of awkward lengths, 60 strips at a time, and
-the lengths and settings at which an effect takes fppd down. See
+the lengths and settings at which an effect took fppd down. See
 wledstrips.py. No fix is behind the sweep: it is coverage, not a red check."""
 
 import http.client
-import os
-import platform
 import time
 import urllib.error
 
@@ -22,11 +20,6 @@ SETTINGS = {
     "middle-with-options": (0.5, True),
     "maximum-with-options": (1, True),
 }
-
-# (effect, settings): the lengths at which it crashes. test_an_effect_that_crashes has these.
-CRASHES = {("WLED - Fire 2012", k): {2} for k in SETTINGS}
-CRASHES["WLED - PS Hourglass", "minimum"] = {2, 3, 13}
-CRASHES["WLED - PS 1D Balance", "minimum"] = {2, 3, 13}
 
 # May be dark at the defaults, and why.
 DARK = {"WLED - PS Sonic Boom": "draws on a loud beat only, and the made-up sound of a player without any is random",
@@ -53,9 +46,6 @@ def test_every_effect_on_strips_of_every_length(fppd, settings):
                 black = {"color2": "#000000"} if any(a["name"] == "color2" for a in s.desc(fppd, name)) else {}
                 for k, n in enumerate(LENGTHS):
                     i = g * len(LENGTHS) + k
-                    if n in CRASHES.get((name, settings), ()):
-                        s.stop(fppd, i)
-                        continue
                     s.run(fppd, i, name, sliders, checks, **black)
                     if n >= 13:
                         shown[i] = f"{name} on {n}"
@@ -76,30 +66,24 @@ def test_every_effect_on_strips_of_every_length(fppd, settings):
         assert not [w for w in never if w.rsplit(" on ", 1)[0] not in DARK], f"dark for 12 s: {never}"
 
 
-crash = lambda why: pytest.mark.xfail(strict=True, raises=AssertionError, reason="FPP bug: " + why)  # noqa: E731
-
-
 @pytest.mark.parametrize("name,length,options", [
-    pytest.param("Fire 2012", 2, {}, id="Fire-2012-on-2-pixels", marks=(
-        # one byte too far: only AddressSanitizer notices
-        crash("Fire 2012 lights sparks in the first 3 pixels even of a strip of 2 (FX.cpp, mode_fire_2012())"),
-        ) if os.environ.get("FPP_FLAVOR") == "asan" else ()),
-    pytest.param("Fire 2012", 3, {}, id="Fire-2012-on-3-pixels"),
-    pytest.param("PS Hourglass", 50, {"Intensity": "0"}, id="PS-Hourglass-at-0", marks=crash(
-        "PS Hourglass with no particles in use loops to usedParticles - 1, 4 billion (FX.cpp)")),
-    pytest.param("PS Hourglass", 50, {"Intensity": "10"}, id="PS-Hourglass-at-10"),
-    pytest.param("PS 1D Balance", 30, {"Intensity": "0"}, id="PS-1D-Balance-at-0", marks=crash(
-        "PS 1D Balance with no particles in use loops to usedParticles - 1, 4 billion (FX.cpp)")),
-    pytest.param("PS 1D Balance", 30, {"Intensity": "20"}, id="PS-1D-Balance-at-20"),
-    pytest.param("PS Pinball", 50, {"Intensity": "0", "Rolling": "1"}, id="PS-Pinball-rolling-at-0", marks=(
-        # a division by zero is 0 on an ARM, and nothing happens
-        crash("PS Pinball rolling with no particles in use divides by their number (FX.cpp)"),
-        ) if platform.machine() == "x86_64" else ()),
-    pytest.param("PS Pinball", 50, {"Intensity": "20", "Rolling": "1"}, id="PS-Pinball-rolling-at-20"),
-])
-def test_an_effect_that_crashes(fppd, name, length, options):
+    ("Fire 2012", 2, {}),
+    ("Fire 2012", 3, {}),
+    ("PS Hourglass", 50, {"Intensity": "0"}),
+    ("PS Hourglass", 50, {"Intensity": "10"}),
+    ("PS 1D Balance", 30, {"Intensity": "0"}),
+    ("PS 1D Balance", 30, {"Intensity": "20"}),
+    ("PS Pinball", 50, {"Intensity": "0", "Rolling": "1"}),
+    ("PS Pinball", 50, {"Intensity": "20", "Rolling": "1"}),
+], ids=["Fire-2012-on-2-pixels", "Fire-2012-on-3-pixels", "PS-Hourglass-at-0", "PS-Hourglass-at-10",
+        "PS-1D-Balance-at-0", "PS-1D-Balance-at-20", "PS-Pinball-rolling-at-0", "PS-Pinball-rolling-at-20"])
+def test_an_effect_that_crashed(fppd, name, length, options):
     """An effect whose slider is at 0, or on a very short strip, doesn't take
-    fppd down. (Fire 2012's sparks are random: 20 strips for 4 s.)"""
+    fppd down, nor does the same one step away. (Fire 2012's sparks are
+    random: 20 strips for 4 s. On 2 pixels only ASan notices. PS Pinball's
+    division by zero crashed on x86 only.)
+
+    Regression: bd0430640 (the particle effects) and 9448aaa44 (Fire 2012)."""
     s = Strips([length] * 20)
     s.setup(fppd)
     fppd.start()
@@ -114,3 +98,19 @@ def test_an_effect_that_crashes(fppd, name, length, options):
     while time.monotonic() < until:
         time.sleep(0.2)
         fppd.check_alive()
+
+
+@pytest.mark.parametrize("length", [2550, 2564])
+def test_fire_on_a_long_strip(fppd, length):
+    """Fire 2012 on 2550 pixels, and on 2564, where a tenth of the length
+    didn't fit in 8 bits and came to 0, which it divides by: x86 crashed.
+
+    Regression: 9448aaa44."""
+    s = Strips([length])
+    s.setup(fppd)
+    with DdpReceiver(s.channels) as rx:
+        fppd.start()
+        s.run(fppd, 0, "WLED - Fire 2012")
+        time.sleep(4)
+        fppd.check_alive()
+        assert any(lit(s.of(f, 0)) for _, f in rx.snapshot()), "no fire"
