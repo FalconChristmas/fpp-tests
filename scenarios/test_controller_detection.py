@@ -7,6 +7,7 @@ answering with the pages and API replies each vendor's detector looks for.
 """
 
 import json
+import subprocess
 import time
 
 import pytest
@@ -742,4 +743,31 @@ def test_a_range_too_wide_to_scan_is_refused_with_a_warning(fppd):
     with fake_devices(devices):
         discover(fppd, devices, subnets="10.0.0.0/8,10.88.0.2")
         assert "ignoring 10.0.0.0/8, only /16 to /32 can be scan" in fppd.log()
+
+
+def test_two_whole_16s_are_cut_to_the_most_a_scan_covers(fppd):
+    """Two /16 ranges are more addresses than one scan may hold. fppd says
+    how many it takes, starts as fast as ever, answers while it scans, and
+    stops cleanly in the middle of it. Nothing is at those addresses, and
+    nothing is sent to them (a blackhole route).
+
+    Coverage, not a red check: no fix is behind it."""
+    route = ["10.90.0.0/15"]
+    r = subprocess.run(["ip", "route", "add", "blackhole", *route], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    try:
+        fppd.settings(MultiSyncHTTPSubnets="10.90.0.0/16,10.91.0.0/16")
+        fppd.start()
+        fppd.wait_for(lambda: "Starting main processing loop" in fppd.log(), timeout=60, interval=0.2,
+                      what="fppd to reach its main loop")
+        took = time.monotonic() - fppd.started
+        assert took < 20, f"fppd reached its main loop {took:.0f} s after starting"
+        for _ in range(10):
+            fppd.get("/fppd/status", timeout=2)
+            time.sleep(0.2)
+        assert "more than 65536 addresses configured, scanning only the first 65536" in fppd.log()
+        fppd.exit_expected = True
+        assert fppd.stop() == 0
+    finally:
+        subprocess.run(["ip", "route", "del", "blackhole", *route], capture_output=True)
 
