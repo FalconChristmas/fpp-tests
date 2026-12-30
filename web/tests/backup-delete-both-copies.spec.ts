@@ -45,6 +45,7 @@ function removeDrive() {
 }
 
 test('a backup the drive will not let go of keeps its copy on the player', async ({ request }) => {
+  // Regression: 5c7654573.  The player's copy was deleted, the drive's left, and the answer OK.
   // A folder of that name: it is there, and deleting it as a file fails, as
   // on a drive that has gone read-only.
   try {

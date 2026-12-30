@@ -55,6 +55,7 @@ test('text with letters in it is saved as it was', async ({ page, request }) => 
 });
 
 for (const want of [['007', '1.0', '0x10'], ['-0', '1e3', 'NaN']]) test(`text that looks like a number is saved as it was: ${want.join(' ')}`, async ({ page, request }) => {
+  // Regression: 4a7cf04d3.
   await store(request, [script(want[0]), post(want[1]), branch(want[2])]);
   expect(await texts(request), 'as stored, before the editor').toEqual(want);
   await openAndSave(page);

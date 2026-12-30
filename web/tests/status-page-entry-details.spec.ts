@@ -79,6 +79,7 @@ test('each file of a hand-written extraMedia list is named with its slot', async
 });
 
 test.describe('a playlist from an older FPP', () => {
+  // Regression: e1752fc5c.
   // MQTT and Volume entries became FPP Commands, and their types are gone.  The
   // editor converts them; the status page threw on one and listed nothing.
   for (const [mode, setting, box] of [['simple', '0', '.psiDataSimple'], ['verbose', '1', '.psiData']] as const)

@@ -103,6 +103,7 @@ test('/json/state has a segment per overlay model, on while it is enabled, with 
 });
 
 test('a segment turned on or off through /json/state enables or disables its model', async ({ request }) => {
+  // Regression: c5fee66fd; "t" is 23e84b7ef.
   const post = async (body: unknown) => {
     const r = await request.post('/json/state', { data: body });
     expect(r.ok()).toBe(true);
@@ -142,6 +143,7 @@ const running = async (request: APIRequestContext) =>
   ((await (await request.get('/api/overlays/running')).json()) as any[]).find((m) => m.Name === MODEL || m.model?.Name === MODEL)?.effect;
 
 test("an effect picked by its number in /json/eff starts, with its speed and brightness, and shows under that number", async ({ request }) => {
+  // Regression: c5fee66fd.
   const effects: string[] = await json(request, '/json/eff');
   // The numbers after a retired effect's were one less here than in fppd, so
   // the app started the wrong one: the last effect is after all of those.
@@ -185,6 +187,7 @@ test('a model turned off with an effect attached is reported as off, and "t" and
 });
 
 test('effect 0 leaves a model on when it is sent with "on" and there is nothing to stop, and clears it when sent alone', async ({ request }) => {
+  // Regression: 23e84b7ef, once c5fee66fd passed it on to fppd.
   const post = async (body: unknown) => expect((await request.post('/json/state', { data: body })).ok()).toBe(true);
   await post({ seg: [{ id: 0, on: true }] });
   // What the state says of such a model, sent back as a client restoring it does.
@@ -200,6 +203,7 @@ test('effect 0 leaves a model on when it is sent with "on" and there is nothing 
 });
 
 test("a brightness or colour without an effect leaves one of FPP's own effects as it is", async ({ request }) => {
+  // Regression: 23e84b7ef.
   await command(request, 'Overlay Model Effect', MODEL, 'Enabled', 'Color Fade', '#0000FF', '10000', '10000');
   const before = await running(request);
   expect(before).toMatchObject({ name: 'Color Fade', fadeIn: 10000 });
@@ -212,6 +216,7 @@ test("a brightness or colour without an effect leaves one of FPP's own effects a
 });
 
 test('a colour sent through /json/state reaches the effect that is running', async ({ request }) => {
+  // Regression: c5fee66fd.
   const effects: string[] = await json(request, '/json/eff');
   const post = async (body: unknown) => expect((await request.post('/json/state', { data: body })).ok()).toBe(true);
   await post({ seg: [{ id: 0, fx: effects.findIndex((e) => e.includes('Android')), bri: 255, col: [[255, 0, 0]] }] });

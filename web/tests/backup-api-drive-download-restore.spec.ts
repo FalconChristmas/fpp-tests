@@ -84,6 +84,7 @@ const withBlob = (taken: number) => JSON.stringify({ fpp_backup_version: '8.0', 
   settings: { system_settings: { __fppBlob: { sha256: HASH, bytes: BLOB.length } } } });
 
 test('a backup whose large config is only on the drive is downloaded whole, and restored', async ({ request }) => {
+  // Regression: 5c7654573.  Its blobs were looked for after the drive was unmounted.
   await keepingSettings(async () => {
     standInDrive();
     putFile(ON_DRIVE, withBlob(1790000000));
@@ -99,6 +100,7 @@ test('a backup whose large config is only on the drive is downloaded whole, and 
 });
 
 test("pruning keeps the large config of a player's backup that is on the drive too", async ({ request }) => {
+  // Regression: 5c7654573.
   test.setTimeout(180_000);
   const unused = 'f'.repeat(64);
   const before = inPlayer('ls', BACKUPS).split('\n');

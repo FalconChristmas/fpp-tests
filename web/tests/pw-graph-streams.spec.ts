@@ -118,6 +118,7 @@ test('a box dragged aside takes its links along, and Reset Layout puts it back',
 });
 
 test('a click on a box opens its panel, also when the mouse slips a little; a drag does not', async ({ page }) => {
+  // Regression: 30e1f1266.
   // A press used to move the box to the front of the drawing, and the browser
   // then sends no click for it.
   await openGraph(page, GRAPH(), 5);

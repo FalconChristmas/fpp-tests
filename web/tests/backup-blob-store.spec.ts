@@ -174,6 +174,7 @@ echo json_encode(array(
 });
 
 test('pruning removes no blob while a backup cannot be read or is still being written', () => {
+  // Regression: 5c7654573.
   const used = 'e'.repeat(64);
   const drop = 'f'.repeat(64);
   const out = blobPhp(`

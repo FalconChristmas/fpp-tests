@@ -96,6 +96,7 @@ test('an input groups file that does not parse is an error to the bus fader, the
 });
 
 test.describe('is not answered as saved', () => {
+  // Regression: db966e6ff, all but the control.
   test.beforeEach(() => {
     writeFile(OUTPUT, GROUPS);
     writeFile(INPUT, BUSES);
@@ -126,6 +127,7 @@ test.describe('is not answered as saved', () => {
 });
 
 test('a preset saved while the input groups cannot be read does not empty the one of that name', async ({ request }) => {
+  // Regression: db966e6ff.
   writeFile(OUTPUT, GROUPS);
   writeFile(INPUT, cut(BUSES));
   expect(await post(request, 'audio/routing/presets', { name: 'Show' })).toMatchObject({ status: 'error' });

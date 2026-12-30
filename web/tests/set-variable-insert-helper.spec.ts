@@ -81,6 +81,7 @@ test('the arrow puts the variable at the end, once, and with no name typed chang
 });
 
 test('a variable inserted into a formula leaves a formula fppd can work out', async ({ page }) => {
+  // Regression: a28dbf1b9.
   // In "=..." a variable is written as its bare name; %%name%% is for text, and
   // was what went in, leaving a formula fppd refuses.
   const { expr, helper } = await openDialog(page);

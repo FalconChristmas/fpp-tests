@@ -46,6 +46,8 @@ test("restoring only the Channel Outputs of a full backup leaves this player's o
 });
 
 test("restoring the Channel Outputs of a full backup takes the panel layout from the backup's settings", async ({ request }) => {
+  // Regression: 288b2d9a7, with the two below.  It was worked out from the panels, and one row or
+  // column gave none.
   expect((await restore(request, FULL)).layout).toBe('5x3');
 });
 

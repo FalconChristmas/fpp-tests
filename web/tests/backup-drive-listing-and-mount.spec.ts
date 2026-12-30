@@ -56,6 +56,8 @@ test("the player's backups are listed when the backup drive holds none (the cont
 });
 
 test("the player's backups are listed while the backup drive is mounted elsewhere", async ({ request }) => {
+  // Regression: 5c7654573, with the three below that have the drive elsewhere.  Its refusal came
+  // back as a string and was used as if it were the list.
   await keepingSettings(async () => {
     localBackup();
     standInMounts(['/dev/sdz8 /media/fpp-tests-elsewhere']);

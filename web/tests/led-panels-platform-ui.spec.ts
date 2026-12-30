@@ -466,6 +466,7 @@ test('a panel Save the player does not take says so, and the changes still count
 const piMatrix = (size: [number, number, number]) => ({ ...matrix(1, 1, size), subType: 'RGBMatrix', ledPanelsOutputs: 3 });
 
 test('on a Pi, a saved panel size the list does not have opens as it was saved, and an edit keeps it', async ({ page, request }) => {
+  // Regression: 6e648c6d6, with the two below.
   // The size went to null and the page threw, so no edit was saved.
   await becomePi(request, 'Raspberry Pi 4 Model B Rev 1.4');
   writeOutputs([piMatrix([80, 40, 20])]);

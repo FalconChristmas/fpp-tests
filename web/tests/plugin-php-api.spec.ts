@@ -106,6 +106,7 @@ function GetTime() { return json(array('time' => 'fpp-tests hijacked')); }
 });
 
 test("a plugin whose class has a method named like one of the router's hooks is loaded, whatever its strings hold", async ({ request }) => {
+  // Regression: b350ba236.
   // The "{" of "{$x}" and "${x}" in a string was not counted and its "}" was,
   // so the class seemed to end there: a method after it was taken for a global
   // function, and the plugin was skipped.

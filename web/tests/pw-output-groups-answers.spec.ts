@@ -37,6 +37,7 @@ async function open(page: Page) {
 }
 
 test('Play Click Track says why it could not start, and does not say it is playing', async ({ page }) => {
+  // Regression: 5cf99dfdb, with the one below.
   await open(page);
   // The group is gone from the player, as when it is deleted from another browser.
   writeFile(OUTPUT, { groups: [] });

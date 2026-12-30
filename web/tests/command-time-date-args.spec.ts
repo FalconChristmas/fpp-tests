@@ -87,6 +87,8 @@ test('a time and date saved with the command are shown again, and sent unchanged
 // others it stopped at the time argument and showed no saved values.
 for (const url of ['/index.php', '/gpio.php', '/scheduler.php', '/playlists.php', '/settings.php']) {
   test(`a time argument has its picker and its saved value on ${url}`, async ({ page, request }) => {
+    // Regression: ec35e98f7.  Only some pages include the picker, and on the others the editor stopped
+    // with a script error.
     await withPluginCommand(page);
     await put(request, INSTANT, { command: COMMAND, args: ['06:05:04', `${YEAR}-02-28`, 'again'] });
     const arg = await openDialog(page, url);

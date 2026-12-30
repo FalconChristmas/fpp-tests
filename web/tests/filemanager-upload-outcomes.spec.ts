@@ -97,6 +97,7 @@ test.describe('an upload that fails', () => {
 });
 
 test('a move into Music that fails says why and keeps the upload in upload/', async ({ page }) => {
+  // Regression: 1959c8269.  It said "Upload complete".
   // A directory where the song would go: the rename over it fails.
   inPlayer('mkdir', '-p', SONG);
   await openAudio(page);

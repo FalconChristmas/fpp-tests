@@ -203,6 +203,7 @@ test('a second pick into a nested If\'s list keeps the first', async ({ page }) 
 });
 
 test('a second pick into a nested If\'s list keeps the first, even when the picker was set to If on the way', async ({ page }) => {
+  // Regression: ca37ce518, with the two below.
   // Every command editor uses tblCommandEditor_arg_N ids, so the second picker
   // drawing an If (even only browsing to it) reset the nested If's own list,
   // and the pick landed in the emptied one: Stop Now was gone.

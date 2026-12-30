@@ -53,6 +53,7 @@ test('a stored backup with parts missing is not restored', async ({ request }) =
 });
 
 test('restoring a stored backup with parts missing says what is missing', async ({ request }) => {
+  // Regression: 5c7654573.  It said the backup wasn't valid.
   putFile(`${BACKUPS}/${NAME}`, BACKUP);
   const r = await request.post(`/api/backups/configuration/restore/JsonBackups/${NAME}`, { data: 'settings' });
   expect(JSON.stringify((await r.json()).Message)).toContain(MISSING);
