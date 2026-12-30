@@ -122,3 +122,24 @@ def test_get_setting_waits_out_a_shared_lock(fppd):
         fcntl.flock(f, fcntl.LOCK_UN)
     assert r.stdout.strip() == "expected-value", (r.stdout, r.stderr[-2000:])
 
+
+
+def test_a_setting_saved_after_a_line_with_no_end(fppd):
+    """The settings file's last line has no line break, as an editor can
+    leave it. A setting fppd adds goes on a line of its own, and both are
+    there.
+
+    Coverage, not a red check: no fix is behind it."""
+    fppd.settings(HostDescription="porch")
+    path = os.path.join(fppd.media, "settings")
+    with open(path) as f:
+        text = f.read()
+    lines = [x for x in text.splitlines() if not x.startswith(("LogLevel_Schedule", "HostDescription"))]
+    with open(path, "w") as f:
+        f.write("\n".join(lines + ['HostDescription = "porch"']))
+    fppd.start()
+    fppd.post("/fppd/log/level/debug")
+    with open(path) as f:
+        saved = f.read().splitlines()
+    assert 'HostDescription = "porch"' in saved, saved
+    assert 'LogLevel_Schedule = "debug"' in saved, saved
