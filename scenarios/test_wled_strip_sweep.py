@@ -51,12 +51,14 @@ def test_every_effect_on_strips_of_every_length(fppd, settings):
                         shown[i] = f"{name} on {n}"
             since = time.monotonic()
             time.sleep(1.2)
-            deadline = since + (12 if settings == "defaults" else 0)
+            deadline = since + 12
             while True:
                 fppd.check_alive()
                 got = [f for _, f in rx.snapshot(since)]
                 dark = [w for i, w in shown.items() if not any(lit(s.of(f, i)) for f in got)]
-                if time.monotonic() > deadline or not any(w.rsplit(" on ", 1)[0] not in DARK for w in dark):
+                waiting = settings == "defaults" and any(w.rsplit(" on ", 1)[0] not in DARK for w in dark)
+                # Under TSan 60 strips can take over 1.2 s to send 6 frames.
+                if time.monotonic() > deadline or (len(got) > 5 and not waiting):
                     break
                 time.sleep(0.5)
             assert len(got) > 5, f"output stopped during {group}"
