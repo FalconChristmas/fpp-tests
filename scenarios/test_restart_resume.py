@@ -119,3 +119,47 @@ def test_restart_resumes_a_random_playlist_on_its_entry(fppd):
         r = ran()
         assert r is None and p.get("type") == "pause", \
             f"restart {n + 1}: resumed and ran marker {r!r}, now on {p.get('type')} -- was in the pause"
+
+
+def test_restart_in_the_lead_out_resumes_there(fppd):
+    """A scheduled playlist restarted during its lead-out comes back in the
+    lead-out, at the same entry: the show doesn't start over. Its main
+    section holds a sub-playlist, one row of the file and two loaded
+    entries, which the position handed to the new fppd has to allow for.
+    Coverage, not a red check."""
+    start, end = window(-60, 600)
+    fppd.write("playlists/Sub.json", {"name": "Sub", "repeat": 0, "loopCount": 0, "leadIn": [],
+                                      "mainPlaylist": [marker(1), marker(2)], "leadOut": []})
+    fppd.write("playlists/P.json", playlist(
+        "P", lead_in=[marker(3)],
+        main=[{"type": "playlist", "enabled": 1, "playOnce": 0, "name": "Sub"}, marker(4)],
+        lead_out=[marker(5), pause(120), marker(6)]))
+    fppd.write("config/schedule.json", [schedule_entry("P", start, end, repeat=0)])
+    fppd.start()
+
+    def in_pause():
+        s = status(fppd)
+        p = s.get("current_playlist") or {}
+        return p if s.get("status_name") == "playing" and p.get("type") == "pause" else None
+
+    def ran():
+        return (fppd.get("/variables", timeout=5) or {}).get("ran", {}).get("value")
+
+    before = fppd.wait_for(in_pause, timeout=30, interval=0.1, what="the lead-out's pause")
+    assert ran() == "5", ran()
+    fppd.wait_for(lambda: status(fppd)["uptimeTotalSeconds"] >= 2, timeout=10, what="fppd to have been up a while")
+    uptime = status(fppd)["uptimeTotalSeconds"]
+    fppd.command("Restart FPPD")
+
+    def restarted():
+        try:
+            s = status(fppd)
+        except (urllib.error.URLError, ConnectionError, TimeoutError, ValueError):
+            return None
+        return s if s["uptimeTotalSeconds"] < uptime and s.get("status_name") == "playing" else None
+
+    fppd.wait_for(restarted, timeout=60, interval=0.2, what="fppd to come back playing")
+    time.sleep(1.5)  # a marker it resumed on, or before, would have run by now
+    after = in_pause()
+    assert after and ran() is None, f"resumed on {status(fppd).get('current_playlist')}, ran {ran()!r}"
+    assert (after["index"], after["count"]) == (before["index"], before["count"])
