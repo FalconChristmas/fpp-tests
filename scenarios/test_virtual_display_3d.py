@@ -10,6 +10,12 @@ import os
 import socket
 import time
 
+import pytest
+
+import shims
+from ddp import DdpReceiver
+from fseq import write_fseq
+from show import ddp_output, playlist, sequence_entry
 from test_output_config import B64
 
 PORT = 32339
@@ -264,3 +270,92 @@ def test_a_pixel_off_the_flat_preview_does_not_shift_the_ones_after_it(fppd):
     fppd.request("PUT", "/overlays/range/10-12", {"Value": 200})
     want = {colour(200): {3}}
     fppd.wait_for(lambda: want in frames(1), timeout=20, what=f"only the last pixel lit, {want}")
+
+
+def test_pixels_of_a_large_layout_are_sent_by_their_own_number(fppd):
+    """One light at a time of a 12,000 pixel layout: the frame names that
+    pixel, whatever the number of digits in its number.
+
+    Coverage, not a red check: no fix is behind it."""
+    lit = [7, 10, 64, 98, 123, 1024, 4096, 11999]
+    display(fppd, [(i % 100, i // 100, i % 7, i * 3) for i in range(12000)])
+    fppd.start()
+    wait_listening(fppd)
+    for i in lit:
+        ch = i * 3 + 1
+        fppd.request("PUT", f"/overlays/range/{ch}-{ch + 2}", {"Value": 200})
+    want = {colour(200): set(lit)}
+    fppd.wait_for(lambda: want in frames(1), timeout=20, what=f"the pixels {lit}, by number")
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "fpp bug: HTTPVirtualDisplay3DOutput::PrepData() looks for black in every 10th frame; a stop sends two or three"))
+def test_the_lights_go_out_when_a_sequence_is_stopped(fppd):
+    """A sequence is stopped with a viewer connected, eight times over: each
+    time the viewer is told that the lights are out.
+
+    Otherwise the page leaves the last frame up until it has heard nothing
+    for 6 s. fppd sends only a few dark frames before it goes idle, so one
+    stop in a few does come out right."""
+    display(fppd, [(i, 0, 0, i * 3) for i in range(4)])
+    write_fseq(os.path.join(fppd.media, "sequences", "Lit.fseq"), [bytes([200] * 12)] * 1200)
+    fppd.write("playlists/Lit.json", playlist("Lit", [sequence_entry("Lit.fseq")]))
+    fppd.start()
+    wait_listening(fppd)
+    lit, dark = {colour(200): {0, 1, 2, 3}}, {colour(0): {0, 1, 2, 3}}
+    left_on = []
+    for i in range(8):
+        with connect() as s:
+            fppd.command("Start Playlist", "Lit")
+            shown = [frame(d) for e, d in events(1 + i * 0.05, s) if e == "message" and d]
+            if lit not in shown:
+                raise RuntimeError(f"the sequence never showed (precondition): {shown[-3:]}")
+            fppd.command("Stop Now")
+            after = [frame(d) for e, d in events(1.5, s, first=1.5) if e == "message" and d]
+            left_on.append(dark not in after)
+    assert not any(left_on), f"left lit by {sum(left_on)} stops of {len(left_on)}: {left_on}"
+
+
+def slow_viewer(fppd, mode):
+    """A 3D display and a DDP output of 50 pixels on a test pattern, whose
+    preview viewers take what they are sent as co_sseclient.c's `mode`."""
+    display(fppd, [(i % 10, i // 10, 0, i * 3) for i in range(50)])
+    fppd.write("config/co-universes.json", ddp_output(150))
+    fppd.settings(DisableFakeNetworkBridges="1")
+    fppd.start(preload=[shims.build("co_sseclient.c")], extra_env={"CO_SSE_PORT": str(PORT), "CO_SSE_MODE": mode})
+    wait_listening(fppd)
+    fppd.command("Test Start", "100", "RGB Cycle", "1-150", "R-G-B")
+
+
+def test_a_trickling_viewer_does_not_hold_up_the_lights(fppd):
+    """A viewer that takes a frame a few bytes at a time (co_sseclient.c)
+    doesn't hold up the lights, as with the flat preview
+    (test_output_config.py).
+
+    Regression: 2504cf877."""
+    with DdpReceiver(150) as rx:
+        slow_viewer(fppd, "trickle")
+        assert rx.wait_frames(10, timeout=10), "no DDP frames"
+        with connect():
+            time.sleep(1)
+            since = time.monotonic()
+            time.sleep(5)
+            times = [t for t, _ in rx.snapshot(since)]
+    gaps = [b - a for a, b in zip(times, times[1:])]
+    assert gaps, "the lights stopped"
+    assert max(gaps) < 0.3, f"the lights stopped for {max(gaps) * 1000:.0f} ms behind the slow viewer"
+
+
+def test_a_viewer_that_takes_nothing_is_dropped(fppd):
+    """A viewer that never takes a byte is closed after a few seconds.
+
+    Regression: 2504cf877."""
+    slow_viewer(fppd, "stall")
+    with connect(timeout=30) as s:
+        try:
+            data = s.recv(65536)
+        except socket.timeout:
+            pytest.fail("fppd kept a viewer that took nothing for 30 s")
+        except ConnectionError:
+            data = b""
+    assert data == b"", data[:200]
