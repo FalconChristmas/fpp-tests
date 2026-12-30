@@ -635,14 +635,14 @@ www/common.php	RemotePlayerAction	618	3	22	untestable		a remote whose name stops
 www/common.php	RemotePlayerActionError	653	1	10	test	web/tests/common-php-outcomes.spec.ts	
 www/common.php	IsValidSettingValue	737	0	30	test	web/tests/common-value-checks.spec.ts	InstalledCape, screensaverTimeout, TetherInterface, email cases and a CR
 www/common.php	IsValidEmailList	783	0	6	test	web/tests/common-value-checks.spec.ts	blank list, plain list, pipe and :include: refused
-www/common.php	WriteSettingToFile	843	4	34	test	web/tests/settings-file-ownership-repair.spec.ts	counts not refreshed since
-www/common.php	WriteFileAtomic	917	3	23	test	web/tests/plugin-settings-file.spec.ts	missing directory, rename onto a directory, mode kept. Left: a short fwrite (needs a full disk)
+www/common.php	WriteSettingToFile	843	4	34	test	web/tests/settings-file-ownership-repair.spec.ts web/tests/settings-save-disk-full.spec.ts	a full disk (a second player, so not in the coverage counts): a 500, and test.fail the settings after it in the file are lost
+www/common.php	WriteFileAtomic	917	3	23	test	web/tests/plugin-settings-file.spec.ts web/tests/settings-save-disk-full.spec.ts	missing directory, rename onto a directory, mode kept; a full disk keeps the old schedule and channel outputs and leaves no temp file (a second player, so not in the coverage counts)
 www/common.php	OpenExclusiveLock	966	13	26	test	web/tests/exclusive-lock-unwritable.spec.ts	counts not refreshed since
 www/common.php	ResolveAlsaCardIdToNumber	1024	0	9	covered		auto: every line reached
 www/common.php	SetAudioOutput	1116	5	33	test	web/tests/audio-output-pi-onboard.spec.ts	counts not refreshed since
 www/common.php	NormalizeAudioOutputToCardId	1183	0	14	covered		auto: every line reached
 www/common.php	EffectiveAudioOutput	1215	1	6	test	web/tests/common-php-boards.spec.ts	
-www/common.php	DeleteSettingFromFile	1226	8	29	test	web/tests/plugin-settings-file.spec.ts; web/tests/common-php-boards.spec.ts	left: a full disk in the middle of the write
+www/common.php	DeleteSettingFromFile	1226	8	29	test	web/tests/plugin-settings-file.spec.ts; web/tests/common-php-boards.spec.ts web/tests/settings-save-disk-full.spec.ts	a setting removed on a full disk, on a second player; left: the write of the shorter file failing, which a full disk alone does not do
 www/common.php	IfSettingEqualPrint	1274	2	12	test	web/tests/plugin-page-setting-groups.spec.ts	
 www/common.php	IfSettingInListPrint	1312	6	12	skip		the selected entries of a multi-select setting, and neither settings.json nor a page has one
 www/common.php	LoadPluginSettingInfos	1344	1	11	untestable		the settings not loaded yet, and config.php loads them on every page
