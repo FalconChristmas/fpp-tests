@@ -977,3 +977,28 @@ def test_the_show_goes_on_past_an_insert_that_cannot_be_loaded(fppd, command, ba
     assert said.count("status idle") == 1, said
     warnings = status(fppd).get("warnings", [])
     assert any(warning in w and "Bad" in w for w in warnings), warnings
+
+
+def test_prev_item_steps_back_into_the_lead_in(fppd):
+    """Prev Playlist Item on the main section's first entry goes back to the
+    lead-in's last entry when the playlist doesn't repeat, and to the main
+    section's last entry when it does. Coverage, not a red check."""
+    index = lambda: status(fppd).get("current_playlist", {}).get("index")
+    # Positions: 1 the lead-in's reset, 2 step 1, 3 its pause, 4 the main
+    # section's first pause, 5 step 2, 6 the last pause.
+    fppd.write("playlists/P.json", playlist(
+        "P", lead_in=[step(1), pause(30)], main=[pause(30), step(2), pause(30)]))
+    fppd.start()
+    for repeat, back_to in ((False, "3"), (True, "6")):
+        start(fppd, "P", repeat=repeat)
+        fppd.wait_for(lambda: index() == "3", timeout=10, interval=0.05, what="the lead-in's pause")
+        fppd.command("Next Playlist Item")
+        fppd.wait_for(lambda: index() == "4", timeout=10, interval=0.05, what="the main section")
+        fppd.command("Prev Playlist Item")
+        fppd.wait_for(lambda: index() == back_to, timeout=10, interval=0.05,
+                      what=f"Prev to reach item {back_to} (repeat {repeat})")
+        assert trace(fppd) == "1", "Prev ran an entry it only had to pass"
+        fppd.command("Next Playlist Item")
+        fppd.wait_for(lambda: index() == "4", timeout=10, interval=0.05, what="Next to come back")
+        fppd.command("Stop Now")
+        wait_idle(fppd)
