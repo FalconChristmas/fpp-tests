@@ -464,3 +464,41 @@ def test_a_string_setting_out_of_range_is_named_and_the_other_outputs_run(fppd):
     missing = [what for what, _ in bad if not any(w.endswith("Invalid PixelString Config: " + what) for w in said)]
     assert not missing, f"no warning for {missing} in {said}"
     assert [n for n in range(10, 10 + len(ports)) if sent(fppd, n) is not None] == []
+
+
+# --- overlay models ------------------------------------------------------
+
+@pytest.mark.parametrize("pixels", [
+    9,
+    pytest.param(10, marks=pytest.mark.xfail(strict=True, raises=AssertionError,
+                                             reason="the last, part group's channels are left out of the model")),
+])
+def test_an_auto_created_model_reaches_the_last_group(fppd, pixels):
+    """A string in groups of 3 gets a model with a pixel for each group. With
+    10 pixels there are four, the last lighting one pixel, and the page shows
+    the string ending on channel 12; the model is given 10 channels, so the
+    last pixel can't be lit through it. With 9 pixels, a control, it's right."""
+    groups = -(-pixels // 3)
+    throw_plugin.install(fppd, source="pixelstringdump.cpp", name="PixelStringDump")
+    fppd.write("config/model-overlays.json", {"autoCreate": True, "models": []})
+    start(fppd, output(fppd, [port(vs(pixels=pixels, groupCount=3, description="Grouped"))]))
+    try:
+        m = fppd.wait_for(lambda: {m["Name"]: m for m in fppd.get("/overlays/models")}.get("Grouped"),
+                          what="the auto-created model")
+    except TimeoutError as e:
+        raise RuntimeError(str(e)) from None
+    assert m["ChannelCount"] == groups * 3, m
+
+
+def test_model_names_that_only_look_numbered_are_kept_whole(fppd):
+    """Strings named "Star-str-" and then something that is not a string
+    number (a letter, a huge number, a minus) get a model each under their
+    whole name, and fppd lives. One named for a tree is made vertical, as a
+    tree's strings hang, and the others horizontal."""
+    names = ["Star-str-12x", "Star-str-99999999999999999999", "Star-str--2", "Star-str-200000", "MegaTree"]
+    fppd.write("config/model-overlays.json", {"autoCreate": True, "models": []})
+    start(fppd, output(fppd, [port(vs(start=n * 12, description=d)) for n, d in enumerate(names)]))
+    fppd.wait_for(lambda: len(fppd.get("/overlays/models")) >= len(names), what="the auto-created models")
+    models = {m["Name"]: (m["StartChannel"], m["ChannelCount"], m["Orientation"]) for m in fppd.get("/overlays/models")}
+    assert models == {d: (n * 12 + 1, 12, "V" if d == "MegaTree" else "H")
+                      for n, d in enumerate(names)}
