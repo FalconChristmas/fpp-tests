@@ -274,6 +274,24 @@ test.describe('refused saves leave the file alone', () => {
     await row(page, 'SPI', 'MAX7219Matrix').locator('input.panels').evaluate((e: HTMLInputElement) => (e.value = ''));
     await refused(page, request, 'SPI', 'Invalid MAX7219Matrix Config');
   });
+
+  // A radio channel: 0 to 125.
+  for (const [channel, bad] of [['200', true], ['', true], ['125', false]] as const) {
+    test(`an nRF24L01 output on ${bad ? `the radio channel "${channel}", which there isn't` : 'the last radio channel, 125, saves (the control)'}`, async ({ page, request }) => {
+      if (bad) test.fail(true, 'fpp bug: the channel is checked only when it is blank, and a blank one passes');
+      await open(page);
+      await tab(page, 'SPI').click();
+      await row(page, 'SPI', 'SPI-nRF24L01').locator('input.channel').fill(channel);
+      if (!bad) {
+        await saveAndWait(page, 'SPI');
+        expect((await stored(request)).find((o) => o.type === 'SPI-nRF24L01')!.channel).toBe(125);
+        return;
+      }
+      const posted = page.waitForRequest((r) => r.url().includes('/api/channel/output/co-other') && r.method() === 'POST', { timeout: 5_000 }).then(() => true, () => false);
+      await save(page, 'SPI').click();
+      expect(await posted, `a channel of "${channel}" was sent to be saved`).toBe(false);
+    });
+  }
 });
 
 test('what a new row of each type starts with', async ({ page }) => {
