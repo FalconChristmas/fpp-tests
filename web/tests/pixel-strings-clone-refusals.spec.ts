@@ -212,6 +212,32 @@ test('a save the player does not take is reported, and Save can be pressed again
   await expect.poll(async () => (await savedConfig(request)).channelOutputs[0].outputs[1].virtualStrings[0].pixelCount, { timeout: 15_000 }).toBe(25);
 });
 
+// Coverage: no fix is behind it.
+test('strings over what an unlicensed port may have are marked, and Save saves nothing until they fit', async ({ page, request }) => {
+  // Four ports, one of them licensed: the rest may have 50 pixels each.
+  writeFile(CAPE_INFO, JSON.stringify({ ...CAPE_INFO_JSON, verifiedKeyId: 'fp', signed: { licensePorts: '1' } }));
+  writeFile(CONFIG, JSON.stringify(four()));
+  const { alerts } = await openStrings(page, null);
+  const before = JSON.stringify(await savedConfig(request));
+  const posts: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/api/channel/output/')) posts.push(r.url()); });
+  const count = row(page, 1).locator('input.vsPixelCount');
+  await row(page, 0).locator('input.vsPixelCount').fill('60');
+  // Past the box's own limit, as a page left open over a licence change has it.
+  await count.evaluate((e: HTMLInputElement) => { e.max = '1600'; e.value = '51'; });
+  await save(page).click();
+  await expect.poll(() => alerts.some((a) => a.startsWith('Errors found, please check highlighted cells'))).toBe(true);
+  await expect(count).toHaveClass(/inputError/);
+  await expect(row(page, 0).locator('input.vsPixelCount')).not.toHaveClass(/inputError/);
+  expect(posts).toEqual([]);
+  expect(JSON.stringify(await savedConfig(request))).toBe(before);
+
+  await count.fill('50');
+  await save(page).click();
+  await expect.poll(async () => (await savedConfig(request)).channelOutputs[0].outputs.map((o: any) => o.virtualStrings[0].pixelCount), { timeout: 15_000 }).toEqual([60, 50, 0, 0]);
+  await expect(count).not.toHaveClass(/inputError/);
+});
+
 test('a removed virtual string is gone from the saved port, and the strings around it stay', async ({ page, request }) => {
   writeFile(CONFIG, JSON.stringify(stringsConfig([
     [vstring('a', 1, 10), vstring('b', 31, 10), vstring('c', 61, 10)], [vstring('next', 91, 10)], [vstring('', 121, 0)], [vstring('', 121, 0)],
