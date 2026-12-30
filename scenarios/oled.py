@@ -522,8 +522,12 @@ def media_home():
     test. Skips anywhere else. Yields an OledMedia."""
     ours = False
     if not media_is_an_overlay():
-        if not in_container() or os.path.exists(MEDIA):
+        # Scenarios that mount their media there leave the mount point, empty,
+        # in the container. Taking that for someone's media skipped every test
+        # here that shared a nightly shard with one of them.
+        if not in_container() or any(files for _, _, files in os.walk(MEDIA)):
             pytest.skip("/home/fpp/media is neither run-local.sh's overlay nor the test's to make")
+        shutil.rmtree(MEDIA, ignore_errors=True)
         ours = True
         for d in ("config", "logs", "tmp"):
             os.makedirs(os.path.join(MEDIA, d))
