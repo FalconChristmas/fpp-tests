@@ -170,6 +170,32 @@ def test_a_save_by_the_web_ui_cut_short_leaves_a_whole_file(fppd, name):
     assert not broken, f"of {steps}, cut after: {broken}"
 
 
+def test_what_a_cut_save_leaves_behind_is_harmless(fppd):
+    """A save cut before its rename leaves its temporary file beside the
+    playlist. It isn't offered as a playlist, fppd starts, the playlist is
+    there as it was, and saving it again works.
+
+    Coverage, not a red check: no fix is behind it."""
+    contents, whole, method, api_path, body = API["playlists/Show.json"]
+    path = fppd.write("playlists/Show.json", contents)
+    env = {"CUTSAVE_FILE": path, "CUTSAVE_AT": "1", "CUTSAVE_LOG": os.path.join(fppd.media, "tmp", "cutsave.log"),
+           "LD_PRELOAD": shims.build("cutsave.c")}
+    with php_api(fppd, env) as api:
+        assert api.request(method, api_path, body) is None and api.died(), "it was cut (precondition)"
+    left = [f for f in os.listdir(os.path.dirname(path)) if f != "Show.json"]
+    assert left, "it left a temporary file (precondition)"
+    fppd.start()
+    with php_api(fppd) as api:
+        assert json.loads(api.request("GET", "/playlists")) == ["Show"], left
+        assert "Main show" in json.dumps(json.loads(api.request("GET", "/playlist/Show")))
+        with open(path) as f:
+            before = f.read()
+        api.request(method, api_path, body)
+        with open(path) as f:
+            after = f.read()
+        assert whole(after) and after != before, "the next save was not kept"
+
+
 @pytest.mark.xfail(strict=True, raises=AssertionError,
                    reason="fpp bug: every boot with a sound card rewrites the settings file in place "
                           "(setupAudio's setRawSetting(\"AudioCardType\"), which doesn't look whether it changed)")
