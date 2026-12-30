@@ -2,6 +2,8 @@
 each encoding the pages offer that this image can both send and show."""
 
 import os
+import shutil
+import subprocess
 
 import pytest
 
@@ -16,16 +18,27 @@ BUGS = {("h265", "pattern"): "fpp bug: the H.265 output sends 4:4:4 for a source
                          "stream holds"}
 
 
+def shows_444():
+    """FPP's own image has gstreamer1.0-libav, whose H.265 decoder takes 4:4:4
+    too, so the bug doesn't show there. The test container doesn't."""
+    return bool(shutil.which("gst-inspect-1.0")) and \
+        subprocess.run(["gst-inspect-1.0", "--exists", "avdec_h265"]).returncode == 0
+
+
+def has_bug(output, sent):
+    return (output, sent) in BUGS and not (output == "h265" and shows_444())
+
+
 @pytest.mark.parametrize("output, takes, rtpmap, sent", [
     pytest.param(*c, id=f"{c[0]}-{c[3]}", marks=[
         pytest.mark.xfail(strict=True, raises=AssertionError, reason=BUGS[c[0], c[3]])]
-        if (c[0], c[3]) in BUGS else []) for c in CASES])
+        if has_bug(c[0], c[3]) else []) for c in CASES])
 def test_a_picture_sent_over_rtp_is_taken_in_by_an_input(fppd, audio, output, takes, rtpmap, sent):
     """A video file or a test pattern goes out as RTP and comes back through
     an RTP input of the same encoding ("Motion JPEG", "H.265", "Raw Video")
     into an overlay model, which shows it. The SDP file names the encoding.
-    (H.265 is decoded by libde265dec, which takes the Main profile only, as
-    a Pi's hardware does.)
+    (In the test container H.265 is decoded by libde265dec, which takes the
+    Main profile only, as a Pi's hardware does.)
 
     Coverage, not a red check: no fix is behind it."""
     port = free_udp_port()
