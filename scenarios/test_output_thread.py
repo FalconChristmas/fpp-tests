@@ -6,7 +6,9 @@ the thread at the edges of that window with shims and check that output
 comes back every time.
 """
 
+import contextlib
 import os
+import subprocess
 import time
 
 import pytest
@@ -17,6 +19,7 @@ from eseq import model_frames, write_eseq
 from fppd import sanitizer
 from fseq import unique_frames
 from show import CHANNELS, ddp_output, install, status
+from test_aes67_wire import scheduling, thread_scheduling
 
 FX = 30  # the effect's model: channels 1-30
 
@@ -765,3 +768,62 @@ def test_hundreds_of_starts_at_once_leave_one_output_thread(fppd):
             assert max(counts) <= 1, \
                 f"round {round + 1}: {max(counts)} output threads after the burst ({counts})"
         fppd.command("Effects Stop")
+
+
+@contextlib.contextmanager
+def ethernet_interface():
+    """An interface the drop check looks at (eth* or en*): the container's
+    own, or a dummy where there is none (run-local.sh's loopback-only
+    network)."""
+    if any(n.startswith(("eth", "en")) for n in os.listdir("/sys/class/net")):
+        yield
+        return
+    r = subprocess.run(["ip", "link", "add", "ethfpp0", "type", "dummy"], capture_output=True, text=True)
+    if r.returncode:
+        pytest.skip(f"cannot add a dummy interface: {r.stderr.strip()}")
+    try:
+        yield
+    finally:
+        subprocess.run(["ip", "link", "del", "ethfpp0"], capture_output=True)
+
+
+def test_the_drop_check_does_not_run_at_the_output_threads_priority(fppd):
+    """Every 1500 frames the UDP output starts a thread (FPP-UDPStats) that
+    looks for dropped packets with tc. Neither that thread nor the tc it
+    starts is real-time, while the output thread that starts it is. A 5 ms
+    sequence reaches the check in about 8 s, and co_popensched.so records the
+    scheduling of both as the check runs tc.
+
+    Needs an output thread that gets its real-time priority (root with
+    CAP_SYS_NICE, as in run.sh and run-local.sh); skipped where it doesn't.
+
+    Regression: 58647a796. A new thread inherits its creator's scheduling
+    policy, and so does a child process: the check and each tc ran at
+    SCHED_FIFO 10, the output thread's own, ahead of the UDP send threads
+    and the rest of fppd.
+    """
+    log = os.path.join(fppd.media, "tmp", "popensched.log")
+    install(fppd, unique_frames(6000, CHANNELS), step_ms=5)
+
+    def recorded():
+        """[(process or thread name, policy, rt priority)] so far."""
+        if not os.path.exists(log):
+            return []
+        with open(log) as f:
+            return [scheduling(line) for line in f if line.endswith("\n")]
+
+    with ethernet_interface():
+        fppd.start(preload=[shims.build("co_popensched.c")],
+                   extra_env={"CO_POPENSCHED_THREAD": "FPP-UDPStats", "CO_POPENSCHED_LOG": log})
+        fppd.command("Start Playlist", "Show", "true", "false")
+        fppd.wait_for(lambda: "Channel output thread running with real-time priority" in fppd.log()
+                      or "Could not set real-time priority" in fppd.log(), what="the output thread to start")
+        output = [t for t in thread_scheduling(fppd.proc.pid) if t[0] == "FPP-ChannelOut"]
+        assert output, "no FPP-ChannelOut thread"
+        if output[0][1] == os.SCHED_OTHER:
+            pytest.skip("the output thread can't get real-time priority here, so nothing can inherit it")
+        fppd.wait_for(lambda: len(recorded()) >= 2, timeout=90, what="the drop check to run tc")
+    seen = recorded()
+    assert {name for name, _, _ in seen} == {"FPP-UDPStats", "sh"}, seen
+    assert all(policy == os.SCHED_OTHER for _, policy, _ in seen), \
+        f"real-time (name, policy, priority) in the drop check: {seen}; the output thread: {output[0]}"

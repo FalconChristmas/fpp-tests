@@ -211,6 +211,13 @@ def test_source_gaps_are_filled_and_the_lead_held(fppd, audio):
     assert abs(median - TARGET_LEAD_MS) < 1.5, f"median lead {median:.2f} ms after the gaps"
 
 
+def scheduling(stat):
+    """(name, policy, rt priority) from the text of a /proc/.../stat."""
+    name = stat[stat.index("(") + 1:stat.rindex(")")]
+    fields = stat[stat.rindex(")") + 2:].split()
+    return name, int(fields[38]), int(fields[37])
+
+
 def thread_scheduling(pid):
     """[(thread name, policy, rt priority)] of every thread of a process."""
     out = []
@@ -220,9 +227,7 @@ def thread_scheduling(pid):
                 stat = f.read()
         except OSError:
             continue
-        name = stat[stat.index("(") + 1:stat.rindex(")")]
-        fields = stat[stat.rindex(")") + 2:].split()
-        out.append((name, int(fields[38]), int(fields[37])))
+        out.append(scheduling(stat))
     return out
 
 
