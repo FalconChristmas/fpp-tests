@@ -172,3 +172,48 @@ def test_a_main_loop_stall_names_the_call_it_is_stuck_in(fppd):
     resumed = [l for l in log.splitlines() if "Main loop watchdog: loop resumed" in l]
     assert all("stalled in 'epoll/callbacks'" in l for l in stalled), stalled
     assert all("(was in 'epoll/callbacks')" in l for l in resumed), resumed
+
+
+def test_a_restart_timeout_turned_off_while_running_holds(fppd):
+    """MainLoopStallRestartTimeout set to 0 in the settings file of a running
+    fppd, to keep a stalled player alive for a look: fppd says so, a stall
+    well past the old timeout no longer ends it, and the playlist is still
+    playing when the loop moves again.
+    test_a_stalled_main_loop_is_restarted_and_the_show_resumes is the
+    control: at 8 s, left alone, it is restarted.
+
+    The timeouts used to be read once at startup, so this change was
+    silently ignored. Coverage, not a red check."""
+    stall = os.path.join(fppd.media, "tmp", "stall")
+    settings = os.path.join(fppd.media, "settings")
+    fppd.write("playlists/Show.json", playlist("Show", main=[pause(300)]))
+    fppd.settings(MainLoopStallTimeout="2", MainLoopStallRestartTimeout="8")
+    fppd.start(preload=[shims.build("life_mainstall.c")], extra_env={"LIFE_STALL_FILE": stall})
+    fppd.command("Start Playlist", "Show", "false", "false")
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "playing", timeout=10, what="the playlist to start")
+
+    with open(settings) as f:
+        text = f.read()
+    assert 'MainLoopStallRestartTimeout = "8"' in text, text
+    with open(settings + ".new", "w") as f:
+        f.write(text.replace('MainLoopStallRestartTimeout = "8"', 'MainLoopStallRestartTimeout = "0"'))
+    os.replace(settings + ".new", settings)
+    fppd.wait_for(lambda: "restart timeout changed to 0 seconds (restart disabled)" in fppd.log(),
+                  timeout=15, interval=0.5, what="the watchdog to take the new timeout")
+
+    open(stall, "w").close()
+    fppd.wait_for(lambda: os.path.exists(stall + ".held"), timeout=10, what="the main loop to stall")
+    held = time.monotonic()
+    stalled = "fppd main loop is stalled"
+    fppd.wait_for(lambda: any(stalled in w for w in status(fppd).get("warnings", [])),
+                  timeout=30, interval=0.5, what="the stall warning")
+    # gdb's stack dump comes between the warning and the restart check, and
+    # is bounded at 30 s.
+    while time.monotonic() - held < 40:
+        fppd.check_alive()
+        time.sleep(1)
+    os.remove(stall)
+    fppd.wait_for(lambda: "Main loop watchdog: loop resumed" in fppd.log(), timeout=20, what="the loop to resume")
+    fppd.wait_for(lambda: not any(stalled in w for w in status(fppd).get("warnings", [])),
+                  timeout=10, interval=0.5, what="the stall warning to clear")
+    assert status(fppd).get("status_name") == "playing", status(fppd)
