@@ -74,6 +74,9 @@ test.describe('readings', () => {
 
   test('a temperature is shown in the unit chosen, and its colour is by how hot it is in either', async ({ page }) => {
     let celsius = 0;
+    // Since fpp#3476 the page takes the sensors from the status fpp.js holds, so
+    // the status socket stays silent and fpp.js polls for it.
+    await page.routeWebSocket('**/fppdws', () => {});
     await page.route('**/api/system/status*', async (r) => {
       const response = await r.fetch();
       return r.fulfill({ response, json: { ...(await response.json()), sensors: [{ label: 'CPU: ', valueType: 'Temperature', value: celsius }] } });
