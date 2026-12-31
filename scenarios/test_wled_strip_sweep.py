@@ -23,7 +23,8 @@ SETTINGS = {
 
 # May be dark at the defaults, and why.
 DARK = {"WLED - PS Sonic Boom": "draws on a loud beat only, and the made-up sound of a player without any is random",
-        "WLED - Halloween Eyes": "after a first glimpse the eyes stay shut for up to 33 s"}
+        "WLED - Halloween Eyes": "after a first glimpse the eyes stay shut for up to 33 s",
+        "WLED - Sunrise": "an hour's sunrise by default, the first 14 s of it black"}
 
 
 @pytest.mark.parametrize("settings", list(SETTINGS))

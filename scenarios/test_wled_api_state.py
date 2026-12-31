@@ -70,8 +70,7 @@ def stays(rx, expected, seconds=0.7):
 
 
 def settled(rx):
-    """The frame on the wire once an effect just started has faded in from
-    WLED's own colour, which takes it 0.75 s."""
+    """The frame on the wire once an effect just started has settled."""
     time.sleep(1.5)
     return rx.last()
 
@@ -257,8 +256,6 @@ def test_the_switch_of_the_whole_works_beside_segments(fppd):
         assert got == filled(), show(got)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="every WLED effect fades in from WLED's own orange")
 @pytest.mark.parametrize("how", ["command", "app"])
 def test_an_effect_starts_in_its_own_colour(fppd, how):
     """A blue effect is blue from its first frame, started by FPP's command,
@@ -266,8 +263,10 @@ def test_an_effect_starts_in_its_own_colour(fppd, how):
     the way. The control: a second later it is that blue and nothing else.
 
     Each start, and each slider or colour change from an app, makes a new WLED
-    strip, whose colour is WLED's default (#FFAA00) until the 0.75 s fade to
-    the chosen one is over. WLED itself fades from the colour it was showing."""
+    strip, whose colour was WLED's default (#FFAA00) until the 0.75 s fade to
+    the chosen one was over. WLED itself fades from the colour it was showing.
+
+    Regression: 8314ca2cf."""
     with DdpReceiver(CHANNELS) as rx:
         start(fppd)
         since = time.monotonic()
