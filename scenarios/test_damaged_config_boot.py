@@ -68,14 +68,30 @@ def test_the_show_plays_with_the_files_it_does_not_need_damaged(fppd, how):
     assert_faithful(*show_with(fppd, [n for n in FILES if n != "outputprocessors.json"], how))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="fpp bug: InitializeChannelOutputs()'s loader returns on an output processors file it can't "
-                          "parse before ComputeOutputRanges(), so only the first 8 channels are ever sent")
 @pytest.mark.parametrize("how", ["empty", "half"])
 def test_the_show_plays_with_the_output_processors_damaged(fppd, how):
     """outputprocessors.json is empty, or half of itself: the show plays
-    without them, as with no such file, rather than going dark."""
+    without them, as with no such file, rather than going dark.
+
+    Regression: 579bb2227."""
     assert_faithful(*show_with(fppd, ["outputprocessors.json"], how))
+
+
+def test_damaged_output_processors_are_warned_about_until_saved_again(fppd):
+    """fppd started with half an outputprocessors.json warns that it could not
+    be parsed; saving a good one takes the warning down.
+
+    Regression: 579bb2227."""
+    def warned():
+        return [w for w in fppd.get("/fppd/status").get("warnings", []) if "outputprocessors.json" in w]
+
+    damage(fppd, "outputprocessors.json", "half")
+    fppd.start()
+    fppd.wait_for(warned, timeout=10, what="the warning")
+    assert len(warned()) == 1, warned()
+    time.sleep(1.1)
+    fppd.write("config/outputprocessors.json", FILES["outputprocessors.json"])
+    fppd.wait_for(lambda: not warned(), timeout=10, what="the warning to go")
 
 
 @pytest.mark.parametrize("how", ["empty", "half"])
