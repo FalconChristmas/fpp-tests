@@ -18,7 +18,7 @@ import time
 import pytest
 
 from fseq import write_fseq, unique_frames
-from show import status
+from show import playlist, status
 
 SERVER = "/run/fppd/FPPD"
 
@@ -127,6 +127,22 @@ def test_stop_now_ends_a_lone_sequence(fppd):
     assert fields(send("d"))[2] == "Sequence Stopping Now"
     fppd.wait_for(lambda: status(fppd).get("current_sequence") == "", timeout=10,
                   what="the sequence to stop")
+
+
+def test_stop_now_ends_a_paused_playlist(fppd):
+    """"d" (Stop Now) stops a paused playlist, as it does a playing one and as
+    the Stop Now command does.
+
+    Regression: c0ee0da188. It answered "Not playing" and the playlist stayed
+    paused."""
+    fppd.write("playlists/P.json", playlist("P", [{"type": "pause", "enabled": 1, "playOnce": 0, "duration": 60}]))
+    fppd.start()
+    fppd.command("Start Playlist", "P", "false", "false")
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "playing", what="the playlist")
+    fppd.command("Pause Playlist")
+    assert status(fppd).get("status_name") == "paused"
+    assert fields(send("d"))[2] == "Playlist Stopping Now"
+    fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", timeout=10, what="the playlist to stop")
 
 
 @pytest.mark.parametrize("cmd", [
