@@ -56,6 +56,44 @@ def test_enabled_tethering_with_no_interface_files_writes_the_access_point(fppin
     assert "Address=192.168.8.1/24" in net, net
 
 
+@pytest.mark.parametrize("saved, want", [
+    ({}, ("FPP", "Christmas", "US")),
+    ({"TetherSSID": "Lights", "TetherPSK": "longenough", "WifiRegulatoryDomain": "DE"}, ("Lights", "longenough", "DE")),
+    ({"TetherSSID": "Lights", "TetherPSK": ""}, ("Lights", "Christmas", "US")),
+    ({"TetherSSID": "", "TetherPSK": "longenough"}, ("FPP", "longenough", "US")),
+    ({"WifiRegulatoryDomain": ""}, ("FPP", "Christmas", "US")),
+], ids=["none_saved", "all_set", "empty_password", "empty_name", "empty_country"])
+def test_a_cleared_tether_setting_uses_its_default(fppinit, saved, want):
+    """The access point's name, password and country, as the Network page saves
+    them, and the country given to the Wi-Fi driver. A cleared field, saved as
+    "", stands for the default as much as one never saved.
+
+    Regression, the empty ones: 4fc3c89ea6 (fpp#3356). hostapd.conf got two
+    quote characters for a value, too short for a password."""
+    with_config_dirs(fppinit)
+    fppinit.settings(bootDelay="0", EnableTethering="1", TetherInterface="wlan0", **saved)
+    network_ports(fppinit, wlan0="wifi")
+    assert_clean(run(fppinit, "setupNetwork", net=True))
+    conf = dict(l.partition("=")[::2] for l in (fppinit.written(HOSTAPD_CONF) or "").splitlines())
+    assert tuple(conf.get(k) for k in ("ssid", "wpa_passphrase", "country_code")) == want, conf
+    regions = [c for c in fppinit.calls() if "iw reg set" in c]
+    assert regions and all(c.endswith(f"iw reg set {want[2]}") for c in regions), regions
+
+
+def test_an_empty_tether_interface_uses_the_adapter_there_is(fppinit):
+    """TetherInterface saved as "" is no choice: the access point goes on the
+    one Wi-Fi adapter of the box, whatever it is called.
+
+    Regression: 4fc3c89ea6 (fpp#3356). It was read as a name of two quote
+    characters, and wlan0 used in its place, there or not."""
+    with_config_dirs(fppinit)
+    fppinit.settings(bootDelay="0", EnableTethering="1", TetherInterface="")
+    network_ports(fppinit, wlan1="wifi")
+    fppinit.stub_output("iw", "link", "Not connected.\n")
+    assert_clean(run(fppinit, "setupNetwork", net=True))
+    assert "interface=wlan1" in (fppinit.written(HOSTAPD_CONF) or "").splitlines(), fppinit.written(HOSTAPD_CONF)
+
+
 def tether_on_a_wired_box(sb, carrier):
     with_config_dirs(sb)
     sb.settings(bootDelay="0", TetherInterface="wlan0")
