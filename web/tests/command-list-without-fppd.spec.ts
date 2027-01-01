@@ -157,8 +157,8 @@ test('Recurring Tasks calls no command unavailable until it has the list, and ke
   });
 });
 
-test('the command editor saves nothing while no command is chosen', async ({ page }) => {
-  // Regression: da8ee3122.  For a command this player doesn't have the editor
+test('the command editor saves and runs nothing while no command is chosen', async ({ page }) => {
+  // Regression: da8ee3122, a472af98b (Run Now).  For a command this player doesn't have the editor
   // opens with none chosen.  Accept Changes then emptied the preset, and Save
   // Preset, without the list, the one picked in the Run FPP Command dialog.
   const presets = { commands: [command('fpp-tests-missing', MISSING, ['a', 'b']), command('fpp-tests-ok', 'Set Variable', ['fppTests', '1'])] };
@@ -191,8 +191,10 @@ test('the command editor saves nothing while no command is chosen', async ({ pag
     await modalSettled(page, 'commandEditorPopup');
     await editor.locator('#btnSaveDirectEditorCommand').click();
     await expect(growl).toBeVisible();
+    await editor.locator('input[value="Run Now"]').click();
+    await expect(growl.locator('.jGrowl-message')).toHaveCount(2);
     await page.waitForFunction(() => (window as any).jQuery.active === 0);
-    expect(posted.filter((p) => p.includes('commandPresets'))).toEqual([]);
+    expect(posted.filter((p) => p.includes('commandPresets') || p === '/api/command')).toEqual([]);
     expect(JSON.parse(inPlayer('cat', `${CONFIG}/commandPresets.json`))).toEqual(presets);
   });
 });
