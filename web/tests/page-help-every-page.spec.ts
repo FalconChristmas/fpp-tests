@@ -14,9 +14,9 @@ const PAGES = [
   'plugins', 'proxies', 'recurringtasks', 'scheduler', 'system-stats', 'testing', 'troubleshooting',
   'variables', 'vban-config', 'virtualdisplaywrapper', 'virtualdisplaywrapper3d',
 ];
-// With no HTTP virtual display configured the virtual display pages' stream
-// answers 503 (virtualdisplay-width.spec.ts).
-test.use({ allowFailedRequests: [/^GET \/api\/http-virtual-display\/ 503/] });
+// With no HTTP virtual display configured the virtual display pages' streams
+// answer 503 (virtualdisplay-width.spec.ts).
+test.use({ allowFailedRequests: [/^GET \/api\/http-virtual-display(-3d)?\/(\?t=\d+)? 503/] });
 
 // Some tabs are shown only from a UI level up; the Developer tab from 3.
 const SETTINGS_TABS = ['system', 'storage', 'services', 'privacy', 'output', 'localization', 'email', 'developer'];
@@ -47,9 +47,6 @@ async function f1(page: Page): Promise<string> {
 
 for (const name of PAGES) {
   test(`F1 on ${name}.php shows its own help`, async ({ page }) => {
-    // The test player has no virtualdisplaymap.
-    test.fail(name === 'virtualdisplaywrapper3d',
-      'with no virtualdisplaymap the 3D page prints "previewWidth: ," and its script dies (FUTURE.md)');
     await page.goto(`/${name}.php`);
     await settle(page);
     expect(await f1(page)).toBe(`/help/${name}.php`);
