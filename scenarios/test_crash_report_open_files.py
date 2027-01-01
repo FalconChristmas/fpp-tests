@@ -30,6 +30,7 @@ def test_a_crash_report_counts_fppds_open_descriptors_even_at_the_lowest_level(f
     os.makedirs(os.path.join(fppd.media, "crashes"), exist_ok=True)
     fppd.settings(ShareCrashData="1")
     fppd.start()
+    fppd.crash_expected = signal.SIGABRT
     fppd.proc.send_signal(signal.SIGABRT)
     try:
         rc = fppd.proc.wait(timeout=180)

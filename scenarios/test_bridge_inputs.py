@@ -1127,6 +1127,7 @@ def test_per_packet_lines_stay_out_of_the_crash_ring(fppd, tmp_path):
                            (artdmx(77, bytes(10), seq=n), ARTNET_PORT)], interval=0.01) as sender:
         fppd.wait_for(lambda: sender.rounds > 200, timeout=20, what="200 rounds of packets")
     time.sleep(3)  # sync packets only, a few a second
+    fppd.crash_expected = signal.SIGABRT
     fppd.proc.send_signal(signal.SIGABRT)
     try:
         rc = fppd.proc.wait(timeout=180)

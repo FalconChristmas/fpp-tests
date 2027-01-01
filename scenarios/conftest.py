@@ -4,7 +4,7 @@ import shutil
 
 import pytest
 
-from fppd import Fppd
+from fppd import Fppd, FppdCrashed
 
 
 @pytest.fixture
@@ -12,8 +12,11 @@ def fppd(request):
     """A fresh media directory and an fppd that is not started yet.
 
     Write any config the scenario needs, then call fppd.start(). On teardown
-    fppd must still be alive, must stop cleanly, and must have produced no
-    sanitizer report -- a scenario passes only if all three hold.
+    fppd must still be alive, must stop cleanly, must have produced no
+    sanitizer report, and must not have logged a crash -- a scenario passes
+    only if all four hold. A scenario that has stopped fppd and checked that
+    itself sets fppd.exit_expected, which leaves only the last; one that
+    crashes fppd on purpose sets fppd.crash_expected to the signal.
     """
     tree = os.environ.get("FPP_TREE")
     if not tree:
@@ -22,13 +25,31 @@ def fppd(request):
     teardown_failed = False
     try:
         yield f
-        if f.proc is not None and not f.exit_expected and not test_failed(request):
+        if f.proc is not None and not test_failed(request):
             teardown_failed = True
-            f.check_alive()
-            rc = f.stop()
-            reports = f.sanitizer_reports()
-            assert not reports, "sanitizer report:\n" + "\n".join(r[:8000] for r in reports)
-            assert rc == 0, f"fppd exited with {rc} on SIGTERM\n{f.tail()}"
+            failure = None
+            if not f.exit_expected:
+                try:
+                    f.check_alive()
+                    rc = f.stop()
+                    reports = f.sanitizer_reports()
+                    assert not reports, "sanitizer report:\n" + "\n".join(r[:8000] for r in reports)
+                    assert rc == 0, f"fppd exited with {rc} on SIGTERM\n{f.tail()}"
+                except Exception as e:
+                    failure = e
+            # A crash comes first: it can be why fppd died, or didn't stop in
+            # time, and nothing above says so. Or nothing above failed.
+            try:
+                crashes = f.crashes()
+            except Exception as e:  # a log that can't be read, say
+                if failure:
+                    raise failure from e
+                raise
+            if crashes:
+                raise FppdCrashed(crash_message(crashes) + (
+                    f"\n\nThe fixture also found: {type(failure).__name__}: {failure}" if failure else ""))
+            if failure:
+                raise failure
             teardown_failed = False
     finally:
         if teardown_failed or test_failed(request):
@@ -39,6 +60,13 @@ def fppd(request):
             # Stop fppd before copying its media directory: a copy taken
             # while it still writes there can trip over files that vanish.
             f.kill()
+            if test_failed(request):
+                try:
+                    crashes = f.crashes()
+                    if crashes:  # shown with the scenario's own failure
+                        print(crash_message(crashes))
+                except Exception as e:  # never mask the real failure
+                    print(f"could not look for a crash: {e}")
             if os.environ.get("FPP_TESTS_ARTIFACTS"):
                 try:
                     save_artifacts(f, request.node.nodeid)
@@ -92,6 +120,11 @@ def off_network_guard(request):
 def test_failed(request):
     return any(getattr(request.node, "rep_" + when, None) is not None and
                getattr(request.node, "rep_" + when).failed for when in ("setup", "call"))
+
+
+def crash_message(crashes):
+    return "fppd crashed (its crash handler's lines in fppd.log):\n" + "\n\n".join(crashes)
+
 
 def save_artifacts(f, nodeid):
     """Keep a failed scenario's media directory (logs, sanitizer reports and

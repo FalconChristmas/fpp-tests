@@ -35,6 +35,7 @@ def recording_curl(fppd):
 
 def crash(fppd):
     """SIGABRT a started fppd and wait for the handler's _exit(-1)."""
+    fppd.crash_expected = signal.SIGABRT
     fppd.proc.send_signal(signal.SIGABRT)
     try:
         rc = fppd.proc.wait(timeout=180)

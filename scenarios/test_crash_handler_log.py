@@ -22,6 +22,7 @@ def crash(fppd, extra_env=None, timeout=180):
     os.makedirs(os.path.join(fppd.media, "crashes"), exist_ok=True)
     fppd.settings(ShareCrashData="0")
     fppd.start(extra_env=extra_env)
+    fppd.crash_expected = signal.SIGABRT
     fppd.proc.send_signal(signal.SIGABRT)
     try:
         rc = fppd.proc.wait(timeout=timeout)
@@ -63,6 +64,7 @@ def test_crash_log_says_which_sequence_was_playing(fppd):
     fppd.start()
     fppd.command("Start Playlist", "Crashy", "false", "false")
     fppd.wait_for(lambda: status(fppd).get("current_sequence") == "Crashy.fseq", what="the sequence to play")
+    fppd.crash_expected = signal.SIGABRT
     fppd.proc.send_signal(signal.SIGABRT)
     try:
         rc = fppd.proc.wait(timeout=180)
@@ -131,6 +133,7 @@ def test_the_crash_handler_survives_an_exe_link_it_cannot_read(fppd):
     flag = os.path.join(fppd.media, "failreadlink")
     fppd.start(preload=[shims.build("failreadlink.c")], extra_env={"FAILREADLINK_FLAG": flag})
     open(flag, "w").close()
+    fppd.crash_expected = signal.SIGABRT
     fppd.proc.send_signal(signal.SIGABRT)
     try:
         rc = fppd.proc.wait(timeout=180)

@@ -6,8 +6,10 @@ directory through www/media_root.txt in the tree it was built in, which this
 rewrites before every start.
 """
 
+import glob
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -25,8 +27,25 @@ MEDIA_DIRS = [
 ]
 
 
+# The first line fppd's crash handler logs (handleCrash() in fpp's src/fppd.cpp):
+# "Crash handler called in thread 123:  signal=11 (SIGSEGV: ...) ...", and
+# "Crash handler called:  11" on an old commit. The signal has to be a number:
+# gdb's stack can quote the format string ("... in thread %u:  signal=%d ...").
+CRASH_LINE = re.compile(r"Crash handler called(?: in thread (?P<tid>\d+))?:\s+(?:signal=)?(?P<signal>\d+)")
+# What fppd puts before each line it logs, each line of gdb's stack included.
+LOG_PREFIX = re.compile(r"^\d{4}-\d\d-\d\d .*?\.cpp:\d+: ")
+# These two ask a running fppd for a stack dump, through the same handler.
+DUMP_SIGNALS = (signal.SIGQUIT, signal.SIGUSR1)
+
+
 class FppdDied(AssertionError):
     pass
+
+
+class FppdCrashed(Exception):
+    """An fppd of the scenario logged a crash. Not an AssertionError: that is
+    what a known bug's xfail(raises=AssertionError) expects, and a crash is
+    not that bug."""
 
 
 class Fppd:
@@ -44,6 +63,13 @@ class Fppd:
         # Set by a scenario that makes fppd exit on purpose and has checked
         # how it exited; the fixture then skips its own end-of-test checks.
         self.exit_expected = False
+        # Set by a scenario that makes fppd crash on purpose, to the signal it
+        # crashes with (signal.SIGABRT); the fixture then accepts the crash
+        # handler's line for that signal, and for no other. (True is not a
+        # signal and accepts nothing.) exit_expected alone doesn't: a scenario
+        # that stops fppd itself still must not crash it.
+        self.crash_expected = None
+        self._crashes = {}
 
     # --- setup, before start() -------------------------------------------
 
@@ -164,6 +190,7 @@ class Fppd:
         if os.path.exists(shim):
             # The coverage flavor: write the counts on fppd's _exit().
             env["LD_PRELOAD"] = " ".join(filter(None, [env.get("LD_PRELOAD"), shim]))
+        self.crashes()  # an earlier run's, before its stdout is overwritten
         self.out = open(os.path.join(self.media, "logs", "fppd.stdout"), "w")
         self.started = time.monotonic()
         self.proc = subprocess.Popen(
@@ -289,6 +316,29 @@ class Fppd:
                 found.append(text)
         return found
 
+    def crashes(self):
+        """What the crash handler logged about each crash of any fppd this
+        scenario started, but for those with the signal in crash_expected: its
+        first line and the start of the stack.
+
+        The exit code and the sanitizer don't show every crash. fppd handles
+        the signal itself, so the sanitizer writes no report, and the handler
+        runs on the thread that crashed: while it waits for gdb, the main
+        thread can finish stopping and exit with 0. A renamed log
+        (fppd.log.1) is read too, and fppd's stdout, where a line goes when
+        the log can't be written."""
+        logs = os.path.join(self.media, "logs")
+        for path in [os.path.join(logs, "fppd.stdout"), *sorted(glob.glob(os.path.join(logs, "fppd.log*")))]:
+            if not os.path.isfile(path):
+                continue
+            with open(path, errors="replace") as f:
+                lines = f.read().splitlines()
+            for i, line in enumerate(lines):
+                m = CRASH_LINE.search(line)
+                if m and int(m["signal"]) not in DUMP_SIGNALS:
+                    self._crashes[line] = int(m["signal"]), crash_excerpt(lines[i:], m["tid"])
+        return [excerpt for sig, excerpt in self._crashes.values() if sig != self.crash_expected]
+
     def log(self):
         path = os.path.join(self.media, "logs", "fppd.log")
         if not os.path.exists(path):
@@ -361,6 +411,20 @@ class Fppd:
         raise TimeoutError(f"timed out after {timeout}s waiting for {what} (last: {last!r})")
 
 
+def crash_excerpt(lines, tid, n=20):
+    """The crash handler's line, lines[0], and the n that say most about it:
+    the crashed thread's stack from the fault on, when gdb's stacks of all
+    threads follow, or else the next lines."""
+    lines = lines[:1] + [LOG_PREFIX.sub("", line) for line in lines[1:]]
+    for i, line in enumerate(lines):
+        if tid and re.match(rf"Thread \d+ .*\(LWP {tid}\)", line):
+            stack = lines[i + 1:]
+            end = next((j for j, l in enumerate(stack) if not l.startswith("#")), len(stack))
+            fault = next((j for j, l in enumerate(stack[:end]) if "<signal handler called>" in l), 0)
+            return "\n".join([lines[0], line, *stack[fault:end][:n]])
+    return "\n".join(lines[:n + 1])
+
+
 def sanitizer_runtime(binary):
     """The sanitizer runtime `binary` links, as a preload list: it has to
     come first in LD_PRELOAD, ahead of any other preloaded object."""
@@ -373,7 +437,6 @@ def sanitizer_runtime(binary):
 
 def faketime_env(binary, when):
     """Environment that starts `binary`'s wall clock at `when`."""
-    import glob
     import pytest
     libs = glob.glob("/usr/lib/*/faketime/libfaketimeMT.so.1")
     if not libs:

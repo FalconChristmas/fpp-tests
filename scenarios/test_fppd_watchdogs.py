@@ -136,6 +136,7 @@ def test_a_crash_handler_wedged_on_the_log_still_exits(fppd):
     fppd.wait_for(lambda: os.path.exists(stall + ".held"), timeout=10,
                   what="a thread to wedge in a log write")
     started = time.monotonic()
+    fppd.crash_expected = signal.SIGABRT
     tgkill(fppd.proc.pid, fppd.proc.pid, signal.SIGABRT)
     try:
         rc = fppd.proc.wait(timeout=170)

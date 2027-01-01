@@ -10,8 +10,9 @@ checks the outcome. A scenario passes only if, at the end:
 
 - every request it made was answered (a request that times out means fppd wedged),
 - fppd is still running,
-- fppd exits 0 on SIGTERM, and
-- the sanitizer reported nothing.
+- fppd exits 0 on SIGTERM,
+- the sanitizer reported nothing, and
+- fppd's crash handler logged no crash.
 
 So a scenario catches deadlocks, crashes and memory errors as well as whatever
 behavior it asserts on.
@@ -223,7 +224,18 @@ def test_something(fppd):
 ```
 
 The fixture provides `write`, `settings`, `start`, `get`/`post`/`command` (which fail
-with "fppd is wedged" on a timeout), `wait_for`, and `log`. Helpers for the show itself:
+with "fppd is wedged" on a timeout), `wait_for`, and `log`.
+
+A scenario that stops fppd itself, and has checked how it exited, sets `fppd.exit_expected = True`;
+the fixture then leaves out its own stop, exit code and sanitizer checks. It still fails the
+scenario if any fppd it started logged "Crash handler called": a crash on another thread can leave
+the exit code at 0 and no sanitizer report. A scenario that crashes fppd on purpose, and only
+that, sets `fppd.crash_expected` to the signal it crashes with (`signal.SIGABRT`), just before the
+crash. A crash with any other signal still fails it. The failure is an `FppdCrashed`, not an
+`AssertionError`, so a scenario marked `xfail(raises=AssertionError)` for a known bug doesn't hide
+a crash; a mark without `raises` would.
+
+Helpers for the show itself:
 
 | Module | What |
 |---|---|
