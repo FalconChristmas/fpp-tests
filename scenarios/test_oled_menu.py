@@ -8,7 +8,7 @@ these run in run.sh's container as well as on a device.
 
 import pytest
 
-from oled import fppd_stand_in, network, panel, power_stubs, web_stand_in  # noqa: F401 -- fixtures
+from oled import NO_ANSWER, fppd_stand_in, network, panel, power_stubs, web_stand_in  # noqa: F401 -- fixtures
 
 
 @pytest.mark.parametrize("item, prompt, doing, command", [
@@ -117,10 +117,16 @@ def test_the_tethering_menu_marks_the_setting_and_offers_the_reboot(panel, web_s
     assert power_stubs() == []
 
 
-def test_reset_all_ticks_every_area_and_one_can_be_left_out(panel, web_stand_in):
+def test_reset_all_ticks_every_area_and_one_can_be_left_out(panel, web_stand_in, power_stubs):
     """Main Menu > Reset > All ticks every area; choosing Sequences again
     unticks it. Perform Reset and Yes then ask the web server to reset every
-    area but sequences."""
+    area but sequences, set the reboot flag after it (the reset deletes the
+    settings file it is in), and ask whether to reboot now, as Tethering does,
+    but with Cancel selected: a button pressed again during the reset must not
+    reboot the player.
+
+    The names are resetConfig.php's: it skips one it doesn't know, and the
+    menu's "networking" (8378421c3) reset nothing."""
     panel.boot()
     panel.main_menu()
     panel.choose("Reset", lambda f: f.title == "Reset FPP", what="the Reset page")
@@ -131,9 +137,42 @@ def test_reset_all_ticks_every_area_and_one_can_be_left_out(panel, web_stand_in)
     panel.press("Enter", lambda f: f.title == "Reset FPP?", what="the question")
     assert web_stand_in == []
     panel.press("Down", lambda f: f.selected([42]) == "Yes", what="Yes selected")
+    f = panel.press("Enter", lambda f: f.title == "Reboot?", what="the reboot question")
+    assert (f.plain(22), f.plain(32)) == ("Reboot Required", "Reboot FPPD?")
+    assert (f.selected([42]), f.plain(42)) == ("Cancel", "OK")
+    assert web_stand_in == [("POST", "/resetConfig.php?areas=network,config,channeloutputs,settings,"
+                                     "media,playlists,schedule", ""),
+                            ("PUT", "/api/settings/rebootFlag", "1")]
+    assert any(f.text_at(17) == "Resetting..." for f in panel.frames()), "nothing said it was resetting"
     panel.press("Enter", lambda f: f.title == "Main Menu", what="the main menu")
-    assert web_stand_in == [("POST", "/resetConfig.php?areas=networking,config,channeloutputs,settings,"
-                                     "media,playlists,schedule", "")]
+    assert power_stubs() == []
+
+
+def test_a_reset_the_web_server_does_not_answer_asks_for_no_reboot(panel, web_stand_in):
+    """Main Menu > Reset > Networking, Perform Reset and Yes with no answer
+    from the web server goes back to the main menu: nothing was reset."""
+    web_stand_in.answers["/resetConfig.php?areas=network"] = NO_ANSWER
+    panel.boot()
+    panel.main_menu()
+    panel.choose("Reset", lambda f: f.title == "Reset FPP", what="the Reset page")
+    panel.choose("Networking", lambda f: "* Networking" in f.menu(), what="Networking ticked")
+    panel.move_to("Perform Reset", button="Up")
+    panel.press("Enter", lambda f: f.title == "Reset FPP?", what="the question")
+    panel.press("Down", lambda f: f.selected([42]) == "Yes", what="Yes selected")
+    panel.press("Enter", lambda f: f.title == "Main Menu", what="the main menu")
+    assert web_stand_in == [("POST", "/resetConfig.php?areas=network", "")]
+
+
+def test_a_reset_with_nothing_ticked_asks_for_no_reboot(panel, web_stand_in):
+    """Main Menu > Reset > Perform Reset and Yes with no area ticked goes back
+    to the main menu: nothing was reset."""
+    panel.boot()
+    panel.main_menu()
+    panel.choose("Reset", lambda f: f.title == "Reset FPP", what="the Reset page")
+    panel.choose("Perform Reset", lambda f: f.title == "Reset FPP?", what="the question")
+    panel.press("Down", lambda f: f.selected([42]) == "Yes", what="Yes selected")
+    panel.press("Enter", lambda f: f.title == "Main Menu", what="the main menu")
+    assert web_stand_in == []
 
 
 @pytest.mark.parametrize("item, args", [

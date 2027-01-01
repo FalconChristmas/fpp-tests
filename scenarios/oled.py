@@ -447,6 +447,9 @@ class WebStandIn(list):
         return [json.loads(b) for m, p, b in list(self) if (m, p) == ("POST", "/api/command")]
 
 
+NO_ANSWER = object()  # as an answer: the connection is closed without one
+
+
 @contextlib.contextmanager
 def stand_in(port):
     seen = WebStandIn()
@@ -456,7 +459,11 @@ def stand_in(port):
             n = int(self.headers.get("Content-Length") or 0)
             body = self.rfile.read(n).decode() if n else ""
             seen.append((self.command, self.path, body))
-            answer = json.dumps(seen.answers.get(self.path, {})).encode()
+            answer = seen.answers.get(self.path, {})
+            if answer is NO_ANSWER:
+                self.close_connection = True
+                return
+            answer = json.dumps(answer).encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(answer)))
             self.end_headers()
