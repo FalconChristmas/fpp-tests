@@ -43,8 +43,8 @@ function image(filename: string, extra: Record<string, unknown> = {}) {
 }
 
 // Opens the About page with api/git/releases/os answering `list` and waits
-// for the select to have been filled from it.
-async function openWith(page: Page, baseURL: string, list: object) {
+// for the select to have been filled from it; `update` answers the update check.
+async function openWith(page: Page, baseURL: string, list: object, update?: object) {
   const origin = new URL(baseURL).origin;
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await page.route((url) => url.origin !== origin, (route) => route.abort());
@@ -53,6 +53,7 @@ async function openWith(page: Page, baseURL: string, list: object) {
     await route.fulfill({ json: list });
     listed = true;
   });
+  if (update) await page.route('**/api/system/updateStatus*', (route) => route.fulfill({ json: update }));
   await page.goto('/about.php');
   await expect.poll(() => listed, { timeout: 30_000 }).toBe(true);
   // The page's request for the list has been answered and handled (jQuery
@@ -78,6 +79,24 @@ test('an image already in the uploads is offered once, whether GitHub answers or
   // GitHub lists it too, as downloaded: still one entry.
   await openWith(page, baseURL!, { status: 'OK', downloaded: [LOCAL], files: [image(LOCAL, { downloaded: true })] });
   expect(await offered(page)).toEqual([LOCAL]);
+});
+
+test('a major upgrade without the list of OS images offers the image already in the uploads', async ({ page, baseURL }) => {
+  // Regression: 9e120ec918 (#3467).  The card says that the list could not be
+  // loaded (about-update-check-failed.spec.ts), but not when the player has the
+  // image already: then all that it needs is there.
+  const list = { status: 'Error', message: 'Could not resolve host: api.github.com' };
+  const update = {
+    status: 'OK', branchUpgradeAvailable: true, branchUpgradeTarget: 'v99.0', branchUpgradeVersion: '99.0',
+    isMajorVersionUpgrade: true, commitUpdateAvailable: false, remoteCommit: '', currentBranch: 'v10.0', localCommit: 'abc1234567',
+    versionUnknown: false, isEndOfLife: true, latestMajorVersion: 99, checked: true,
+  };
+  await openWith(page, baseURL!, list, update);
+  await expect(page.locator('#osCardSubtitle')).toHaveText(/install FPP 99\.0, .* could not be loaded/);
+  putFile(`${UPLOAD}/${LOCAL}`, 'fpp-tests image');
+  await openWith(page, baseURL!, list, update);
+  expect(await offered(page)).toEqual([LOCAL]);
+  await expect(page.locator('#osCardSubtitle')).toHaveText(/^Required to install FPP 99\.0\./);
 });
 
 test('upgrading to an image already downloaded upgrades from the file, not the download URL', async ({ page, request, baseURL }) => {

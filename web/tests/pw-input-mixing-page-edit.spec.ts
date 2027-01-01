@@ -334,3 +334,12 @@ test('a microphone plugged in is offered without a reload, and unsaved edits sta
   await expect(devices.last()).toContainText('New Mic');
   await expect(group(page).locator('.ig-name-input')).toHaveValue('Stage');
 });
+
+test('no PipeWire sinks is not reported as PipeWire missing', async ({ page }) => {
+  // Regression: 9e120ec918 (#3467).  The list is empty while PipeWire runs without
+  // an output as well, so an empty list does not mean that PipeWire is missing.
+  await page.route('**/api/pipewire/audio/sinks', (r) => r.fulfill({ json: [] }));
+  await openPage(page);
+  await expect(page.locator('#pwStatus')).toHaveText('No PipeWire sinks available');
+  await expect(page.locator('#pwStatus .status-error')).toHaveCount(0);
+});

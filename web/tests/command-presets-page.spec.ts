@@ -206,3 +206,18 @@ test('Shift-click selects the rows between, up or down, and Delete takes those a
   await save(page);
   expect((await stored(request)).map((c) => c.name)).toEqual([1, 2, 3, 4].map((i) => names[i]));
 });
+
+test('Add under a long list shows the new preset, with the focus in its name', async ({ page, request }) => {
+  // Regression: f368aa8ce8 (#3467).  The new row was added far below the window and
+  // nothing on the page moved, so Add looked as if it did nothing.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await put(request, Array.from({ length: 25 }, (_, i) => ({ name: `fpp-tests ${i}`, command: 'Volume Set', args: ['70'],
+    multisyncCommand: false, multisyncHosts: '', presetSlot: 0 })));
+  await openPage(page, 25);
+  const rows = page.locator('#tblCommandsBody > tr');
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.locator('[onclick="AddCommand();"]:visible').first().click();
+  await expect(rows).toHaveCount(26);
+  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  await expect(rows.last().locator('.cmdTmplName')).toBeFocused();
+});

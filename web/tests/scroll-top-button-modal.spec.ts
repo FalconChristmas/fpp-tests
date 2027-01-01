@@ -1,8 +1,8 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 
-// Regression: c626c6029.  The red "Top" button floats at the top right of a
-// scrolled page, above everything (z-index 9999), which is where a dialog's
+// Regression: c626c6029.  The red "Top" button floated at the top right
+// of a scrolled page, above everything (z-index 9999), which is where a dialog's
 // close button is: with a dialog open it sat on top of the close button.  Page
 // scrolling is locked while a dialog is open, so the button is hidden then and
 // comes back when the dialog closes.
