@@ -3,8 +3,14 @@ import { test, expect } from './fixtures';
 // Display Testing's Multisync box: ticked, the Test Start and Test Stop the
 // page sends carry multisyncCommand true, so the remotes are tested too.
 
-test.afterEach(async ({ request }) => {
-  await request.post('/api/command', { data: { command: 'Test Stop', args: [] } });
+// The page goes first: it can still have a Test Start to send, and a test left
+// running ticks the boxes of the next page that opens.
+test.afterEach(async ({ page, request }) => {
+  await page.goto('about:blank');
+  await expect.poll(async () => {
+    await request.post('/api/command', { data: { command: 'Test Stop', args: [] } });
+    return (await (await request.get('/api/testmode')).json())?.enabled ?? 0;
+  }).toBe(0);
 });
 
 test('with Multisync ticked, the Test Start and Test Stop the page sends are multisync commands', async ({ page }) => {
@@ -55,4 +61,6 @@ test('with Multisync ticked, changing the model while testing stops the test on 
   for (const c of sent.filter((c) => c.command === 'Test Stop')) {
     expect(c.multisyncCommand, 'the model-change Test Stop not sent to the remotes').toBe(true);
   }
+  // The page then starts the test again, for the model.
+  await expect.poll(() => sent.filter((c) => c.command === 'Test Start').length, { timeout: 10_000 }).toBe(2);
 });
