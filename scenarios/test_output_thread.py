@@ -787,6 +787,25 @@ def ethernet_interface():
         subprocess.run(["ip", "link", "del", "ethfpp0"], capture_output=True)
 
 
+def need_realtime_output(fppd):
+    """Wait until an output thread has said in the log which way its request
+    for real-time priority went; skip if it was refused."""
+    refused = "Could not set real-time priority on channel output thread"
+    fppd.wait_for(lambda: refused in fppd.log()
+                  or "Channel output thread running with real-time priority" in fppd.log(),
+                  what="the output thread to log its priority")
+    if refused in fppd.log():
+        pytest.skip("the output thread can't get real-time priority here, so nothing can inherit it")
+
+
+def wait_realtime_output(fppd):
+    """Wait for a live output thread at SCHED_FIFO 10. fppd starts one at boot
+    too, which may be on its way out as a show starts, and a new one has its
+    name before it has its priority."""
+    fppd.wait_for(lambda: ("FPP-ChannelOut", os.SCHED_FIFO, 10) in thread_scheduling(fppd.proc.pid),
+                  what="a real-time output thread")
+
+
 def test_the_drop_check_does_not_run_at_the_output_threads_priority(fppd):
     """Every 1500 frames the UDP output starts a thread (FPP-UDPStats) that
     looks for dropped packets with tc. Neither that thread nor the tc it
@@ -812,23 +831,13 @@ def test_the_drop_check_does_not_run_at_the_output_threads_priority(fppd):
         with open(log) as f:
             return [scheduling(line) for line in f if line.endswith("\n")]
 
-    def realtime_output():
-        return [t for t in thread_scheduling(fppd.proc.pid)
-                if t[0] == "FPP-ChannelOut" and t[1] == os.SCHED_FIFO]
-
     with ethernet_interface():
         fppd.start(preload=[shims.build("co_popensched.c")],
                    extra_env={"CO_POPENSCHED_THREAD": "FPP-UDPStats", "CO_POPENSCHED_LOG": log})
         fppd.command("Start Playlist", "Show", "true", "false")
         fppd.wait_for(lambda: status(fppd).get("status_name") == "playing", what="the sequence to play")
-        # fppd starts an output thread at boot too, which may be on its way
-        # out as the sequence starts, and a new one has its name before it has
-        # its priority: wait for one that is real-time.
-        refused = "Could not set real-time priority on channel output thread"
-        fppd.wait_for(lambda: realtime_output() or refused in fppd.log(),
-                      what="a real-time output thread, or the log to say it can't be")
-        if refused in fppd.log():
-            pytest.skip("the output thread can't get real-time priority here, so nothing can inherit it")
+        need_realtime_output(fppd)
+        wait_realtime_output(fppd)
         fppd.wait_for(lambda: len(recorded()) >= 2, timeout=90, what="the drop check to run tc")
     seen = recorded()
     # "sh" is tc's process, recorded just before its shell becomes tc: exec
