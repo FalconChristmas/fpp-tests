@@ -20,6 +20,8 @@ const SILENT = `
 import socketserver, time
 class H(socketserver.BaseRequestHandler):
     def handle(self):
+        line = self.request.recv(1000).split(b"\\r")[0].decode()
+        print(self.request.getsockname()[0] + " " + line + "\\n", end="", flush=True)
         time.sleep(600)
 class S(socketserver.ThreadingMixIn, socketserver.TCPServer):
     daemon_threads = True
@@ -66,7 +68,9 @@ test.beforeAll(() => {
   const image = docker('inspect', '-f', '{{.Config.Image}}', container).trim();
   const prefix = docker('network', 'inspect', '-f', '{{range .IPAM.Config}}{{.Subnet}}{{end}}', network).trim().split('/')[1];
   const addrs = REMOTES.map((a) => `ip addr add ${a}/${prefix} dev eth0`).join(' && ');
-  docker('run', '-d', '--rm', '--cap-add', 'NET_ADMIN', '--network', network, '--name', silentHost, image,
+  // Always the same MAC: the player remembers the one it had for these
+  // addresses, and a run soon after another would send to that.
+  docker('run', '-d', '--rm', '--cap-add', 'NET_ADMIN', '--network', network, '--mac-address', '02:00:00:00:00:c8', '--name', silentHost, image,
     'sh', '-c', `${addrs} && exec python3 -c '${SILENT}'`);
 });
 
@@ -136,14 +140,11 @@ test('the player answers while eight remotes are being upgraded', async ({ page 
   }
   await page.evaluate('upgradeSelectedSystems()');
   await expect.poll(() => upgrading.size, { message: 'upgrades sent' }).toBe(REMOTES.length);
-  // The upgrades have got going: the player holds connections open to the
-  // remotes (port 80 in /proc/net/tcp, which keeps addresses little-endian).
-  const remoteHex = new Set(REMOTES.map((ip) => ip.split('.').reverse()
-    .map((o) => Number(o).toString(16).padStart(2, '0')).join('').toUpperCase() + ':0050'));
-  const toRemotes = () => inPlayer('cat', '/proc/net/tcp').split('\n').slice(1)
-    .map((l) => l.trim().split(/\s+/))
-    .filter((f) => f.length > 3 && remoteHex.has(f[2]) && f[3] === '01').length;
-  await expect.poll(toRemotes, { timeout: 15_000, message: 'connections from the player to the remotes' }).toBeGreaterThan(0);
+  // The upgrades have got going: a remote has had the first request of one.
+  // (The page has the player ask the remotes for their outputs as well.)
+  const started = () => docker('logs', silentHost).split('\n')
+    .filter((l) => /\/(api\/system\/updateActivity|manualUpdate\.php)/.test(l)).length;
+  await expect.poll(started, { timeout: 15_000, message: 'upgrades that reached a remote' }).toBeGreaterThan(0);
   const ms = await timed();
   expect(ms, `a request to the player took ${Math.round(ms)} ms during the upgrades`).toBeLessThan(3000);
 });

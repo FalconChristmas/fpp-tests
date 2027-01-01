@@ -12,9 +12,16 @@ const PW_DUMP = '/usr/local/bin/pw-dump';
 
 // A file in the player, written from a string or JSON-able value.
 export function writeFile(path: string, content: unknown) {
-  const text = typeof content === 'string' ? content : JSON.stringify(content);
-  const b64 = Buffer.from(text).toString('base64');
-  inPlayer('sh', '-c', `mkdir -p "$(dirname '${path}')" && echo ${b64} | base64 -d > '${path}'`);
+  writeFiles({ [path]: content });
+}
+
+// Several at once, by path: a docker exec for each can take half a second.
+export function writeFiles(files: Record<string, unknown>) {
+  inPlayer('sh', '-c', Object.entries(files).map(([path, content]) => {
+    const text = typeof content === 'string' ? content : JSON.stringify(content);
+    const b64 = Buffer.from(text).toString('base64');
+    return `mkdir -p "$(dirname '${path}')" && echo ${b64} | base64 -d > '${path}'`;
+  }).join(' && '));
 }
 
 export function readFile(path: string): string {
@@ -127,11 +134,8 @@ export function fakeSoundCards(cards: { id: string; name?: string }[]) {
   const list = cards.map((c, i) =>
     `${String(i).padStart(2)} [${c.id.padEnd(15)}]: ${c.name ?? 'fpp-tests'} - ${c.name ?? 'fpp-tests'}\n` +
     `                      ${c.name ?? 'fpp-tests'} card ${i}\n`).join('');
-  writeFile(`${ASOUND}/cards`, list);
-  cards.forEach((c, i) => {
-    writeFile(`${ASOUND}/card${i}/id`, `${c.id}\n`);
-    inPlayer('ln', '-sfn', `card${i}`, `${ASOUND}/${c.id}`);
-  });
+  writeFiles({ [`${ASOUND}/cards`]: list, ...Object.fromEntries(cards.map((c, i) => [`${ASOUND}/card${i}/id`, `${c.id}\n`])) });
+  inPlayer('sh', '-c', cards.map((c, i) => `ln -sfn card${i} '${ASOUND}/${c.id}'`).join(' && ') || 'true');
   preloadShim();
 }
 
@@ -166,9 +170,8 @@ export function fakeDrmConnectors(connectors: DrmConnector[]) {
 const FAKE_USB = '/tmp/fpp-tests-fakeusb';
 
 export function fakeUsbDevices(devices: Record<string, Record<string, string>>) {
-  for (const [path, files] of Object.entries(devices)) {
-    for (const [name, value] of Object.entries(files)) writeFile(`${FAKE_USB}/devices/${path}/${name}`, `${value}\n`);
-  }
+  writeFiles(Object.fromEntries(Object.entries(devices).flatMap(([path, files]) =>
+    Object.entries(files).map(([name, value]) => [`${FAKE_USB}/devices/${path}/${name}`, `${value}\n`]))));
   preloadShim();
 }
 

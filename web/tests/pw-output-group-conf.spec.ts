@@ -380,6 +380,8 @@ test('a card in two groups is one adapter, with the rate and period either asks 
 });
 
 test('an Apply while the card plays keeps the way it was opened', async ({ request }) => {
+  // Each Apply takes 10 s and more: the player waits for its PipeWire, and then fppd restarts.
+  test.setTimeout(90_000);
   // A card in use cannot be opened, and /proc then has only the format it
   // runs at, not that hw: is no use on it: taken from there, the adapter
   // changed with every Apply made during a show, and restarted the audio.

@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
-import { keepingSettings, php, readSettingsFile, setSettingInFile } from './privacy-helpers';
+import { SETTINGS, keepingSettings, php, readSettingsFile, setSettingInFile } from './privacy-helpers';
 import { exists, putFile, readFile } from './settings-file';
 
 // Regression: af2dcd6c6 ("store fan trip temperatures with a decimal so F
@@ -34,19 +34,20 @@ test('a Fan On Temperature of 85 F reads back as 85 F', async ({ request }) => {
   }
 });
 
-test('every whole degree F from 68 to 203 survives the round trip', async ({ request }) => {
+test('every whole degree F from 68 to 203 survives the round trip', async () => {
   // The fix's own claim, over the settable range (20-95 C).
   inPlayer('sh', '-c', "echo 'Raspberry Pi' > /etc/fpp/platform");
   try {
     await keepingSettings(async () => {
       setSettingInFile('temperatureInF', '1');
-      const drifted: string[] = [];
-      for (let f = 68; f <= 203; f++) {
-        await request.put('/api/settings/GPIOFanTemperature?skipApply=1', { data: String(f) });
-        const back = Math.round(Number(stored('GPIOFanTemperature')) * 9 / 5 + 32);
-        if (back !== f) drifted.push(`${f} -> ${back}`);
-      }
-      expect(drifted).toEqual([]);
+      // All in one docker exec: one for each of the 136 took longer than the test may.
+      const pairs = inPlayer('sh', '-c', `for f in $(seq 68 203); do
+        curl -s -o /dev/null -X PUT -d $f 'http://localhost/api/settings/GPIOFanTemperature?skipApply=1'
+        echo "$f $(sed -n 's/^GPIOFanTemperature *= *"\\([^"]*\\)".*/\\1/p' ${SETTINGS})"
+      done`).trim().split('\n').map((l) => l.split(' '));
+      expect(pairs).toHaveLength(136);
+      const back = (c: string) => Math.round(Number(c) * 9 / 5 + 32);
+      expect(pairs.filter(([f, c]) => back(c) !== Number(f)).map(([f, c]) => `${f} -> ${back(c)}`)).toEqual([]);
     });
   } finally {
     inPlayer('rm', '-f', '/etc/fpp/platform');
