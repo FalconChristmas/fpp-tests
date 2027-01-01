@@ -66,6 +66,19 @@ export class SecondPlayer {
     return JSON.parse(this.sh(`curl -s --max-time 20 'http://127.0.0.1${path}'`));
   }
 
+  // Answers its setup wizard the way the wizard saves it.  Until then every
+  // page of its UI only redirects to the wizard.
+  finishSetup() {
+    const consented = { statsPublish: 'Disabled', ShareCrashData: '-1', FetchVendorLogos: '0', SendVendorSerial: '0' };
+    for (const [k, v] of Object.entries({ LegalJurisdiction: 'US', ...consented, 'initialSetup-02': '1' })) {
+      this.sh(`curl -sf -X PUT --data-binary '${v}' 'http://127.0.0.1/api/settings/${k}?skipApply=1'`);
+    }
+    this.sh(`curl -sf -X POST -H 'Content-Type: application/json' --data '${JSON.stringify({ via: 'wizard', settings: consented })}' http://127.0.0.1/api/privacy/consent`);
+    if (this.sh('curl -sf http://127.0.0.1/settings.php').includes('url=initialSetup.php')) {
+      throw new Error('the second player still sends its pages to the setup wizard');
+    }
+  }
+
   writeFile(path: string, content: string) {
     execFileSync('docker', ['exec', '-i', this.name, 'sh', '-c', `mkdir -p "$(dirname '${path}')" && cat > '${path}'`], { input: content });
   }

@@ -28,6 +28,10 @@ test("a proxied player's header logo and select arrows stay under its /proxy/ pa
   try {
     inPlayer('sh', '-c', `printf '%s' '${proxyConf(peer.address).replace(/'/g, "'\\''")}' > ${PROXY_CONF} && apache2ctl graceful`);
     const prefix = `/proxy/${peer.address}/`;
+    // Or settings.php only redirects to the setup wizard: page.goto has then
+    // returned before the wizard loads, and a stylesheet the wizard loses to
+    // the new container (fixtures.ts) is not loaded again.
+    peer.finishSetup();
     await page.goto(`${prefix}settings.php`);
     const logo = page.locator('.header .fppBrand a').first();
     await expect(logo).toHaveCount(1);
@@ -42,6 +46,8 @@ test("a proxied player's header logo and select arrows stay under its /proxy/ pa
     await logo.click();
     await page.waitForLoadState('domcontentloaded');
     expect(new URL(page.url()).pathname).toBe(`${prefix}index.php`);
+    // The status page asks on through the proxy, which is about to go.
+    await page.goto('about:blank');
   } finally {
     // The peer is stopped even when clearing the proxies fails (it reloads
     // the web server), so a failed run leaves no container behind.
