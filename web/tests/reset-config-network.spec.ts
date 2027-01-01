@@ -8,13 +8,15 @@ import { snapshotSettings } from './settings-file';
 // settings; 314305250 moved the interface files out of the Configuration area
 // into a Network area (resetting the config used to take the player off the
 // network), and the Everything button leaves that area unchecked, as
-// 387ffe16d did for the "all" list of the first version.
+// 387ffe16d did for the "all" list of the first version.  The gateway, in a
+// file of its own since d57649ef6, stayed behind when the Network area was reset,
+// and so did the DNS servers, which only the Configuration area took (fac121586).
 
 test.skip(!container, 'needs the player run-web.sh serves (FPP_TESTS_WEB_CONTAINER)');
 
 const MEDIA = '/home/fpp/media';
 const SAVED = '/tmp/fpp-tests-reset-network';
-const NET = ['config/interface.eth0', 'config/leases.eth0'];
+const NET = ['config/interface.eth0', 'config/leases.eth0', 'config/gateway'];
 const MARKER = 'config/dhcpLeaseResetPending';
 const CONFIG_FILE = 'config/gpio.json';
 
@@ -33,7 +35,7 @@ test.beforeEach(async ({ request }) => {
   inPlayer('sh', '-c', `rm -rf ${SAVED} && mkdir -p ${SAVED}/exim4 && cd ${MEDIA} && ` +
     `cp -a config ${SAVED}/config && { [ ! -e fpp-info.json ] || cp -a fpp-info.json ${SAVED}/; } && ` +
     `{ [ ! -d exim4 ] || cp -a exim4/. ${SAVED}/exim4/; }`);
-  inPlayer('sh', '-c', `cd ${MEDIA} && echo 'iface' > ${NET[0]} && echo 'lease' > ${NET[1]} && echo '[]' > ${CONFIG_FILE}`);
+  inPlayer('sh', '-c', `cd ${MEDIA} && echo 'iface' > ${NET[0]} && echo 'lease' > ${NET[1]} && echo 'GATEWAY="192.0.2.1"' > ${NET[2]} && echo '[]' > ${CONFIG_FILE}`);
 });
 test.afterEach(async ({ request }) => {
   restoreSettings();
@@ -48,9 +50,12 @@ test('resetting the Configuration area leaves the network files; the Network are
   expect(present(CONFIG_FILE), 'the area did not run').toBe(false);
   for (const f of NET) expect(present(f), `${f} removed with the Configuration area`).toBe(true);
 
+  const DNS = 'config/dns';
+  inPlayer('sh', '-c', `echo 'DNS1="192.0.2.53"' > ${MEDIA}/${DNS}`);
   const net = await request.get('/resetConfig.php?areas=network');
   expect(await net.text()).toContain('Area: network');
   for (const f of NET) expect(present(f), `${f} left behind`).toBe(false);
+  expect(present(DNS), `${DNS} left behind`).toBe(false);
 });
 
 test('the Reset FPP Config dialog lists Network apart, and Everything does not check it', async ({ page, request }) => {
