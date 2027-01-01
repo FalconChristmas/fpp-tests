@@ -38,6 +38,8 @@ test('active universes under a switched-off output show the warning, which goes 
   // Regression: 23bf3298a.
   await open(page, request, 0, 1);
   await expect(page.locator('#outputOffWarning')).toBeVisible();
+  // Regression: 7c8cd993ca.  It said "below if if you wish".
+  await expect(page.locator('#outputOffWarning')).toContainText('Check "Enable Output" below if you wish to enable.');
   await page.locator('#E131Enabled').check();
   await page.locator('input[value="Save"]:visible, button[value="Save"]:visible').first().click();
   await expect(page.locator('#outputOffWarning')).toBeHidden();

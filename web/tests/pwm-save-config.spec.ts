@@ -58,6 +58,8 @@ test('with a saved config that has no PWM output, the tab saves the one entered'
 
   const save = page.locator('#savePWMButton');
   await expect(save, 'Save once the (empty) config has loaded').toBeEnabled({ timeout: 15_000 });
+  // Regression: 7c8cd993ca.  The heading was "Descrption".
+  await expect(page.locator('#pwmOutputs').getByText('Description', { exact: true }).first()).toBeAttached();
   const description = page.locator('[id^="pwmDescription"]').first();
   await description.fill('fpp-tests saved servo');
   await description.dispatchEvent('change');
