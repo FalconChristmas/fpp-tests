@@ -33,8 +33,9 @@ test('the local row\'s hostname is bold through its span, which holds only the n
   const local = page.locator('#fpp_192_168_0_13_hostname');
   const remote = page.locator('#fpp_192_168_0_14_hostname');
   await expect(local).toContainText('FPPTESTLOCAL');
-  expect(await local.evaluate((e) => getComputedStyle(e).fontWeight), 'local hostname not bold').toMatch(/^(bold|[6-9]00)$/);
+  // The table is redrawn several times as it loads: checks that look the span up again each time.
+  await expect(local, 'local hostname not bold').toHaveCSS('font-weight', /^(bold|[6-9]00)$/);
   expect(await local.locator('b').count(), 'name wrapped in a <b> inside the span').toBe(0);
   expect((await local.textContent())!.trim()).toBe('FPPTESTLOCAL');
-  expect(await remote.evaluate((e) => getComputedStyle(e).fontWeight), 'remote hostname bold').toMatch(/^(normal|[1-5]00)$/);
+  await expect(remote, 'remote hostname bold').toHaveCSS('font-weight', /^(normal|[1-5]00)$/);
 });

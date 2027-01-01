@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
-import { cleanupPipeWire, fakeSoundCards, fakeUsbDevices, writeFile } from './pw-helpers';
+import { cleanupPipeWire, fakeSoundCards, fakeUsbDevices, writeFile, writeFiles } from './pw-helpers';
 import { settingInFile, setSettingInFile } from './settings-file';
 
 // The USB bandwidth check for sound cards: GET /api/pipewire/audio/usb-check
@@ -101,7 +101,8 @@ test('the cards plugged in behind one single-TT hub are named as a conflict, tho
     ({ busnum: String(bus), devnum: String(dev), speed, product, bDeviceProtocol });
   const cards = [['A', '001/003'], ['B', '001/004'], ['C', '003/002'], ['D', '003/003'], ['E', '001/005'], ['F', '001/006'], ['Onboard', '']];
   try {
-    cards.forEach(([, busDev], i) => busDev && writeFile(`/tmp/fpp-tests-fakeasound/card${i}/usbbus`, `${busDev}\n`));
+    writeFiles(Object.fromEntries(cards.flatMap(([, busDev], i) =>
+      (busDev ? [[`/tmp/fpp-tests-fakeasound/card${i}/usbbus`, `${busDev}\n`]] : []))));
     fakeUsbDevices({
       usb1: usb(1, 1, '480', 'root hub'),
       '1-1': usb(1, 2, '480', 'USB2.0 Hub', '01'),

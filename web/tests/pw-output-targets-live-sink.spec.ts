@@ -30,6 +30,8 @@ async function apply(request: APIRequestContext, member: Record<string, unknown>
 }
 
 test("a cached WirePlumber sink that plays out of another card is not used for this one", async ({ request }) => {
+  // Each Apply takes 10 s and more: the player waits for its PipeWire, and then fppd restarts.
+  test.setTimeout(90_000);
   // Regression: b5d358e96. A member moved to card DAC kept the nodeTarget
   // resolved for its old card, a WirePlumber sink (no fpp_alsa_ name to tell
   // it by) that was still live; Priority 1 accepted it and cached it as DAC's
