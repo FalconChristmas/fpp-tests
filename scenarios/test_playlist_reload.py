@@ -3,7 +3,8 @@ what a playlist reports about itself (its debug dump, its MQTT status).
 
 fppd notices an edited playlist file only at a few points while it plays
 (Playlist::ReloadIfNeeded): when a pass of a repeating main section ends,
-on the way to the lead-out, and when an entry ends during a graceful stop.
+on the way to the lead-out, when an entry ends during a graceful stop, and
+when the playing playlist is started at an item.
 The edit is picked up if the file's mtime is newer than when it was loaded;
 ReloadPlaylist then loads the new file in place, keeping the running
 playlist's repeat, loop count and loop counter, and carries on at the start
@@ -27,6 +28,8 @@ import queue
 import subprocess
 import threading
 import time
+
+import pytest
 
 from test_command_presets import variable
 from test_playlist_commands import start, status_name, wait_idle, wait_trace
@@ -131,6 +134,38 @@ def test_graceful_stop_plays_the_edited_lead_out(fppd):
     assert status_name(fppd) == "stopping gracefully"
     wait_idle(fppd, timeout=15)
     assert trace(fppd) == "18"
+
+
+@pytest.mark.parametrize("edited", [False, True], ids=["same_file", "edited"])
+def test_start_at_item_of_the_playing_playlist_counts_the_edited_file(fppd, edited):
+    """Start Playlist At Item 2 of the playlist that is playing plays item 2
+    of the file as it is now. This is what Play on the status page sends,
+    with the row that is selected.
+
+    Regression: aac6229500. The start jumped within the copy that was loaded
+    before the edit, so the pause that was item 2 there started again.
+    """
+    def plain(main):
+        return {**playlist("P", main=main), "leadIn": []}
+
+    new = plain([step(2), step(3), pause(30)])
+    fppd.write("playlists/P.json", plain([step(1), pause(30), step(4)]) if edited else new)
+    fppd.start()
+    start(fppd, "P")
+    fppd.wait_for(lambda: status(fppd).get("current_playlist", {}).get("type") == "pause",
+                  what="P's 30 s pause")
+    if edited:
+        edit(fppd, "P", new)
+    fppd.command("Set Variable", "trace", "Value", "0")
+    fppd.command("Start Playlist At Item", "P", "2", "false", "false")
+    try:
+        fppd.wait_for(lambda: trace(fppd), timeout=5, interval=0.05, what="an item to run")
+    except TimeoutError:
+        pass
+    cur = status(fppd)["current_playlist"]
+    assert trace(fppd) == "3", f"trace {trace(fppd)!r}, playing item {cur['index']} of {cur['count']}, a {cur['type']}"
+    fppd.command("Stop Now")
+    wait_idle(fppd)
 
 
 def test_graceful_stop_after_loop_finishes_the_pass(fppd):

@@ -4,8 +4,13 @@ pixel overlay model, checked on the wire."""
 import os
 import time
 
+import pytest
+
 from ddp import DdpReceiver
-from test_overlays import CHANNELS, HEIGHT, WIDTH, matrix, setup
+from test_overlays import CHANNELS, HEIGHT, WIDTH, matrix, setup, wait_output
+from test_playlist_commands import start, wait_idle, wait_trace
+from test_playlist_entries import playlist, step
+from test_playlist_reload import edit
 
 
 def ppm(path, w, h, rgb):
@@ -452,3 +457,130 @@ def test_an_image_on_a_group_not_built_yet(fppd):
         except TimeoutError:
             raise AssertionError(f"wire has {(rx.last() or b'').hex()}, want {want.hex()}")
     assert "Invalid Pixel Overlay Model" not in fppd.log()
+
+
+def model_on(fppd):
+    return next(m for m in fppd.get("/overlays/models") if m["Name"] == "M")["isActive"] == 1
+
+
+@pytest.mark.parametrize("edited", [False, True], ids=["not_edited", "edited"])
+def test_an_image_still_shows_after_its_playlist_was_edited(fppd, edited):
+    """An image entry turns its overlay model on, and off again when the
+    playlist has stopped. The image shows in every pass, also in those after
+    the playlist file was edited.
+
+    Regression: eac7a61d5e. On the reload the new entry found the model on,
+    as the old one had turned it on, and then the old one turned it off:
+    the image stayed dark for as long as the playlist played.
+    """
+    setup(fppd, [matrix()])
+    ppm(os.path.join(fppd.media, "images", "Blue.ppm"), WIDTH, HEIGHT, (0, 0, 77))
+    fppd.write("playlists/P.json", playlist("P", main=[image_entry("Blue.ppm"), step(1), pause(2)]))
+    second = 2 if edited else 1
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        assert not model_on(fppd)
+        start(fppd, "P", repeat=True)
+        wait_trace(fppd, "1")
+        wait_output(fppd, rx, lambda f: lit_with(f, (0, 0, 77)), "the image on the wire")
+        if edited:
+            edit(fppd, "P", playlist("P", main=[image_entry("Blue.ppm"), step(second), pause(2)]))
+        shown = []
+        for n in (1, 2):  # two more passes, of the new version if there is one
+            wait_trace(fppd, "1" + str(second) * n)
+            time.sleep(1)  # half way through the 2 s pause that shows the image
+            shown.append((model_on(fppd), lit_with(rx.last(), (0, 0, 77))))
+        assert shown == [(True, True)] * 2, f"(model on, image on the wire) in the next two passes: {shown}"
+        fppd.command("Stop Now")
+        wait_idle(fppd)
+        fppd.wait_for(lambda: not model_on(fppd) and not any(rx.last()), timeout=5, what="the model to go off")
+
+
+@pytest.mark.parametrize("switch", ["Start Playlist", "Insert Playlist After Current"])
+def test_an_image_still_shows_when_another_playlist_with_one_takes_over(fppd, switch):
+    """A playlist with an image starts another with an image on the same
+    model. The second image shows, and the model goes off when all is over.
+
+    Regression: eac7a61d5e, for Start Playlist: the first playlist's entry
+    was deleted after the second's was loaded and turned the model off under
+    it. An insert keeps the first playlist loaded, so it passes on both
+    sides."""
+    setup(fppd, [matrix()])
+    ppm(os.path.join(fppd.media, "images", "Red.ppm"), WIDTH, HEIGHT, (88, 0, 0))
+    ppm(os.path.join(fppd.media, "images", "Blue.ppm"), WIDTH, HEIGHT, (0, 0, 77))
+    args = ["Q", "false", "false"] if switch == "Start Playlist" else ["Q", "-1", "-1", "false"]
+    fppd.write("playlists/P.json", playlist("P", main=[
+        image_entry("Red.ppm"), pause(1),
+        {"type": "command", "enabled": 1, "playOnce": 0, "command": switch, "args": args}]))
+    fppd.write("playlists/Q.json", playlist("Q", main=[image_entry("Blue.ppm"), step(1), pause(3)]))
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        start(fppd, "P")
+        wait_output(fppd, rx, lambda f: lit_with(f, (88, 0, 0)), "the first image on the wire")
+        wait_trace(fppd, "1")
+        time.sleep(1)
+        shown = (model_on(fppd), lit_with(rx.last(), (0, 0, 77)))
+        assert shown == (True, True), f"(model on, image on the wire) for the second playlist: {shown}"
+        wait_idle(fppd)
+        fppd.wait_for(lambda: not model_on(fppd) and not any(rx.last()), timeout=5, what="the model to go off")
+
+
+@pytest.mark.parametrize("how", ["takes_over", "edited"])
+def test_the_old_image_goes_before_the_new_playlist_comes_to_its_own(fppd, how):
+    """A playlist whose image is on a model is replaced by one that also has
+    an image on that model, but later on: by another playlist it starts, or
+    by its own edited version. The old picture is gone until the new one is
+    drawn, as when the new playlist is started by itself.
+
+    Regression: 3a5917db8b. The model was only cleared when no entry held it
+    any more. The new entry held it since it was loaded, so the old picture
+    stayed on the lights for as long as the entries before the image took."""
+    setup(fppd, [matrix()])
+    ppm(os.path.join(fppd.media, "images", "Red.ppm"), WIDTH, HEIGHT, (88, 0, 0))
+    ppm(os.path.join(fppd.media, "images", "Blue.ppm"), WIDTH, HEIGHT, (0, 0, 77))
+    new = [step(1), pause(3), image_entry("Blue.ppm"), step(2), pause(2)]
+    if how == "takes_over":
+        last = {"type": "command", "enabled": 1, "playOnce": 0, "command": "Start Playlist",
+                "args": ["Q", "false", "false"]}
+        fppd.write("playlists/Q.json", playlist("Q", main=new))
+    else:
+        last = pause(1)
+    fppd.write("playlists/P.json", playlist("P", main=[image_entry("Red.ppm"), pause(2), last]))
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        start(fppd, "P", repeat=how == "edited")
+        wait_output(fppd, rx, lambda f: lit_with(f, (88, 0, 0)), "the old image on the wire")
+        if how == "edited":
+            edit(fppd, "P", playlist("P", main=new))
+        wait_trace(fppd, "1")
+        time.sleep(1)  # in the 3 s pause before the new image
+        assert not any(rx.last()[:WIDTH * HEIGHT * 3]), f"the old image is still on the wire: {rx.last()[:3].hex()}"
+        wait_trace(fppd, "12")
+        wait_output(fppd, rx, lambda f: lit_with(f, (0, 0, 77)), "the new image on the wire", timeout=1.5)
+        assert model_on(fppd)
+        fppd.command("Stop Now")
+        wait_idle(fppd)
+        fppd.wait_for(lambda: not model_on(fppd) and not any(rx.last()), timeout=5, what="the model to go off")
+
+
+def test_the_image_of_an_inserted_playlist_stays_after_the_insert(fppd):
+    """An inserted playlist's image stays on its model when the insert ends
+    and the interrupted playlist, which has an image on the model too, goes
+    on. Passes on both sides of 3a5917db8b: only what replaces a playlist
+    clears its image."""
+    setup(fppd, [matrix()])
+    ppm(os.path.join(fppd.media, "images", "Red.ppm"), WIDTH, HEIGHT, (88, 0, 0))
+    ppm(os.path.join(fppd.media, "images", "Blue.ppm"), WIDTH, HEIGHT, (0, 0, 77))
+    fppd.write("playlists/P.json", playlist("P", main=[image_entry("Red.ppm"), step(1), pause(1), step(3), pause(3)]))
+    fppd.write("playlists/Q.json", {**playlist("Q", main=[image_entry("Blue.ppm"), step(2), pause(1)]), "leadIn": []})
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        start(fppd, "P")
+        wait_trace(fppd, "1")
+        wait_output(fppd, rx, lambda f: lit_with(f, (88, 0, 0)), "the first image on the wire")
+        fppd.command("Insert Playlist After Current", "Q", "-1", "-1", "false")
+        wait_trace(fppd, "123")
+        time.sleep(1)  # in P's 3 s pause
+        assert model_on(fppd) and lit_with(rx.last(), (0, 0, 77)), f"the wire has {rx.last()[:3].hex()}"
+        wait_idle(fppd)
+        fppd.wait_for(lambda: not model_on(fppd) and not any(rx.last()), timeout=5, what="the model to go off")
