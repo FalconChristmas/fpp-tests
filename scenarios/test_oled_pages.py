@@ -325,7 +325,7 @@ def test_resetting_the_ticked_areas_asks_the_web_server_for_just_those(oled_medi
         while time.monotonic() < deadline and not [r for r in web_stand_in if "resetConfig" in r[1]]:
             time.sleep(0.2)
         got = [r for r in web_stand_in if "resetConfig" in r[1]]
-        assert [r[1] for r in got] == ["/resetConfig.php?areas=networking,schedule"], \
+        assert [r[1] for r in got] == ["/resetConfig.php?areas=network,schedule"], \
             (web_stand_in, everything(screen.frames()[-1]), screen.log())
 
 
