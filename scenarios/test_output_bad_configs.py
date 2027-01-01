@@ -1,5 +1,5 @@
-"""Outputs whose config can't be used: the USB relay boards and the Renard
-serial mode (see badoutput.py)."""
+"""Outputs whose config can't be used: the USB relay boards, the Renard
+serial mode (see badoutput.py) and network outputs with no usable address."""
 
 import os
 import termios
@@ -8,8 +8,14 @@ import time
 import pytest
 
 import shims
-from badoutput import check_refused_then_fixed, light
+from badoutput import CHANNELS, check_refused_then_fixed, ddp_sends, light, save, warnings_of
+from capture import UdpCapture
+from ddp import DDP_PORT, DdpReceiver
 from serial import PtyReader
+from show import ddp_output
+from test_output_protocols import default_route_interface
+from test_outputs import GENERIC_PORT
+from udp import Listener
 
 OTHER = "config/co-other.json"
 REFUSED = "Could not initialize output type USBRelay"
@@ -146,3 +152,106 @@ def test_a_renard_port_is_opened_in_its_configured_mode(fppd, mode, bits):
             asked = [int(line, 16) for line in f]
     mask = termios.CSIZE | termios.PARENB | termios.PARODD | termios.CSTOPB
     assert [a & mask for a in asked] == [bits], [hex(a) for a in asked]
+
+
+@pytest.mark.parametrize("address, says", [
+    ("no-such-controller.invalid", "Could not resolve host name no-such-controller.invalid"),
+    ("", "DDP output Garage (start channel 1) has no IP address"),
+    ("192.168.1.256", "DDP output Garage (start channel 1) has an IP address that is not valid: 192.168.1.256"),
+], ids=["a name that does not resolve", "blank", "192.168.1.256"])
+def test_an_output_with_no_usable_address_is_off_until_it_is_fixed(fppd, address, says):
+    """A DDP row next to a good one has no address fppd can send to: nothing
+    is broadcast for it, a warning says which row is off, and the warning goes
+    once the row has an address.
+
+    Regression: 7180112293. A blank or mistyped address became
+    255.255.255.255, so every frame of the row went to every device on the
+    network, with no warning. Only a name that doesn't resolve was refused."""
+    config = ddp_output(CHANNELS)
+    rows = config["channelOutputs"][0]["universes"]
+    rows.append(dict(rows[0], address=address, monitor=0, description="Garage"))
+    fppd.write("config/co-universes.json", config)
+    fppd.settings(DisableFakeNetworkBridges="1")
+
+    def off():
+        return [w for w in warnings_of(fppd) if "disabling output" in w]
+
+    with DdpReceiver(CHANNELS, host="127.0.0.1") as rx, \
+            UdpCapture(DDP_PORT, dst_ip="255.255.255.255", iface=default_route_interface()) as cap:
+        fppd.start()
+        ddp_sends(fppd, rx, 42)
+        time.sleep(2)
+        sent = [len(p) for *_, p in cap.snapshot() if any(p[10:])]
+        warned = off()
+        assert not sent, f"{len(sent)} lit frames broadcast to 255.255.255.255; warnings: {warned}"
+        assert warned == [f"{says} - disabling output"]
+        rows[1]["address"] = "127.0.0.1"
+        save(fppd, "config/co-universes.json", config)
+        fppd.wait_for(lambda: not off(), what="the warning to come down")
+
+
+def test_a_blank_address_is_refused_by_every_network_output(fppd):
+    """A row of each unicast type and a Generic UDP output, none with an
+    address: a warning for each, naming it.
+
+    Regression: 7180112293. Each of them broadcast its frames instead."""
+    kinds = {1: "E1.31", 3: "ArtNet", 4: "DDP", 6: "KiNet", 8: "Twinkly", 9: "ArtNet"}
+    config = ddp_output(CHANNELS)
+    row = config["channelOutputs"][0]["universes"][0]
+    config["channelOutputs"][0]["universes"] = [
+        dict(row, type=t, address="", monitor=0, id=1, universeCount=1, description=f"row {t}") for t in kinds]
+    fppd.write("config/co-universes.json", config)
+    fppd.write(OTHER, {"channelOutputs": [{
+        "type": "GenericUDP", "enabled": 1, "startChannel": 1, "channelCount": 10,
+        "active": 1, "address": "", "description": "row 10", "port": 9000, "tokens": "{data}"}]})
+    fppd.start()
+    fppd.wait_for(lambda: len([w for w in warnings_of(fppd) if "has no IP address" in w]) == len(kinds) + 1,
+                  timeout=10, what="a warning for each output")
+    said = " | ".join(warnings_of(fppd))
+    for t in [*kinds, 10]:
+        assert f"output row {t} (start channel 1) has no IP address - disabling output" in said, said
+
+
+@pytest.mark.parametrize("address, says", [
+    ("", "GenericUDP output Relays (start channel 1) has no IP address"),
+    ("no-such-controller.invalid", "Could not resolve host name no-such-controller.invalid"),
+], ids=["blank", "a name that does not resolve"])
+def test_a_generic_udp_address_is_fixed_on_its_own_tab(fppd, address, says):
+    """A Generic UDP output with no usable address is saved while the E1.31/DDP
+    outputs it sends through are off, so nothing is said yet. Switching those
+    on raises the warning. It goes when they are switched off again, and when
+    the address is corrected in the Generic UDP output's own file,
+    co-other.json.
+
+    Regression: 0cb5e7d3c0. The warning went with the file being loaded when it
+    was raised, co-universes.json here, so the corrected output sent and the
+    banner still said that it was off."""
+    universes = "config/co-universes.json"
+    config = ddp_output(CHANNELS)
+    off = {"channelOutputs": [dict(config["channelOutputs"][0], enabled=0)]}
+    other = {"channelOutputs": [{
+        "type": "GenericUDP", "enabled": 1, "startChannel": 1, "channelCount": 10,
+        "active": 1, "address": address, "description": "Relays", "port": GENERIC_PORT, "tokens": "{data}"}]}
+    fppd.settings(DisableFakeNetworkBridges="1")
+    fppd.write(universes, off)
+    fppd.write(OTHER, other)
+
+    def warned():
+        return f"{says} - disabling output" in warnings_of(fppd)
+
+    with DdpReceiver(CHANNELS, host="127.0.0.1") as rx, \
+            Listener(GENERIC_PORT) as got:
+        fppd.start()
+        assert not warned(), "nothing sends through the E1.31/DDP outputs yet"
+        save(fppd, universes, config)
+        fppd.wait_for(warned, what="the warning")
+        ddp_sends(fppd, rx, 42)
+        save(fppd, universes, off)
+        fppd.wait_for(lambda: not warned(), what="the warning to go with the E1.31/DDP outputs")
+        save(fppd, universes, config)
+        fppd.wait_for(warned, what="the warning, back with them")
+        other["channelOutputs"][0]["address"] = "127.0.0.1"
+        save(fppd, OTHER, other)
+        light(fppd, 1, CHANNELS, 43)
+        fppd.wait_for(lambda: got.packets and got.packets[-1][1] == bytes([43] * 10), what="the corrected output to send")
+        fppd.wait_for(lambda: not warned(), timeout=5, what="the warning to come down")

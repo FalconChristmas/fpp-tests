@@ -7,7 +7,9 @@ the pixel's line number in config/virtualdisplaymap (after the header).
 """
 
 import os
+import random
 import socket
+import threading
 import time
 
 import pytest
@@ -15,7 +17,7 @@ import pytest
 import shims
 from ddp import DdpReceiver
 from fseq import write_fseq
-from show import ddp_output, playlist, sequence_entry
+from show import ddp_output, install, playlist, sequence_entry, status
 from test_output_config import B64
 
 PORT = 32339
@@ -151,6 +153,115 @@ def test_going_dark_sends_one_black_frame_then_pings(fppd):
                   frame(d) == {"000": {0, 1, 2}}][-1] + 1:]
     assert tail and all(e == "ping" for e, _ in tail), \
         f"the dark display kept sending frames: {tail[:5]}"
+
+
+class Viewer:
+    """One preview client: every message event's data, as it arrives."""
+
+    def __init__(self, port=PORT):
+        self.sock = socket.create_connection(("127.0.0.1", port), timeout=2)
+        self.sock.settimeout(0.2)
+        self.messages, self.buf, self.running = [], b"", True
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self):
+        while self.running:
+            try:
+                chunk = self.sock.recv(65536)
+            except socket.timeout:
+                continue
+            if not chunk:
+                return
+            *blocks, self.buf = (self.buf + chunk).replace(b"\r\n", b"\n").split(b"\n\n")
+            for block in blocks:
+                for line in block.decode().split("\n"):
+                    if line.startswith("data: ") and line != "data: ":
+                        self.messages.append(frame_text(line[len("data: "):]))
+
+    def close(self):
+        self.running = False
+        self.thread.join()
+        self.sock.close()
+
+
+def frame_text(data):
+    """{colour: {pixel as the display names it, ...}} for one message."""
+    return {c: set(p.split(";")) for c, _, p in (g.partition(":") for g in data.split("|"))}
+
+
+def play_until_dark(fppd, viewer, pixels, stop, rounds):
+    """Play Show `rounds` times and let it go dark by itself, or stop it.
+    The rounds whose picture, all messages put together, was still lit a
+    second after."""
+    left_lit, shown = [], {}
+
+    def picture():
+        while viewer.messages:
+            for col, which in viewer.messages.pop(0).items():
+                shown.update(dict.fromkeys(which, col))
+        return [shown.get(p, "000") for p in pixels]
+
+    for n in range(rounds):
+        fppd.command("Start Playlist", "Show", "false", "false")
+        fppd.wait_for(lambda: "000" not in picture(), what="the lit picture")
+        time.sleep(0.5 + random.random() * 0.5)
+        if stop:
+            fppd.command("Stop Now")
+        fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", what="idle")
+        time.sleep(1)
+        if set(picture()) != {"000"}:
+            left_lit.append(n)
+    return left_lit
+
+
+@pytest.mark.parametrize("interval", [25, 100], ids=["25 ms", "100 ms"])
+@pytest.mark.parametrize("stop", [False, True], ids=["dark in the sequence", "Stop Now"])
+def test_the_preview_goes_dark_with_the_lights(fppd, stop, interval):
+    """Three pixels lit by a sequence, which then goes dark for its last two
+    seconds or is stopped, eight times over: each time the last picture the
+    preview gets is the black one, whatever the display's update interval.
+
+    Regression: 3ecd4f8be7. Only lit pixels are sent, and the one all-black
+    frame that clears the preview was looked for on every 10th frame. After a
+    stop two or three more frames are prepared, so the preview mostly kept
+    its last lit picture."""
+    lit = [bytes([200] * 9)] * (600 if stop else 24)
+    install(fppd, lit + [bytes(9)] * (0 if stop else 40))
+    display(fppd, [(0, 0, 0, 0), (1, 0, 0, 3), (2, 0, 0, 6)], updateInterval=interval)
+    fppd.start()
+    wait_listening(fppd)
+    viewer = Viewer()
+    try:
+        left_lit = play_until_dark(fppd, viewer, ["0", "1", "2"], stop, rounds=8)
+    finally:
+        viewer.close()
+    assert not left_lit, f"{len(left_lit)} of 8 times the last picture sent was still lit (rounds {left_lit})"
+
+
+def test_a_page_that_connects_while_all_is_dark_is_cleared(fppd):
+    """A page that loses its connection keeps the last picture it got. When it
+    is back, the lights dark by then and frames still coming, the first
+    picture it gets is the black one, whatever other viewers have been sent.
+
+    Regression: eb26b1b497. The black frame had gone to the viewers of that
+    moment, and the one that came back got only pings."""
+    display(fppd, [(0, 0, 0, 0), (1, 0, 0, 3)])
+    fppd.start()
+    wait_listening(fppd)
+    fppd.request("PUT", "/overlays/range/1-6", {"Value": 120})
+    first = Viewer()
+    try:
+        fppd.wait_for(lambda: {colour(120): {"0", "1"}} in first.messages, what="the lit picture")
+        fppd.request("PUT", "/overlays/range/1-6", {"Value": 0})
+        fppd.wait_for(lambda: {"000": {"0", "1"}} in first.messages, what="the black picture")
+        time.sleep(0.5)
+        got = events(1)
+    finally:
+        first.close()
+    assert got, "nothing at all was sent to the page that connected"
+    assert [frame(d) for e, d in got if e == "message"] == [{"000": {0, 1}}], \
+        f"sent to a page that connected in the dark: {got[:5]}"
 
 
 def test_update_interval_limits_the_frame_rate(fppd):

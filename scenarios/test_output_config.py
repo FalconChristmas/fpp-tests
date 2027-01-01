@@ -278,12 +278,12 @@ VD_PORT = 32328
 B64 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+/"
 
 
-def virtual_display(fppd, map_lines, channels):
+def virtual_display(fppd, map_lines, channels, **extra):
     fppd.write("config/virtualdisplaymap", "\n".join(map_lines) + "\n")
-    fppd.write("config/co-other.json", {"channelOutputs": [{
+    fppd.write("config/co-other.json", {"channelOutputs": [dict({
         "type": "HTTPVirtualDisplay", "enabled": 1, "startChannel": 1,
         "channelCount": channels, "width": -1, "height": -1, "pixelSize": 1,
-        "colorOrder": "RGB", "port": VD_PORT}]})
+        "colorOrder": "RGB", "port": VD_PORT}, **extra)]})
 
 
 def sse_messages(seconds, port=VD_PORT):

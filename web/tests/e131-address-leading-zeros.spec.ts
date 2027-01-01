@@ -4,7 +4,7 @@ import { container } from './container';
 
 // A unicast universe's address on the E1.31 / ArtNet / DDP tab of Channel
 // Outputs (co-universes.php).  fppd reads an address with no letters in it
-// with inet_addr() (UDPOutputData::toInetAddr), which takes an octet with a
+// with inet_aton() (UDPOutputData::toInetAddr), which takes an octet with a
 // leading zero as octal: "10.0.0.010" sends to 10.0.0.8.
 
 test.skip(!container, "changes the player's output config");
@@ -74,3 +74,35 @@ test('a unicast hostname is still saved', async ({ page, request }) => {
   await page.locator('#frmUniverses input[value="Save"]:not(.Zebra_Pin_Clone *)').click();
   await expect.poll(() => stored(request), { timeout: 5_000 }).toBe('controller-2.example.test');
 });
+
+for (const type of [1, 5, 8]) {
+  test(`an active unicast output with no address is refused, an inactive one is saved (type ${type})`, async ({ page, request }) => {
+    // Regression: 7180112293.  A blank address was saved, and fppd sent that
+    // output's frames to 255.255.255.255: every device on the network.
+    const start = config('10.0.0.5');
+    start.channelOutputs[0].universes[0].type = type;
+    const r = await request.post('/api/channel/output/universeOutputs', { data: start });
+    expect(r.ok()).toBe(true);
+    page.on('dialog', (d) => d.accept());
+    await page.goto('/channeloutputs.php');
+    await page.locator('#tab-e131-tab').click();
+    const row = page.locator('#tblUniversesBody > tr').first();
+    const ip = row.locator('input.txtIP');
+    await expect(ip).toHaveValue('10.0.0.5', { timeout: 15_000 });
+    await ip.fill('');
+    await ip.dispatchEvent('change');
+    const save = page.locator('#frmUniverses input[value="Save"]:not(.Zebra_Pin_Clone *)');
+    await save.click();
+    await expect(page.locator('#dialogOKPopup')).toContainText('Validation Failed');
+    await expect(ip).toHaveCSS('border-top-color', 'rgb(255, 0, 0)');
+    expect(await stored(request)).toBe('10.0.0.5');
+    await page.reload();
+    await page.locator('#tab-e131-tab').click();
+    await expect(ip).toHaveValue('10.0.0.5', { timeout: 15_000 });
+    await ip.fill('');
+    await ip.dispatchEvent('change');
+    await row.locator('input.chkActive').uncheck();
+    await save.click();
+    await expect.poll(() => stored(request), { timeout: 5_000 }).toBe('');
+  });
+}

@@ -4,9 +4,12 @@ output thread with: a preview client is not allowed to hold up the show."""
 import socket
 import time
 
+import pytest
+
 from ddp import DdpReceiver
-from show import ddp_output
+from show import ddp_output, install, status
 from test_output_config import virtual_display, wait_for_display, VD_PORT
+from test_virtual_display_3d import Viewer, play_until_dark
 
 PIXELS = 10000
 CHANNELS = PIXELS * 3
@@ -148,3 +151,31 @@ def test_a_viewer_hanging_up_with_frames_unread_is_not_an_error(fppd):
         fppd.command("Test Stop")
     failed = [l for l in fppd.log().splitlines() if "Read failed for socket" in l]
     assert not failed, f"{len(failed)} error lines for viewers that hung up: {failed[:3]}"
+
+
+@pytest.mark.parametrize("interval", [25, 100], ids=["25 ms", "100 ms"])
+def test_the_flat_preview_goes_dark_when_the_show_is_stopped(fppd, interval):
+    """Two pixels lit by a sequence that is stopped, eight times over: each
+    time the preview is sent both pixels as black, whatever the display's
+    update interval.
+
+    Regression: 3ecd4f8be7. Only two or three frames are prepared after a stop.
+    The first black one was taken as shown without being sent, as the stop
+    prepared it twice, and any that came before the update interval was over
+    were skipped: the preview kept its last lit picture."""
+    install(fppd, [bytes([200] * 6)] * 600)
+    virtual_display(fppd, ["100,100", "2,2,0,0,3,RGB", "50,50,0,3,3,RGB"], 6, updateInterval=interval)
+    fppd.start()
+    wait_for_display(fppd)
+    viewer = Viewer(VD_PORT)
+    try:
+        fppd.command("Start Playlist", "Show", "false", "false")
+        fppd.wait_for(lambda: viewer.messages, what="the lit picture")
+        pixels = sorted(set().union(*viewer.messages[0].values()))
+        assert len(pixels) == 2, viewer.messages[0]
+        fppd.command("Stop Now")
+        fppd.wait_for(lambda: status(fppd).get("status_name") == "idle", what="idle")
+        left_lit = play_until_dark(fppd, viewer, pixels, True, rounds=8)
+    finally:
+        viewer.close()
+    assert not left_lit, f"{len(left_lit)} of 8 times the last picture sent was still lit (rounds {left_lit})"
