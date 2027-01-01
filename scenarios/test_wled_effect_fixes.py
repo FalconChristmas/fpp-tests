@@ -11,7 +11,7 @@ import pytest
 
 import shims
 from ddp import DdpReceiver
-from test_overlays import effect, matrix, setup, stop_effects
+from test_overlays import CHANNELS, effect, matrix, running_effect, setup, stop_effects
 
 
 def sliders(fppd, name):
@@ -146,3 +146,24 @@ def test_wled_api_keeps_the_numbers_of_the_effects_after_copy_segment(fppd):
     state = json.loads(http("GET", "/json/state")[1])
     assert state["seg"][0]["fx"] != slot, state["seg"][0]
     assert f"effect {slot} is no longer offered" in fppd.log()
+
+
+@pytest.mark.parametrize("intensity, want", [(50, None), (100, (200, 0, 0)), (0, (0, 0, 200))])
+def test_blink_runs_at_both_ends_of_its_intensity(fppd, intensity, want):
+    """Blink keeps running until it is stopped, at any Intensity its slider
+    has: at 100 it stays on Color1, at 0 on Color2.
+
+    Regression: dec8efb5fe. The other color's share of the time is 0 ms there,
+    and an effect that asks to run again in 0 ms is taken as finished."""
+    setup(fppd, [matrix()])
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        arg = next(a for a in fppd.get("/overlays/effects/Blink")["args"] if a["name"] == "Intensity")
+        assert (arg["min"], arg["max"]) == (0, 100)
+        effect(fppd, "M", "Blink", Speed="400", Intensity=str(intensity),
+               Color1="#C80000", Color2="#0000C8")
+        time.sleep(2)
+        colours = {f[:3] for t, f in rx.snapshot(time.monotonic() - 1)}
+        assert running_effect(fppd, "M") == "Blink", \
+            f"Blink ended by itself; last colours {[tuple(c) for c in colours]}"
+        assert colours == ({bytes(want)} if want else {bytes((200, 0, 0)), bytes((0, 0, 200))})
