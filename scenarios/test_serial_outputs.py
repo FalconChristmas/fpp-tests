@@ -10,6 +10,7 @@ import pytest
 
 import shims
 from serial import PtyReader, lor_enhanced_state
+from show import install
 
 
 def range_on(fppd, channels, value):
@@ -337,6 +338,70 @@ def test_lor_keeps_to_the_line_rate(fppd):
         rate = sent / (time.monotonic() - t0)
     assert lor_commands(pty), "no LOR commands at all"
     assert rate <= 1.3 * 1920, f"{rate:.0f} bytes/s on a 1920 bytes/s line"
+
+
+LOR_FULL, LOR_OFF = 0x01, 0xF0
+
+
+@pytest.mark.parametrize("channels", [32, 48, 512])
+def test_lor_switches_every_circuit_off_after_a_stop(fppd, channels):
+    """A sequence holds every LOR circuit at full; after Stop Now each of
+    them is sent off. At 19200 baud a 50 ms frame carries 16 commands: 32
+    circuits fit the two frames after the stop, 512 need 1.6 s of line.
+
+    Regression: 2e76c5070e. What didn't fit those frames was left for a later
+    one, and none came: about 15 of 48 and 480 of 512 circuits stayed on
+    until the next sequence. The count varies from run to run; on a busy
+    machine even one of 32 did.
+    """
+    def levels():
+        return {(u, c): level for u, level, c in lor_commands(pty)}
+
+    install(fppd, [bytes([255] * channels)] * 1200)
+    with PtyReader() as pty:
+        fppd.write("config/co-other.json", lor_output(pty, channels))
+        fppd.start()
+        fppd.command("Start Playlist", "Show", "true", "false")
+        fppd.wait_for(lambda: list(levels().values()) == [LOR_FULL] * channels,
+                      timeout=20, what="every circuit to be sent full")
+        fppd.command("Stop Now")
+        deadline = time.monotonic() + 8
+        while set(levels().values()) != {LOR_OFF} and time.monotonic() < deadline:
+            time.sleep(0.1)
+        still_on = sum(1 for level in levels().values() if level != LOR_OFF)
+    assert not still_on, f"{still_on} of {channels} circuits were never sent off"
+
+
+def test_lor_enhanced_switches_every_unit_off_after_a_stop(fppd):
+    """The same for LOR Enhanced: 120 units of 3 pixels, whose packets are 8
+    bytes each, against 96 bytes in a 50 ms frame at 19200 baud.
+
+    Regression: 2e76c5070e, see above.
+    """
+    units, channels = 120, 120 * 9
+
+    def left(value):
+        """Units with a channel that was not last sent `value`."""
+        state = lor_enhanced_state(pty.messages())
+        return [u for u in range(1, units + 1) if [state.get(u, {}).get(c) for c in range(9)] != [value] * 9]
+
+    install(fppd, [bytes([255] * channels)] * 1200)
+    with PtyReader() as pty:
+        fppd.write("config/co-other.json", {"channelOutputs": [{
+            "type": "LOREnhanced", "enabled": 1, "startChannel": 1, "channelCount": channels,
+            "device": pty.device, "speed": 19200,
+            "units": [{"unitId": u, "numOfPixels": 3, "lorStartPixel": 1, "fppStartAddr": 1 + 9 * (u - 1)}
+                      for u in range(1, units + 1)],
+        }]})
+        fppd.start()
+        fppd.command("Start Playlist", "Show", "true", "false")
+        fppd.wait_for(lambda: not left(255), timeout=20, what="every unit to be sent full")
+        fppd.command("Stop Now")
+        deadline = time.monotonic() + 8
+        while left(1) and time.monotonic() < deadline:  # 0 goes out as 1
+            time.sleep(0.1)
+        still_on = left(1)
+    assert not still_on, f"{len(still_on)} of {units} units were never sent off"
 
 
 def test_lor_channels_past_unit_f0_are_dropped(fppd):
