@@ -6,8 +6,10 @@ Prints the pytest node id of every test the Docker run that wrote JUNIT.xml
 skipped, one per line. A scenario that needs hardware -- a Pi's config.txt
 or header pins, a BeagleBone, a real sound card, a display -- skips itself
 in Docker, so the skipped ones are exactly what only a device can run, and
-the list follows the suite as hardware scenarios are added. Exits non-zero
-if the junit names no test at all (the Docker run never got to pytest).
+the list follows the suite as hardware scenarios are added. An expected
+failure is written as skipped too, but it ran in Docker, so it is left out.
+Exits non-zero if the junit names no test at all (the Docker run never got
+to pytest).
 """
 
 import os
@@ -33,7 +35,8 @@ seen = 0
 ids = []
 for c in root.iter("testcase"):
     seen += 1
-    if c.find("skipped") is None:
+    skipped = c.find("skipped")
+    if skipped is None or skipped.get("type") == "pytest.xfail":
         continue
     cls = c.get("classname", "")
     if not cls.startswith("scenarios."):
