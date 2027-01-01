@@ -9,6 +9,9 @@ import type { Page } from '@playwright/test';
 // The sensors are supplied by the test, in the page's status answer.
 
 async function loadWithSensors(page: Page, sensors: object[]) {
+  // Since fpp#3476 the page takes the sensors from the status fpp.js holds, so
+  // the status socket stays silent and fpp.js polls for it.
+  await page.routeWebSocket('**/fppdws', () => {});
   await page.route('**/api/system/status**', async (route) => {
     const response = await route.fetch();
     const json = await response.json();
