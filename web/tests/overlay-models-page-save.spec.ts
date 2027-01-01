@@ -23,7 +23,7 @@ const sub = (Name: string, extra: Model = {}): Model => ({
   Name, Type: 'Sub', Parent: 'fpp-tests-matrix', Width: 8, Height: 4, XOffset: 2, YOffset: 1, effectRunning: false, ...extra,
 });
 
-async function open(page: Page, models: Model[], o: { autoCreate?: boolean; saveStatus?: number; loadStatus?: number } = {}) {
+async function open(page: Page, models: Model[], o: { autoCreate?: boolean; saveStatus?: number; saveBody?: string; loadStatus?: number } = {}) {
   const posts: { models: Model[]; autoCreate: boolean }[] = [];
   const flags: string[] = [];
   const alerts: string[] = [];
@@ -37,7 +37,7 @@ async function open(page: Page, models: Model[], o: { autoCreate?: boolean; save
   await page.route((u) => u.pathname.endsWith('/api/models'), (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     posts.push(JSON.parse(route.request().postData() ?? '{}'));
-    return o.saveStatus ? route.fulfill({ status: o.saveStatus, body: 'no' }) : route.fulfill({ json: { Status: 'OK' } });
+    return o.saveStatus ? route.fulfill({ status: o.saveStatus, body: o.saveBody ?? 'no' }) : route.fulfill({ json: { Status: 'OK' } });
   });
   // The restart flag a save raises is a setting: kept off the player.
   await page.route((u) => u.pathname.includes('/api/settings/'), (route) => {
@@ -353,6 +353,15 @@ test('a save the player does not take is reported, with no restart asked for and
   expect(await page.locator('.jGrowl-notification', { hasText: 'Pixel Overlay Models saved.' }).count()).toBe(0);
   expect(flags).not.toContain('restartFlag');
   await expect(rows(page).first().locator('input.cnt')).toHaveValue('99');
+});
+
+test('a save that fails on the player is reported with the reason it gives', async ({ page }) => {
+  // Regression: 38b1a99e97.  fppd answers a full disk with a 500 that says so,
+  // and the page asked whether fppd was running.
+  const Message = 'Could not save the models, is the disk full? The saved ones were kept.';
+  await open(page, [channel('arch-left')], { saveStatus: 500, saveBody: JSON.stringify({ Status: 'Error', Message }) });
+  await save(page);
+  await expect(page.locator('#dialogOKPopup')).toContainText(Message);
 });
 
 test('models that cannot be read are reported, and the empty table is not there to be saved over them', async ({ page }) => {
