@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { container, inPlayer } from './container';
+import { showTheirValue } from './drawn';
 import { statusPushes } from './waits';
 
 // The Pixel Strings tab of Channel Outputs, on a BeagleBone with a two-port
@@ -114,6 +115,17 @@ async function saveAndWait(page: Page, request: APIRequestContext, done: (c: any
 }
 
 const reverseOf = (c: any, port: number) => c.channelOutputs[0].outputs[port].virtualStrings[0].reverse;
+
+test('the lists of a string show their value on a tablet', async ({ page }) => {
+  // Regression: f955c46b18 (FPP issue 3467).  A list fills its cell and asked for
+  // no width, so the table squeezed Direction, Color Order and Brightness
+  // until their value was cut off.
+  await page.setViewportSize({ width: 820, height: 1180 });
+  writeFile(CONFIG, JSON.stringify(stringsConfig([vstring('first', 0, 50)], [vstring('second', 150, 50)])));
+  await openStrings(page);
+  await expect(direction(page, 0)).toBeVisible();
+  await showTheirValue(page.locator('#PixelString').locator('select.vsReverse, select.vsColorOrder, select.vsBrightness'));
+});
 
 test('a string set to Reverse is saved Reverse, and reads Reverse after a reload', async ({ page, request }) => {
   // Also 13ad61eca: the save read its strings from the table #PixelString;
