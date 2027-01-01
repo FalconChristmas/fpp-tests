@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import type { APIRequestContext } from '@playwright/test';
 import { container, inPlayer } from './container';
 import { putFile } from './settings-file';
+import { StandIn } from './standin-http';
 
 // The status page's player section: what it shows about the playlist fppd
 // is playing.  The playlists are played by the real fppd.
@@ -177,6 +178,105 @@ test('a sequence played outside a playlist shows on the status page as playing, 
     inPlayer('rm', '-f', path);
   }
 });
+
+test('the progress of a script, and of an item with nothing elapsed or remaining, is 0%', async ({ page, request }) => {
+  // Regression: 3f24822764.  A script's length isn't known, so in its first
+  // second fppd says 0 s elapsed and 0 s remaining: 0 / 0 showed as "NaN%".
+  const saved = await request.post(`/api/playlist/${NAME}`, {
+    data: { name: NAME, desc: '', repeat: 0, loopCount: 0, leadIn: [], leadOut: [], mainPlaylist: [{ type: 'pause', enabled: 1, playOnce: 0, duration: 60 }] },
+  });
+  expect(saved.ok()).toBe(true);
+  try {
+    await command(request, 'Start Playlist', [NAME, 'false', 'false']);
+    await page.goto('/index.php');
+    await expect(page.locator('#txtPlayerStatus')).toContainText('Playing', { timeout: 15_000 });
+    // The page's own update, with fppd's status but for these; read back
+    // before the next one comes in.
+    const shown = (elapsed: string, remaining: string, type = 'pause', inGlobalPause = false) => page.evaluate(async ([elapsed, remaining, type, active]) => {
+      const status = await (await fetch('/api/system/status')).json();
+      const current_playlist = { ...status.current_playlist, type };
+      const global_pause = { ...status.global_pause, active };
+      (window as any).parseStatus({ ...status, current_playlist, global_pause, seconds_elapsed: elapsed, seconds_remaining: remaining });
+      return [document.querySelector('#txtPercentageComplete p')!.textContent,
+        document.querySelector<HTMLElement>('#playerTime .progress > .progress-bar')!.style.width];
+    }, [elapsed, remaining, type, inGlobalPause] as const);
+    expect(await shown('3', '1'), 'the control').toEqual(['75%', '75%']);
+    expect(await shown('0', '0')).toEqual(['0%', '0%']);
+    expect(await shown('59', '0'), 'the last second of an item').toEqual(['100%', '100%']);
+    // Regression: a88827bf94.  A script has 0 s remaining all along, which
+    // showed as done from its second second on.
+    expect(await shown('5', '0', 'script'), '5 s into a script').toEqual(['0%', '0%']);
+  } finally {
+    await request.post('/api/playlists/stop');
+    await request.delete(`/api/playlist/${NAME}`);
+  }
+});
+
+test('the progress of a Dynamic item that waits for its URL is 0%', async ({ page, request }) => {
+  // Regression: 4d471157b2.  Until the URL's answer is there the item has no
+  // entry to play, and fppd's status had no seconds_elapsed: "NaN%".
+  test.skip(!container, 'serves the URL inside the run-web.sh container');
+  // The answer is complete after 14 s; fppd gives up after 15.
+  const answer = Buffer.from(JSON.stringify({ mainPlaylist: [{ type: 'pause', enabled: 1, playOnce: 0, duration: 60 }] })).toString('base64');
+  const slow = new StandIn('slow-dynamic', '127.0.0.1', 8123, { '/items': { chunks: [answer], pause: 14 } });
+  slow.start();
+  try {
+    const saved = await request.post(`/api/playlist/${NAME}`, {
+      data: { name: NAME, desc: '', repeat: 0, loopCount: 0, leadIn: [], leadOut: [],
+              mainPlaylist: [{ type: 'dynamic', enabled: 1, playOnce: 0, subType: 'url', url: 'http://127.0.0.1:8123/items', drainQueue: 0 }] },
+    });
+    expect(saved.ok()).toBe(true);
+    await page.goto('/index.php');
+    await command(request, 'Start Playlist', [NAME, 'false', 'false']);
+    await expect(page.locator('#txtPlayerStatus')).toContainText('Playing', { timeout: 10_000 });
+    const shown = await page.evaluate(() => [document.querySelector('#txtPercentageComplete p')!.textContent,
+      document.querySelector<HTMLElement>('#playerTime .progress > .progress-bar')!.style.width]);
+    // The control: the item was still waiting then.
+    expect((await (await request.get('/api/fppd/status')).json()).current_playlist.type).toBe('unknown');
+    expect(shown).toEqual(['0%', '0%']);
+  } finally {
+    await request.post('/api/playlists/stop');
+    await request.delete(`/api/playlist/${NAME}`);
+    slow.stop();
+  }
+});
+
+for (const next of ['pause', 'script']) {
+  test(`the progress bar moves in a global pause before a ${next}`, async ({ page, request }) => {
+    // Regression: bf55c801d0.  In a global pause fppd gives the type of the
+    // next item with the times of the pause.  a88827bf94 took it for a running
+    // script: the bar stayed at 0% all through the pause.  A pause passes on
+    // both sides.
+    const SCRIPT = 'fpp-tests-global-pause.sh';
+    if (next === 'script') {
+      test.skip(!container, 'writes a script inside the run-web.sh container');
+      putFile(`/home/fpp/media/scripts/${SCRIPT}`, '#!/bin/sh\nexit 0\n');
+    }
+    const item = next === 'script' ?
+      { type: 'script', enabled: 1, playOnce: 0, scriptName: SCRIPT, scriptArgs: '', blocking: true }
+      : { type: 'pause', enabled: 1, playOnce: 0, duration: 60 };
+    const saved = await request.post(`/api/playlist/${NAME}`, {
+      data: { name: NAME, desc: '', repeat: 0, loopCount: 0, globalPauseBetweenSequencesMS: 60_000, leadIn: [], leadOut: [],
+              mainPlaylist: [{ type: 'pause', enabled: 1, playOnce: 0, duration: 1 }, item] },
+    });
+    expect(saved.ok()).toBe(true);
+    try {
+      await page.goto('/index.php');
+      await command(request, 'Start Playlist', [NAME, 'false', 'false']);
+      const status = async () => (await request.get('/api/fppd/status')).json();
+      await expect.poll(async () => { const s = await status(); return s.global_pause?.active && Number(s.seconds_elapsed) >= 3; },
+        { timeout: 20_000 }).toBe(true);
+      // The control: this is the status the fault is about.
+      expect((await status()).current_playlist.type).toBe(next);
+      // 3 s of 60 are 5%.
+      await expect.poll(async () => parseInt(await page.locator('#txtPercentageComplete p').innerText()), { timeout: 5_000 }).toBeGreaterThanOrEqual(5);
+    } finally {
+      await request.post('/api/playlists/stop');
+      await request.delete(`/api/playlist/${NAME}`);
+      if (next === 'script') inPlayer('rm', '-f', `/home/fpp/media/scripts/${SCRIPT}`);
+    }
+  });
+}
 
 test.describe('while bridging', () => {
   // fppd says it is bridging (channel inputs on) in its status pushes; the
