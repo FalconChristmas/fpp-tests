@@ -54,6 +54,18 @@ test('sub-playlists are merged in place, all their sections, nested ones too', a
   await expect(page.locator('#tblPlaylistLeadOut tr:has(td)')).toHaveCount(5);
 });
 
+// A file made by hand can have anything in its lists. What is no entry gets no
+// numbers, but its place is counted, as that of an entry that doesn't load.
+test('a playlist with something else among its entries still comes back merged', async ({ request }) => {
+  playlist('inner', { mainPlaylist: [pause(31), null as any, pause(32)] });
+  playlist('odd', { mainPlaylist: [null as any, [], 'text', sub('inner'), pause(1)] });
+  const r = await request.get(`/api/playlist/${P}odd?mergeSubs=1`);
+  expect(r.status()).toBe(200);
+  const merged = await r.json();
+  expect(merged.mainPlaylist.map((e: any) => e?.duration ? [e.item, e.subItem, e.duration] : e))
+    .toEqual([null, [], 'text', [4, 1, 31], null, [4, 3, 32], [5, 1, 1]]);
+});
+
 // LoadSubPlaylist() stops at fppd's depth: a playlist that leads back to
 // itself (the validator names it a loop) is merged as far as fppd would play
 // it, and the reply is the merged playlist.
