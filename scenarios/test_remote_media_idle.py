@@ -42,6 +42,23 @@ def test_a_finished_clip_is_closed_once_the_master_has_gone(fppd, audio):
                   what=f"the status to let go of it: {status(fppd).get('current_song')!r}")
 
 
+def test_a_stop_for_other_media_does_not_keep_a_finished_clip(fppd, audio):
+    """While the clip plays, a stop for media this remote doesn't have open
+    comes in, as from a second player that shares the remotes. The clip plays
+    on, and is still closed once it has ended with its own master gone.
+
+    Regression: fe2bb34cab. Any stop switched the watchdog off, so the remote
+    held the finished clip for good."""
+    begin(fppd, "Clip.wav", 3, RemoteSyncedMediaIdleTimeout="2")
+    write_tone_wav(os.path.join(fppd.media, "music", "Other.wav"), 3)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.sendto(sync_packet("stop", "media", 0, 0, "Other.wav"), ("127.0.0.1", PORT))
+    fppd.wait_for(lambda: any(int(m["pktSyncMedStop"]) for m in fppd.get("/fppd/multiSyncStats")["systems"]),
+                  timeout=5, interval=0.1, what="the stop to be read")
+    assert status(fppd).get("current_song") == "Clip.wav", "the stop for other media ended the clip"
+    fppd.wait_for(lambda: CLOSING in fppd.log(), timeout=20, interval=0.2, what="the clip to be closed")
+
+
 def test_a_clip_still_playing_rides_out_the_silence(fppd, audio):
     """With a long clip, silence past the timeout closes nothing."""
     begin(fppd, "Long.wav", 30, RemoteSyncedMediaIdleTimeout="2")

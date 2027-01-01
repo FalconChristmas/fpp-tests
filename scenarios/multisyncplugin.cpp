@@ -129,7 +129,8 @@ static bool waitUntil(const std::function<bool()>& cond) {
 }
 
 // Logs what MultiSync hands a plugin when it receives control packets (a
-// remote), one line each, to $MS_RECV_LOG: test_multisync_plugins.py.
+// remote), one line each, to $MS_RECV_LOG: test_multisync_plugins.py.  And the
+// stops a player hands it to send: test_multisync_stop.py.
 class RecvLogPlugin : public MultiSyncPlugin {
 public:
     void log(const std::string& line) {
@@ -143,6 +144,8 @@ public:
             fclose(f);
         }
     }
+    void SendSeqSyncStopPacket(const std::string& n) override { log("send seqstop " + n); }
+    void SendMediaSyncStopPacket(const std::string& n) override { log("send mediastop " + n); }
     void ReceivedSeqOpenPacket(const std::string& n) override { log("seqopen " + n); }
     void ReceivedSeqSyncStartPacket(const std::string& n) override { log("seqstart " + n); }
     void ReceivedSeqSyncStopPacket(const std::string& n) override { log("seqstop " + n); }
