@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-// Every page's head (www/common/menuHead.inc) carries the player's status,
-// fetched from api/system/status as PHP builds the page:
+// Every page's head (www/common/menuHead.inc) carries the player's status, as
+// fppd gave it while PHP built the page:
 //   <script ...>lastStatusJSON = {...}; lastStatus = lastStatusJSON.status;</script>
 // The page draws from it before its own socket or poll answers, so a test
 // that changes what the page is told about the status has to change this

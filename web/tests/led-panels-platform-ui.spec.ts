@@ -46,19 +46,19 @@ function putCape(controls: object = {}) {
 
 // A PocketBeagle2: config.php reads the board from /proc/device-tree/model.
 // opcache revalidates config.php every few seconds, so wait until the pages
-// are drawn for the board asked for.
-const PB2 = '"SubPlatform":"BeagleBoard.org PocketBeagle2"';
+// are drawn for the board asked for: config.php prints it into every page.
+const board = (model: string) => `settings["SubPlatform"] = "${model}";`;
 const PIMODEL = '/tmp/fpp-tests-pimodel';
 const drawnWith = async (request: APIRequestContext, text: string) => (await (await request.get('/channeloutputs.php')).text()).includes(text);
 async function becomePocketBeagle2(request: APIRequestContext) {
   inPlayer('sh', '-c', `printf '%s' 'BeagleBone 64' > ${PLATFORM} && printf 'BeagleBoard.org PocketBeagle2\\0' > ${DTMODEL} &&
     sed -i 's#"/proc/device-tree/model"#"${DTMODEL}"#' ${CONFIG}`);
-  await expect.poll(() => drawnWith(request, PB2), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => drawnWith(request, board('BeagleBoard.org PocketBeagle2')), { timeout: 15_000 }).toBe(true);
 }
 async function becomePi(request: APIRequestContext, model: string) {
   inPlayer('sh', '-c', `printf '%s' 'Raspberry Pi' > ${PLATFORM} && printf '%s\\0' '${model}' > ${PIMODEL} &&
     sed -i 's#"/sys/firmware/devicetree/base/model"#"${PIMODEL}"#' ${CONFIG}`);
-  await expect.poll(() => drawnWith(request, `"SubPlatform":"${model}"`), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => drawnWith(request, board(model)), { timeout: 15_000 }).toBe(true);
 }
 async function restoreConfigPhp(request: APIRequestContext) {
   if (inPlayer('sh', '-c', `grep -c 'fpp-tests-' ${CONFIG} || true`).trim() === '0') return;

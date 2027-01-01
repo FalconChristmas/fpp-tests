@@ -22,7 +22,8 @@ const drawnWith = async (request: APIRequestContext, text: string) =>
 async function becomePi(request: APIRequestContext, model: string) {
   inPlayer('sh', '-c', `printf '%s' 'Raspberry Pi' > ${PLATFORM} && printf '%s\\0' '${model}' > ${PIMODEL} &&
     sed -i 's#"/sys/firmware/devicetree/base/model"#"${PIMODEL}"#' ${CONFIG}`);
-  await expect.poll(() => drawnWith(request, `"SubPlatform":"${model}"`), { timeout: 15_000 }).toBe(true);
+  // As config.php prints the board into every page.
+  await expect.poll(() => drawnWith(request, `settings["SubPlatform"] = "${model}";`), { timeout: 15_000 }).toBe(true);
 }
 
 let savedPlatform = '';
