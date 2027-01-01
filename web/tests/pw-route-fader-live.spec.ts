@@ -58,6 +58,27 @@ test('a route fader moves that route only, and the mute silences it and keeps it
   await expect.poll(() => level('fpp_group_yard')).toEqual([40, 40]);
 });
 
+test('the route fader of one bus leaves the route of a bus with a longer name alone', async ({ request }) => {
+  // Regression: c11650cc1b. The route of "Bus" was looked for by how its
+  // stream's name begins, which is also how those of "Bus 2" do.
+  writeFile(`${CONFIG}/pipewire-audio-groups.json`, { groups: [{ id: 1, name: 'Yard', enabled: true, channels: 2, members: [] }] });
+  writeFile(INPUT, { inputGroups: [{ ...BUS, outputs: [1] }, { ...BUS, id: 2, name: 'Bus 2', outputs: [1] }] });
+  const streams = ['bus', 'bus_2'].map((b) => `output.fpp_input_${b}_fpp_group_yard`);
+  startPipeWire({
+    objects: [nullSink('fpp_group_yard')],
+    modules: ['fpp_input_bus', 'fpp_input_bus_2'].map((name) => `{ name = libpipewire-module-combine-stream args = { combine.mode = sink ` +
+      `node.name = "${name}" combine.props = { audio.position = [ FL FR ] } stream.rules = [ { matches = [ { node.name = "fpp_group_yard" } ] ` +
+      `actions = { create-stream = { node.target = "fpp_group_yard" } } } ] } }`),
+    waitFor: ['fpp_group_yard', ...streams],
+  });
+  listen('fpp_group_yard');
+  const levels = () => streams.map((s) => Math.round((nodeProps(s).channelVolumes?.[0] ?? -1) * 100));
+  expect(await post(request, 'routing/volume', { inputGroupId: 2, outputGroupId: 1, volume: 70 })).toMatchObject({ status: 'OK' });
+  await expect.poll(levels, 'control: the fader of Bus 2').toEqual([100, 70]);
+  expect(await post(request, 'routing/volume', { inputGroupId: 1, outputGroupId: 1, volume: 40 })).toMatchObject({ status: 'OK' });
+  await expect.poll(levels, 'the fader of Bus').toEqual([40, 70]);
+});
+
 test("the bus fader moves the bus's own sink, and one that names no bus there is saves nothing", async ({ request }) => {
   startBus();
   listen('fpp_input_bus');

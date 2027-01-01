@@ -189,7 +189,7 @@ test.describe('EQ', () => {
       await expect.poll(() => inputGroup(2).effects.eq.bands).toEqual([band(100, -2), { type: 'bq_peaking', freq: 630, gain: -6.5, q: 2.5 }]);
       expect(inputGroup(1).effects.eq.bands, "the other bus's EQ").toEqual([band(60, 3)]);
       const told = commandLog('pw-cli').filter((l) => l.startsWith('set-param'));
-      for (const p of ['"eq_l_1:Gain": -6.5', '"eq_r_1:Gain": -6.5', '"eq_l_1:Freq": 630', '"eq_r_1:Q": 2.5']) {
+      for (const p of ['"eq_l_1:Gain" -6.5', '"eq_r_1:Gain" -6.5', '"eq_l_1:Freq" 630', '"eq_r_1:Q" 2.5']) {
         expect(told.filter((l) => l.includes(p)), p).toHaveLength(1);
       }
       expect(told.filter((l) => !l.startsWith('set-param 52 ')), 'another node was told').toEqual([]);
