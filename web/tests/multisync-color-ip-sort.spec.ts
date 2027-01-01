@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
+import { holdFilterSearch } from './multisync-page';
 
 // Sorting the MultiSync table by IP address and by the colour each remote
 // reports for itself (advancedView.backgroundColor, which also paints its
@@ -93,4 +94,44 @@ test('Sort Systems by Color puts the rows without a colour last', async ({ page 
   await page.locator('#sortbyColorBtn').click();
   await expect.poll(async () => (await hostnames(page)).slice(0, 2)).toEqual(['fpptests-d', 'fpptests-c']);
   expect((await hostnames(page)).slice(2).sort()).toEqual(['fpptests-a', 'fpptests-b', 'fpptests-local']);
+});
+
+test("the order by color stays through the table's own redraws", async ({ page }) => {
+  // Regression: 230d35ee2 (#3507).  The table still counted as sorted by hostname,
+  // so the rows went back to that order when it drew them again by itself: about
+  // 500 ms after loading, which made the test above fail by chance, and when
+  // columns are hidden in a narrower window.
+  const drawAgain = await holdFilterSearch(page);
+  await openMultisync(page);
+  await expect.poll(() => page.locator('#fppSystems tr.systemRow', { hasText: 'fpptests-d' })
+    .evaluate((r) => (r as HTMLElement).style.background)).toContain('rgb(0, 128, 0)');
+  await page.locator('#sortbyColorBtn').click();
+  expect((await hostnames(page)).slice(0, 2)).toEqual(['fpptests-d', 'fpptests-c']);
+  await drawAgain();
+  // The rows without a color keep the order they had.
+  const byColor = ['fpptests-d', 'fpptests-c', 'fpptests-a', 'fpptests-b', 'fpptests-local'];
+  expect(await hostnames(page)).toEqual(byColor);
+  await expect(page.locator('#fppSystemsTable thead th[aria-sort]'), 'no heading claims a sort').toHaveCount(0);
+
+  // The heading goes and the rows are drawn again in one go.
+  const ipColumn = page.locator('#fppSystemsTable thead th[data-field="ipaddress"]');
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await expect(ipColumn).toHaveCount(0);
+  expect(await hostnames(page)).toEqual(byColor);
+
+  // A heading still sorts after it.
+  await page.locator('#fppSystemsTable thead th[data-field="hostname"] .sortable').click();
+  expect(await hostnames(page)).toEqual(['fpptests-a', 'fpptests-b', 'fpptests-c', 'fpptests-d', 'fpptests-local']);
+});
+
+test('Sort Systems by Color leaves out what a filter hides', async ({ page }) => {
+  // Regression: 230d35ee2 (#3507).  It listed every system, with the filter still
+  // filled in.
+  await openMultisync(page);
+  await expect.poll(() => page.locator('#fppSystems tr.systemRow', { hasText: 'fpptests-d' })
+    .evaluate((r) => (r as HTMLElement).style.background)).toContain('rgb(0, 128, 0)');
+  await page.locator('#fppSystemsTable thead input.bootstrap-table-filter-control-ipaddress').pressSequentially('10.0.0.10');
+  await expect.poll(() => hostnames(page)).toEqual(['fpptests-c', 'fpptests-d']);
+  await page.locator('#sortbyColorBtn').click();
+  expect(await hostnames(page)).toEqual(['fpptests-d', 'fpptests-c']);
 });

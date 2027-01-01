@@ -90,3 +90,32 @@ export async function refreshStats(page: Page, type: string) {
   await page.locator('#refreshStatsButton').click();
   await (await polled).finished();
 }
+
+// bootstrap-table's filter controls run a search 500 ms after they are built,
+// which draws every row again.  This holds it back, so that a test can act
+// before it on any computer; the returned function then lets it run, and the
+// rows are drawn when that returns.  Call it before the page is opened.
+export async function holdFilterSearch(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as any;
+    const held: (() => void)[] = (w.fppTestsHeldSearches = []);
+    const real = w.setTimeout;
+    w.setTimeout = function (fn: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) {
+      if (ms !== 500 || w.fppTestsHeldSearches !== held) return real.call(w, fn, ms, ...args);
+      held.push(() => fn(...args));
+      return 0;
+    };
+  });
+  return async () => {
+    const draws = await page.evaluate(() => {
+      const w = window as any;
+      const held = w.fppTestsHeldSearches;
+      w.fppTestsHeldSearches = null;
+      let n = 0;
+      w.$('#fppSystemsTable').on('post-body.bs.table', () => { n++; });
+      held.forEach((run: () => void) => run());
+      return n;
+    });
+    expect(draws, 'the search drew the rows again').toBeGreaterThan(0);
+  };
+}

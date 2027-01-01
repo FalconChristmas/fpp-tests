@@ -540,8 +540,8 @@ test('Reorder mode: drag order survives auto-refresh', async ({ page }) => {
     // BUG: bt.initBody() re-renders rows from bt.options.data, which retains original
     // insertion order.  jQuery UI sortable only reorders DOM nodes — it does not update
     // bt.options.data.  Every poll therefore reset the table to pre-drag order.
-    // FIX: safeInitBody() detects reorderModeActive, reads the current DOM row order,
-    // rewrites bt.options.data to match, then calls initBody() — preserving the drag.
+    // FIX: the drop rewrites bt.options.data to the new DOM row order (keepRowOrder(),
+    // 230d35ee2), so every render keeps it.
 
     await loadMultisync(page);
 
