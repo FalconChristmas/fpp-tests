@@ -20,6 +20,7 @@ from ddp import DdpReceiver
 from fseq import unique_frames, write_fseq
 from show import CHANNELS, ddp_output, playlist, sequence_entry
 from test_schedule_calendar import YEAR, ZONE, entry, items, local
+from test_schedule_date_offsets import memorial_day
 
 DAY = datetime.date(YEAR, 6, 1)
 SHOW_FRAMES = 600           # 30 s at 50 ms: still playing at the boundary
@@ -71,6 +72,41 @@ def test_window_shorter_than_its_repeat_interval_ends_at_its_end_time(fppd):
     cal = fppd.get(f"/fppd/schedule/range?start={r0}&end={r1}")["schedule"]["items"]
     assert [(i["startTime"], i["endTime"]) for i in cal] == want, \
         [(i["startTimeStr"], i["endTimeStr"]) for i in cal]
+
+
+@pytest.mark.parametrize("after_midnight", [False, True], ids=["at_noon", "after_midnight"])
+@pytest.mark.parametrize("last", ["12-31", "NewYearsEve", "MemorialDay", "next year"])
+def test_a_repeating_entry_past_midnight_ends_at_its_end_time(fppd, last, after_midnight):
+    """An entry from 22:00 to 02:00 that repeats every 30 minutes goes on after
+    midnight on its last date, as the calendar shows and as the same entry
+    without a repeat does. The schedule says so at noon on that date, and
+    when it is loaded again after midnight. With an end date still to come
+    is the control.
+
+    Regression: e5995bf2b9 (fpp#3308). Each start was checked against the end
+    date by its own date, so those after midnight were dropped; and by then
+    Memorial Day, when it falls on May 31, had moved on to next year's date."""
+    day = memorial_day(YEAR) if last == "MemorialDay" else datetime.date(YEAR, 12, 31)
+    dates = {"12-31": (str(day), str(day)),
+             "next year": (str(day), f"{YEAR + 1}-12-31")}.get(last, (last, last))
+    dates = dict(zip(("startDate", "endDate"), dates))
+    morning = day + datetime.timedelta(days=1)
+    first, end = local(day, 22, 0), local(morning, 2, 0)
+    fppd.settings(Locale="USA")
+    plan = [i for i in items(fppd, [entry(7, "22:00:00", "02:00:00", repeat=3000, **dates),
+                                    entry(7, "22:00:00", "02:00:00", repeat=0, **dates)],
+                             f"{morning} 00:10:00" if after_midnight else f"{day} 12:00:00")
+            if first <= i["startTime"] < end]
+    want = [first + n * 1800 for n in range(8)]
+    calendar = fppd.get(f"/fppd/schedule/range?start={first}&end={end}")["schedule"]["items"]
+    assert sorted(i["startTime"] for i in calendar if i["id"] == 0) == want, "the calendar"
+    if after_midnight:
+        want = want[5:]                 # what is still to start: 00:30, 01:00, 01:30
+        plan = [i for i in plan if i["startTime"] >= want[0]]
+    else:
+        assert [(i["startTime"], i["endTime"]) for i in plan if i["id"] == 1] == [(first, end)], "without repeat"
+    got = [i for i in plan if i["id"] == 0]
+    assert [i["startTime"] for i in got] == want, f"scheduled: {[i['startTimeStr'] for i in got]}"
 
 
 def test_range_leaves_out_what_ends_at_its_start(fppd):
