@@ -110,6 +110,21 @@ def test_a_script_entry_not_yet_started_reports_a_sane_elapsed_time(fppd):
     wait_idle(fppd)
 
 
+def test_the_playing_playlist_is_given_with_every_section(fppd):
+    """What the Status page shows of the playlist that is playing has its
+    lead-in, main and lead-out items and the pause between sequences."""
+    fppd.write("playlists/P.json", {**playlist("P", lead_in=[step(1)], main=[step(2), pause(30)],
+                                               lead_out=[step(3)]), "globalPauseBetweenSequencesMS": 1500})
+    fppd.start()
+    start(fppd, "P")
+    wait_trace(fppd, "12")
+    cfg = fppd.get("/fppd/playlist/config")
+    shown = {s: [e["type"] for e in cfg.get(s, [])] for s in ("leadIn", "mainPlaylist", "leadOut")}
+    assert shown == {"leadIn": ["command", "command"], "mainPlaylist": ["command", "pause"],
+                     "leadOut": ["command"]}, cfg
+    assert cfg.get("globalPauseBetweenSequencesMS") == 1500, cfg
+
+
 def test_the_loop_warning_names_a_command_entry_that_restarts_itself(fppd):
     """A repeating playlist whose only entry is Restart Playlist Item lands
     back on itself until the notification cascade limit stops it; the
