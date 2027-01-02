@@ -14,8 +14,8 @@ import pytest
 from ddp import DdpReceiver
 from fppd import sanitizer
 from frames import analyze
-from fseq import solid_frames, unique_frames, write_fseq_reference
-from show import CHANNELS, install, status
+from fseq import solid_frames, unique_frames, write_fseq, write_fseq_reference
+from show import CHANNELS, install, playlist, sequence_entry, status
 
 STEP_MS = 50
 
@@ -265,3 +265,29 @@ def test_stopping_a_sequence_while_output_is_disabled(fppd):
         shown = [d for _, d in rx.snapshot() if any(d)]
         assert not shown, f"{len(shown)} sequence frames were sent while output was disabled"
         assert not any(rx.last()), "the last frame on the wire is not black"
+
+
+@pytest.mark.parametrize("blank", ["1", "0"], ids=["blank", "hold"])
+def test_lights_between_two_sequences_of_a_playlist(fppd, blank):
+    """A playlist plays a sequence that ends with its lights on, pauses 2 s and
+    plays another. With "Blank between sequences" on, the lights are off for
+    the pause; with it off, they stay as the first sequence left them."""
+    first, second = solid_frames(20, CHANNELS, 80), solid_frames(40, CHANNELS, 160)
+    with DdpReceiver(CHANNELS) as rx:
+        install(fppd, first, seq="First.fseq")
+        write_fseq(os.path.join(fppd.media, "sequences", "Second.fseq"), second)
+        fppd.write("playlists/Show.json", playlist("Show", [
+            sequence_entry("First.fseq"), {"type": "pause", "enabled": 1, "playOnce": 0, "duration": 2},
+            sequence_entry("Second.fseq")]))
+        fppd.settings(blankBetweenSequences=blank)
+        fppd.start()
+        start(fppd)
+        fppd.wait_for(lambda: rx.last() == second[0], timeout=15, interval=0.05,
+                      what="the second sequence to reach the wire")
+        seen = [(t, f[0]) for t, f in rx.snapshot()]
+    lit = next(t for t, v in seen if v == 80)
+    due = next(t for t, v in seen if v == 160)
+    # from halfway through the pause
+    between = [v for t, v in seen if lit < t <= due - 1.0][-1]
+    assert between == (0 if blank == "1" else 80), \
+        f"the lights were at {between} while the playlist paused between its sequences"
