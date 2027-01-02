@@ -343,3 +343,20 @@ def test_a_reload_does_not_replay_a_finished_occurrence(fppd):
     while time.monotonic() < deadline:
         assert status(fppd).get("status_name") == "idle", "the reload played the finished occurrence again"
         time.sleep(0.25)
+
+
+def test_a_reload_keeps_the_entry_waiting_behind_another_at_the_same_time(fppd):
+    """Two entries with the same window: the second plays once the first has
+    finished, also when the schedule was saved while the first was playing."""
+    from test_playlist_entries import pause
+    for name, seconds in (("First", 5), ("Second", 60)):
+        fppd.write(f"playlists/{name}.json", playlist(name, [pause(seconds)]))
+    start, end = window(-60, 600)
+    fppd.write("config/schedule.json", [schedule_entry(name, start, end, repeat=0) for name in ("First", "Second")])
+
+    def current():
+        return status(fppd).get("current_playlist", {}).get("playlist")
+    fppd.start()
+    fppd.wait_for(lambda: current() == "First", timeout=30, interval=0.25, what="the first entry")
+    reload_schedule(fppd)
+    fppd.wait_for(lambda: current() == "Second", timeout=20, interval=0.5, what="the second entry, after the first")
