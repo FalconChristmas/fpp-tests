@@ -319,6 +319,56 @@ def test_a_starting_sequence_has_its_channels_at_once(fppd, input_starts, settin
          f"until {wrong[-1]:.2f} s after it started")
 
 
+@pytest.mark.parametrize("protocol", ["E1.31", "ArtNet", "DDP"])
+def test_the_next_song_has_its_channels_at_once(fppd, protocol):
+    """Input keeps streaming in through a playlist of two songs with a pause
+    between them. It shows in the pause, and the second song is on all its
+    channels from its start.
+
+    Regression: input accepted in the gap before a song was copied over each
+    frame of that song until its timeout ran out, 4 s here. Fixed by
+    0a25be3fdc (fpp#3417)."""
+    setup(fppd, timeout=4000)
+    songs = [solid_frames(40, CHANNELS, 0x03), solid_frames(100, CHANNELS, 0x05)]  # 2 s and 5 s
+    for name, frames in zip(("One.fseq", "Two.fseq"), songs):
+        write_fseq(os.path.join(fppd.media, "sequences", name), frames, step_ms=50)
+    pause = {"type": "pause", "enabled": 1, "playOnce": 0, "duration": 1}
+    fppd.write("playlists/Show.json",
+               playlist("Show", [sequence_entry("One.fseq"), pause, sequence_entry("Two.fseq")]))
+
+    start, size = {"E1.31": (E131_START, E131_SIZE), "ArtNet": (ARTNET_START, ARTNET_SIZE),
+                   "DDP": (601, 30)}[protocol]
+    data = bytes([0xE0]) * size
+
+    def packets(n):
+        return [{"E1.31": lambda: (e131(10, data, seq=n), E131_PORT),
+                 "ArtNet": lambda: (artdmx(ARTNET_UNIVERSE, data, seq=n), ARTNET_PORT),
+                 "DDP": lambda: (ddp(start - 1, data, seq=n % 15 + 1), DDP_PORT)}[protocol]()]
+
+    def bridged(f):
+        return region(f, start, size) == data
+
+    with Listener(OUT_PORT) as out:
+        fppd.start()
+        with Sender(packets):
+            wait_output(fppd, out, bridged, "the input before the show")
+            fppd.command("Start Playlist", "Show", "false", "false")
+            wait_output(fppd, out, lambda f: f[0] == 0x03, "the first song")
+            wait_output(fppd, out, lambda f: f[0] == 0x05, "the second song")
+            time.sleep(1.5)
+        with out.lock:
+            shown = [(t, f) for t, f in out.packets if len(f) == CHANNELS]
+    second = [(t, f) for t, f in shown if f[0] == 0x05]
+    began = second[0][0]
+    # Without input in the pause there would be nothing to get rid of.
+    assert [t for t, f in shown if began - 0.5 < t < began and bridged(f)], "no input showed in the pause"
+    wrong = [t - began for t, f in second if f != songs[1][0]]
+    # A frame that was already being put together as the song started may pass.
+    assert not [t for t in wrong if t > 0.15], \
+        (f"the old input showed over the second song in {len(wrong)} of {len(second)} frames, "
+         f"until {wrong[-1]:.2f} s after it started")
+
+
 PROCESSING_MS = 25
 
 
