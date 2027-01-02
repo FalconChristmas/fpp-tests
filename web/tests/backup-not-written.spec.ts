@@ -20,9 +20,10 @@ test('a settings backup that could not be written is reported as failed', async 
   const before = names();
   // Nothing can be created under /proc, whoever PHP runs as.
   inPlayer('sh', '-c', `mv ${DIR} ${ASIDE} && ln -s /proc/self ${DIR}`);
-  let failed;
+  let failed, page;
   try {
     failed = await make(request);
+    page = await (await request.post('/backup.php', { form: { btnDownloadConfig: '1', backuparea: 'settings' } })).text();
   } finally {
     inPlayer('sh', '-c', `rm ${DIR} && mv ${ASIDE} ${DIR}`);
     // PHP remembers for two minutes where the link led, and the specs after
@@ -34,6 +35,9 @@ test('a settings backup that could not be written is reported as failed', async 
   }
   expect(failed.body.success, JSON.stringify(failed)).toBe(false);
   expect(names()).toEqual(before);
+  // Download on the page: no file, and the page says so.
+  expect(page).toMatch(/Backup failed: <br>\s*<ul>/);
+  expect(page).toMatch(/<li>SETTINGS BACKUP: Something went wrong while writing the backup file to '/);
 
   // The control: with the directory back, the same request makes one.
   const made = await make(request);
