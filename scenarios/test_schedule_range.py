@@ -141,6 +141,24 @@ def test_the_schedulers_plan_matches_the_calendar(fppd):
     assert len(planned) > 10, planned
 
 
+def test_each_day_choice_runs_on_its_days_of_the_week(fppd):
+    """What the scheduler plans to start over a whole week is right for every
+    choice in the Day box: one day, everyday, weekdays, weekends, a day mask,
+    odd and even days."""
+    sched = entries()[:-1]  # without the repeating command, which is planned two days ahead
+    first = datetime.date(YEAR, 6, 1)
+    first += datetime.timedelta(days=(2 - first.weekday()) % 7)  # a Wednesday
+    show(fppd)
+    fppd.write("config/schedule.json", sched)
+    fppd.start(fake_time=f"{first.isoformat()} 03:00:00", tz=ZONE)
+    end = local(first + datetime.timedelta(days=7), "00:00:00")
+    plan = fppd.get("/fppd/schedule")["schedule"]["items"]
+    planned = {(i["id"], i["startTime"]) for i in plan if i["startTime"] < end}
+    want = {(k, t) for k, t, _ in expand(sched, first, first + datetime.timedelta(days=6))}
+    assert planned == want, (f"planned only: {sorted(planned - want)[:5]}, "
+                             f"missing: {sorted(want - planned)[:5]}")
+
+
 @pytest.mark.parametrize("start", [100000000000000000, 400000000000000000])
 def test_calendar_range_past_any_year_answers(fppd, start):
     """A range whose start is too far out for a calendar date answers at
