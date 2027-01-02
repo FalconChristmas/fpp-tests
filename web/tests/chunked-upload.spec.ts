@@ -285,22 +285,26 @@ test('a chunk the player cannot store is a failure, not a finished upload, and a
   const name = 'fpp-tests-chunk-unstored.bin';
   const old = Buffer.from('the old file');
   const data = payload(2);
-  const aside = `${UPLOAD}.fpp-tests`;
+  const inTheWay = `${UPLOAD}/${name}.patch.${CHUNK}`;
   const id = await start(request);
   try {
     inPlayer('sh', '-c', `printf 'the old file' > "${UPLOAD}/${name}" && chmod 666 "${UPLOAD}/${name}"`);
     expect((await chunk(request, id, name, 0, data.length, data.subarray(0, CHUNK))).ok()).toBe(true);
-    // Nothing can be created in the directory, whoever PHP runs as.
-    inPlayer('sh', '-c', `mv ${UPLOAD} ${aside} && ln -s /proc/self ${UPLOAD}`);
+    // A directory where the chunk goes: no file can take its place, whoever PHP
+    // runs as.  (Not upload/ itself swapped for a link: the PHP worker that saw
+    // it keeps the link's target in its realpath cache for up to two minutes,
+    // and fails the next test's upload.)
+    inPlayer('mkdir', inTheWay);
     let r;
     try {
       r = await chunk(request, id, name, CHUNK, data.length, data.subarray(CHUNK));
     } finally {
-      inPlayer('sh', '-c', `rm ${UPLOAD} && mv ${aside} ${UPLOAD}`);
+      inPlayer('rmdir', inTheWay);
     }
     expect(r.status()).toBe(500);
     expect(await r.json()).toMatchObject({ status: 'failed', error: 'Could not store upload chunk' });
     expect(shaInPlayer(name)).toBe(sha(old));
+    expect(leftovers(name)).toEqual([`${name}.patch.0`]);
 
     expect((await chunk(request, id, name, CHUNK, data.length, data.subarray(CHUNK))).ok()).toBe(true);
     expect(shaInPlayer(name)).toBe(sha(data));
