@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import type { APIRequestContext } from '@playwright/test';
 import { container, inPlayer } from './container';
-import { settingInFile, snapshotSettings } from './settings-file';
+import { BACKUPS, putFile, settingInFile, snapshotSettings } from './settings-file';
 
 // A settings backup carries the time zone, and restoring it sets the zone
 // again: the TimeZone setting and the system's own zone (/etc/timezone and
@@ -70,4 +70,32 @@ test('restoring System Settings sets the time zone the backup holds', async ({ r
     await setZone(request, was);
     inPlayer('sh', '-c', 'rm -f /fpp_restored /fppos_upgraded');
   }
+});
+
+// What restoring `zone` is answered with, through the API.
+async function restoreZone(request: APIRequestContext, zone: string) {
+  const name = 'fpp-tests-zone_20260101000000.json';
+  const restoreSettings = snapshotSettings();
+  const was = settingInFile('TimeZone') || 'UTC';
+  try {
+    inPlayer('mkdir', '-p', BACKUPS);
+    putFile(`${BACKUPS}/${name}`, JSON.stringify({ fpp_backup_version: '8.0', settings: { timezone: [zone] } }));
+    const r = await request.post(`/api/backups/configuration/restore/JsonBackups/${name}`, { data: 'settings/timezone' });
+    return { zone: (await (await request.get('/api/settings/TimeZone')).json()).value, result: (await r.json()).Message?.settings?.timezone };
+  } finally {
+    restoreSettings();
+    await setZone(request, was);
+    inPlayer('rm', '-f', `${BACKUPS}/${name}`, '/fpp_restored', '/fppos_upgraded');
+  }
+}
+
+test('a time zone that was restored is reported as restored', async ({ request }) => {
+  expect(await restoreZone(request, ZONE)).toMatchObject({ zone: ZONE, result: { ATTEMPT: true, SUCCESS: true } });
+});
+
+test('a time zone that could not be set is reported as failed', async ({ request }) => {
+  test.fail(true, 'FPP reports it as restored: both branches after the PUT in processRestoreData() set $save_result to true');
+  const { zone, result } = await restoreZone(request, 'FPP/Tests');
+  expect(zone).not.toBe('FPP/Tests');
+  expect(result).toMatchObject({ ATTEMPT: true, SUCCESS: false });
 });
