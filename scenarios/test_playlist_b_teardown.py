@@ -71,6 +71,19 @@ def test_a_command_entry_that_starts_its_own_playlist(fppd):
         wait_idle(fppd)
 
 
+def test_a_playlist_started_from_another_keeps_its_repeat(fppd):
+    """A playlist whose last entry is Start Playlist of another with Repeat on
+    hands over to it, and that one goes round and round."""
+    with http_server({}) as (port, got):
+        fppd.write("playlists/Intro.json", bare("Intro", [command("Start Playlist", "Loop", "true", "false")]))
+        fppd.write("playlists/Loop.json", bare("Loop", [mark(port, "run"), pause(1)]))
+        fppd.start()
+        start(fppd, "Intro")
+        fppd.wait_for(lambda: marks(got).count("run") >= 3, timeout=15, interval=0.2,
+                      what="the playlist started from Intro to repeat")
+        assert status(fppd).get("current_playlist", {}).get("playlist") == "Loop"
+
+
 def test_start_at_item_from_three_inserted_playlists_deep(fppd):
     """O inserts M, M inserts I, and I's last entry is Start Playlist At
     Item N: the stack unwinds, N plays at the top level and keeps playing,
