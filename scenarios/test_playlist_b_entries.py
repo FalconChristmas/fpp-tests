@@ -273,11 +273,12 @@ def test_image_entries_free_their_buffers(fppd):
 # --- companion media -----------------------------------------------------------
 
 
-@pytest.mark.parametrize("ending", ["finishes", "Stop Now", "pause"])
+@pytest.mark.parametrize("ending", ["finishes", "Next Playlist Item", "Stop Now", "pause"])
 def test_companion_media_lives_and_dies_with_its_entry(fppd, audio, ending):
     """A media entry with extraMedia on slot 2: the companion plays on slot
     2 while the entry plays, and is stopped when the entry's media
-    finishes, on Stop Now, and while the playlist is paused.
+    finishes, when the entry is skipped, on Stop Now, and while the
+    playlist is paused.
 
     Feature: 579586dae. Before it a second feed had to be started by a
     command entry and stopped by hand, and anything ending the entry
@@ -301,6 +302,11 @@ def test_companion_media_lives_and_dies_with_its_entry(fppd, audio, ending):
         # The song ends after 3 s; the playlist moves on to its pause.
         fppd.wait_for(lambda: slot2() != "playing", timeout=8,
                       what="the companion to stop with the song")
+        assert status_name(fppd) == "playing"
+    elif ending == "Next Playlist Item":
+        fppd.command("Next Playlist Item")
+        fppd.wait_for(lambda: slot2() != "playing", timeout=5,
+                      what="the companion to stop with the entry that was skipped")
         assert status_name(fppd) == "playing"
     elif ending == "Stop Now":
         fppd.command("Stop Now")
