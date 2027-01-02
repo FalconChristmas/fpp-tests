@@ -1100,7 +1100,7 @@ www/js/fpp.js	GetFiles	6636	102	102	skip		dead: only filemanager.php calls GetFi
 www/js/fpp.js	moveFile	6764	4	17	test	web/tests/filemanager-upload-outcomes.spec.ts	a move refused (a directory where the song would go) says why and keeps the upload; still unreached: the .fail() branch, for a move request that gets no JSON answer
 www/js/fpp.js	updateFPPStatus	6782	3	3	skip		2026-12-24: nothing in FPP calls it
 www/js/fpp.js	changeTemperatureUnit	6876	10	10	skip		Dead: only the sensor table updateSensorStatus draws calls it, and no page has a place for that table.
-www/js/fpp.js	GetFPPStatus	6886	18	106	test	web/tests/boot-delay-boot-now.spec.ts web/tests/status-page-remote-and-updating.spec.ts	2026-12-24: the boot delay in the banner, timed and on Auto; 2027-01-02: fppd cannot be started while FPP updates; left: a volume that cannot be read with fppd stopped
+www/js/fpp.js	GetFPPStatus	6886	18	106	test	web/tests/boot-delay-boot-now.spec.ts web/tests/status-page-remote-and-updating.spec.ts	2026-12-24: the boot delay in the banner, timed and on Auto; 2027-01-02: fppd cannot be started while FPP updates, and a volume that cannot be read with fppd stopped is reported
 www/js/fpp.js	isSafeFixUrl	7044	0	10	test	web/tests/header-tooltips.spec.ts	
 www/js/fpp.js	updateWarnings	7063	0	134	test	web/tests/header-tooltips.spec.ts	
 www/js/fpp.js	modeToString	7297	0	13	test	web/tests/fpp-js-value-helpers.spec.ts	

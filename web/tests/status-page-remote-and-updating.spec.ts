@@ -55,3 +55,9 @@ test('while FPP updates itself, fppd cannot be started from the page', async ({ 
   await expect(button).toHaveText(/Start FPPD/);
   await expect(page.locator('#warningsDiv')).toContainText('FPPD Daemon is not running');
 });
+
+test('a volume that cannot be read with fppd stopped is reported', async ({ page }) => {
+  await page.route('**/api/system/volume', (route) => route.fulfill({ status: 500, json: {} }));
+  await open(page, { fppd: 'Not Running', status: 'stopped', status_name: 'stopped' });
+  await expect(page.locator('.modal.show')).toContainText('Failed to query Volume when FPPD stopped', { timeout: 15_000 });
+});
