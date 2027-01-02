@@ -395,7 +395,9 @@ def test_old_input_does_not_delay_the_frames_of_a_sequence(fppd, input_starts):
         fppd.command("Start Playlist", "Show", "false", "false")
         wait_output(fppd, out, lambda f: f[0] == 0x03, "the sequence on channel 1")
 
-    with Listener(OUT_PORT) as out, UdpCapture(SYNC_PORT, "127.0.0.2") as wire:
+    # One capture for both: stamped by two threads, a frame could come before its
+    # sync packet, and the next frame was then taken for it.
+    with Listener(OUT_PORT) as out, UdpCapture((SYNC_PORT, OUT_PORT)) as wire:
         fppd.start()
         assert fppd.get(f"/chdata/arm?ms={PROCESSING_MS}") == "armed"
         if input_starts == "after the sequence":
@@ -407,9 +409,9 @@ def test_old_input_does_not_delay_the_frames_of_a_sequence(fppd, input_starts):
             time.sleep(1.5)
             since = time.monotonic()
             time.sleep(4)
-        syncs = [t for t, _, _, p in wire.snapshot() if t > since and (s := parse_sync(t, p)) and s.action == "sync"]
-        with out.lock:
-            sent = [t for t, _ in out.packets]
+        packets = [(t, dst, p) for t, _, dst, p in wire.snapshot() if t > since]
+        syncs = [t for t, dst, p in packets if dst == "127.0.0.2" and (s := parse_sync(t, p)) and s.action == "sync"]
+        sent = [t for t, dst, p in packets if dst == "127.0.0.1" and len(p) == CHANNELS]
     late = [min(t for t in sent if t > sync) - sync for sync in syncs[:-1]]
     assert len(late) >= 5, f"only {len(syncs)} sync packets in 4 s"
     behind = statistics.median(late) * 1000

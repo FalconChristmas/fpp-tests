@@ -13,8 +13,11 @@ PACKET_OUTGOING = 4
 
 
 class UdpCapture:
+    """dst_port is one port, or a tuple of them: packets of one capture are
+    stamped in the order they went out, those of two captures may not be."""
+
     def __init__(self, dst_port, dst_ip=None, iface="lo"):
-        self.dst_port = dst_port
+        self.dst_ports = dst_port if isinstance(dst_port, tuple) else (dst_port,)
         self.dst_ip = dst_ip
         self.iface = iface
         self.packets = []  # (monotonic time, src ip, dst ip, payload)
@@ -45,7 +48,7 @@ class UdpCapture:
             ihl = (ip[0] & 0x0F) * 4
             src, dst = socket.inet_ntoa(ip[12:16]), socket.inet_ntoa(ip[16:20])
             sport, dport, ulen = struct.unpack(">HHH", ip[ihl:ihl + 6])
-            if dport != self.dst_port or (self.dst_ip and dst != self.dst_ip):
+            if dport not in self.dst_ports or (self.dst_ip and dst != self.dst_ip):
                 continue
             payload = ip[ihl + 8:ihl + ulen]
             with self.lock:
