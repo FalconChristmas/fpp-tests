@@ -99,10 +99,12 @@ def test_dark_after_a_stop_ahead_of_the_first_sync(fppd, synced):
     assert not any(last)
 
 
-def test_no_black_between_two_sequences(fppd):
+@pytest.mark.parametrize("gap", [0, 0.15], ids=["opened at once", "opened 0.15 s later"])
+def test_no_black_between_two_sequences(fppd, gap):
     """The master goes from A to B, opened well ahead of its start: the
     remote holds B's first frame until the start and then plays, with no
-    black frame in between."""
+    black frame in between -- nor while nothing is open, when B's open comes
+    a few frames after A's stop."""
     remote(fppd, "A.fseq", "B.fseq")
     a, b = Master("A.fseq"), Master("B.fseq")
     with DdpReceiver(CHANNELS) as rx:
@@ -110,6 +112,7 @@ def test_no_black_between_two_sequences(fppd):
         a.play(2)
         at = time.monotonic()
         a.send("stop")
+        time.sleep(gap)
         follow(b, wait=3)
         started = time.monotonic()
         b.keep_playing(2)
