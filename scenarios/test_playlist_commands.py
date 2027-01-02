@@ -203,6 +203,20 @@ def test_insert_one_item_plays_only_that_item(fppd, command):
     assert trace(fppd) == "182", trace(fppd)
 
 
+def test_insert_one_lead_in_item_plays_that_item(fppd):
+    """An insert of item 2 of a playlist whose first two items are its lead-in
+    plays the second lead-in item, not the first."""
+    fppd.write("playlists/P.json", playlist("P", main=[step(1), pause(2), step(2)]))
+    fppd.write("playlists/Q.json", {"name": "Q", "repeat": 0, "loopCount": 0, "leadIn": [step(7), step(8)],
+                                    "mainPlaylist": [step(9)], "leadOut": []})
+    fppd.start()
+    start(fppd, "P")
+    wait_in_pause(fppd, "1")
+    fppd.command("Insert Playlist Immediate", "Q", "2", "2", "false")
+    wait_idle(fppd)
+    assert trace(fppd) == "182", trace(fppd)
+
+
 @pytest.mark.parametrize("command", ["Insert Playlist Immediate", "Insert Playlist After Current"])
 @pytest.mark.parametrize("first, last, want", [
     pytest.param("-1", "-1", "3459", id="whole_playlist"),
