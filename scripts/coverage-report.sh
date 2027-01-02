@@ -6,7 +6,9 @@
 # source at $1, for the per-line pages:
 #   summary.txt     per-file line and function coverage, least covered first
 #   functions.csv   every function with its call count, for finding the
-#                   ones no scenario reaches
+#                   ones no scenario reaches. One row per function in the
+#                   source: the calls to its template instances, and to what
+#                   64 and 32-bit builds each make of it, are added together
 #   html/           browsable per-line detail
 #   summary.md      totals, each directory and the biggest gaps, in Markdown
 #   totals.json     the same numbers as data, for the CI dashboard
@@ -43,15 +45,43 @@ out = sys.argv[1]
 data = json.load(open(os.path.join(out, "coverage.json")))
 if not data["files"]:
     sys.exit("no coverage: gcovr found no .gcno or .gcda of fpp's own in the tree")
+def plain(name):
+    """name without its arguments and template parameters, which a 32-bit
+    build names differently (long long for long, 64u for 64ul) and a template's
+    instances each have their own of. Two functions on one line (a class's
+    constructor and destructor, say) still differ."""
+    out, depth = "", 0
+    for c in name:
+        if c in "(<":
+            depth += 1
+        elif c in ")>":
+            depth = max(0, depth - 1)
+        elif not depth:
+            out += c
+    # A template's name starts with what it returns.
+    return out.replace(" const", "").split()[-1] if out.split() else name
+
+def merged(functions):
+    """[line, name, calls] for each function in the source: see functions.csv."""
+    by_def = {}
+    for x in functions:
+        name = x.get("demangled_name") or x["name"]
+        calls = x.get("execution_count", 0)
+        d = by_def.setdefault((x.get("lineno", 0), plain(name)), [x.get("lineno", 0), name, 0, -1])
+        d[2] += calls
+        if calls > d[3]:  # shown by the name that is called most
+            d[1], d[3] = name, calls
+    return [d[:3] for d in by_def.values()]
+
 rows, funcs = [], []
 for f in data["files"]:
     lines = [l for l in f["lines"] if not l.get("gcovr/noncode")]
     hit = sum(1 for l in lines if l["count"] > 0)
-    fn = f.get("functions", [])
-    fhit = sum(1 for x in fn if x.get("execution_count", 0) > 0)
+    fn = merged(f.get("functions", []))
+    fhit = sum(1 for _, _, calls in fn if calls > 0)
     rows.append((f["file"], len(lines), hit, len(fn), fhit))
-    for x in fn:
-        funcs.append((f["file"], x.get("lineno", 0), x.get("demangled_name") or x["name"], x.get("execution_count", 0)))
+    for line, name, calls in fn:
+        funcs.append((f["file"], line, name, calls))
 rows.sort(key=lambda r: (r[2] / r[1] if r[1] else 1, -r[1]))
 with open(os.path.join(out, "summary.txt"), "w") as s:
     s.write(f"{'lines':>6} {'hit':>6} {'line%':>6} {'funcs':>6} {'hit':>5}  file\n")
