@@ -281,6 +281,21 @@ Coverage says a line ran, not that anything checked it. `scripts/mutate.py` trie
 hand-written mutants of a source file against the scenarios you name and records which
 ones nothing notices; see its docstring.
 
+To look for what the tests miss in a whole file, let the mutants be generated. They are all
+compiled into one fppd and turned on one at a time, so it is built once:
+
+```sh
+scripts/mutants.py TREE mutants.json src/Scheduler.cpp          # TREE: an exported fpp tree, then build it
+scripts/mutate-run.py baseline TREE mutants.json WORK scenarios/test_sched*.py   # which test reaches which
+scripts/mutate-run.py run TREE mutants.json WORK -j 8 --budget 60
+scripts/mutate-run.py report TREE mutants.json WORK
+```
+
+`scripts/mutate-web.py` does the same for the PHP with the web specs. A mutant that survives is
+a question, not a gap: with a `--budget` some of the tests that reach it were not run (try it
+again with `--only ID --budget 0`), and many make no difference that anyone could see. Read the
+code, and write a test only for a mistake a user would notice. This takes hours; it isn't in CI.
+
 ### Tests only FPP 11 can pass
 
 This repo has one branch for every FPP version. A test about something only FPP 11 has says so,
