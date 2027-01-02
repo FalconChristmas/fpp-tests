@@ -208,6 +208,7 @@ shards of its own so the recording can't change the `web` job's results; `web-co
 adds the shards together, with the PHP under fpp's `scripts/` that the scenarios' coverage shards
 ran (`scripts/php-coverage.sh`), and the dashboard shows the PHP and JS totals, their trend, and the
 per-file report (`coverage/www/summary.txt`). A dispatch with flavor `coverage` runs it too.
+A shard whose suite failed keeps its report, traces and `off-network.txt` as `failed-web-coverage-N`.
 Its fppd is the coverage build, and the code the pages reached in it is added to the scenarios'
 in the fppd coverage report, so that report says what neither suite reaches.
 

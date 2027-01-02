@@ -832,6 +832,7 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Build fpp, serve the UI and run the suite with coverage
+        id: suite
         continue-on-error: true
         env:
           PLAYWRIGHT_ARGS: ${{ github.event.inputs.playwright_args }}
@@ -871,6 +872,21 @@ jobs:
           path: |
             artifacts/web-coverage/fppd.json
             artifacts/web-coverage/coverage/coverage.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # What explains a failure: the report, traces, screenshots and
+      # off-network.txt. Not failure(): the suite step is continue-on-error,
+      # and one that ran out of time is cancelled, not failed.
+      # The coverage is uploaded above.
+      - name: Upload the report of a failed run
+        if: always() && steps.suite.outcome != 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-web-coverage-${{ matrix.shard }}
+          path: |
+            artifacts/web-coverage/
+            !artifacts/web-coverage/coverage/**
           if-no-files-found: ignore
           retention-days: 14
 
