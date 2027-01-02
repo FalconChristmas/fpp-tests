@@ -309,3 +309,34 @@ test('a chunk the player cannot store is a failure, not a finished upload, and a
     inPlayer('sh', '-c', `rm -f "${UPLOAD}/${name}"*`);
   }
 });
+
+test('starting an upload over discards patches left by an earlier, larger attempt', async ({ request }) => {
+  // PatchFileAddChunk's offset-0 branch clears any .patch.* left behind before
+  // it takes the first chunk (files.php ~1673). Without that, a patch from an
+  // aborted upload of the same name -- at an offset the new, shorter upload
+  // never writes -- stays in the set, so the sizes never add up to Upload-Length
+  // and the file is never assembled: the re-upload silently stalls.
+  const name = 'restart-clears-stale.bin';
+  clean(name);
+  try {
+    const four = payload(4), three = payload(3);
+    const lenA = String(CHUNK * 4), lenB = String(CHUNK * 3);
+    // Aborted attempt: first chunk, then the last of four -- a gap in between,
+    // so .patch.0 and .patch.196608 are left and nothing is assembled.
+    const a = await start(request);
+    expect((await chunk(request, a, name, 0, Number(lenA), four.subarray(0, CHUNK))).ok()).toBe(true);
+    expect((await chunk(request, a, name, CHUNK * 3, Number(lenA), four.subarray(CHUNK * 3))).ok()).toBe(true);
+    expect(leftovers(name).some((f) => f.endsWith('.patch.' + CHUNK * 3))).toBe(true);
+    expect(shaInPlayer(name)).toBe(''); // not assembled yet
+
+    // A fresh, shorter upload of the same name, in order from offset 0.
+    const b = await start(request);
+    for (let i = 0; i < 3; i++) {
+      expect((await chunk(request, b, name, CHUNK * i, Number(lenB), three.subarray(CHUNK * i, CHUNK * (i + 1)))).ok()).toBe(true);
+    }
+    expect(shaInPlayer(name)).toBe(sha(three));
+    expect(leftovers(name)).toEqual([]);
+  } finally {
+    clean(name);
+  }
+});
