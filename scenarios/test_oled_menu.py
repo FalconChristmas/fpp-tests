@@ -126,7 +126,9 @@ def test_reset_all_ticks_every_area_and_one_can_be_left_out(panel, web_stand_in,
     reboot the player.
 
     The names are resetConfig.php's: it skips one it doesn't know, and the
-    menu's "networking" (8378421c3) reset nothing."""
+    menu's "networking" (8378421c3) reset nothing.
+
+    Regression: dd0825a10 (the area's name) and 114a0ef21 (the reboot)."""
     panel.boot()
     panel.main_menu()
     panel.choose("Reset", lambda f: f.title == "Reset FPP", what="the Reset page")

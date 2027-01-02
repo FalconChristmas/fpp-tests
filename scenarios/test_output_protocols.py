@@ -258,8 +258,8 @@ def test_deduplicate_sees_a_change_in_the_last_channel_alone(fppd, udp_type, por
     is sent every frame, not only as a keepalive: the comparison with the
     frame sent before reaches the universe's last byte.
 
-    Not a regression: written for fpp#3482, which made the comparison a
-    memcmp. The other scenarios change every channel or none, so a length one
+    Not a regression: written for fpp#3482 (ed15bac30), which made the
+    comparison a memcmp. The other scenarios change every channel or none, so a length one
     byte short would go unnoticed there."""
     frames = [bytes([0x40] * 199 + [0x80 if i % 2 else 0x10]) for i in range(200)]  # 10 s
     with Listener(port) as rx:

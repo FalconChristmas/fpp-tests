@@ -46,7 +46,7 @@ test('a backup restore writes only interface configs from its network section', 
 // The default gateway and the static DHCP leases.  d57649ef6 moved the gateway
 // out of the interface files into config/gateway, which no backup had; and
 // 2144bf8bf, above, kept leases.<ifname> out of a restore along with the rest.
-// Fixed in fpp 541c25efc (#3295) and, for an older backup, d60385759.
+// Fixed in fpp 201513f2e (#3295) and, for an older backup, d60385759.
 const IF = 'fpptest0';
 const GATEWAY = `${CONFIG}/gateway`, LEASES = `${CONFIG}/leases.${IF}`, IFACE = `${CONFIG}/interface.${IF}`;
 const STATIC = [`INTERFACE="${IF}"`, 'PROTO="static"', 'ADDRESS="192.0.2.44"', 'NETMASK="255.255.255.0"'];
