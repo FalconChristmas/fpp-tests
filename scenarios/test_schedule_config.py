@@ -405,9 +405,12 @@ def test_coordinates_of_nan_are_not_numeric(fppd):
     came out of NaN arithmetic.
     """
     fppd.settings(Latitude="nan", Longitude="nan")
-    items(fppd, [entry(7, "SunSet", "23:00:00")], f"{YEAR}-06-10 12:00:00")
+    got = items(fppd, [entry(7, "SunSet", "23:00:00")], f"{YEAR}-06-10 12:00:00")
     fppd.wait_for(lambda: any("Latitude/Longitude" in w for w in warnings(fppd)), timeout=10,
                   what="the coordinates warning")
+    # The sun sets in Falcon, Colorado, the default location, at 20:23 there.
+    first = datetime.datetime.fromtimestamp(got[0]["startTime"], TZ)
+    assert (first.hour, abs(first.minute - 23) <= 3) == (22, True), f"SunSet with no location at {first}"
 
 
 def coordinates_flagged(fppd):
