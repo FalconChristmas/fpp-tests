@@ -65,3 +65,17 @@ test('statistics are uploaded when the configuration changed or a week has passe
     sink.stop();
   }
 });
+
+test('statistics are only sent to a web address', async ({ request }) => {
+  const file = '/tmp/fpp-tests-stats-target.json';
+  await keepingSettings(() => keepingFile(STATE, async () => {
+    try {
+      inPlayer('sh', '-c', `echo '{"fppTests":"not a server"}' > ${file}`);
+      setSettingInFile('statsPublishUrl', `file://${file}`);
+      inPlayer('rm', '-f', STATE);
+      expect(await publish(request)).toBeNull();
+    } finally {
+      inPlayer('rm', '-f', file);
+    }
+  }));
+});
