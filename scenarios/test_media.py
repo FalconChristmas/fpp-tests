@@ -795,6 +795,42 @@ def test_lights_follow_the_media_position(fppd, audio):
         f"the lights wander {spreads} ms (10-90%) around where the media position puts them"
 
 
+@pytest.mark.parametrize("offset", [500, -500])
+def test_the_local_media_offset_moves_the_lights_against_the_sound(fppd, audio, offset):
+    """Local Media/Sequence Offset keeps the lights that many milliseconds
+    behind the sound ("a positive value moves the media ahead"), or ahead of
+    it when negative, for the whole song and not only at its start."""
+    secs = 10
+    frames = unique_frames(secs * 20, CHANNELS)
+    write_fseq(os.path.join(fppd.media, "sequences", "Song.fseq"), frames)
+    write_tone_wav(os.path.join(fppd.media, "music", "Song.wav"), secs, amplitude=0.1)
+    fppd.write("playlists/Song.json", playlist("Song", [
+        {"type": "both", "enabled": 1, "playOnce": 0, "sequenceName": "Song.fseq", "mediaName": "Song.wav"}]))
+    fppd.write("config/co-universes.json", ddp_output(CHANNELS))
+    fppd.settings(DisableFakeNetworkBridges="1", mediaOffset=str(offset))
+    index = {f: i for i, f in enumerate(frames)}
+    polls = []
+    with DdpReceiver(CHANNELS) as rx:
+        fppd.start()
+        fppd.command("Start Playlist", "Song", "false", "false")
+        end = time.monotonic() + secs + 1
+        while time.monotonic() < end:
+            t = time.monotonic()
+            ms = fppd.get("/fppd/status").get("milliseconds_elapsed")
+            if isinstance(ms, int) and 4000 <= ms <= 8500:
+                polls.append(((t + time.monotonic()) / 2, ms))
+            time.sleep(0.1)
+        received = rx.snapshot()
+    behind = []  # the sound's position less the lights'
+    for t, ms in polls:
+        shown = [index[d] for at, d in received if at <= t and d in index]
+        if shown:
+            behind.append(ms - shown[-1] * 50 - 25)
+    assert len(behind) >= 10, f"the song was not seen on the wire and in the status: {behind}"
+    got = statistics.median(behind)
+    assert abs(got - offset) <= 100, f"the lights were {got:.0f} ms behind the sound, not {offset}"
+
+
 def write_wav_at(path, seconds, rate, freq=1000, amplitude=0.5):
     """A mono 16-bit tone at `rate` Hz (write_tone_wav is 48 kHz only)."""
     import array
