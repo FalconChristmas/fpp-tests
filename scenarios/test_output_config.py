@@ -87,6 +87,31 @@ def test_fixed_output_config_takes_its_warning_down(fppd):
                   what="the warning to come down after the fix")
 
 
+@pytest.mark.parametrize("bad,says", [
+    ('{"channelOutputs": [{"type": "GenericUDP"', "co-other.json. Some outputs may not work."),
+    ({"enabled": "yes"}, "Could not read output 1 in "),
+    ({"startChannel": 0}, "Could not initialize output type GenericUDP. Invalid start channel."),
+], ids=["cut short", "wrong type", "start channel 0"])
+def test_fixing_an_output_file_takes_its_load_warning_down(fppd, bad, says):
+    """An output file fppd can't use -- cut short, a value of the wrong type,
+    a start channel of 0 -- raises a warning that says so, and saving it right
+    takes the warning down."""
+    output = {"type": "GenericUDP", "enabled": 1, "startChannel": 1, "channelCount": 10,
+              "address": "127.0.0.2", "port": 9999, "tokens": "{data}"}
+
+    def flagged():
+        return any(says in w for w in warnings(fppd))
+
+    fppd.write("config/co-other.json",
+               bad if isinstance(bad, str) else {"channelOutputs": [{**output, **bad}]})
+    fppd.start()
+    fppd.wait_for(flagged, timeout=10, what=f"the warning {says!r}")
+    time.sleep(1.1)  # a save in a later second, as a person makes it
+    fppd.write("config/co-other.json", {"channelOutputs": [output]})
+    fppd.wait_for(lambda: not flagged(), timeout=15, interval=0.5,
+                  what="the warning to come down after the fix")
+
+
 class SlowPty(PtyReader):
     """A pty read more slowly than the output writes to it, as a slow serial
     line or a busy receiver is, until fast() makes it drain what's queued."""
