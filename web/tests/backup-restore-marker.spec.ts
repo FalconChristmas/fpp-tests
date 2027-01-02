@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { container, inPlayer } from './container';
+import { setSettingInFile, settingInFile, snapshotSettings } from './settings-file';
 
 // A JSON backup restore asks the next boot to install the restored packages
 // and run the config migrations. It did that by touching /fppos_upgraded,
@@ -29,5 +30,34 @@ test('A backup restore marks a restore, not an OS reflash', async ({ request }) 
   } finally {
     inPlayer('rm', '-f', '/fpp_restored', '/fppos_upgraded');
     await request.put('/api/settings/rebootFlag', { data: '0' });
+  }
+});
+
+// What the boot after a restore applies (the host name, the mail setup, the
+// packages) waits for that boot, so the page has to ask for it.
+test('after a restore the page asks for a reboot, and the boot is told to apply the settings', async ({ page, request }) => {
+  test.skip(!container, 'needs the player container that run-web.sh serves');
+  const restoreSettings = snapshotSettings();
+  try {
+    setSettingInFile('rebootFlag', '0');
+    setSettingInFile('BootActions', undefined);
+    await page.goto('/index.php');
+    await expect(page.locator('#rebootFlag')).toBeHidden();
+    const r = await request.post('/backup.php', {
+      multipart: {
+        btnRestoreConfig: '1',
+        restorearea: 'settings/system_settings',
+        conffile: { name: 'fpp-tests.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(
+          { fpp_backup_version: '8.0', settings: { system_settings: [{ HostDescription: 'fpp-tests' }] } })) },
+      },
+    });
+    expect(r.ok()).toBe(true);
+    expect(settingInFile('HostDescription')).toBe('fpp-tests');
+    await page.goto('/index.php');
+    await expect(page.locator('#rebootFlag'), 'the page shows no Reboot Required alert').toBeVisible({ timeout: 15_000 });
+    expect(settingInFile('BootActions')).toBe('settings');
+  } finally {
+    restoreSettings();
+    inPlayer('rm', '-f', '/fpp_restored');
   }
 });
