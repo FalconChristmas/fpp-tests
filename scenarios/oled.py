@@ -83,14 +83,15 @@ class Frame:
         # a line whose bottom is off the panel lacks its descenders
         return self._text(bytes(left) + self.row(y)[left:], 0xFF >> max(0, y + 8 - self.height))
 
-    def _text(self, row, seen=0xFF):
-        """The text in 128 column bytes, of whose bits only `seen` tell."""
+    def _text(self, row, seen=0xFF, right=128):
+        """The text in 128 column bytes, of whose bits only `seen` tell. A
+        character `right` cuts through is left out."""
         glyphs = self.glyphs if seen == 0xFF else {bytes(b & seen for b in g): c for g, c in self.glyphs.items()}
         blank = bytes(5)
         best, score = "", -1
         for off in range(6):
             out, good = [], 0
-            for x in range(off, 128 - 4, 6):
+            for x in range(off, right - 4, 6):
                 cell = row[x:x + 5]
                 if cell == blank:
                     out.append(" ")
@@ -128,12 +129,12 @@ class Frame:
         """The text drawn lit on dark in the row whose top is y."""
         row, bar, seen = self._bar(y, right)
         return self._text(bytes(b & seen if 0 < x < right and x not in bar else 0
-                                for x, b in enumerate(row)), seen)
+                                for x, b in enumerate(row)), seen, right)
 
     def barred(self, y, right=127):
         """The text drawn dark on a lit bar in the row whose top is y."""
         row, bar, _ = self._bar(y, right)
-        return self._text(bytes(b ^ 0xFF if x in bar else 0 for x, b in enumerate(row)))
+        return self._text(bytes(b ^ 0xFF if x in bar else 0 for x, b in enumerate(row)), right=right)
 
     @property
     def title(self):
@@ -141,7 +142,8 @@ class Frame:
 
     def menu(self, rows=range(12, 60, 10)):
         """A menu page's visible items, top to bottom, as drawn (128x64
-        single colour: an item every 10 rows from 12)."""
+        single colour: an item every 10 rows from 12), without what is right
+        of column 114, where the scroll arrows go: 18 characters at most."""
         return [self.plain(y, 115) or self.barred(y, 115) for y in rows]
 
     def selected(self, rows=range(12, 60, 10)):

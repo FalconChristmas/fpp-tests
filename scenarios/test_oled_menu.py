@@ -67,11 +67,12 @@ def test_the_playlist_menu_starts_and_stops_playlists(panel, web_stand_in, item,
     playlists the web server calls playable. Choosing one posts exactly that
     playlist's start (its name escaped) or that stop, once, and goes back to
     the status page; Back posts nothing."""
-    web_stand_in.answers[PLAYLISTS] = ["Halloween", "Xmas & Eve"]
+    # The first is longer than the 18 characters a menu has room for.
+    web_stand_in.answers[PLAYLISTS] = ["Halloween Graveyard", "Xmas & Eve"]
     panel.boot()
     panel.main_menu()
     f = panel.choose("Start Playlist", lambda f: f.title == "Playlist", what="the playlists")
-    assert f.menu() == ["-Stop Now-", "-Stop Gracefully-", "Halloween", "Xmas & Eve", "Back"]
+    assert f.menu() == ["-Stop Now-", "-Stop Gracefully-", "Halloween Graveyar", "Xmas & Eve", "Back"]
     panel.choose(item, lambda f: not f.title and f.line(0), what="the status page")
     assert [r for r in web_stand_in if r[1] != PLAYLISTS] == ([("POST", asks, "")] if asks else [])
 
