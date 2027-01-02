@@ -798,13 +798,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event.inputs.playwright_args != '' && github.event.inputs.playwright_args != null && '[1]' || '[1,2,3,4]') }}
+        shard: ${{ fromJSON(github.event.inputs.playwright_args != '' && github.event.inputs.playwright_args != null && '[1]' || '[1,2,3,4,5]') }}
     env:
       FPP_REF: ${{ needs.ref.outputs.sha }}
       SHARD: ${{ matrix.shard }}
-      SHARDS: ${{ (github.event.inputs.playwright_args != '' && github.event.inputs.playwright_args != null) && '1' || '4' }}
-      # As the web job's
-      PWTEST_SHARD_WEIGHTS: "32:28:14:26"
+      SHARDS: ${{ (github.event.inputs.playwright_args != '' && github.event.inputs.playwright_args != null) && '1' || '5' }}
+      # As the web job's, in tenths of a percent, for five shards: recording the
+      # coverage makes the suite slower. They make the five about equally long,
+      # going by each file's time in three runs from 31 December 2026 to
+      # 2 January 2027.
+      PWTEST_SHARD_WEIGHTS: "265:205:207:81:242"
     steps:
       - name: Checkout fpp-tests
         uses: actions/checkout@v6
