@@ -608,3 +608,29 @@ def test_the_local_channel_ranges_are_sorted_and_overlaps_merged(fppd):
     fppd.start()
     local = [s for s in fppd.get("/fppd/multiSyncSystems")["systems"] if s.get("local")]
     assert local and local[0]["channelRanges"] == "0-149,1500-1599,5000-5099", local
+
+
+def test_a_remotes_details_are_asked_for_again_after_a_failure(fppd):
+    """A remote that can't answer when fppd first asks it for its details
+    (it is still starting up, here a 503) is asked again some minutes later,
+    and its details are then listed with it."""
+    from fake_devices import fake_devices, page, requests_seen
+    from test_schedule_calendar import YEAR
+    remote = "10.88.0.2"
+    busy = page("starting", status=503)
+
+    def asked():
+        return "GET /api/system/info" in requests_seen(remote)
+    with fake_devices({remote: {"/": page("<html></html>"), "/api/system/info": busy, "/api/cape": busy}}):
+        fppd.start(fake_time=f"{YEAR}-06-10 12:00:00")
+        send(ping_packet(remote, "slow-starter", type_id=0x01, mode=0x08))
+        wait_listed(fppd, remote)
+        fppd.wait_for(asked, timeout=40, interval=0.5, what="fppd to ask for the details")
+        time.sleep(1)
+    with fake_devices({remote: {"/": page("<html></html>"),
+                                "/api/system/info": page({"HostDescription": "Front garden"}),
+                                "/api/cape": page({"id": "fake-cape"})}}):
+        fppd.set_clock(f"{YEAR}-06-10 12:07:00")
+        fppd.wait_for(lambda: any((r.get("systemInfo") or {}).get("HostDescription") == "Front garden"
+                                  for r in remotes(fppd) if r["address"] == remote),
+                      timeout=40, interval=0.5, what="the remote's details, once it can answer")
