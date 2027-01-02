@@ -134,3 +134,24 @@ def test_a_whole_command_sent_as_json_to_set_command(fppd):
         publish("set/command", json.dumps(set_variable("ViaJsonTopic", 4)))
         fppd.wait_for(lambda: value(fppd, "ViaJsonTopic") == "4", timeout=5,
                       what="the JSON command to run")
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "a JSON payload on set/command/<command> is passed on as one argument of text"))
+def test_arguments_sent_as_json_to_a_commands_own_topic(fppd):
+    """The JSON arguments POST /api/command/<command> takes, published to
+    set/command/<command>, run it with those arguments, as the MQTT help page
+    says: "The payload should be the JSON input given to the REST API for a
+    command".
+
+    The same arguments in the topic work (the control, above and here)."""
+    with broker():
+        connected(fppd)
+        publish_until(fppd, "set/command/Set Variable/Listening/Value/1/1/0/100",
+                      lambda: value(fppd, "Listening") == "1", "fppd to subscribe")
+        publish("set/command/Set Variable", json.dumps(["ByPayload", "Value", "4", "1", "0", "100", ""]))
+        publish("set/command/Set Variable/ByTopic/Value/5/1/0/100")
+        fppd.wait_for(lambda: value(fppd, "ByTopic") == "5", timeout=5,
+                      what="the command with its arguments in the topic to run")
+        got = value(fppd, "ByPayload")
+    assert got == "4", f"the JSON arguments did not reach the command: ByPayload is {got}"
