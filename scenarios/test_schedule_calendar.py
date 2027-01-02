@@ -129,6 +129,29 @@ def test_commands_after_the_clock_steps_back(fppd):
                   timeout=45, interval=1, what="the 20:30 command to run after the clock stepped back")
 
 
+def test_a_show_that_ran_at_the_wrong_time_runs_again_at_the_right_one(fppd):
+    """A player that boots with its clock inside tonight's window plays the
+    show; when its clock is then put back to before the window, the show
+    plays at its time all the same, though it has run once already."""
+    day = datetime.date(YEAR, 6, 1)
+    count = {"type": "command", "enabled": 1, "playOnce": 0, "command": "Set Variable",
+             "args": ["Starts", "Expression", "", "1", "0", "100", "=Starts+1", "false"]}
+
+    def starts():
+        return float((fppd.get("/variables") or {}).get("Starts", {}).get("value") or 0)
+    fppd.write("playlists/Show.json", {"name": "Show", "repeat": 0, "loopCount": 0, "leadIn": [], "leadOut": [],
+                                       "mainPlaylist": [count, {"type": "pause", "enabled": 1, "playOnce": 0,
+                                                                "duration": 1}]})
+    fppd.write("config/schedule.json", [entry(EVERY_DAY, "20:00:00", "21:00:00", repeat=0)])
+    fppd.start(fake_time=at(day, "19:50:00"), tz=ZONE)
+    fppd.command("Set Variable", "Starts", "Value", "0")
+    fppd.set_clock(at(day, "20:30:00"))
+    fppd.wait_for(lambda: starts() == 1 and status(fppd).get("status_name") == "idle", timeout=20,
+                  interval=0.5, what="the show to play at the wrong time")
+    fppd.set_clock(at(day, "19:59:50"))
+    fppd.wait_for(lambda: starts() == 2, timeout=30, interval=0.5, what="the show to play at 20:00")
+
+
 def fppd_clock(fppd):
     """fppd's (faked) local wall clock, to the second, from its status."""
     words = fppd.get("/fppd/status")["time"].split()  # "Tue Jun 01 20:29:02 EDT 2027"
