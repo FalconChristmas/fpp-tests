@@ -2,6 +2,8 @@
 
 import time
 
+import pytest
+
 from test_command_presets import variable
 from test_playlist_commands import start, status_name, wait_idle, wait_trace
 from test_playlist_entries import pause, playlist, step
@@ -13,10 +15,11 @@ def preset(name, *commands):
             for c in commands]
 
 
-def test_stop_now_stopped_preset_leaves_the_resumed_parent_playing(fppd):
-    """A PLAYLIST_STOPPED preset that runs Stop Now does not stop the playlist
-    an inserted one hands back to: the preset still runs when the inserted
-    playlist ends, and the parent carries on.
+@pytest.mark.parametrize("stop", [("Stop Now",), ("Stop Gracefully", "false")], ids=lambda c: c[0])
+def test_stop_now_stopped_preset_leaves_the_resumed_parent_playing(fppd, stop):
+    """A PLAYLIST_STOPPED preset that runs Stop Now, or Stop Gracefully, does
+    not stop the playlist an inserted one hands back to: the preset still runs
+    when the inserted playlist ends, and the parent carries on.
 
     Regression for #3114 (fixed by 3080bab59): since presets were deferred to the end of a
     transition (339be2612), the inserted playlist's PLAYLIST_STOPPED ran after
@@ -30,7 +33,7 @@ def test_stop_now_stopped_preset_leaves_the_resumed_parent_playing(fppd):
     fppd.write("config/commandPresets.json", {"commands": preset(
         "PLAYLIST_STOPPED",
         ("Set Variable", "stopped", "Value", "seen", "1", "0", "100", ""),
-        ("Stop Now",))})
+        stop)})
     fppd.start()
     start(fppd, "P")
     wait_trace(fppd, "1")
@@ -40,7 +43,7 @@ def test_stop_now_stopped_preset_leaves_the_resumed_parent_playing(fppd):
                   what="the inserted playlist's PLAYLIST_STOPPED preset to run")
     time.sleep(1.5)
     assert status_name(fppd) == "playing", \
-        "the PLAYLIST_STOPPED preset's Stop Now stopped the playlist the inserted one handed back to"
+        f"the PLAYLIST_STOPPED preset's {stop[0]} stopped the playlist the inserted one handed back to"
 
     # Ending the parent itself still stops: the preset is not disarmed.
     fppd.command("Set Variable", "stopped", "Value", "", "1", "0", "100", "")
