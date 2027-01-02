@@ -11,7 +11,7 @@ import urllib.parse
 import pytest
 
 from show import status
-from test_mqtt_control import HOST, PORT, broker, publish
+from test_mqtt_control import HOST, PORT, broker, publish, publish_until
 
 
 def subscribe(seconds):
@@ -118,3 +118,19 @@ def test_internal_commands_and_preset_triggers_are_published(fppd):
     presets = [b for t, b in got if t == "command/preset/triggered"]
     assert {"preset": "Named"} in presets, f"no preset/triggered for the named preset: {got}"
     assert {"slot": 7} in presets, f"no preset/triggered for slot 7: {got}"
+
+
+def value(fppd, name):
+    return (fppd.get("/variables") or {}).get(name, {}).get("value")
+
+
+def test_a_whole_command_sent_as_json_to_set_command(fppd):
+    """{"command": ..., "args": [...]} published to set/command, as a home
+    automation system sends it, runs that command with those arguments."""
+    with broker():
+        connected(fppd)
+        publish_until(fppd, "set/command/Set Variable/Listening/Value/1/1/0/100",
+                      lambda: value(fppd, "Listening") == "1", "fppd to subscribe")
+        publish("set/command", json.dumps(set_variable("ViaJsonTopic", 4)))
+        fppd.wait_for(lambda: value(fppd, "ViaJsonTopic") == "4", timeout=5,
+                      what="the JSON command to run")
