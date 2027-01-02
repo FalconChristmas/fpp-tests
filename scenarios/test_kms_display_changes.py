@@ -9,6 +9,7 @@ the plain unplug and replug on a real Raspberry Pi.
 
 import os
 import re
+import struct
 
 import pytest
 
@@ -293,3 +294,12 @@ def test_a_display_plugged_back_during_a_video_is_left_to_the_video(fppd, audio)
     assert fakedrm.picture(fppd).at(960, 540) == "video"
     fppd.command("Stop All Media")
     wait_shows(fppd, img, "the model's picture after the video")
+
+
+def test_the_fake_display_reads_a_16_bit_page(tmp_path):
+    """The harness itself: fppd lights a display with a blank RGB565 page
+    during a modeset, too briefly for a scenario to be sure of reading it."""
+    (tmp_path / "dumb-1").write_bytes(struct.pack("<4H", 0, 0xF800, 0x07E0, 0x001F))
+    plane = {"handle": 1, "format": "RG16", "pitch": 8, "crtc": [0, 0, 4, 1], "src": [0, 0, 4, 1]}
+    assert fakedrm.Picture(tmp_path, (4, 1, 60), [plane]).grid(4, 1) == [
+        [(0, 0, 0), (255, 0, 0), (0, 255, 0), (0, 0, 255)]]

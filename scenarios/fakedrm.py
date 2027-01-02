@@ -187,7 +187,9 @@ class Picture:
     """What a CRTC scans out: its mode, and the colour at any point of it
     ("video" where a frame of fakekms.c's is, which has nothing in it)."""
 
-    BYTES = {"RG24": 3, "XR24": 4, "AR24": 4}  # B, G, R(, X) in memory
+    # Bytes a pixel: B, G, R(, X) in memory, or RGB565 for RG16, which fppd
+    # uses only for the blank page it lights a display with in a modeset.
+    BYTES = {"RG16": 2, "RG24": 3, "XR24": 4, "AR24": 4}
 
     def __init__(self, root, mode, planes):
         self.mode = mode
@@ -208,6 +210,9 @@ class Picture:
                     return "video"
                 bpp = self.BYTES[p["format"]]
                 off = (sy + (y - cy) * sh // ch) * p["pitch"] + (sx + (x - cx) * sw // cw) * bpp
+                if p["format"] == "RG16":
+                    v = data[off] | data[off + 1] << 8
+                    return (v >> 11) * 255 // 31, (v >> 5 & 63) * 255 // 63, (v & 31) * 255 // 31
                 return data[off + 2], data[off + 1], data[off]
         return 0, 0, 0
 
