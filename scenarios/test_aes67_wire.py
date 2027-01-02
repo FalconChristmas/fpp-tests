@@ -615,8 +615,11 @@ def test_a_sender_is_whole_again_after_pipewire_stalls(fppd, audio):
         assert len(held) < 1000, f"precondition: the sender ran dry ({len(held)} packets in 1.5 s)"
 
         def whole():
+            # Not more than 2 s of them either: what the stall held up goes out
+            # at once, as silence and with no break in the sequence, so a
+            # window with that burst in it can look whole.
             pk = window(cap, 2)
-            return (len(pk) > 1900 and not discontinuities(pk, 48) and 0 < pct(leads(pk), 0.5) < 50) and pk
+            return (1900 < len(pk) < 2100 and not discontinuities(pk, 48) and 0 < pct(leads(pk), 0.5) < 50) and pk
         pk = fppd.wait_for(whole, timeout=40, interval=0, what="2 s of whole, timely packets")
     assert pk[-1].ssrc == first[0].ssrc, "the sender was built again"
     # 48000 samples a second by the receiver's clock.
