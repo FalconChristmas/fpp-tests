@@ -194,6 +194,32 @@ def test_sequence_and_random_media_with_no_media_plays_the_sequence(fppd):
     assert len(got) >= 36 and max(got) >= 38, f"{len(got)} of 40 frames, last {max(got, default=None)}"
 
 
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "a random entry keeps the longest length it has had for every shorter pick after it"))
+def test_a_random_picks_time_left_is_its_own(fppd, audio):
+    """A repeating playlist of one random-audio entry, with a 6 s song and a
+    2 s one in the music folder: while the short one plays after the long
+    one, the status gives it 2 s in all, not 6. (The long one's own length
+    is the control.)"""
+    for name, secs in (("Long.wav", 6), ("Short.wav", 2)):
+        write_tone_wav(os.path.join(fppd.media, "music", name), secs, amplitude=0.1)
+    fppd.write("playlists/Mix.json", playlist("Mix", [
+        {"type": "media", "enabled": 1, "playOnce": 0, "fileMode": "randomAudio"}], repeat=1))
+    fppd.start()
+    fppd.command("Start Playlist", "Mix", "true", "false")
+    totals, end = {"Long.wav": [], "Short.wav": []}, time.monotonic() + 90
+    while time.monotonic() < end and len(totals["Short.wav"]) < 5:
+        s = status(fppd)
+        name, played = s.get("current_song"), int(s.get("seconds_played") or 0)
+        if played >= 1 and (name == "Long.wav" or name == "Short.wav" and totals["Long.wav"]):
+            totals[name].append(played + int(s["seconds_remaining"]))
+        time.sleep(0.1)
+    fppd.command("Stop Now")
+    if len(totals["Short.wav"]) < 5 or not 5 <= max(totals["Long.wav"]) <= 6:
+        raise RuntimeError(f"the songs did not play as the test needs: {totals}")
+    assert max(totals["Short.wav"]) <= 2, f"played + remaining of the 2 s song: {totals['Short.wav']}"
+
+
 def test_resume_keeps_the_random_pick(fppd, audio):
     """Pause then Resume of a random audio entry carries on with the song it
     was playing, not a new random pick.
