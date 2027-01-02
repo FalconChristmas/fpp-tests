@@ -124,21 +124,20 @@ test('the status poll carries the same verdict', async ({ request }) => {
 });
 
 test('the status page warns with the countdown while fppd is down', async ({ page }) => {
-  // The page takes fppd's state from its status feed, which the player's live
-  // fppd keeps saying "running" on; it is handed the stopped status a dead
-  // fppd gives, and asks the endpoint (stood on by the stand-in systemd) how
-  // long the limit has left.
+  // The page is handed the stopped status a dead fppd gives, and asks the
+  // endpoint (stood on by the stand-in systemd) how long the limit has left.
+  // The player's live fppd goes on pushing "running", which would take the
+  // warning down again: those pushes are held back.
   systemd('failed', 'status', 60);
   await page.goto('/index.php');
   await page.waitForFunction(() => typeof (window as any).GetFPPStatus === 'function' && document.readyState === 'complete');
-  const warn = page.getByText(/FPPD restart limit reached/);
-  await expect(async () => {
-    await page.evaluate(() => {
-      const w = window as any;
-      w.lastStatusJSON = { status_name: 'stopped', status: -1, warnings: [], warningInfo: [] };
-      w.GetFPPStatus();
-    });
-    await expect(warn.first()).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 30_000 });
-  await expect(warn.first()).toHaveText(/please wait 2m \d+s before restarting/);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.triggerStatusChangeFunctions = () => {};
+    w.lastStatusJSON = { status_name: 'stopped', status: -1, warnings: [], warningInfo: [] };
+    w.GetFPPStatus();
+  });
+  const warn = page.getByText(/FPPD restart limit reached/).first();
+  await expect(warn).toBeVisible();
+  await expect(warn).toHaveText(/please wait 2m \d+s before restarting/);
 });
