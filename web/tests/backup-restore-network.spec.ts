@@ -126,6 +126,19 @@ test.describe('the gateway and the static DHCP leases', () => {
     expect(readFile(LEASES).trim()).toBe(LEASE.trim());
   });
 
+  // Each entry is one line of the file.  One with a line break in it would add
+  // lines that the Network page never writes.
+  test('a value with a line break in it is not restored, and the lines beside it are', async ({ request }) => {
+    await restore(request, {
+      [`interface.${IF}`]: [[...STATIC, 'SSID="fpp-tests"\nINJECTED="1"', 'PSK="fpp-tests"\rINJECTED="2"', ['INJECTED="3"']]],
+      [`leases.${IF}`]: [[...LEASE.trim().split('\n'), 'Address=192.0.2.62\n']],
+      gateway: [['GATEWAY="192.0.2.1"', 'X="1"\nINJECTED="4"']],
+    });
+    expect(readFile(IFACE)).toBe(STATIC.join('\n') + '\n');
+    expect(readFile(LEASES).trim()).toBe(LEASE.trim());
+    expect(readFile(GATEWAY)).toBe('GATEWAY="192.0.2.1"\n');
+  });
+
   // Boot moves it (setupNetwork() in FPPINIT_Network.cpp), but the Network
   // page showed no gateway until then, and saving the interface there dropped
   // the one in its file.
