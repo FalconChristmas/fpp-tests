@@ -194,6 +194,31 @@ def test_sequence_and_random_media_with_no_media_plays_the_sequence(fppd):
     assert len(got) >= 36 and max(got) >= 38, f"{len(got)} of 40 frames, last {max(got, default=None)}"
 
 
+def test_random_entries_go_through_all_their_songs(fppd, audio):
+    """A repeating playlist of two random-audio entries over a music folder of
+    three songs: each entry has played all three by its fifth turn, rather
+    than the same song on every pass. (An entry goes through the folder's
+    songs before it draws one again, and its draw at load counts as one.)"""
+    names = ["A.wav", "B.wav", "C.wav"]
+    for name in names:
+        write_tone_wav(os.path.join(fppd.media, "music", name), 1, amplitude=0.1)
+    entry = {"type": "media", "enabled": 1, "playOnce": 0, "fileMode": "randomAudio"}
+    fppd.write("playlists/Mix.json", playlist("Mix", [dict(entry), dict(entry)], repeat=1))
+    fppd.settings(LogLevel_Playlist="debug")
+    fppd.start()
+    fppd.command("Start Playlist", "Mix", "true", "false")
+
+    def played():
+        return [line.split("PlaylistEntryMedia - Starting ")[1].strip()
+                for line in fppd.log().splitlines() if "PlaylistEntryMedia - Starting " in line]
+
+    fppd.wait_for(lambda: len(played()) >= 10, timeout=60, what="ten songs to play")
+    fppd.command("Stop Now")
+    for n in (0, 1):
+        turns = played()[n:10:2]
+        assert sorted(set(turns)) == names, f"random entry {n + 1} played {turns}"
+
+
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
     "a random entry keeps the longest length it has had for every shorter pick after it"))
 def test_a_random_picks_time_left_is_its_own(fppd, audio):
