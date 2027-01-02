@@ -30,6 +30,8 @@ async function openEditor(page: Page) {
   await page.goto('/playlists.php');
   await page.locator('.playlistCard h3', { hasText: new RegExp(`^${NAME}$`) }).click();
   await expect(page.locator('#playlistEditor')).toHaveClass(/hasPlaylistDetailsLoaded/);
+  // The class is set before the playlist has loaded; Save needs its name.
+  await expect(page.locator('#txtPlaylistName')).toHaveValue(NAME);
 }
 
 async function savePlaylist(page: Page) {
