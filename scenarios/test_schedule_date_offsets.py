@@ -284,6 +284,22 @@ def test_offset_range_across_new_year(fppd, year):
     assert cal.get(0) == want, f"calendar: should run {first} to {last}; runs on {sorted(cal.get(0, ()))}"
 
 
+@pytest.mark.parametrize("year", [YEAR, YEAR + 1, YEAR + 2])
+def test_holidays_near_another_one_run_on_their_own_day(fppd, year):
+    """Black Friday, the Friday before Labor Day and the Friday before
+    Memorial Day, which the USA table gives as another holiday and a number
+    of days, each run on their one day of the year, as the plain holidays do."""
+    days = {"Thanksgiving": thanksgiving(year), "BlackFriday": thanksgiving(year) + DAY,
+            "LaborDay": labor_day(year), "LaborDayFri": labor_day(year) - 3 * DAY,
+            "MemorialDay": memorial_day(year), "MemorialDayFri": memorial_day(year) - 3 * DAY}
+    show(fppd)
+    fppd.settings(Locale="USA")
+    fppd.write("config/schedule.json", [on_day(name, 0) for name in days])
+    fppd.start(fake_time=f"{year}-05-01 12:00:00", tz=ZONE)
+    cal = range_days(fppd, datetime.date(year, 1, 1), datetime.date(year, 12, 31))
+    assert {name: cal.get(i) for i, name in enumerate(days)} == {name: {d} for name, d in days.items()}
+
+
 # Years whose Thanksgiving + 7 is in December, so that on December 1 a bare
 # Thanksgiving has already rolled forward to next year (fppd rolls a
 # "fourth Thursday of November" holiday forward once November is over).
