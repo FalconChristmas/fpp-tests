@@ -39,3 +39,19 @@ test('a remote shows what it is syncing to, and that it is waiting once the play
   await expect(page.locator('#txtRemoteSeqFilename')).toHaveText('');
   await expect(page.locator('#txtRemoteMediaFilename')).toHaveText('');
 });
+
+test('while FPP updates itself, fppd cannot be started from the page', async ({ page }) => {
+  const tell = await open(page, { fppd: 'Not Running', status: 'stopped', status_name: 'updating' });
+  // The footer's button, the same one that stops fppd.
+  const button = page.locator('#btnDaemonControl');
+  await expect(button).toHaveText(/Start FPPD/, { timeout: 15_000 });
+  await expect(button).toBeDisabled();
+  await expect(page.locator('#playerTime')).toBeHidden();
+  await expect(page.locator('#warningsDiv')).not.toContainText('FPPD Daemon is not running');
+
+  // The control: stopped with no update running, it can be.
+  tell({ status_name: 'stopped' });
+  await expect(button).toBeEnabled({ timeout: 15_000 });
+  await expect(button).toHaveText(/Start FPPD/);
+  await expect(page.locator('#warningsDiv')).toContainText('FPPD Daemon is not running');
+});
