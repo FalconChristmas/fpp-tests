@@ -79,10 +79,12 @@ const mapping = (page: Page, g = 0, m = 0) => member(page, g, m).locator('select
 const channels = (page: Page, g = 0) => group(page, g).locator('select[onchange*="\'channels\'"]');
 
 async function save(page: Page) {
+  // An earlier save's message can still be on the page.
+  await page.evaluate(() => document.querySelectorAll('.jGrowl-message').forEach((m) => m.classList.add('fpp-tests-old')));
   const posted = page.waitForResponse((r) => r.url().endsWith('/api/pipewire/audio/input-groups') && r.request().method() === 'POST');
   await page.locator('button[onclick="SaveInputGroups()"]').first().click();
   expect((await posted).status()).toBe(200);
-  await expect(page.locator('.jGrowl-message', { hasText: 'Input groups saved.' })).toBeVisible();
+  await expect(page.locator('.jGrowl-message:not(.fpp-tests-old)', { hasText: 'Input groups saved.' })).toBeVisible();
 }
 
 const MONO_TO_LR = { sourceChannels: ['MONO'], groupChannels: ['FL', 'FR'] };
