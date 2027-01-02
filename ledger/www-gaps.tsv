@@ -57,9 +57,9 @@ scripts/upgradeCapeFirmware	find_eeprom_offsets	25	14	17	test	scenarios/test_cap
 scripts/upgradeCapeFirmware	mintCapeSerial	70	1	1	test	scenarios/test_cape_identity.py	2026-12-24: a blank EEPROM gets a serial of its own; a scenario, which web coverage does not count
 scripts/upgradeCapeFirmware	blankCapeChecksum	79	17	17	test	scenarios/test_cape_identity.py	2026-12-24: the image's cs record blanked in place; a scenario, which web coverage does not count
 www/CSP_regeneration_script.php	(top level)	0	1	7	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
-www/about.php	(inline script)	0	75	1069	test	web/tests/git-origin-log-escaped.spec.ts	partly done 2026-11-13: pending Git changes dialog (buildGitLogTableHtml, GetGitOriginLog) (git-origin-log-escaped.spec.ts); test.fail author/msg written as HTML (FUTURE.md). Left: OS image download (1314-1331), release notes fallbacks (1340-1432), in-progress refusals (1056, 1091, 1253)
-www/about.php	(top level)	0	6	93	test	web/tests/common-php-boards.spec.ts	left: an EEPROM that cannot be read, macOS, and the remotes MultiSync knows offered as upgrade sources
-www/aes67-config.php	(inline script)	0	40	668	test	web/tests/aes67-page-edit.spec.ts	2026-11-13: Add, every stream field, PTP enable/interface/domain/role and fallbacks, channels vs ptime, delete with confirm (last one too), Save & Apply and refused save / failed apply / restart dialogs, idle notice both wordings, status line and PTP detail, SDP dialog (stale fields, disabled, download bytes, not applied) (aes67-page-edit.spec.ts); test.fail failed load then Save wipes the instances, non-ASCII badge slug, two names on one node (FUTURE.md)
+www/about.php	(inline script)	0	75	1100	test	web/tests/git-origin-log-escaped.spec.ts	partly done 2026-11-13: pending Git changes dialog (buildGitLogTableHtml, GetGitOriginLog) (git-origin-log-escaped.spec.ts); test.fail author/msg written as HTML (FUTURE.md). Left: OS image download (1314-1331), release notes fallbacks (1340-1432), in-progress refusals (1056, 1091, 1253)
+www/about.php	(top level)	0	6	94	test	web/tests/common-php-boards.spec.ts	left: an EEPROM that cannot be read, macOS, and the remotes MultiSync knows offered as upgrade sources
+www/aes67-config.php	(inline script)	0	40	674	test	web/tests/aes67-page-edit.spec.ts	2026-11-13: Add, every stream field, PTP enable/interface/domain/role and fallbacks, channels vs ptime, delete with confirm (last one too), Save & Apply and refused save / failed apply / restart dialogs, idle notice both wordings, status line and PTP detail, SDP dialog (stale fields, disabled, download bytes, not applied) (aes67-page-edit.spec.ts); test.fail failed load then Save wipes the instances, non-ASCII badge slug, two names on one node (FUTURE.md)
 www/api/api.html	(inline script)	0	1	20	skip		The catch for a browser whose execCommand throws; api-docs has the copy buttons working without a clipboard API.
 www/api/api.php	(top level)	0	2	15	skip		Lets the API page be read before the setup wizard is finished: one assignment; line 1 is the opening tag.
 www/api/commandhelp.php	(top level)	0	8	19	skip		The head and foot for opening this file on its own; the Help menu's commandhelp.php includes it wrapped (command-help-page, command-help-tester), and nothing links to it bare.
@@ -559,33 +559,33 @@ www/api/controllers/validate.php	validateFPPCommand	124	2	67	test	web/tests/comm
 www/api/controllers/validate.php	validate_commands	242	0	8	covered		auto: every line reached
 www/api/index.php	(inline script)	0	25	67	test	web/tests/api-docs.spec.ts	
 www/api/index.php	(top level)	0	1	315	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
-www/audio-card-aliases.php	(inline script)	0	21	211	test	web/tests/audio-card-aliases-save.spec.ts	2026-12-25: saved, reloaded, cleared, refused, and a list that does not load
-www/backup.php	(inline script)	0	110	644	test	web/tests/backup-page-old-and-wifi.spec.ts web/tests/backup-page-list-actions.spec.ts web/tests/backup-file-copy-refusals.spec.ts web/tests/backup-storage-location-failures.spec.ts	the lists, their actions, File Copy and its flags. Left: seven one-line wrappers nothing calls (GetBackupDeviceDirectories to CopyTimeoutError; StreamURL gets that one by name for a request that dies), the plugin-page help address (this is no plugin page), and Delete for a name with a slash, which no backup has
-www/backup.php	(top level)	0	9	208	test	web/tests/backup-page-old-and-wifi.spec.ts web/tests/backup-restore-incomplete.spec.ts web/tests/backup-restore-unwritable.spec.ts web/tests/backup-restore-keep-boxes.spec.ts	the restore form through its buttons, its results, errors and network list. Left: ?tab=, printed into a variable nothing reads, and 3609-3621, for results that are no array or have no ATTEMPT (every area's is an array)
-www/backup.php	doRestore	306	1	57	test	web/tests/backup-api-drive-download-restore.spec.ts web/tests/backup-restore-panels-from-full.spec.ts	the undecodable-backup and invalid-area errors; channelOutputs restored from a backup with system settings (2026-12-27)
-www/backup.php	ParseIniConfigForBackup	506	1	4	skip		one guard: a settings or network file that is not there gives an empty area, as a missing file does in the areas that are tested
-www/backup.php	BackupProvenance	594	1	14	skip		one guard: a player with no identity of its own, which get_uuid always gives one here
-www/backup.php	GetSettingsNotCarriedByRestore	663	1	13	skip		returns the list it made on its first call; the list itself is tested (backup-restore-valid-data, backup-restore-provenance)
-www/backup.php	processRestoreData	742	10	280	test	web/tests/backup-restore-*.spec.ts web/tests/backup-restore-unwritable.spec.ts	the email area with a relay password (enable, port, ApplyEmailConfig) added 2026-11-12; a foreign backup's address reaching the mail aliases is a test.fail() (FUTURE.md); files that cannot be written (2026-12-27; left: plugin privacy, settings and network ones), only the last of a plugin's files counting is a test.fail() (FUTURE.md); own-device pluginPrivacyAccepted (2026-12-27); fppMode kept or taken by the keepMasterSlave box (backup-restore-keep-boxes.spec.ts, 2026-11-30)
-www/backup.php	processRestoreDataArray	1453	1	78	test	web/tests/backup-restore-file-names.spec.ts web/tests/backup-restore-panels-from-full.spec.ts web/tests/backup-restore-unwritable.spec.ts	2026-12-24: a skipped name leaves the rest of the area restored; the panel layout from a full backup's settings cannot be reached, a test.fail() (FUTURE.md), as is one row of panels; a file that cannot be written (2026-12-27); left: a restore type that is none of the three
-www/backup.php	IsSafeRestoreFilename	1671	1	9	test	web/tests/backup-restore-file-names.spec.ts	2026-12-24: playlist and script names that lead out of their folder are not written, a name of digits is; left: a name that is no string, which a JSON key never is
-www/backup.php	BackupConfigFolderConfigs	1708	0	23	test	web/tests/file-copy-area-results.spec.ts	a folder's plugin configs left out
-www/backup.php	RestoreConfigFolderConfigs	1840	1	17	test	web/tests/backup-restore-misc-configs.spec.ts	json written back, path names skipped; 2 test.fail (non-json and other areas' files are written)
-www/backup.php	ConfigAreasForFolder	1981	3	32	test	web/tests/file-copy-area-results.spec.ts	extra interfaces of either side. Left: areas outside the media directory, which FPP has none of
-www/backup.php	performBackup	2103	4	28	test	web/tests/backup-records-fpp-version.spec.ts	the config version is read when the player has the file. Left: "no data was found", unreachable (the comment and version are always there)
-www/backup.php	doBackupDownload	2167	8	59	test	web/tests/backup-not-written.spec.ts	2026-12-24: a backup that cannot be written is reported as failed; left: mkdir failing, and no data at all
-www/backup.php	genSelectList	2313	0	21	covered		auto: every line reached
-www/backup.php	ListExtraNetworkInterfaceFiles	2386	0	9	test	web/tests/file-copy-area-results.spec.ts	wlan0 is not an extra interface
-www/backup.php	moveBackupFiles_ToBackupDirectory	2494	0	5	test	web/tests/backup-page-old-and-wifi.spec.ts	
-www/backup.php	changeLocalFPPBackupFileLocation	2515	3	3	skip		dead code: nothing calls it
-www/backup.php	pruneOrRemoveAgedBackupFiles	2526	4	53	skip		log lines (one behind $backups_verbose_logging, always false) and skipping the drive's own copies; pruning is tested in backup-prune-*, blobs in backup-blob-store
-www/backup.php	collectFppConfigVersion	2674	0	5	test	web/tests/backup-records-fpp-version.spec.ts	covered there with a config version file put in place
-www/backup.php	collectFppMajorVersion	2684	2	7	untestable		the fallback needs explode() to return no first element, which it never does
-www/backup.php	setBackupMaxAge	2707	3	3	skip		dead code: nothing calls it
-www/backup.php	setMinimumBackupCount	2720	3	3	skip		dead code: nothing calls it
-www/backup.php	is_array_empty	2729	0	6	covered		auto: every line reached
-www/cape-info.php	(inline script)	0	57	723	test	web/tests/cape-signing-page.spec.ts	partly done 2026-11-13 (25+ older cape-*.spec.ts cover voucher/signing; stale count): backup list and Restore, Reset-to-defaults flag, cape/firmware mismatch confirm then force (restore and vendor upgrade), declined mismatch, Upgrade with nothing chosen (cape-firmware-restore-and-force.spec.ts, no fault). Note: .html('') does not clear the textarea, so a forced flash's log starts with the refused attempt's text (cosmetic). Left: the signed packet's upload button (1026-1051); cape-eeprom-upgrade-select.spec.ts: vendor-list arrival order pinned, test.fail x1 a later vendor list unlocks the Basic-level lock (FUTURE.md); 2026-12-30: voucher redemption then signing (order and key kept in view when signing fails), voucher field refusals, signing through the browser and its failure at each step, offline signing file (cape-signing-page.spec.ts, no fault)
-www/cape-info.php	(top level)	0	10	273	test	web/tests/cape-info-virtual-licence.spec.ts	virtual EEPROM licences; the no-EEPROM text (1446, 1764) and a PWM-only cape's driver (97-104) are the same branches with other words; 38 is Beagle only
+www/audio-card-aliases.php	(inline script)	0	21	209	test	web/tests/audio-card-aliases-save.spec.ts	2026-12-25: saved, reloaded, cleared, refused, and a list that does not load
+www/backup.php	(inline script)	0	110	648	test	web/tests/backup-page-old-and-wifi.spec.ts web/tests/backup-page-list-actions.spec.ts web/tests/backup-file-copy-refusals.spec.ts web/tests/backup-storage-location-failures.spec.ts	the lists, their actions, File Copy and its flags. Left: seven one-line wrappers nothing calls (GetBackupDeviceDirectories to CopyTimeoutError; StreamURL gets that one by name for a request that dies), the plugin-page help address (this is no plugin page), and Delete for a name with a slash, which no backup has
+www/backup.php	(top level)	0	9	211	test	web/tests/backup-page-old-and-wifi.spec.ts web/tests/backup-restore-incomplete.spec.ts web/tests/backup-restore-unwritable.spec.ts web/tests/backup-restore-keep-boxes.spec.ts	the restore form through its buttons, its results, errors and network list. Left: ?tab=, printed into a variable nothing reads, and 3609-3621, for results that are no array or have no ATTEMPT (every area's is an array)
+www/backup.php	doRestore	308	1	57	test	web/tests/backup-api-drive-download-restore.spec.ts web/tests/backup-restore-panels-from-full.spec.ts	the undecodable-backup and invalid-area errors; channelOutputs restored from a backup with system settings (2026-12-27)
+www/backup.php	ParseIniConfigForBackup	508	1	4	skip		one guard: a settings or network file that is not there gives an empty area, as a missing file does in the areas that are tested
+www/backup.php	BackupProvenance	596	1	14	skip		one guard: a player with no identity of its own, which get_uuid always gives one here
+www/backup.php	GetSettingsNotCarriedByRestore	665	1	13	skip		returns the list it made on its first call; the list itself is tested (backup-restore-valid-data, backup-restore-provenance)
+www/backup.php	processRestoreData	744	12	297	test	web/tests/backup-restore-*.spec.ts web/tests/backup-restore-unwritable.spec.ts	the email area with a relay password (enable, port, ApplyEmailConfig) added 2026-11-12; a foreign backup's address reaching the mail aliases is a test.fail() (FUTURE.md); files that cannot be written (2026-12-27; left: plugin privacy, settings and network ones), only the last of a plugin's files counting is a test.fail() (FUTURE.md); own-device pluginPrivacyAccepted (2026-12-27); fppMode kept or taken by the keepMasterSlave box (backup-restore-keep-boxes.spec.ts, 2026-11-30)
+www/backup.php	processRestoreDataArray	1489	1	78	test	web/tests/backup-restore-file-names.spec.ts web/tests/backup-restore-panels-from-full.spec.ts web/tests/backup-restore-unwritable.spec.ts	2026-12-24: a skipped name leaves the rest of the area restored; the panel layout from a full backup's settings cannot be reached, a test.fail() (FUTURE.md), as is one row of panels; a file that cannot be written (2026-12-27); left: a restore type that is none of the three
+www/backup.php	IsSafeRestoreFilename	1707	1	9	test	web/tests/backup-restore-file-names.spec.ts	2026-12-24: playlist and script names that lead out of their folder are not written, a name of digits is; left: a name that is no string, which a JSON key never is
+www/backup.php	BackupConfigFolderConfigs	1744	0	23	test	web/tests/file-copy-area-results.spec.ts	a folder's plugin configs left out
+www/backup.php	RestoreConfigFolderConfigs	1876	1	17	test	web/tests/backup-restore-misc-configs.spec.ts	json written back, path names skipped; 2 test.fail (non-json and other areas' files are written)
+www/backup.php	ConfigAreasForFolder	2017	3	32	test	web/tests/file-copy-area-results.spec.ts	extra interfaces of either side. Left: areas outside the media directory, which FPP has none of
+www/backup.php	performBackup	2139	4	28	test	web/tests/backup-records-fpp-version.spec.ts	the config version is read when the player has the file. Left: "no data was found", unreachable (the comment and version are always there)
+www/backup.php	doBackupDownload	2203	8	59	test	web/tests/backup-not-written.spec.ts	2026-12-24: a backup that cannot be written is reported as failed; left: mkdir failing, and no data at all
+www/backup.php	genSelectList	2349	0	21	covered		auto: every line reached
+www/backup.php	ListExtraNetworkInterfaceFiles	2422	0	9	test	web/tests/file-copy-area-results.spec.ts	wlan0 is not an extra interface
+www/backup.php	moveBackupFiles_ToBackupDirectory	2530	0	5	test	web/tests/backup-page-old-and-wifi.spec.ts	
+www/backup.php	changeLocalFPPBackupFileLocation	2551	3	3	skip		dead code: nothing calls it
+www/backup.php	pruneOrRemoveAgedBackupFiles	2562	4	53	skip		log lines (one behind $backups_verbose_logging, always false) and skipping the drive's own copies; pruning is tested in backup-prune-*, blobs in backup-blob-store
+www/backup.php	collectFppConfigVersion	2710	0	5	test	web/tests/backup-records-fpp-version.spec.ts	covered there with a config version file put in place
+www/backup.php	collectFppMajorVersion	2720	2	7	untestable		the fallback needs explode() to return no first element, which it never does
+www/backup.php	setBackupMaxAge	2743	3	3	skip		dead code: nothing calls it
+www/backup.php	setMinimumBackupCount	2756	3	3	skip		dead code: nothing calls it
+www/backup.php	is_array_empty	2765	0	6	covered		auto: every line reached
+www/cape-info.php	(inline script)	0	57	736	test	web/tests/cape-signing-page.spec.ts	partly done 2026-11-13 (25+ older cape-*.spec.ts cover voucher/signing; stale count): backup list and Restore, Reset-to-defaults flag, cape/firmware mismatch confirm then force (restore and vendor upgrade), declined mismatch, Upgrade with nothing chosen (cape-firmware-restore-and-force.spec.ts, no fault). Note: .html('') does not clear the textarea, so a forced flash's log starts with the refused attempt's text (cosmetic). Left: the signed packet's upload button (1026-1051); cape-eeprom-upgrade-select.spec.ts: vendor-list arrival order pinned, test.fail x1 a later vendor list unlocks the Basic-level lock (FUTURE.md); 2026-12-30: voucher redemption then signing (order and key kept in view when signing fails), voucher field refusals, signing through the browser and its failure at each step, offline signing file (cape-signing-page.spec.ts, no fault)
+www/cape-info.php	(top level)	0	4	273	test	web/tests/cape-info-virtual-licence.spec.ts	virtual EEPROM licences; the no-EEPROM text (1446, 1764) and a PWM-only cape's driver (97-104) are the same branches with other words; 38 is Beagle only
 www/capeLicense.inc	(top level)	0	1	4	test	web/tests/cape-license-check-notice.spec.ts	2026-11-13: notice URL/params, 7-day quiet, 24h retry, logo fallback, non-http/no marker, 404 without marker; FAULT stale lastSuccess on new cape / failed weekly (FUTURE.md)
 www/capeLicense.inc	capeLicenseStateFile	31	0	1	test	web/tests/cape-license-check-notice.spec.ts	2026-11-13: notice URL/params, 7-day quiet, 24h retry, logo fallback, non-http/no marker, 404 without marker; FAULT stale lastSuccess on new cape / failed weekly (FUTURE.md)
 www/capeLicense.inc	capeLicenseReadState	37	0	6	test	web/tests/cape-license-check-notice.spec.ts	2026-11-13: notice URL/params, 7-day quiet, 24h retry, logo fallback, non-http/no marker, 404 without marker; FAULT stale lastSuccess on new cape / failed weekly (FUTURE.md)
@@ -596,11 +596,11 @@ www/capeLicense.inc	capeLicenseRecord	133	0	8	test	web/tests/cape-license-check-
 www/changebranch.php	(inline script)	0	2	19	skip		the shared theme script's, reached on other pages; the page's own are tested in changebranch-picker-and-output
 www/changebranch.php	(top level)	0	5	138	test	changebranch-pr-and-fork.spec.ts	PR fetch, config-migration warning and ackcfg, PR number checks, fork remote add/set-url/fetch
 www/changebranch.php	PendingConfigMigrations	128	1	29	test	web/tests/changebranch-pr-and-fork.spec.ts	pending migrations listed with their descriptions, none pending, no config version; left: ls-tree failing
-www/changelog.php	(inline script)	0	20	166	test	web/tests/changelog-page.spec.ts	
+www/changelog.php	(inline script)	0	20	165	test	web/tests/changelog-page.spec.ts	
 www/changelog.php	(top level)	0	0	98	test	web/tests/changelog-page.spec.ts	
-www/channelinputs.php	(inline script)	0	36	272	test	web/tests/channel-inputs-refused-saves.spec.ts	the refused save; the rest is the header script every page carries, code for tabs and default-value boxes the page does not have, Firefox and touch dragging, and a validation error the number boxes' own limits stop first
+www/channelinputs.php	(inline script)	0	36	270	test	web/tests/channel-inputs-refused-saves.spec.ts	the refused save; the rest is the header script every page carries, code for tabs and default-value boxes the page does not have, Firefox and touch dragging, and a validation error the number boxes' own limits stop first
 www/channelinputs.php	(top level)	0	0	26	test	web/tests/cape-labels-on-pages.spec.ts	
-www/channeloutputs.php	(inline script)	0	214	5623	test	web/tests/led-panels-pwm-register-profile.spec.ts; web/tests/led-panels-orientation-views.spec.ts; web/tests/pwm-led-servo-ports.spec.ts; web/tests/other-outputs-overlay-model-rows.spec.ts; web/tests/led-panels-platform-ui.spec.ts; web/tests/pixel-strings-bank-sizes.spec.ts; web/tests/pixel-strings-protocols.spec.ts; web/tests/pixel-strings-virtual-eeprom.spec.ts; web/tests/pixel-strings-port-test.spec.ts; web/tests/pixel-strings-clone-refusals.spec.ts; web/tests/other-outputs-legacy-types.spec.ts	partly done 2026-11-12: co-other.php legacy types; co-pixelStrings.php clone refusals etc; co-other-modules.php GPIO, GPIO-595, MQTT, PCF8574, 3D display; co-ledPanels.php PWM register profiles and OE timing (led-panels-pwm-register-profile.spec.ts). 2026-11-30: co-ledPanels.php orientation clicks in back and front view, the Front View toggle, Auto Layout output overflow on a cape, the advanced canvas's Rotate, selected-panel output/colour, drag clamps and canvas growth (led-panels-orientation-views.spec.ts; test.fail: drag bounded by the canvas's first 900x400, FUTURE.md). co-pwm.php LED and servo ports, LED type change, save failure and the Testing dropdown (pwm-led-servo-ports.spec.ts). co-other-modules.php AutoFB rows (legacy ModelName/PixelSize, model to Auto Create and back, counts), PCA9685 with no asUsec, Control Channel Add (other-outputs-overlay-model-rows.spec.ts; test.fail: Add loses edited preset values, FUTURE.md). Still unreached (2026-11-29 nightly): console.trace lines (verboseDebug only, ~60); co-pixelStrings.php cape pinout versions (1251-1283, 1848-1858; no cape FPP ships has two); co-universes.php sortable drag helpers. 2026-12-25: co-ledPanels.php Vendor Panel Properties, the Add dialog on a Pi and a BeagleBone, the five matrix limit, FM6363C from its old form, a save that fails. a pasted fixed register set (ParseFixedRegPayload). co-pixelStrings.php the slider of a cape with three banks. co-pixelStrings.php Pixel Timing groups, a cape's protocol lists, RPIWS281X turned into DPIPixels. another cape's virtual EEPROM: confirmed or refused. the box that ticks every port to test; 2026-12-30: pixel strings over an unlicensed port's 50 are not saved (pixel-strings-clone-refusals.spec.ts); test.fail: an nRF24L01 radio channel out of range or blank is saved (other-outputs-legacy-types.spec.ts); most of what is left is console.trace lines
+www/channeloutputs.php	(inline script)	0	214	5637	test	web/tests/led-panels-pwm-register-profile.spec.ts; web/tests/led-panels-orientation-views.spec.ts; web/tests/pwm-led-servo-ports.spec.ts; web/tests/other-outputs-overlay-model-rows.spec.ts; web/tests/led-panels-platform-ui.spec.ts; web/tests/pixel-strings-bank-sizes.spec.ts; web/tests/pixel-strings-protocols.spec.ts; web/tests/pixel-strings-virtual-eeprom.spec.ts; web/tests/pixel-strings-port-test.spec.ts; web/tests/pixel-strings-clone-refusals.spec.ts; web/tests/other-outputs-legacy-types.spec.ts	partly done 2026-11-12: co-other.php legacy types; co-pixelStrings.php clone refusals etc; co-other-modules.php GPIO, GPIO-595, MQTT, PCF8574, 3D display; co-ledPanels.php PWM register profiles and OE timing (led-panels-pwm-register-profile.spec.ts). 2026-11-30: co-ledPanels.php orientation clicks in back and front view, the Front View toggle, Auto Layout output overflow on a cape, the advanced canvas's Rotate, selected-panel output/colour, drag clamps and canvas growth (led-panels-orientation-views.spec.ts; test.fail: drag bounded by the canvas's first 900x400, FUTURE.md). co-pwm.php LED and servo ports, LED type change, save failure and the Testing dropdown (pwm-led-servo-ports.spec.ts). co-other-modules.php AutoFB rows (legacy ModelName/PixelSize, model to Auto Create and back, counts), PCA9685 with no asUsec, Control Channel Add (other-outputs-overlay-model-rows.spec.ts; test.fail: Add loses edited preset values, FUTURE.md). Still unreached (2026-11-29 nightly): console.trace lines (verboseDebug only, ~60); co-pixelStrings.php cape pinout versions (1251-1283, 1848-1858; no cape FPP ships has two); co-universes.php sortable drag helpers. 2026-12-25: co-ledPanels.php Vendor Panel Properties, the Add dialog on a Pi and a BeagleBone, the five matrix limit, FM6363C from its old form, a save that fails. a pasted fixed register set (ParseFixedRegPayload). co-pixelStrings.php the slider of a cape with three banks. co-pixelStrings.php Pixel Timing groups, a cape's protocol lists, RPIWS281X turned into DPIPixels. another cape's virtual EEPROM: confirmed or refused. the box that ticks every port to test; 2026-12-30: pixel strings over an unlicensed port's 50 are not saved (pixel-strings-clone-refusals.spec.ts); test.fail: an nRF24L01 radio channel out of range or blank is saved (other-outputs-legacy-types.spec.ts); most of what is left is console.trace lines
 www/channeloutputs.php	(top level)	0	3	153	test	web/tests/cape-labels-on-pages.spec.ts	labels; what is left picks the first tab at other UI levels
 www/co-ledPanels.php	(top level)	0	20	363	test	web/tests/led-panels-platform-ui.spec.ts; web/tests/led-panels-legacy-settings.spec.ts	a cape with five address lines offers the 64-row sizes. Left: the player-wide LEDPanels* settings an old FPP kept (110-137, 202-205: drawn over by the client, see led-panels-legacy-settings.spec.ts), Green Wireless and PocketBeagle output counts with no cape, X11, a cape's own warnings
 www/co-other-modules.php	(top level)	0	4	106	test	web/tests/other-output-device-lists.spec.ts	serial adapters by id and by socket, a cape's port labels, uDMX adapters, a cape's shown and hidden GPIOs. Left: framebuffer names, a PWM pin, a GPIO list that is not one, no command presets file
@@ -611,7 +611,7 @@ www/co-pwm.php	(top level)	0	1	28	test	web/tests/pwm-led-servo-ports.spec.ts	a c
 www/co-pwm.php	outputTypeSelect	3	0	14	test	web/tests/pwm-led-servo-ports.spec.ts	a port the cape fixes to LED shows its type as a label with the select hidden, others offer Servo/LED
 www/co-pwm.php	outputPortRow	25	1	21	test	web/tests/pwm-led-servo-ports.spec.ts	label, no label (Port N), supports16bit false hides the 16 bit box, description
 www/co-universes.php	(top level)	0	1	17	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
-www/commandPresets.php	(inline script)	0	24	288	test	web/tests/command-presets-save-before-load.spec.ts	LoadCommands' return on an answer with no commands, SaveCommands with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
+www/commandPresets.php	(inline script)	0	24	294	test	web/tests/command-presets-save-before-load.spec.ts	LoadCommands' return on an answer with no commands, SaveCommands with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
 www/commandhelp.php	(inline script)	0	53	227	test	web/tests/command-help-tester.spec.ts web/tests/command-help-page.spec.ts	Not reached: PUT, DELETE and showTestInputs, copied from an API help page; every command here has GET and POST and its inputs are drawn already.
 www/commandsocket.php	(top level)	0	1	3	untestable		line 1 is the counter's own: web_serve.py puts a return there to list the lines
 www/commandsocket.php	SendCommand	15	19	51	test	web/tests/schedule-preview-edges.spec.ts	no answer from a hung fppd, and no socket of a stopped one. Left: the MacOS socket paths, the debug lines (always off) and an empty answer
@@ -620,7 +620,7 @@ www/common.php	check	4	2	5	untestable		its warning needs $debug, which is off in
 www/common.php	GetFPPUserIds	29	1	4	untestable		the ids of the user fpp, which run-web.sh's container does not have
 www/common.php	ScrubFile	90	1	18	untestable		a file that is not there: its one caller has looked
 www/common.php	IsPipeWireBackend	141	1	6	untestable		called without settings, and every caller gives them
-www/common.php	IsSimplePipeWireBackend	160	1	6	untestable		called without settings, and every caller gives them
+www/common.php	IsSimplePipeWireBackend	160	2	6	untestable		called without settings, and every caller gives them; and the return for a platform with no PipeWire (macOS)
 www/common.php	MissingSetupSettings	192	1	14	untestable		a settings.json without its initialSetup-privacy group
 www/common.php	ReadSettingFromFile	247	0	21	test	web/tests/plugin-settings-file.spec.ts	empty plugin file and a missing one
 www/common.php	custom_parse_ini_file	295	0	15	test	web/tests/plugin-settings-file.spec.ts	; and # comments, stray lines, quoted value with =
@@ -641,7 +641,7 @@ www/common.php	WriteSettingToFile	843	4	36	test	web/tests/settings-file-ownershi
 www/common.php	WriteFileAtomic	924	3	23	test	web/tests/plugin-settings-file.spec.ts web/tests/settings-save-disk-full.spec.ts	missing directory, rename onto a directory, mode kept; a full disk keeps the old schedule and channel outputs and leaves no temp file (a second player, so not in the coverage counts)
 www/common.php	OpenExclusiveLock	973	13	26	test	web/tests/exclusive-lock-unwritable.spec.ts	counts not refreshed since
 www/common.php	ResolveAlsaCardIdToNumber	1031	0	9	covered		auto: every line reached
-www/common.php	SetAudioOutput	1123	5	33	test	web/tests/audio-output-pi-onboard.spec.ts	counts not refreshed since
+www/common.php	SetAudioOutput	1123	7	33	test	web/tests/audio-output-pi-onboard.spec.ts	left: the two refusals, for a sed of /root/.asoundrc that fails, and $debug output
 www/common.php	NormalizeAudioOutputToCardId	1190	0	14	covered		auto: every line reached
 www/common.php	EffectiveAudioOutput	1222	0	6	test	web/tests/common-php-boards.spec.ts	
 www/common.php	DeleteSettingFromFile	1233	4	29	test	web/tests/plugin-settings-file.spec.ts; web/tests/common-php-boards.spec.ts web/tests/settings-save-disk-full.spec.ts	a setting removed on a full disk, on a second player; left: the write of the shorter file failing, which a full disk alone does not do
@@ -827,13 +827,13 @@ www/config.php	LoadLocale	141	1	17	untestable		a player without a Locale: settin
 www/config.php	ApprovedCape	174	9	9	untestable		dead code: nothing in the tree calls it
 www/config.php	GetDirSetting	806	0	41	test	web/tests/config-start.spec.ts	
 www/copystorage.php	(top level)	0	9	156	test	web/tests/file-copy-area-results.spec.ts	refused direction, failed, empty and kept areas, old progress feeds. Left: removing a stage a day old, by its change time, which a test cannot set without moving the clock
-www/credits.php	(inline script)	0	18	124	skip		the page has no script of its own: these are the shared header's, reached on other pages
+www/credits.php	(inline script)	0	18	134	skip		the page has no script of its own: these are the shared header's, reached on other pages
 www/currentmonitor.php	(inline script)	0	18	219	test	web/tests/cape-labels-on-pages.spec.ts	readings and banks; the rest is the header and menu script every page carries
 www/currentmonitor.php	(top level)	0	0	19	test	web/tests/cape-labels-on-pages.spec.ts	
 www/disableKiosk.php	(top level)	0	1	19	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
-www/effects.php	(inline script)	0	18	225	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	
+www/effects.php	(inline script)	0	18	223	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	
 www/effects.php	PrintEffectRows	149	0	13	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	
-www/filemanager.php	(inline script)	0	27	395	test	web/tests/filemanager-details.spec.ts	Hide Empty Tabs; the rest is the header and menu script every page carries, and PrintSetting's generated toggle for the table filter
+www/filemanager.php	(inline script)	0	27	396	test	web/tests/filemanager-details.spec.ts	Hide Empty Tabs; the rest is the header and menu script every page carries, and PrintSetting's generated toggle for the table filter
 www/filemanager.php	(top level)	0	0	83	test	web/tests/filemanager-details.spec.ts	
 www/flash-storage.php	(top level)	0	2	33	test	web/tests/storage-format-flash.spec.ts	2026-12-24: failure text, --btrfs and --reboot; left: the reboot flag on a recovery.bin
 www/fppEEPROM.php	(top level)	0	1	2	skip		CLI (scripts/generateEEPROM), not web: covered by scenarios/test_cape_eeprom_*.py and test_shipped_virtual_eeproms.py
@@ -873,14 +873,14 @@ www/fppunknown_versions.php	getFPPVersionTriplet	31	0	1	test	web/tests/config-st
 www/fppunknown_versions.php	writeFPPVersionJavascriptFunctions	38	0	2	test	web/tests/config-start.spec.ts	
 www/fppversion.php	(top level)	0	0	0	gone		auto: no longer in the tree
 www/gitCheckoutVersion.php	(top level)	0	1	38	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
-www/gpio.php	(inline script)	0	25	621	test	web/tests/gpio-save-failures-and-led.spec.ts; web/tests/gpio-save-before-load.spec.ts	save refusal/failure alerts, re-enable badges, LED flash label, reserved LED pin, editModalCmd; duplicate-pin alert (775) unreachable from the UI; loadGPIOConfig's .fail and not-a-list branch (gpio-save-before-load, the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5))
+www/gpio.php	(inline script)	0	25	628	test	web/tests/gpio-save-failures-and-led.spec.ts; web/tests/gpio-save-before-load.spec.ts	save refusal/failure alerts, re-enable badges, LED flash label, reserved LED pin, editModalCmd; duplicate-pin alert (775) unreachable from the UI; loadGPIOConfig's .fail and not-a-list branch (gpio-save-before-load, the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5))
 www/gpio.php	(top level)	0	0	137	test	web/tests/gpio-cape-string-pins.spec.ts	2026-12-24: pins reserved by a cape's string configs (EEPROM chip: all; virtual: ports with pixels, driver in use, output on), and the cape's gpio show/hide lists
 www/growsd.php	(top level)	0	1	21	test	web/tests/grow-and-rebuild-boards.spec.ts	the PocketBeagle 2, for which there is no command, is a known failure (test.fail); left: line 1, which PCOV does not mark as run
 www/hdmi_table.json.php	(top level)	0	2	22	skip		hdmi_modes.json, part of FPP, not parsing
-www/healthCheck.php	(inline script)	0	18	130	skip		all of it is the header and menu script every page carries
+www/healthCheck.php	(inline script)	0	18	139	skip		all of it is the header and menu script every page carries
 www/healthCheckHelper.php	(top level)	0	1	6	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
 www/healthCheckSSE.php	(top level)	0	1	10	skip		only the opening tag's line, which the coverage list wrongly counts as code when a file declares functions
-www/help.php	(inline script)	0	20	125	test	web/tests/help-pages.spec.ts	What is left is the script every page's head has.
+www/help.php	(inline script)	0	20	136	test	web/tests/help-pages.spec.ts	What is left is the script every page's head has.
 www/help/about.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on about.php
 www/help/backup.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on backup.php
 www/help/channelinputs.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on channelinputs.php
@@ -917,9 +917,9 @@ www/help/variables.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spe
 www/help/vban-config.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on vban-config.php
 www/help/virtualdisplaywrapper.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on virtualdisplaywrapper.php
 www/help/virtualdisplaywrapper3d.php	(top level)	0	0	2	test	web/tests/page-help-every-page.spec.ts	loaded by F1 on virtualdisplaywrapper3d.php (test.fail: the 3D page itself dies with no virtualdisplaymap, FUTURE.md)
-www/index.php	(inline script)	0	44	986	test	web/tests/status-transport-buttons.spec.ts web/tests/volume-button-names.spec.ts	Next/Previous refused by the player are reported (PlayerControlFailed). The volume buttons stop at 0 and 100. Left: SetSpeakerIndicator's 6-25 band (cosmetic); the rest is not show control: menu.inc's Rebuild FPP and help link, the live-update/auto-scroll/verbose checkbox handlers, the breakpoint cases and theme listener
+www/index.php	(inline script)	0	44	1004	test	web/tests/status-transport-buttons.spec.ts web/tests/volume-button-names.spec.ts	Next/Previous refused by the player are reported (PlayerControlFailed). The volume buttons stop at 0 and 100. Left: SetSpeakerIndicator's 6-25 band (cosmetic); the rest is not show control: menu.inc's Rebuild FPP and help link, the live-update/auto-scroll/verbose checkbox handlers, the breakpoint cases and theme listener
 www/index.php	(top level)	0	0	52	covered		auto: every line reached
-www/initialSetup.php	(inline script)	0	113	887	test	web/tests/initial-setup-restore-refusals.spec.ts	partly done 2026-11-13 (15 older initial-setup-*.spec.ts; stale count): per-step refusals (privacy rules, lat/lon, host name, UI password choice and mismatch), Back keeps values, a failed setting save stops Finish before initialSetup-02 and the UI password (initial-setup-step-checks-and-save-failure.spec.ts, no fault). Left: SSH keys save; 2026-12-24: a File Copy folder with "&" in its name (initial-setup-file-copy-restore.spec.ts); 2026-12-30: File Copy restore refusals, an unconfirmed one, drag-drop and upload errors (initial-setup-restore-refusals.spec.ts, no fault); the OS password step and SSH keys show only on a real FPP image (/etc/fpp/platform)
+www/initialSetup.php	(inline script)	0	113	885	test	web/tests/initial-setup-restore-refusals.spec.ts	partly done 2026-11-13 (15 older initial-setup-*.spec.ts; stale count): per-step refusals (privacy rules, lat/lon, host name, UI password choice and mismatch), Back keeps values, a failed setting save stops Finish before initialSetup-02 and the UI password (initial-setup-step-checks-and-save-failure.spec.ts, no fault). Left: SSH keys save; 2026-12-24: a File Copy folder with "&" in its name (initial-setup-file-copy-restore.spec.ts); 2026-12-30: File Copy restore refusals, an unconfirmed one, drag-drop and upload errors (initial-setup-restore-refusals.spec.ts, no fault); the OS password step and SSH keys show only on a real FPP image (/etc/fpp/platform)
 www/initialSetup.php	(top level)	0	16	154	test	web/tests/initial-setup-restore-incomplete.spec.ts	2026-12-24: a backup whose blobs are missing is refused whole; left: upload and disk errors, a restore that fails, a restored player's already configured path
 www/installKiosk.php	(top level)	0	1	14	test	web/tests/settings-progress-pages.spec.ts	run from the CLI with a stand-in sudo first on PATH: checks it hands sudo SD/FPP_Kiosk.sh and prints its banner; the script itself never runs (it installs the kiosk packages)
 www/jqupload.php	(top level)	0	1	23	test	web/tests/file-api-edges.spec.ts	
@@ -1012,263 +1012,264 @@ www/js/fpp.js	RegexCheckData	1851	4	17	skip		The message without the value, for 
 www/js/fpp.js	CompareFPPVersions	1872	0	12	test	web/tests/fpp-js-value-helpers.spec.ts	
 www/js/fpp.js	Convert24HToUIFormat	1888	0	36	covered		auto: every line reached
 www/js/fpp.js	Convert24HFromUIFormat	1938	0	40	test	web/tests/scheduler-12-hour-times.spec.ts	2026-12-24: 12-hour times with seconds
-www/js/fpp.js	HandleTableRowMouseClick	2047	0	38	test	web/tests/command-presets-page.spec.ts	2026-12-24: Shift-click up, down and between two selections, then Delete
-www/js/fpp.js	StreamURL	2135	8	92	test	web/tests/fpp-js-request-helpers.spec.ts	Not reached: 2229 runs a script tag in the output (no page FPP streams sends one), 2254-2259 a failure told to a DIV that has not shown any output yet.
-www/js/fpp.js	StreamJobs	2282	0	57	test	web/tests/stream-jobs-failures.spec.ts	
-www/js/fpp.js	PostPutHelper	2345	0	20	test	web/tests/fpp-js-request-helpers.spec.ts	
-www/js/fpp.js	Delete	2376	0	3	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	Get	2400	0	17	covered		auto: every line reached
-www/js/fpp.js	GetSync	2420	3	3	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	GetAsync	2424	3	3	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	SetElementValue	2428	7	7	skip		2026-12-24: only GetItemCount calls it, which nothing in FPP calls
-www/js/fpp.js	GetItemCount	2436	14	14	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	HideAllToolTips	2461	2	11	skip		A guard for the Bootstrap script not having loaded, without which no page works.
-www/js/fpp.js	ShowTableWrapper	2600	5	17	skip		The branch for a wrapper that is not drawn as a table: its only callers show BBBSerial_Output, which is.
-www/js/fpp.js	ShowPlaylistDetails	2625	5	5	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	HidePlaylistDetails	2631	5	5	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	PlaylistEntryTypeToString	2647	4	36	skip		the event, mqtt, plugin and volume cases are never reached: GetPlaylistRowHTML has thrown on such a type by then
-www/js/fpp.js	psiDetailsForEntrySimpleBranch	2742	0	24	test	web/tests/playlist-branch-rows.spec.ts	the row with simple details
-www/js/fpp.js	psiDetailsForEntrySimple	2804	11	62	skip		Dead: 2835-2844 are for an argument of type array, which no playlist entry type has, and 2816 for one marked both simpleUI and statusOnly, which none is.
-www/js/fpp.js	psiDetailsForEntry	2880	8	82	test	web/tests/playlist-details-edges.spec.ts	Not reached: 2939-2947, arguments of type array, which no playlist entry type has.
-www/js/fpp.js	psiDetailsBranchDestination	2980	0	34	test	web/tests/playlist-branch-rows.spec.ts	offset and index destinations, both ways
-www/js/fpp.js	psiDetailsForEntryBranch	3018	10	51	test	web/tests/playlist-branch-rows.spec.ts	the test and both destinations, shown and kept by Save
-www/js/fpp.js	psiExtraMediaBadge	3115	0	36	test	web/tests/status-page-entry-details.spec.ts	counts not refreshed since
-www/js/fpp.js	GetPlaylistRowHTML	3159	0	102	test	web/tests/playlist-details-edges.spec.ts	
-www/js/fpp.js	BranchItemToString	3288	17	17	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	PlaylistTypeChanged	3307	0	54	test	web/tests/playlist-filtered-sequence.spec.ts	
-www/js/fpp.js	PlaylistNameOK	3375	0	11	covered		auto: every line reached
-www/js/fpp.js	SetupPlaylistWarningToolTips	3432	2	9	skip		A guard for the Bootstrap script not having loaded, without which no page works.
-www/js/fpp.js	LoadPlaylistDetails	3442	0	19	test	web/tests/playlist-details-edges.spec.ts	
-www/js/fpp.js	CreateNewPlaylist	3463	36	36	skip		dead: its only caller is #txtNewPlaylistName in playlists.php's .playlistCreateContainer, which is hidden and never shown (New Playlist uses the #playlistAdd dialog)
-www/js/fpp.js	UpdatePlaylistDurations	3587	0	46	test	web/tests/playlist-details-edit.spec.ts	2026-12-24: the Global Pause Between Sequences in the length
-www/js/fpp.js	GetSequenceDuration	3647	0	43	test	web/tests/playlist-details-edges.spec.ts	
-www/js/fpp.js	SetPlaylistItemMetaData	3695	0	122	test	web/tests/playlist-entry-measured.spec.ts	media, Seq+Media and sub-playlist lengths, every not-found line, the image list failing; a name with markup rendered as HTML is a test.fail() (FUTURE.md)
-www/js/fpp.js	PopulatePlaylistItemDuration	3829	3	16	skip		Dead: its one caller passes editMode 1, and these lines are for the other.
-www/js/fpp.js	AddPlaylistEntry	3849	17	136	test	web/tests/playlist-entry-bool-args.spec.ts	checkbox args (Script Blocking, Remap Reverse, Dynamic Drain Queue) saved true/false on Add, Edit Save and Save As New, in their own section; Insert with nothing selected refused. Left: the 'array' branch (no entry type has an array arg; its loop tests x < a.keys, not .length), the non-command 'args' branch and the .html() fallback (only Command has args; every arg type is handled above)
-www/js/fpp.js	GetPlaylistEntry	4010	9	76	skip		Dead: for an argument of type array, which no playlist entry type has.
-www/js/fpp.js	AddPlaylist	4096	1	8	skip		Dead: nothing calls it.
-www/js/fpp.js	SavePlaylist	4105	0	8	covered		auto: every line reached
-www/js/fpp.js	updateAddGlobalPauseIndicator	4155	0	11	test	web/tests/playlist-add-global-pause.spec.ts	counts not refreshed since
-www/js/fpp.js	updateMainPageGlobalPauseIndicator	4168	54	107	test	web/tests/status-page-idle-playlist-indicators.spec.ts	idle page: the picked playlist's pause and random mode, verbose off, after another playlist was stopped; the player-status branches are dead (api/player/status has neither field, FUTURE.md)
-www/js/fpp.js	updateRandomizeFromPlaylist	4199	0	12	covered		auto: every line reached
-www/js/fpp.js	RandomizePlaylistEntries	4454	0	14	test	web/tests/playlist-editor-randomize.spec.ts	2026-12-24: every entry kept once and unchanged, renumbered, Lead In/Out left alone
-www/js/fpp.js	ApplyGeoIPSettings	4490	0	15	test	web/tests/location-buttons.spec.ts	
-www/js/fpp.js	SetFromGeoIP	4515	4	12	test	web/tests/geoip-local-fallback-zone-aliases.spec.ts	FAULT sets a select to a missing option and fires change (FUTURE.md)
-www/js/fpp.js	BrowserLocaleHints	4547	0	13	test	web/tests/geoip-local-fallback.spec.ts	Intl's zone and region, and the language-tag fallback of a browser without Intl.Locale
-www/js/fpp.js	GeoIPBrowserFallback	4572	0	18	test	web/tests/geoip-lookup.spec.ts	was run without the coverage fixture; both services failing is in geoip-local-fallback.spec.ts
-www/js/fpp.js	GeoIPBrowserLookup	4632	2	19	test	web/tests/geoip-lookup.spec.ts	was run without the coverage fixture; both services failing is in geoip-local-fallback.spec.ts
-www/js/fpp.js	FlagApproximateCoords	4675	0	19	test	web/tests/geoip-local-fallback.spec.ts	the wizard's own note and the one made on the Settings page; hidden once a coordinate is edited
-www/js/fpp.js	GeoIPLocalFallback	4695	0	37	test	web/tests/geoip-local-fallback.spec.ts	every outcome: time-zone coordinates, none (UTC), no country (ZZ), no hints at all, the mapping request failing
-www/js/fpp.js	GetTimeZone	4746	0	10	test	web/tests/location-buttons.spec.ts	
-www/js/fpp.js	GetGeoLocation	4759	0	11	covered		auto: every line reached
-www/js/fpp.js	GeoIPTestQuery	4784	2	6	skip		A country set by hand in the browser's console, for developers; geoip-proxy has ?country= itself.
-www/js/fpp.js	ViewLatLon	4791	0	6	test	web/tests/location-buttons.spec.ts	
-www/js/fpp.js	RemoveIllegalChars	4807	7	7	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	AssignPlaylistEditorFPPCommandArgsFromList	4828	37	37	skip		dead: no caller in the fpp tree
-www/js/fpp.js	EditPlaylistEntry	4872	6	16	test	web/tests/playlist-entry-bool-args.spec.ts	sets each checkbox arg from the row, ticked and unticked, for Script, Remap and Dynamic (plugin) entries. Left: the no-selection error (every caller selects the row first) and the non-command 'args' branch (only Command has args)
-www/js/fpp.js	LoadPlaylistEntryIntoForm	4890	10	69	skip		Dead: for an entry type other than command with an argument of type args; only command has one.
-www/js/fpp.js	RevealAdvancedArgsWithValues	4982	1	17	skip		For an advanced argument that is a checkbox; those in playlistEntryTypes.json are all text or time.
-www/js/fpp.js	RemovePlaylistEntry	5003	6	14	skip		Nothing selected: its one caller, the row's delete button, selects the row first.
-www/js/fpp.js	PingIP	5023	0	23	test	web/tests/ui-failed-requests.spec.ts	
-www/js/fpp.js	PingE131IP	5054	0	4	test	web/tests/e131-ping-and-blocked-popup.spec.ts	
-www/js/fpp.js	OpenE131IP	5064	13	35	test	web/tests/e131-open-button.spec.ts	2026-12-24: tested since 2026-11-30; the nightly's coverage does not count it
-www/js/fpp.js	go	5087	2	8	test	web/tests/e131-ping-and-blocked-popup.spec.ts web/tests/e131-open-button.spec.ts	The second is a tab that is not blocked.
-www/js/fpp.js	ViewReleaseNotes	5112	0	26	test	web/tests/ui-failed-requests.spec.ts	
-www/js/fpp.js	VersionUpgradeDone	5143	0	3	test	web/tests/upgrade-and-rebuild-dialogs.spec.ts	
-www/js/fpp.js	UpgradeFPPVersion	5146	11	62	test	web/tests/upgrade-version-ref.spec.ts	2026-12-24: refused while an OS upgrade runs; left: the Mac's dialog buttons and the Reboot button
-www/js/fpp.js	ChangeGitBranch	5222	30	47	skip		2026-12-24: the unreached half is its pull request branch, which cannot run: settings-developer.php, the only page with the picker, replaces the function with one that handles pull requests itself
-www/js/fpp.js	RebuildFPPSource	5271	0	3	test	web/tests/upgrade-and-rebuild-dialogs.spec.ts	
-www/js/fpp.js	SetUniverseCount	5332	3	109	test	web/tests/universe-count.spec.ts	2026-12-24: a smaller Outputs Count keeps the first rows, a bigger one carries on (from universe 0 too) with the type and pacing rate just picked, the first Inputs Count makes inputs; left: a count that is not a number becomes 8, and De-duplicate on the copied row
-www/js/fpp.js	IPOutputTypeChanged	5469	0	78	covered		auto: every line reached
-www/js/fpp.js	CloneUniverses	6014	0	47	test	web/tests/e131-universe-clone.spec.ts	rows overwritten and renumbered, saved, from the middle, not a number / 0 / cancelled, refused when too many; one too many and no row selected are test.fail() (FUTURE.md)
-www/js/fpp.js	CloneUniverse	6067	0	12	test	web/tests/e131-universe-clone.spec.ts	the prompt, answered and cancelled
-www/js/fpp.js	UpdateSendingModeOptions	6080	2	20	test	web/tests/e131-sending-mode.spec.ts	a saved mode carried to the paced one like it and back
-www/js/fpp.js	CalculatePacingMaxFPS	6103	0	79	covered		auto: every line reached
-www/js/fpp.js	PacingRateChanged	6196	0	4	test	web/tests/e131-sending-mode.spec.ts	counts not refreshed since
-www/js/fpp.js	postUniverseJSON	6201	0	93	test	web/tests/universe-output-save.spec.ts	2026-12-24: one output's own pacing rate, 0 included, and a save that fails is reported
-www/js/fpp.js	disableTestModeIfActive	6315	2	29	skip		A line on the console when turning test mode off fails.
-www/js/fpp.js	validateEmail	6347	0	5	test	web/tests/fpp-js-value-helpers.spec.ts	
-www/js/fpp.js	validateUniverseData	6353	2	79	test	web/tests/universe-output-limits.spec.ts; web/tests/kinet-port-range.spec.ts	2026-12-24: universe, size, priority, sync universe and KiNet port past their limits; left: a start channel out of range
-www/js/fpp.js	validateNumber	6475	0	17	test	web/tests/universe-output-limits.spec.ts	2026-12-24: refused, emptied and outlined, and named in the alert; left: text that is no number
-www/js/fpp.js	StartNextScheduledItemNow	6494	0	11	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	ExtendSchedule	6506	0	10	test	web/tests/extend-schedule-popup.spec.ts	via ExtendSchedulePopup
-www/js/fpp.js	ExtendSchedulePopup	6517	0	22	test	web/tests/extend-schedule-popup.spec.ts	2026-11-13: seconds sent, range refusals, cancel; FAULT non-number sent as [null] (FUTURE.md)
-www/js/fpp.js	GetPlaylistArray	6544	2	19	skip		Dead: no caller passes a callback; the version of PopulatePlaylists that did is commented out.
-www/js/fpp.js	GetSequenceArray	6565	0	16	test	web/tests/playlist-details-edges.spec.ts	
-www/js/fpp.js	GetMediaArray	6583	13	13	skip		2026-12-24: its only call is in a commented-out block
-www/js/fpp.js	GetFiles	6597	102	102	skip		dead: only filemanager.php calls GetFiles, and fpp-filemanager.js's own GetFiles (3 args) replaces this one there
-www/js/fpp.js	moveFile	6725	4	17	test	web/tests/filemanager-upload-outcomes.spec.ts	a move refused (a directory where the song would go) says why and keeps the upload; still unreached: the .fail() branch, for a move request that gets no JSON answer
-www/js/fpp.js	updateFPPStatus	6743	3	3	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	changeTemperatureUnit	6837	10	10	skip		Dead: only the sensor table updateSensorStatus draws calls it, and no page has a place for that table.
-www/js/fpp.js	GetFPPStatus	6847	4	106	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: the boot delay in the banner, timed and on Auto; left: the page while FPP is updating, and a volume that cannot be read with fppd stopped
-www/js/fpp.js	isSafeFixUrl	7005	0	10	test	web/tests/header-tooltips.spec.ts	
-www/js/fpp.js	updateWarnings	7024	0	134	test	web/tests/header-tooltips.spec.ts	
-www/js/fpp.js	modeToString	7258	0	13	test	web/tests/fpp-js-value-helpers.spec.ts	
-www/js/fpp.js	updateSensorStatus	7294	0	60	skip		Dead: it fills #sensorData, which no page has.
-www/js/fpp.js	parseStatus	7356	0	299	test	web/tests/status-paused-playlist.spec.ts	every line reached; a paused playlist's Paused text, held time and Stop buttons now checked against fppd. A paused solo sequence is a test.fail (fppd says playing, and this branch assigns the name over 'Paused ', FUTURE.md)
-www/js/fpp.js	ResetMultiSyncStats	7787	0	5	test	web/tests/status-page-stat-resets.spec.ts	counts not refreshed since
-www/js/fpp.js	ResetUniverseBytesReceived	7799	0	12	test	web/tests/status-page-stat-resets.spec.ts	counts not refreshed since
-www/js/fpp.js	GetUniverseBytesReceived	7812	0	92	test	web/tests/status-page-bridge-stats-table.spec.ts	rows, the Suppressed column, the split into two and three tables, tables emptied, the refusal and failure messages; 100 universes in one table is a test.fail() (FUTURE.md)
-www/js/fpp.js	StopGracefully	7934	0	5	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	StopGracefullyAfterLoop	7940	0	5	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	ToggleSequencePause	7952	0	9	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	SingleStepSequence	7962	10	10	test	web/tests/sequence-step-method.spec.ts	2026-11-13: FAULT step is GET-only, missed by 77efc7561 (FUTURE.md); togglePause control
-www/js/fpp.js	SetSetting	8029	4	67	test	web/tests/setting-save-failed.spec.ts	2026-12-24: a failed save is said, changes nothing on the page and lets the next one through; left: the restart and reboot flags' own save failing
-www/js/fpp.js	SetPluginSetting	8126	0	47	test	web/tests/plugin-setting-save.spec.ts	2026-12-24: the restart and reboot flags are raised before the callback, a failed save is reported and raises none; left: the Enabled toast
-www/js/fpp.js	ReloadSettingOptions	8188	34	34	skip		dead: only a setting with reloadOther calls it, and no setting in settings.json declares one
-www/js/fpp.js	SetRebootFlag	8264	1	9	skip		On macOS a restart is asked for instead: one call. reboot-flag-macos has the flag there.
-www/js/fpp.js	SkipBootDelay	8371	0	17	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: Boot Now, one that fails, and one with no delay left to skip
-www/js/fpp.js	RestartFPPD	8390	0	52	test	web/tests/restart-fppd-quick-request.spec.ts web/tests/restart-fppd-lost-answer.spec.ts	quick and full requests; no answer to the restart: the rebooting notice once, waiting while fppd is down, success and the flag cleared once it runs, the error after the last try
-www/js/fpp.js	zeroPad	8461	4	4	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	ControlFPPD	8466	0	20	test	web/tests/footer-fppd-stop-start.spec.ts	2026-12-24: a stop that failed is reported
-www/js/fpp.js	PlayPlaylist	8619	3	17	test	web/tests/player-control-failures.spec.ts	2026-12-24: a start that failed is reported; left: the toast for no playlist, which the File Manager never asks for
-www/js/fpp.js	StartPlaylistNow	8640	4	22	test	web/tests/status-start-at-entry.spec.ts	row picked after a lead-in and entry 110 of 120: fppd starts at that entry
-www/js/fpp.js	StopEffect	8668	0	14	test	web/tests/effects-running-list-failures.spec.ts	counts not refreshed since
-www/js/fpp.js	GetRunningEffects	8687	7	56	test	web/tests/effects-running-list-failures.spec.ts	left: the selected row redrawn
-www/js/fpp.js	GetRunningOverlayEffects	8746	0	59	test	web/tests/effects-running-list-failures.spec.ts	counts not refreshed since
-www/js/fpp.js	RebootFPP	8852	0	25	test	web/tests/ui-failed-requests.spec.ts	
-www/js/fpp.js	ShutdownFPP	8914	0	18	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	UpgradePlaylist	8934	0	113	test	playlist-upgrade-old-entries.spec.ts	branch compInfo/branchType, dynamic data, mqtt, volume, Overlay Model Text conversions saved; AutoEnable bug test.fail
-www/js/fpp.js	PopulatePlaylistDetails	9111	6	117	skip		9144-9148 cannot be reached (an empty section where the branch needs entries), and 9189 is for no name, which neither caller leaves out.
-www/js/fpp.js	PopulatePlaylistDetailsEntries	9254	0	24	test	web/tests/playlist-details-edges.spec.ts	
-www/js/fpp.js	SetVolume	9283	0	25	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
-www/js/fpp.js	SetFPPDmode	9325	0	10	test	web/tests/ui-failed-requests.spec.ts	
-www/js/fpp.js	GetFPPDmodeLocal	9362	4	9	skip		Guards for no status yet, answered as mode 0.
-www/js/fpp.js	GetFPPDmode	9373	1	28	test	web/tests/ui-failed-requests.spec.ts	Not reached: 9381, the old Master mode.
-www/js/fpp.js	DisplayHelp	9410	0	52	covered		auto: every line reached
-www/js/fpp.js	ErUpdateNextBtn	9520	0	34	test	web/tests/diagnostic-report-after-send.spec.ts	
-www/js/fpp.js	ErGoToStep	9593	0	4	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
-www/js/fpp.js	ErNext	9609	0	16	test	web/tests/diagnostic-report-after-send.spec.ts	
-www/js/fpp.js	DisplayErrorReportDialog	9677	16	138	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
-www/js/fpp.js	close	9726	0	3	test	web/tests/diagnostic-report-after-send.spec.ts	
-www/js/fpp.js	ErBuildCrashReport	9836	11	58	test	diagnostics-privacy.spec.ts diagnostic-report-send-step.spec.ts	build, busy/rate-limited/build-failed/unavailable wording, fppd not running
-www/js/fpp.js	showError	9844	0	6	covered		auto: every line reached
-www/js/fpp.js	ErSendCrashReport	9902	3	62	test	diagnostic-report-send-step.spec.ts	sent/not deleted/cancelled/unconfirmed/refused/missing outcomes on the wizard
-www/js/fpp.js	ErOpenGitHubPrefilled	9971	0	26	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
-www/js/fpp.js	PlayFileInBrowser	10047	4	55	test	web/tests/file-dialogs-connection-lost.spec.ts	Not reached: 10070, 10073 and 10075, the browser's own error codes for a download that stops or breaks part way.
-www/js/fpp.js	FileCopyRenameError	10201	0	7	test	web/tests/file-dialogs-connection-lost.spec.ts	
-www/js/fpp.js	CopyFile	10209	0	20	covered		auto: every line reached
-www/js/fpp.js	RenameFile	10231	0	20	covered		auto: every line reached
-www/js/fpp.js	DownloadFiles	10258	0	14	test	web/tests/filemanager-download-several.spec.ts	counts not refreshed since
-www/js/fpp.js	FileURLPath	10287	0	7	covered		auto: every line reached
-www/js/fpp.js	ViewImage	10295	0	12	covered		auto: every line reached
-www/js/fpp.js	TailFollowFile	10334	3	75	test	web/tests/tail-follow-stop-start.spec.ts	counts not refreshed since
-www/js/fpp.js	startTailFollowStream	10420	2	38	test	web/tests/tail-follow-stop-start.spec.ts	counts not refreshed since
-www/js/fpp.js	ViewFileImpl	10470	0	38	test	web/tests/file-dialogs-connection-lost.spec.ts	
-www/js/fpp.js	DeleteFile	10522	2	36	test	web/tests/filemanager-delete-refused.spec.ts	2026-12-24: a refused delete names the file and the reason, and keeps the row; left: the row taken out on a page without the file manager, and an OK-status answer that is not OK, which the API no longer gives
-www/js/fpp.js	UploadAndDeleteCrashReports	10595	0	10	test	web/tests/crash-upload-dialog-wording.spec.ts	counts not refreshed since
-www/js/fpp.js	ShowCrashUploadDialog	10609	16	141	test	crash-upload-dialog.spec.ts crash-upload-delivery.spec.ts web/tests/crash-upload-dialog-wording.spec.ts	left: the popover shrunk to fit
-www/js/fpp.js	UploadCrashReportsSequentially	10775	0	38	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
-www/js/fpp.js	next	10787	0	3	covered		auto: every line reached
-www/js/fpp.js	UploadCrashReportViaBrowser	10843	2	51	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
-www/js/fpp.js	DeleteUploadedCrashReport	10905	2	19	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
-www/js/fpp.js	ReportCrashUploadResults	10925	0	53	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
-www/js/fpp.js	SetupSelectableTableRow	10980	8	50	skip		Dead: every table passes an empty disableButtons, and none a sortableCallback.
-www/js/fpp.js	handleVisibilityChange	11114	0	15	test	web/tests/status-socket-client.spec.ts	socket closed by fppd / hidden tab / held snapshot drawn when shown
-www/js/fpp.js	syntaxHighlight	11139	0	24	test	web/tests/fpp-js-value-helpers.spec.ts	
-www/js/fpp.js	CommandToJSON	11164	18	70	skip		2026-12-24: what is left needs an adjustable argument, and nothing passes configAdjustable=true to the command editor
-www/js/fpp.js	LoadCommandList	11296	2	29	skip		2026-12-30: takes the select's id in place of the select; two lines
-www/js/fpp.js	UpdateChildVisibility	11333	2	37	skip		A guard for a page without the playlist entry types; it is only called where they are.
-www/js/fpp.js	UpdateGenericArgChildVisibility	11378	2	22	skip		A guard against an attribute that is not JSON; fpp.js writes it with JSON.stringify.
-www/js/fpp.js	CommandListSummary	11421	0	16	test	web/tests/command-editor-lists-and-hosts.spec.ts	
-www/js/fpp.js	LoadCommandListFromHiddenField	11450	0	9	test	web/tests/command-editor-lists-and-hosts.spec.ts	
+www/js/fpp.js	HandleTableRowMouseClick	2054	0	38	test	web/tests/command-presets-page.spec.ts	2026-12-24: Shift-click up, down and between two selections, then Delete
+www/js/fpp.js	StreamURL	2185	8	92	test	web/tests/fpp-js-request-helpers.spec.ts	Not reached: 2229 runs a script tag in the output (no page FPP streams sends one), 2254-2259 a failure told to a DIV that has not shown any output yet.
+www/js/fpp.js	StreamJobs	2332	0	57	test	web/tests/stream-jobs-failures.spec.ts	
+www/js/fpp.js	PostPutHelper	2395	0	20	test	web/tests/fpp-js-request-helpers.spec.ts	
+www/js/fpp.js	Delete	2426	0	3	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	Get	2450	0	17	covered		auto: every line reached
+www/js/fpp.js	GetSync	2470	3	3	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	GetAsync	2474	3	3	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	SetElementValue	2478	7	7	skip		2026-12-24: only GetItemCount calls it, which nothing in FPP calls
+www/js/fpp.js	GetItemCount	2486	14	14	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	HideAllToolTips	2511	0	11	skip		A guard for the Bootstrap script not having loaded, without which no page works.
+www/js/fpp.js	ShowTableWrapper	2637	5	17	skip		The branch for a wrapper that is not drawn as a table: its only callers show BBBSerial_Output, which is.
+www/js/fpp.js	ShowPlaylistDetails	2662	5	5	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	HidePlaylistDetails	2668	5	5	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	PlaylistEntryTypeToString	2684	4	36	skip		the event, mqtt, plugin and volume cases are never reached: GetPlaylistRowHTML has thrown on such a type by then
+www/js/fpp.js	psiDetailsForEntrySimpleBranch	2779	0	24	test	web/tests/playlist-branch-rows.spec.ts	the row with simple details
+www/js/fpp.js	psiDetailsForEntrySimple	2841	11	62	skip		Dead: 2835-2844 are for an argument of type array, which no playlist entry type has, and 2816 for one marked both simpleUI and statusOnly, which none is.
+www/js/fpp.js	psiDetailsForEntry	2917	8	82	test	web/tests/playlist-details-edges.spec.ts	Not reached: 2939-2947, arguments of type array, which no playlist entry type has.
+www/js/fpp.js	psiDetailsBranchDestination	3017	0	34	test	web/tests/playlist-branch-rows.spec.ts	offset and index destinations, both ways
+www/js/fpp.js	psiDetailsForEntryBranch	3055	10	51	test	web/tests/playlist-branch-rows.spec.ts	the test and both destinations, shown and kept by Save
+www/js/fpp.js	psiExtraMediaBadge	3152	0	36	test	web/tests/status-page-entry-details.spec.ts	counts not refreshed since
+www/js/fpp.js	GetPlaylistRowHTML	3196	0	103	test	web/tests/playlist-details-edges.spec.ts	
+www/js/fpp.js	BranchItemToString	3327	17	17	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	PlaylistTypeChanged	3346	0	54	test	web/tests/playlist-filtered-sequence.spec.ts	
+www/js/fpp.js	PlaylistNameOK	3414	0	11	covered		auto: every line reached
+www/js/fpp.js	SetupPlaylistWarningToolTips	3471	2	9	skip		A guard for the Bootstrap script not having loaded, without which no page works.
+www/js/fpp.js	LoadPlaylistDetails	3481	0	19	test	web/tests/playlist-details-edges.spec.ts	
+www/js/fpp.js	CreateNewPlaylist	3502	36	36	skip		dead: its only caller is #txtNewPlaylistName in playlists.php's .playlistCreateContainer, which is hidden and never shown (New Playlist uses the #playlistAdd dialog)
+www/js/fpp.js	UpdatePlaylistDurations	3626	0	46	test	web/tests/playlist-details-edit.spec.ts	2026-12-24: the Global Pause Between Sequences in the length
+www/js/fpp.js	GetSequenceDuration	3686	0	43	test	web/tests/playlist-details-edges.spec.ts	
+www/js/fpp.js	SetPlaylistItemMetaData	3734	0	122	test	web/tests/playlist-entry-measured.spec.ts	media, Seq+Media and sub-playlist lengths, every not-found line, the image list failing; a name with markup rendered as HTML is a test.fail() (FUTURE.md)
+www/js/fpp.js	PopulatePlaylistItemDuration	3868	3	16	skip		Dead: its one caller passes editMode 1, and these lines are for the other.
+www/js/fpp.js	AddPlaylistEntry	3888	17	136	test	web/tests/playlist-entry-bool-args.spec.ts	checkbox args (Script Blocking, Remap Reverse, Dynamic Drain Queue) saved true/false on Add, Edit Save and Save As New, in their own section; Insert with nothing selected refused. Left: the 'array' branch (no entry type has an array arg; its loop tests x < a.keys, not .length), the non-command 'args' branch and the .html() fallback (only Command has args; every arg type is handled above)
+www/js/fpp.js	GetPlaylistEntry	4049	9	76	skip		Dead: for an argument of type array, which no playlist entry type has.
+www/js/fpp.js	AddPlaylist	4135	1	8	skip		Dead: nothing calls it.
+www/js/fpp.js	SavePlaylist	4144	0	8	covered		auto: every line reached
+www/js/fpp.js	updateAddGlobalPauseIndicator	4194	0	11	test	web/tests/playlist-add-global-pause.spec.ts	counts not refreshed since
+www/js/fpp.js	updateMainPageGlobalPauseIndicator	4207	54	107	test	web/tests/status-page-idle-playlist-indicators.spec.ts	idle page: the picked playlist's pause and random mode, verbose off, after another playlist was stopped; the player-status branches are dead (api/player/status has neither field, FUTURE.md)
+www/js/fpp.js	updateRandomizeFromPlaylist	4238	0	12	covered		auto: every line reached
+www/js/fpp.js	RandomizePlaylistEntries	4493	0	14	test	web/tests/playlist-editor-randomize.spec.ts	2026-12-24: every entry kept once and unchanged, renumbered, Lead In/Out left alone
+www/js/fpp.js	ApplyGeoIPSettings	4529	0	15	test	web/tests/location-buttons.spec.ts	
+www/js/fpp.js	SetFromGeoIP	4554	4	12	test	web/tests/geoip-local-fallback-zone-aliases.spec.ts	FAULT sets a select to a missing option and fires change (FUTURE.md)
+www/js/fpp.js	BrowserLocaleHints	4586	0	13	test	web/tests/geoip-local-fallback.spec.ts	Intl's zone and region, and the language-tag fallback of a browser without Intl.Locale
+www/js/fpp.js	GeoIPBrowserFallback	4611	0	18	test	web/tests/geoip-lookup.spec.ts	was run without the coverage fixture; both services failing is in geoip-local-fallback.spec.ts
+www/js/fpp.js	GeoIPBrowserLookup	4671	2	19	test	web/tests/geoip-lookup.spec.ts	was run without the coverage fixture; both services failing is in geoip-local-fallback.spec.ts
+www/js/fpp.js	FlagApproximateCoords	4714	0	19	test	web/tests/geoip-local-fallback.spec.ts	the wizard's own note and the one made on the Settings page; hidden once a coordinate is edited
+www/js/fpp.js	GeoIPLocalFallback	4734	0	37	test	web/tests/geoip-local-fallback.spec.ts	every outcome: time-zone coordinates, none (UTC), no country (ZZ), no hints at all, the mapping request failing
+www/js/fpp.js	GetTimeZone	4785	0	10	test	web/tests/location-buttons.spec.ts	
+www/js/fpp.js	GetGeoLocation	4798	0	11	covered		auto: every line reached
+www/js/fpp.js	GeoIPTestQuery	4823	2	6	skip		A country set by hand in the browser's console, for developers; geoip-proxy has ?country= itself.
+www/js/fpp.js	ViewLatLon	4830	0	6	test	web/tests/location-buttons.spec.ts	
+www/js/fpp.js	RemoveIllegalChars	4846	7	7	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	AssignPlaylistEditorFPPCommandArgsFromList	4867	37	37	skip		dead: no caller in the fpp tree
+www/js/fpp.js	EditPlaylistEntry	4911	6	16	test	web/tests/playlist-entry-bool-args.spec.ts	sets each checkbox arg from the row, ticked and unticked, for Script, Remap and Dynamic (plugin) entries. Left: the no-selection error (every caller selects the row first) and the non-command 'args' branch (only Command has args)
+www/js/fpp.js	LoadPlaylistEntryIntoForm	4929	10	69	skip		Dead: for an entry type other than command with an argument of type args; only command has one.
+www/js/fpp.js	RevealAdvancedArgsWithValues	5021	1	17	skip		For an advanced argument that is a checkbox; those in playlistEntryTypes.json are all text or time.
+www/js/fpp.js	RemovePlaylistEntry	5042	6	14	skip		Nothing selected: its one caller, the row's delete button, selects the row first.
+www/js/fpp.js	PingIP	5062	0	23	test	web/tests/ui-failed-requests.spec.ts	
+www/js/fpp.js	PingE131IP	5093	0	4	test	web/tests/e131-ping-and-blocked-popup.spec.ts	
+www/js/fpp.js	OpenE131IP	5103	13	35	test	web/tests/e131-open-button.spec.ts	2026-12-24: tested since 2026-11-30; the nightly's coverage does not count it
+www/js/fpp.js	go	5126	2	8	test	web/tests/e131-ping-and-blocked-popup.spec.ts web/tests/e131-open-button.spec.ts	The second is a tab that is not blocked.
+www/js/fpp.js	ViewReleaseNotes	5151	0	26	test	web/tests/ui-failed-requests.spec.ts	
+www/js/fpp.js	VersionUpgradeDone	5182	0	3	test	web/tests/upgrade-and-rebuild-dialogs.spec.ts	
+www/js/fpp.js	UpgradeFPPVersion	5185	11	62	test	web/tests/upgrade-version-ref.spec.ts	2026-12-24: refused while an OS upgrade runs; left: the Mac's dialog buttons and the Reboot button
+www/js/fpp.js	ChangeGitBranch	5261	30	47	skip		2026-12-24: the unreached half is its pull request branch, which cannot run: settings-developer.php, the only page with the picker, replaces the function with one that handles pull requests itself
+www/js/fpp.js	RebuildFPPSource	5310	0	3	test	web/tests/upgrade-and-rebuild-dialogs.spec.ts	
+www/js/fpp.js	SetUniverseCount	5371	3	109	test	web/tests/universe-count.spec.ts	2026-12-24: a smaller Outputs Count keeps the first rows, a bigger one carries on (from universe 0 too) with the type and pacing rate just picked, the first Inputs Count makes inputs; left: a count that is not a number becomes 8, and De-duplicate on the copied row
+www/js/fpp.js	IPOutputTypeChanged	5508	0	78	covered		auto: every line reached
+www/js/fpp.js	CloneUniverses	6053	0	47	test	web/tests/e131-universe-clone.spec.ts	rows overwritten and renumbered, saved, from the middle, not a number / 0 / cancelled, refused when too many; one too many and no row selected are test.fail() (FUTURE.md)
+www/js/fpp.js	CloneUniverse	6106	0	12	test	web/tests/e131-universe-clone.spec.ts	the prompt, answered and cancelled
+www/js/fpp.js	UpdateSendingModeOptions	6119	2	20	test	web/tests/e131-sending-mode.spec.ts	a saved mode carried to the paced one like it and back
+www/js/fpp.js	CalculatePacingMaxFPS	6142	0	79	covered		auto: every line reached
+www/js/fpp.js	PacingRateChanged	6235	0	4	test	web/tests/e131-sending-mode.spec.ts	counts not refreshed since
+www/js/fpp.js	postUniverseJSON	6240	0	93	test	web/tests/universe-output-save.spec.ts	2026-12-24: one output's own pacing rate, 0 included, and a save that fails is reported
+www/js/fpp.js	disableTestModeIfActive	6354	2	29	skip		A line on the console when turning test mode off fails.
+www/js/fpp.js	validateEmail	6386	0	5	test	web/tests/fpp-js-value-helpers.spec.ts	
+www/js/fpp.js	validateUniverseData	6392	2	79	test	web/tests/universe-output-limits.spec.ts; web/tests/kinet-port-range.spec.ts	2026-12-24: universe, size, priority, sync universe and KiNet port past their limits; left: a start channel out of range
+www/js/fpp.js	validateNumber	6514	0	17	test	web/tests/universe-output-limits.spec.ts	2026-12-24: refused, emptied and outlined, and named in the alert; left: text that is no number
+www/js/fpp.js	StartNextScheduledItemNow	6533	0	11	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	ExtendSchedule	6545	0	10	test	web/tests/extend-schedule-popup.spec.ts	via ExtendSchedulePopup
+www/js/fpp.js	ExtendSchedulePopup	6556	0	22	test	web/tests/extend-schedule-popup.spec.ts	2026-11-13: seconds sent, range refusals, cancel; FAULT non-number sent as [null] (FUTURE.md)
+www/js/fpp.js	GetPlaylistArray	6583	2	19	skip		Dead: no caller passes a callback; the version of PopulatePlaylists that did is commented out.
+www/js/fpp.js	GetSequenceArray	6604	0	16	test	web/tests/playlist-details-edges.spec.ts	
+www/js/fpp.js	GetMediaArray	6622	13	13	skip		2026-12-24: its only call is in a commented-out block
+www/js/fpp.js	GetFiles	6636	102	102	skip		dead: only filemanager.php calls GetFiles, and fpp-filemanager.js's own GetFiles (3 args) replaces this one there
+www/js/fpp.js	moveFile	6764	4	17	test	web/tests/filemanager-upload-outcomes.spec.ts	a move refused (a directory where the song would go) says why and keeps the upload; still unreached: the .fail() branch, for a move request that gets no JSON answer
+www/js/fpp.js	updateFPPStatus	6782	3	3	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	changeTemperatureUnit	6876	10	10	skip		Dead: only the sensor table updateSensorStatus draws calls it, and no page has a place for that table.
+www/js/fpp.js	GetFPPStatus	6886	18	106	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: the boot delay in the banner, timed and on Auto; left: the page while FPP is updating, and a volume that cannot be read with fppd stopped
+www/js/fpp.js	isSafeFixUrl	7044	0	10	test	web/tests/header-tooltips.spec.ts	
+www/js/fpp.js	updateWarnings	7063	0	134	test	web/tests/header-tooltips.spec.ts	
+www/js/fpp.js	modeToString	7297	0	13	test	web/tests/fpp-js-value-helpers.spec.ts	
+www/js/fpp.js	updateSensorStatus	7333	8	60	skip		Dead: it fills #sensorData, which no page has.
+www/js/fpp.js	parseStatus	7395	26	296	test	web/tests/status-paused-playlist.spec.ts	counts change from run to run, as some lines run only if a test happens on that state; dead: the MQTT row, which no page has; a paused playlist's Paused text, held time and Stop buttons now checked against fppd. A paused solo sequence is a test.fail (fppd says playing, and this branch assigns the name over 'Paused ', FUTURE.md)
+www/js/fpp.js	ResetMultiSyncStats	7822	0	5	test	web/tests/status-page-stat-resets.spec.ts	counts not refreshed since
+www/js/fpp.js	ResetUniverseBytesReceived	7834	0	12	test	web/tests/status-page-stat-resets.spec.ts	counts not refreshed since
+www/js/fpp.js	GetUniverseBytesReceived	7847	0	92	test	web/tests/status-page-bridge-stats-table.spec.ts	rows, the Suppressed column, the split into two and three tables, tables emptied, the refusal and failure messages; 100 universes in one table is a test.fail() (FUTURE.md)
+www/js/fpp.js	StopGracefully	7969	0	5	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	StopGracefullyAfterLoop	7975	0	5	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	ToggleSequencePause	7987	0	9	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	SingleStepSequence	7997	10	10	test	web/tests/sequence-step-method.spec.ts	2026-11-13: FAULT step is GET-only, missed by 77efc7561 (FUTURE.md); togglePause control
+www/js/fpp.js	SetSetting	8064	4	67	test	web/tests/setting-save-failed.spec.ts	2026-12-24: a failed save is said, changes nothing on the page and lets the next one through; left: the restart and reboot flags' own save failing
+www/js/fpp.js	SetPluginSetting	8161	0	47	test	web/tests/plugin-setting-save.spec.ts	2026-12-24: the restart and reboot flags are raised before the callback, a failed save is reported and raises none; left: the Enabled toast
+www/js/fpp.js	ReloadSettingOptions	8223	34	34	skip		dead: only a setting with reloadOther calls it, and no setting in settings.json declares one
+www/js/fpp.js	SetRebootFlag	8299	1	9	skip		On macOS a restart is asked for instead: one call. reboot-flag-macos has the flag there.
+www/js/fpp.js	SkipBootDelay	8406	0	17	test	web/tests/boot-delay-boot-now.spec.ts	2026-12-24: Boot Now, one that fails, and one with no delay left to skip
+www/js/fpp.js	RestartFPPD	8425	0	52	test	web/tests/restart-fppd-quick-request.spec.ts web/tests/restart-fppd-lost-answer.spec.ts	quick and full requests; no answer to the restart: the rebooting notice once, waiting while fppd is down, success and the flag cleared once it runs, the error after the last try
+www/js/fpp.js	zeroPad	8496	4	4	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	ControlFPPD	8501	0	20	test	web/tests/footer-fppd-stop-start.spec.ts	2026-12-24: a stop that failed is reported
+www/js/fpp.js	PlayPlaylist	8666	3	17	test	web/tests/player-control-failures.spec.ts	2026-12-24: a start that failed is reported; left: the toast for no playlist, which the File Manager never asks for
+www/js/fpp.js	StartPlaylistNow	8687	4	22	test	web/tests/status-start-at-entry.spec.ts	row picked after a lead-in and entry 110 of 120: fppd starts at that entry
+www/js/fpp.js	StopEffect	8715	0	14	test	web/tests/effects-running-list-failures.spec.ts	counts not refreshed since
+www/js/fpp.js	GetRunningEffects	8734	7	56	test	web/tests/effects-running-list-failures.spec.ts	left: the selected row redrawn
+www/js/fpp.js	GetRunningOverlayEffects	8793	0	59	test	web/tests/effects-running-list-failures.spec.ts	counts not refreshed since
+www/js/fpp.js	RebootFPP	8899	0	25	test	web/tests/ui-failed-requests.spec.ts	
+www/js/fpp.js	ShutdownFPP	8961	0	18	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	UpgradePlaylist	8981	0	113	test	playlist-upgrade-old-entries.spec.ts	branch compInfo/branchType, dynamic data, mqtt, volume, Overlay Model Text conversions saved; AutoEnable bug test.fail
+www/js/fpp.js	PopulatePlaylistDetails	9158	6	117	skip		9144-9148 cannot be reached (an empty section where the branch needs entries), and 9189 is for no name, which neither caller leaves out.
+www/js/fpp.js	PopulatePlaylistDetailsEntries	9301	0	24	test	web/tests/playlist-details-edges.spec.ts	
+www/js/fpp.js	SetVolume	9330	0	25	test	web/tests/player-control-failures.spec.ts	2026-12-24: a request that failed is reported
+www/js/fpp.js	SetFPPDmode	9372	0	10	test	web/tests/ui-failed-requests.spec.ts	
+www/js/fpp.js	GetFPPDmodeLocal	9409	4	9	skip		Guards for no status yet, answered as mode 0.
+www/js/fpp.js	GetFPPDmode	9420	1	28	test	web/tests/ui-failed-requests.spec.ts	Not reached: 9381, the old Master mode.
+www/js/fpp.js	DisplayHelp	9457	0	52	covered		auto: every line reached
+www/js/fpp.js	ErUpdateNextBtn	9567	0	34	test	web/tests/diagnostic-report-after-send.spec.ts	
+www/js/fpp.js	ErGoToStep	9640	0	4	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
+www/js/fpp.js	ErNext	9656	0	16	test	web/tests/diagnostic-report-after-send.spec.ts	
+www/js/fpp.js	DisplayErrorReportDialog	9724	16	138	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
+www/js/fpp.js	close	9773	0	3	test	web/tests/diagnostic-report-after-send.spec.ts	
+www/js/fpp.js	ErBuildCrashReport	9883	11	58	test	diagnostics-privacy.spec.ts diagnostic-report-send-step.spec.ts	build, busy/rate-limited/build-failed/unavailable wording, fppd not running
+www/js/fpp.js	showError	9891	0	6	covered		auto: every line reached
+www/js/fpp.js	ErSendCrashReport	9949	3	62	test	diagnostic-report-send-step.spec.ts	sent/not deleted/cancelled/unconfirmed/refused/missing outcomes on the wizard
+www/js/fpp.js	ErOpenGitHubPrefilled	10018	0	26	test	web/tests/diagnostic-report-github-and-reopen.spec.ts	counts not refreshed since
+www/js/fpp.js	PlayFileInBrowser	10094	4	55	test	web/tests/file-dialogs-connection-lost.spec.ts	Not reached: 10070, 10073 and 10075, the browser's own error codes for a download that stops or breaks part way.
+www/js/fpp.js	FileCopyRenameError	10248	0	7	test	web/tests/file-dialogs-connection-lost.spec.ts	
+www/js/fpp.js	CopyFile	10256	0	20	covered		auto: every line reached
+www/js/fpp.js	RenameFile	10278	0	20	covered		auto: every line reached
+www/js/fpp.js	DownloadFiles	10305	0	14	test	web/tests/filemanager-download-several.spec.ts	counts not refreshed since
+www/js/fpp.js	FileURLPath	10334	0	7	covered		auto: every line reached
+www/js/fpp.js	ViewImage	10342	0	12	covered		auto: every line reached
+www/js/fpp.js	TailFollowFile	10381	3	75	test	web/tests/tail-follow-stop-start.spec.ts	counts not refreshed since
+www/js/fpp.js	startTailFollowStream	10467	2	38	test	web/tests/tail-follow-stop-start.spec.ts	counts not refreshed since
+www/js/fpp.js	ViewFileImpl	10517	0	38	test	web/tests/file-dialogs-connection-lost.spec.ts	
+www/js/fpp.js	DeleteFile	10569	2	36	test	web/tests/filemanager-delete-refused.spec.ts	2026-12-24: a refused delete names the file and the reason, and keeps the row; left: the row taken out on a page without the file manager, and an OK-status answer that is not OK, which the API no longer gives
+www/js/fpp.js	UploadAndDeleteCrashReports	10642	0	10	test	web/tests/crash-upload-dialog-wording.spec.ts	counts not refreshed since
+www/js/fpp.js	ShowCrashUploadDialog	10656	16	141	test	crash-upload-dialog.spec.ts crash-upload-delivery.spec.ts web/tests/crash-upload-dialog-wording.spec.ts	left: the popover shrunk to fit
+www/js/fpp.js	UploadCrashReportsSequentially	10822	0	38	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
+www/js/fpp.js	next	10834	0	3	covered		auto: every line reached
+www/js/fpp.js	UploadCrashReportViaBrowser	10890	2	51	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
+www/js/fpp.js	DeleteUploadedCrashReport	10952	2	19	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
+www/js/fpp.js	ReportCrashUploadResults	10972	0	53	test	crash-upload-delivery.spec.ts	player send, browser fallback once, unconfirmed/refused/missing kept, delete only after delivery, results wording
+www/js/fpp.js	SetupSelectableTableRow	11027	2	36	skip		Dead: every table passes an empty disableButtons, and none a sortableCallback.
+www/js/fpp.js	SetupSortableTableRows	11071	3	21	test	web/tests/overlay-models-delete-selected.spec.ts	dragging a row; left: sortableCallback, which no page sets
+www/js/fpp.js	handleVisibilityChange	11171	0	15	test	web/tests/status-socket-client.spec.ts	socket closed by fppd / hidden tab / held snapshot drawn when shown
+www/js/fpp.js	syntaxHighlight	11196	0	24	test	web/tests/fpp-js-value-helpers.spec.ts	
+www/js/fpp.js	CommandToJSON	11221	18	70	skip		2026-12-24: what is left needs an adjustable argument, and nothing passes configAdjustable=true to the command editor
+www/js/fpp.js	LoadCommandList	11353	0	29	skip		2026-12-30: takes the select's id in place of the select; two lines
+www/js/fpp.js	UpdateChildVisibility	11390	2	37	skip		A guard for a page without the playlist entry types; it is only called where they are.
+www/js/fpp.js	UpdateGenericArgChildVisibility	11435	2	22	skip		A guard against an attribute that is not JSON; fpp.js writes it with JSON.stringify.
 www/js/fpp.js	ReopenOuterCommandEditorAfterCommandListPick	11466	0	0	gone		auto: no longer in the tree
-www/js/fpp.js	RenderCommandListRows	11472	0	39	covered		auto: every line reached
+www/js/fpp.js	CommandListSummary	11478	0	16	test	web/tests/command-editor-lists-and-hosts.spec.ts	
 www/js/fpp.js	CommandListRowSavedThenReopen	11504	0	0	gone		auto: no longer in the tree
+www/js/fpp.js	LoadCommandListFromHiddenField	11507	0	9	test	web/tests/command-editor-lists-and-hosts.spec.ts	
+www/js/fpp.js	RenderCommandListRows	11529	0	39	covered		auto: every line reached
 www/js/fpp.js	CommandListRowCancelledThenReopen	11539	0	0	gone		auto: no longer in the tree
-www/js/fpp.js	EditCommandListRow	11589	0	3	covered		auto: every line reached
-www/js/fpp.js	RemoveCommandListRow	11628	0	4	test	web/tests/playlist-entry-if-command-list.spec.ts	2026-12-24: the command removed is the one taken out and not saved
-www/js/fpp.js	MoveCommandListRow	11633	2	11	test	web/tests/playlist-entry-if-command-list.spec.ts	2026-12-24: moved up and down, and saved in that order
-www/js/fpp.js	FetchConditionNameOptions	11768	4	41	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 4 of 41
-www/js/fpp.js	done	11773	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	BuildInlineSelect	11852	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	NewGroup	11866	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	BackendJSONToTree	11888	2	19	skip		A guard for a Check's condition that is no object; fppd refuses such a Check.
-www/js/fpp.js	TreeToBackendJSON	11922	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	LoadConditionListFromHiddenField	11935	2	18	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 18
-www/js/fpp.js	SerializeConditionList	12000	0	8	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	RefreshConditionFormula	12021	0	9	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	MarkdownToSafeHtml	12056	6	88	test	web/tests/markdown-safe-html.spec.ts; web/tests/ui-page-behavior.spec.ts	bare URLs and their trailing punctuation, a link breaking out of its quote, code spans, closed and unclosed fences, one-line, multi-line and unclosed comments, nested lists, quote, rule, escaped table pipe: all with markup that must come out as text. Left: a list straight after a paragraph line (keepItems) and a list item continued on the next line
-www/js/fpp.js	safeUrl	12067	0	8	covered		auto: every line reached
-www/js/fpp.js	splitUrlTrail	12080	0	12	covered		auto: every line reached
-www/js/fpp.js	inline	12095	0	28	covered		auto: every line reached
-www/js/fpp.js	renderList	12130	0	22	covered		auto: every line reached
-www/js/fpp.js	cells	12153	0	20	covered		auto: every line reached
-www/js/fpp.js	stripComments	12180	0	36	covered		auto: every line reached
-www/js/fpp.js	BuildConditionFormula	12315	0	14	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	SummarizeConditionItemHtml	12339	4	28	skip		Dead: for a group, which BuildConditionFormula handles before calling it.
-www/js/fpp.js	RenderConditionTree	12377	0	14	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	RenderMatchToggle	12403	2	28	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 28
-www/js/fpp.js	RenderConditionGroupRow	12437	10	67	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 10 of 67
-www/js/fpp.js	RenderConditionLeafRow	12509	10	51	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 10 of 51: the Move up and Remove of a leaf (Move down is the test.fail() for the depth bug, FUTURE.md)
-www/js/fpp.js	RenderAddButtons	12571	0	16	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	SummarizeConditionItem	12588	4	18	skip		Dead: for a group, and it is only called for single conditions.
-www/js/fpp.js	RenderConditionFields	12616	0	272	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	RefreshConditionPreview	12629	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	FindUnwrappedVariableReference	12650	2	35	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 35
-www/js/fpp.js	RefreshConditionWarning	12686	0	23	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	onChange	12713	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	LabeledField	12906	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	EyeButtonField	12922	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	RenderSharedExpressionValueHelper	12991	1	88	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 1 of 88
-www/js/fpp.js	focusAtEnd	13008	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	insertPendingValue	13019	2	30	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 30
-www/js/fpp.js	position	13088	16	37	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 16 of 37: the fallback for Name and Value on separate lines (a narrow dialog)
-www/js/fpp.js	ShowConditionEvaluationPopup	13165	6	113	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 6 of 113: more than one variable referenced at once
-www/js/fpp.js	SubstituteVariableValues	13238	1	11	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 1 of 11
-www/js/fpp.js	FindReferencedVariableNames	13301	5	32	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 5 of 32
-www/js/fpp.js	ShowConditionSubEditor	13346	0	33	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
-www/js/fpp.js	DebounceValidateExpression	13402	5	57	test	web/tests/expression-check-states.spec.ts	left: the condition editor's error badge
-www/js/fpp.js	RenderExpressionKindBadge	13463	5	25	skip		For an answer without a kind; fppd's conditionExpr answer always has one of the three tested.
-www/js/fpp.js	PopulateExpressionVarHelpers	13499	2	19	test	web/tests/set-variable-insert-helper.spec.ts	counts not refreshed since
-www/js/fpp.js	RenderVarInsertHelper	13543	0	54	test	web/tests/set-variable-insert-helper.spec.ts	by Tab and by the arrow; into a formula is a test.fail
-www/js/fpp.js	InsertAtCursor	13604	2	14	test	web/tests/set-variable-insert-helper.spec.ts	counts not refreshed since
-www/js/fpp.js	OnMultisyncChanged	13628	0	12	covered		auto: every line reached
-www/js/fpp.js	ReloadArgContentList	13644	0	11	test	web/tests/command-hosts-in-common.spec.ts	
-www/js/fpp.js	AddCustomMultisyncHost	13726	0	16	test	web/tests/command-editor-lists-and-hosts.spec.ts	
-www/js/fpp.js	SetMultisyncHosts	13745	2	25	test	web/tests/command-editor-lists-and-hosts.spec.ts	Not reached: 13750, a table without a host list.
-www/js/fpp.js	DisposeArgHelpTooltips	13790	2	11	skip		A guard for the Bootstrap script not having loaded, without which no page works.
-www/js/fpp.js	CommandSelectChanged	13802	9	93	skip		13829-13837: a command the list does not have; the editor only offers it when a plugin's own list of commands (validCommands) names one fppd does not know.
-www/js/fpp.js	MoveEntryPropertiesToBottom	13916	4	15	skip		Guards for a page without the properties table, and a type without any; the one page has it and every type has them.
-www/js/fpp.js	SubCommandChanged	13940	2	24	test	web/tests/command-args-editable.spec.ts	a subcommand changed in the editable printer: old sub-args removed, the new effect's printed
-www/js/fpp.js	valFunc	14040	32	148	test	web/tests/command-args-editable.spec.ts	PrintArgsInputsForEditable (fpp-osc's printer). Left: the time and date branches (no fppd command has those types) and the children bullet (children is never filled: dead)
-www/js/fpp.js	subCommandInitFunc	14089	0	6	test	web/tests/command-args-editable.spec.ts	the editable printer's subcommand select
-www/js/fpp.js	InitArgHelpTooltips	14226	4	16	skip		A guard for the Bootstrap script not having loaded, without which no page works. 14238: a console warning for a help icon Bootstrap refuses.
-www/js/fpp.js	PrintArgInputs	14243	61	717	skip	web/tests/command-editor-subcommand.spec.ts web/tests/command-time-date-args.spec.ts	the subcommand select, range, colour, time and date args are tested. Left: Adjustable checkboxes (no arg that is adjustable has configAdjustable), onChange without children, the playlistEntryCommandOptions children hook
+www/js/fpp.js	EditCommandListRow	11646	0	3	covered		auto: every line reached
+www/js/fpp.js	RemoveCommandListRow	11685	0	4	test	web/tests/playlist-entry-if-command-list.spec.ts	2026-12-24: the command removed is the one taken out and not saved
+www/js/fpp.js	MoveCommandListRow	11690	2	11	test	web/tests/playlist-entry-if-command-list.spec.ts	2026-12-24: moved up and down, and saved in that order
+www/js/fpp.js	FetchConditionNameOptions	11825	4	41	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 4 of 41
+www/js/fpp.js	done	11830	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	BuildInlineSelect	11909	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	NewGroup	11923	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	BackendJSONToTree	11945	2	19	skip		A guard for a Check's condition that is no object; fppd refuses such a Check.
+www/js/fpp.js	TreeToBackendJSON	11979	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	LoadConditionListFromHiddenField	11992	2	18	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 18
+www/js/fpp.js	SerializeConditionList	12057	0	8	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	RefreshConditionFormula	12078	0	9	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	MarkdownToSafeHtml	12113	6	88	test	web/tests/markdown-safe-html.spec.ts; web/tests/ui-page-behavior.spec.ts	bare URLs and their trailing punctuation, a link breaking out of its quote, code spans, closed and unclosed fences, one-line, multi-line and unclosed comments, nested lists, quote, rule, escaped table pipe: all with markup that must come out as text. Left: a list straight after a paragraph line (keepItems) and a list item continued on the next line
+www/js/fpp.js	safeUrl	12124	0	8	covered		auto: every line reached
+www/js/fpp.js	splitUrlTrail	12137	0	12	covered		auto: every line reached
+www/js/fpp.js	inline	12152	0	28	covered		auto: every line reached
+www/js/fpp.js	renderList	12187	0	22	covered		auto: every line reached
+www/js/fpp.js	cells	12210	0	20	covered		auto: every line reached
+www/js/fpp.js	stripComments	12237	0	36	covered		auto: every line reached
+www/js/fpp.js	BuildConditionFormula	12372	0	14	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	SummarizeConditionItemHtml	12396	4	28	skip		Dead: for a group, which BuildConditionFormula handles before calling it.
+www/js/fpp.js	RenderConditionTree	12434	0	14	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	RenderMatchToggle	12460	2	28	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 28
+www/js/fpp.js	RenderConditionGroupRow	12494	10	67	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 10 of 67
+www/js/fpp.js	RenderConditionLeafRow	12566	10	51	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 10 of 51: the Move up and Remove of a leaf (Move down is the test.fail() for the depth bug, FUTURE.md)
+www/js/fpp.js	RenderAddButtons	12628	0	16	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	SummarizeConditionItem	12645	4	18	skip		Dead: for a group, and it is only called for single conditions.
+www/js/fpp.js	RenderConditionFields	12673	0	272	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	RefreshConditionPreview	12686	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	FindUnwrappedVariableReference	12707	2	35	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 35
+www/js/fpp.js	RefreshConditionWarning	12743	0	23	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	onChange	12770	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	LabeledField	12963	0	10	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	EyeButtonField	12979	0	3	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	RenderSharedExpressionValueHelper	13048	1	88	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 1 of 88
+www/js/fpp.js	focusAtEnd	13065	0	5	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	insertPendingValue	13076	2	30	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 2 of 30
+www/js/fpp.js	position	13145	16	37	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 16 of 37: the fallback for Name and Value on separate lines (a narrow dialog)
+www/js/fpp.js	ShowConditionEvaluationPopup	13222	6	113	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 6 of 113: more than one variable referenced at once
+www/js/fpp.js	SubstituteVariableValues	13295	1	11	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 1 of 11
+www/js/fpp.js	FindReferencedVariableNames	13358	5	32	test	web/tests/condition-editor.spec.ts	a run of that spec alone left 5 of 32
+www/js/fpp.js	ShowConditionSubEditor	13403	0	33	test	web/tests/condition-editor.spec.ts	a run of that spec alone reached every line
+www/js/fpp.js	DebounceValidateExpression	13459	5	57	test	web/tests/expression-check-states.spec.ts	left: the condition editor's error badge
+www/js/fpp.js	RenderExpressionKindBadge	13520	5	25	skip		For an answer without a kind; fppd's conditionExpr answer always has one of the three tested.
+www/js/fpp.js	PopulateExpressionVarHelpers	13556	2	19	test	web/tests/set-variable-insert-helper.spec.ts	counts not refreshed since
+www/js/fpp.js	RenderVarInsertHelper	13600	0	54	test	web/tests/set-variable-insert-helper.spec.ts	by Tab and by the arrow; into a formula is a test.fail
+www/js/fpp.js	InsertAtCursor	13661	2	14	test	web/tests/set-variable-insert-helper.spec.ts	counts not refreshed since
+www/js/fpp.js	OnMultisyncChanged	13685	0	12	covered		auto: every line reached
+www/js/fpp.js	ReloadArgContentList	13701	0	11	test	web/tests/command-hosts-in-common.spec.ts	
+www/js/fpp.js	AddCustomMultisyncHost	13783	0	16	test	web/tests/command-editor-lists-and-hosts.spec.ts	
+www/js/fpp.js	SetMultisyncHosts	13802	2	25	test	web/tests/command-editor-lists-and-hosts.spec.ts	Not reached: 13750, a table without a host list.
+www/js/fpp.js	DisposeArgHelpTooltips	13847	2	11	skip		A guard for the Bootstrap script not having loaded, without which no page works.
+www/js/fpp.js	CommandSelectChanged	13859	9	93	skip		13829-13837: a command the list does not have; the editor only offers it when a plugin's own list of commands (validCommands) names one fppd does not know.
+www/js/fpp.js	MoveEntryPropertiesToBottom	13973	4	15	skip		Guards for a page without the properties table, and a type without any; the one page has it and every type has them.
+www/js/fpp.js	SubCommandChanged	13997	2	24	test	web/tests/command-args-editable.spec.ts	a subcommand changed in the editable printer: old sub-args removed, the new effect's printed
+www/js/fpp.js	valFunc	14097	32	148	test	web/tests/command-args-editable.spec.ts	PrintArgsInputsForEditable (fpp-osc's printer). Left: the time and date branches (no fppd command has those types) and the children bullet (children is never filled: dead)
+www/js/fpp.js	subCommandInitFunc	14146	0	6	test	web/tests/command-args-editable.spec.ts	the editable printer's subcommand select
+www/js/fpp.js	InitArgHelpTooltips	14283	4	16	skip		A guard for the Bootstrap script not having loaded, without which no page works. 14238: a console warning for a help icon Bootstrap refuses.
+www/js/fpp.js	PrintArgInputs	14300	61	717	skip	web/tests/command-editor-subcommand.spec.ts web/tests/command-time-date-args.spec.ts	the subcommand select, range, colour, time and date args are tested. Left: Adjustable checkboxes (no arg that is adjustable has configAdjustable), onChange without children, the playlistEntryCommandOptions children hook
 www/js/fpp.js	addItem	14744	0	0	gone		auto: no longer in the tree
-www/js/fpp.js	SyncMultistringChecks	15015	8	31	skip		Guards for a list without an id, its box or a blank entry; 15036 repeats as a tooltip the host count the entry's text gives (command-hosts-in-common).
-www/js/fpp.js	ReloadContentList	15066	2	53	skip		Dead: for a list given by its id; every caller passes the element.
-www/js/fpp.js	MultiSyncHTTPPortsOf	15164	0	10	test	web/tests/command-hosts-in-common.spec.ts	
-www/js/fpp.js	FillContentList	15175	1	98	test	web/tests/command-hosts-in-common.spec.ts	Not reached: 15215, the name a list gives its blank entry.
-www/js/fpp.js	PopulateExistingCommand	15288	6	110	skip		Dead: ticks a box that is only drawn with configAdjustable, which no caller sets.
-www/js/fpp.js	fppCommandColorPicker	15417	2	67	skip		Dead: works out where to put a colour picker that is no longer made (the fields are the browser's own); its result is not used.
-www/js/fpp.js	EditCommandTemplateCanceled	15513	0	5	test	web/tests/command-presets-cancel-edit.spec.ts	counts not refreshed since
-www/js/fpp.js	EditCommandTemplateSaved	15519	0	3	covered		auto: every line reached
-www/js/fpp.js	EditCommandTemplate	15523	4	27	skip		For a row without its command's JSON; every page fills it in as it makes the row.
-www/js/fpp.js	GetCommandTemplateData	15553	6	10	skip		2026-12-30: the empty command of a row with no saved JSON; FillInCommandTemplate writes the JSON of every row it draws
-www/js/fpp.js	FillInCommandTemplate	15567	3	139	skip		2026-12-30: how the row sums up a Run Script with one argument, or an If that is not valid JSON; reached by the 29 December nightly, not the 30th
-www/js/fpp.js	ValidateCommands	15731	2	22	skip		No commands to check: the answer is an empty list, without asking.
-www/js/fpp.js	ShowCommandEditor	15904	0	51	covered		auto: every line reached
-www/js/fpp.js	ScheduleCalendar	16004	0	43	test	web/tests/schedule-calendar-edges.spec.ts	
-www/js/fpp.js	FetchScheduleCalendarEvents	16152	0	52	test	web/tests/schedule-calendar-edges.spec.ts	
-www/js/fpp.js	ScheduleCalendarItemInfo	16261	0	39	test	web/tests/schedule-calendar-edges.spec.ts	
-www/js/fpp.js	ToggleMenu	16326	0	20	covered		auto: every line reached
-www/js/fpp.js	SetSystemAugRefreshSeconds	16656	11	11	skip		2026-12-24: nothing in FPP calls it
-www/js/fpp.js	PluginIndicatorSafeLink	16748	0	11	test	web/tests/header-tooltips.spec.ts	
-www/js/fpp.js	BuildPluginHeaderIndicator	16763	0	41	test	web/tests/header-tooltips.spec.ts	
-www/js/fpp.js	InitHeaderPlayerTooltip	16829	0	29	test	web/tests/header-tooltips.spec.ts	
-www/js/fpp.js	RefreshHeaderBar	16899	0	446	test	web/tests/header-tooltips.spec.ts	
-www/js/fpp.js	PreviewStatistics	17398	0	15	test	web/tests/statistics-preview.spec.ts	counts not refreshed since
-www/js/fpp.js	isValidIpAddress	17415	0	8	test	web/tests/fpp-js-value-helpers.spec.ts	
-www/js/fpp.js	isValidHostname	17426	2	24	test	web/tests/fpp-js-value-helpers.spec.ts	Not reached: 17439, a name over 253 characters.
-www/js/fpp.js	bytesToHuman	17459	0	20	test	web/tests/fpp-js-value-helpers.spec.ts	
-www/js/fpp.js	CreateSelect	17480	0	43	covered		auto: every line reached
-www/js/fpp.js	checkForFppUpdate	17606	0	133	test	web/tests/update-check-retries.spec.ts	counts not refreshed since
-www/js/fpp.js	checkForPluginUpdates	17790	2	40	test	web/tests/plugin-update-icon-polls.spec.ts	counts not refreshed since
-www/js/fpp.js	finished	17800	0	21	covered		auto: every line reached
-www/js/fpp.js	requestPluginUpdateCheck	17860	2	18	test	web/tests/ui-failed-requests.spec.ts	Not reached: 17865, what the Plugin Manager does with a check that started.
-www/js/fpp.js	applyPluginUpdateStatus	17894	0	24	covered		auto: every line reached
-www/js/fpp.js	pluginUpdateCheckedAgo	17934	0	14	covered		auto: every line reached
+www/js/fpp.js	SyncMultistringChecks	15072	8	31	skip		Guards for a list without an id, its box or a blank entry; 15036 repeats as a tooltip the host count the entry's text gives (command-hosts-in-common).
+www/js/fpp.js	ReloadContentList	15123	2	53	skip		Dead: for a list given by its id; every caller passes the element.
+www/js/fpp.js	MultiSyncHTTPPortsOf	15221	0	10	test	web/tests/command-hosts-in-common.spec.ts	
+www/js/fpp.js	FillContentList	15232	1	98	test	web/tests/command-hosts-in-common.spec.ts	Not reached: 15215, the name a list gives its blank entry.
+www/js/fpp.js	PopulateExistingCommand	15345	6	110	skip		Dead: ticks a box that is only drawn with configAdjustable, which no caller sets.
+www/js/fpp.js	fppCommandColorPicker	15474	2	67	skip		Dead: works out where to put a colour picker that is no longer made (the fields are the browser's own); its result is not used.
+www/js/fpp.js	EditCommandTemplateCanceled	15570	0	5	test	web/tests/command-presets-cancel-edit.spec.ts	counts not refreshed since
+www/js/fpp.js	EditCommandTemplateSaved	15576	0	3	covered		auto: every line reached
+www/js/fpp.js	EditCommandTemplate	15580	4	27	skip		For a row without its command's JSON; every page fills it in as it makes the row.
+www/js/fpp.js	GetCommandTemplateData	15610	6	10	skip		2026-12-30: the empty command of a row with no saved JSON; FillInCommandTemplate writes the JSON of every row it draws
+www/js/fpp.js	FillInCommandTemplate	15624	0	139	skip		2026-12-30: how the row sums up a Run Script with one argument, or an If that is not valid JSON; reached by the 29 December nightly, not the 30th
+www/js/fpp.js	ValidateCommands	15788	2	22	skip		No commands to check: the answer is an empty list, without asking.
+www/js/fpp.js	ShowCommandEditor	15961	0	51	covered		auto: every line reached
+www/js/fpp.js	ScheduleCalendar	16061	0	43	test	web/tests/schedule-calendar-edges.spec.ts	
+www/js/fpp.js	FetchScheduleCalendarEvents	16222	0	52	test	web/tests/schedule-calendar-edges.spec.ts	
+www/js/fpp.js	ScheduleCalendarItemInfo	16331	0	39	test	web/tests/schedule-calendar-edges.spec.ts	
+www/js/fpp.js	ToggleMenu	16396	0	20	covered		auto: every line reached
+www/js/fpp.js	SetSystemAugRefreshSeconds	16726	11	11	skip		2026-12-24: nothing in FPP calls it
+www/js/fpp.js	PluginIndicatorSafeLink	16818	0	11	test	web/tests/header-tooltips.spec.ts	
+www/js/fpp.js	BuildPluginHeaderIndicator	16833	0	41	test	web/tests/header-tooltips.spec.ts	
+www/js/fpp.js	InitHeaderPlayerTooltip	16899	0	29	test	web/tests/header-tooltips.spec.ts	
+www/js/fpp.js	RefreshHeaderBar	16969	0	446	test	web/tests/header-tooltips.spec.ts	
+www/js/fpp.js	PreviewStatistics	17468	0	15	test	web/tests/statistics-preview.spec.ts	counts not refreshed since
+www/js/fpp.js	isValidIpAddress	17485	0	8	test	web/tests/fpp-js-value-helpers.spec.ts	
+www/js/fpp.js	isValidHostname	17496	2	24	test	web/tests/fpp-js-value-helpers.spec.ts	Not reached: 17439, a name over 253 characters.
+www/js/fpp.js	bytesToHuman	17529	0	20	test	web/tests/fpp-js-value-helpers.spec.ts	
+www/js/fpp.js	CreateSelect	17550	0	43	covered		auto: every line reached
+www/js/fpp.js	checkForFppUpdate	17676	0	133	test	web/tests/update-check-retries.spec.ts	counts not refreshed since
+www/js/fpp.js	checkForPluginUpdates	17860	2	40	test	web/tests/plugin-update-icon-polls.spec.ts	counts not refreshed since
+www/js/fpp.js	finished	17870	0	21	covered		auto: every line reached
+www/js/fpp.js	requestPluginUpdateCheck	17930	2	18	test	web/tests/ui-failed-requests.spec.ts	Not reached: 17865, what the Plugin Manager does with a check that started.
+www/js/fpp.js	applyPluginUpdateStatus	17964	0	24	covered		auto: every line reached
+www/js/fpp.js	pluginUpdateCheckedAgo	18004	0	14	covered		auto: every line reached
 www/js/jquery4-compat.js	(top level)	0	16	101	test	web/tests/jquery-compat-shim.spec.ts	
 www/js/jquery4-compat.js	proxy	79	6	6	test	web/tests/jquery-compat-shim.spec.ts	
 www/js/pipewire-mixer.js	PWMixerSectionOpen	41	1	16	test	web/tests/pw-mixer-writes.spec.ts	the stored layout read; the localStorage failure catch is left
@@ -1325,36 +1326,36 @@ www/jurisdiction.inc	jurisdictionForCountry	171	0	10	test	web/tests/privacy-odd-
 www/jurisdiction.inc	localeForCountry	200	1	11	skip		an empty country, which its one caller has already turned away
 www/localonly/cleanedphpinfo.php	(top level)	0	1	48	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/manualUpdate.php	(top level)	0	5	79	test	web/tests/update-build-failed.spec.ts	2026-12-24: git_pull exits 1, 3 and 4: verdict, log, restart, updateActivity; left: a rebuild that leaves no fppd, the page opened unwrapped
-www/menu.inc	(top level)	0	8	181	test	web/tests/menu-pages-load.spec.ts	every menu page at Basic and Advanced answers 200 with no script error
+www/menu.inc	(top level)	0	8	192	test	web/tests/menu-pages-load.spec.ts	every menu page at Basic and Advanced answers 200 with no script error
 www/menu.inc	list_plugin_entries	31	0	32	test	web/tests/page-user-custom-files.spec.ts	
-www/multisync.php	(inline script)	0	181	2698	test	web/tests/multisync-batch-power-mode-copy.spec.ts; web/tests/multisync-os-files-refusals.spec.ts; web/tests/multisync-upgrade-waits-for-origin.spec.ts; web/tests/multisync-ticked-settings.spec.ts; web/tests/multisync-unicast-list.spec.ts; web/tests/multisync-copy-address.spec.ts; web/tests/multisync-espixelstick.spec.ts; web/tests/multisync-channel-io.spec.ts; web/tests/multisync-display-order.spec.ts; web/tests/multisync-kinds.spec.ts; web/tests/multisync-known-details.spec.ts; web/tests/multisync-row-states.spec.ts	partly done 2026-11-13 (60+ older multisync-*.spec.ts cover most of the page; stale count): Reboot, Shutdown, Remote/Player mode and Copy Files on ticked systems reach only those, filtered-out rows left alone, nothing ticked / no action (multisync-batch-power-mode-copy.spec.ts, no fault). 2026-12-25: Copy OS Upgrade Files by platform and free space, its refusals, Upgrade OS's file list and platform check (multisync-os-files-refusals.spec.ts). Upgrade waits for a ticked origin, Retry does not. the Hide-network and Copy settings ticked on the page. the unicast list stored, cleared (falls back to multicast) and refused. Which address of a remote files are copied to. A 3.x ESPixelStick over its WebSocket. Remotes too old to report their inputs and outputs are asked for the configs. Clearing the saved order. The Platform filter and Refresh Stats over one of each kind of device. What fppd's systems list says of a remote that answers no poll. What a remote plays, by its status, and its update log while it restarts
+www/multisync.php	(inline script)	0	182	2696	test	web/tests/multisync-batch-power-mode-copy.spec.ts; web/tests/multisync-os-files-refusals.spec.ts; web/tests/multisync-upgrade-waits-for-origin.spec.ts; web/tests/multisync-ticked-settings.spec.ts; web/tests/multisync-unicast-list.spec.ts; web/tests/multisync-copy-address.spec.ts; web/tests/multisync-espixelstick.spec.ts; web/tests/multisync-channel-io.spec.ts; web/tests/multisync-display-order.spec.ts; web/tests/multisync-kinds.spec.ts; web/tests/multisync-known-details.spec.ts; web/tests/multisync-row-states.spec.ts	partly done 2026-11-13 (60+ older multisync-*.spec.ts cover most of the page; stale count): Reboot, Shutdown, Remote/Player mode and Copy Files on ticked systems reach only those, filtered-out rows left alone, nothing ticked / no action (multisync-batch-power-mode-copy.spec.ts, no fault). 2026-12-25: Copy OS Upgrade Files by platform and free space, its refusals, Upgrade OS's file list and platform check (multisync-os-files-refusals.spec.ts). Upgrade waits for a ticked origin, Retry does not. the Hide-network and Copy settings ticked on the page. the unicast list stored, cleared (falls back to multicast) and refused. Which address of a remote files are copied to. A 3.x ESPixelStick over its WebSocket. Remotes too old to report their inputs and outputs are asked for the configs. Clearing the saved order. The Platform filter and Refresh Stats over one of each kind of device. What fppd's systems list says of a remote that answers no poll. What a remote plays, by its status, and its update log while it restarts
 www/multisync.php	(top level)	0	1	65	test	web/tests/multisync-display-order.spec.ts	The JSON order an older FPP saved is converted. Left: 4598, the origin default for a player with no git remote
-www/networkconfig.php	(inline script)	0	94	1096	test	web/tests/network-wifi-scan-pick.spec.ts	partly done 2026-11-13: also route metric / IP forwarding / DHCP server shown, sent and written at Advanced level, DHCP/Static switch keeps the typed address (network-interface-advanced-fields-kept.spec.ts); test.fail Basic-level Update drops DHCP server/metric/forwarding, WEP key never stored (FUTURE.md). setHostName/setHostDescription (1778-1835) are dead: no caller. Left: No Interface Selected; 2026-12-30: the scan list (strongest of duplicates, security badges, the network in use), picking WPA2/WPA3/open and what is then sent, Blocked and Scan failed (network-wifi-scan-pick.spec.ts, no fault)
+www/networkconfig.php	(inline script)	0	94	1110	test	web/tests/network-wifi-scan-pick.spec.ts	partly done 2026-11-13: also route metric / IP forwarding / DHCP server shown, sent and written at Advanced level, DHCP/Static switch keeps the typed address (network-interface-advanced-fields-kept.spec.ts); test.fail Basic-level Update drops DHCP server/metric/forwarding, WEP key never stored (FUTURE.md). setHostName/setHostDescription (1778-1835) are dead: no caller. Left: No Interface Selected; 2026-12-30: the scan list (strongest of duplicates, security badges, the network in use), picking WPA2/WPA3/open and what is then sent, Blocked and Scan failed (network-wifi-scan-pick.spec.ts, no fault)
 www/networkconfig.php	(top level)	0	2	52	skip		Two paragraphs of text about USB tethering on a BeagleBone and on a Pi.
 www/newpartitionsd.php	(top level)	0	1	11	test	web/tests/settings-progress-pages.spec.ts	run from the CLI with a stand-in sudo first on PATH: checks it hands sudo SD/newpartition.sh; the script itself never runs (it repartitions the SD card)
-www/opus-rtp-config.php	(inline script)	0	67	454	test	web/tests/pw-opus-rtp-page-edit.spec.ts	2026-12-24: add and edit every field but the interface, saved beside the others and reloaded, delete with confirm, the last one too, a failed save and apply, the notice on a sender no enabled output group feeds; left: fppd's status lines and the held-idle poll, the multicast-over-WiFi warning, Restart FPPD (Save after a failed load: FUTURE.md, "Save before the config has loaded")
-www/outputprocessors.php	(inline script)	0	20	403	test	web/tests/output-processors-save-before-load.spec.ts	GetOutputProcessors' .fail and a load that throws, SetOutputProcessors with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
-www/packages.php	(inline script)	0	47	319	test	web/tests/packages-lookup-install.spec.ts	2026-11-13: search suggestions (2-letter start, 50 cap, pick), lookup of a not-installed / installed / unknown package, Install and Reinstall stream packagesHelper.php for that package, blank name refused (packages-lookup-install.spec.ts, no fault). Left: list load failures (175-192), status Unknown (341)
+www/opus-rtp-config.php	(inline script)	0	67	458	test	web/tests/pw-opus-rtp-page-edit.spec.ts	2026-12-24: add and edit every field but the interface, saved beside the others and reloaded, delete with confirm, the last one too, a failed save and apply, the notice on a sender no enabled output group feeds; left: fppd's status lines and the held-idle poll, the multicast-over-WiFi warning, Restart FPPD (Save after a failed load: FUTURE.md, "Save before the config has loaded")
+www/outputprocessors.php	(inline script)	0	20	400	test	web/tests/output-processors-save-before-load.spec.ts	GetOutputProcessors' .fail and a load that throws, SetOutputProcessors with the empty table; the test.fail cases guard the unfixed Save-before-load bug (FUTURE.md "Save before the config has loaded", items 3-5)
+www/packages.php	(inline script)	0	47	317	test	web/tests/packages-lookup-install.spec.ts	2026-11-13: search suggestions (2-letter start, 50 cap, pick), lookup of a not-installed / installed / unknown package, Install and Reinstall stream packagesHelper.php for that package, blank name refused (packages-lookup-install.spec.ts, no fault). Left: list load failures (175-192), status Unknown (341)
 www/packagesHelper.php	(top level)	0	13	75	test	web/tests/packages-uninstall.spec.ts	uninstall (removed, shared, kept, refused, failed+retry, not-from-this-page, unmanaged); reinstall in plugin-packages.spec.ts, installmissing in packages-page.spec.ts
-www/pipewire-audio.php	(inline script)	0	44	954	test	web/tests/pw-output-groups-page-edit.spec.ts	2026-11-13 and 2026-12-25: groups and members edited, switched off and removed, channel maps, EQ, AES67 streams listed, Save, Save & Apply (apply stubbed) with its USB bandwidth warning, sync calibration, group and card faders on a live PipeWire; test.fail non-ASCII group name's sink (FUTURE.md). Left: the card fader's fallback before the first Apply (1496-1508), never reached: the API answers 200 when it cannot set the level
-www/pipewire-graph.php	(inline script)	0	26	709	test	web/tests/pw-graph-streams.spec.ts	2026-12-25: A+V streams merged, drag with links, Reset Layout, a drag kept over the refresh, details closed; the details' contents are in pw-graph.spec.ts
-www/pipewire-input-mixing.php	(inline script)	0	41	645	test	web/tests/pw-input-mixing-page-edit.spec.ts	2026-11-13 and 2026-12-25: groups and members added, edited and removed, every source picker, map presets, routing, live mute and volume, hot-plugged sources, Save, Save & Apply and their refusals; test.fail a channel count change keeps the old mapping (FUTURE.md)
-www/pipewire-routing-matrix.php	(inline script)	0	29	471	test	web/tests/pw-routing-matrix-page-edit.spec.ts	2026-12-24 and 2026-12-25: routes, mutes and video sources saved for their own groups, applied in order, failed saves and applies, EQ bands added, moved and removed, presets saved, loaded and deleted with confirm, empty-matrix messages; left: iframe resize
-www/pipewire-rtsp-outputs.php	(inline script)	0	20	211	test	web/tests/pw-rtsp-outputs-page.spec.ts	2026-12-24: load and save of the settings on disk, test.fail Save after a failed load writes the defaults (FUTURE.md); 2026-12-25: the stream list
-www/pipewire-video-inputs.php	(inline script)	0	44	657	test	web/tests/pw-video-inputs-page-edit.spec.ts	2026-11-13 and 2026-12-25: sources added, edited, retyped and deleted, camera devices and controls, Save, refusals, Save & Apply to the generated config, native-mode hint, preview
+www/pipewire-audio.php	(inline script)	0	43	956	test	web/tests/pw-output-groups-page-edit.spec.ts	2026-11-13 and 2026-12-25: groups and members edited, switched off and removed, channel maps, EQ, AES67 streams listed, Save, Save & Apply (apply stubbed) with its USB bandwidth warning, sync calibration, group and card faders on a live PipeWire; test.fail non-ASCII group name's sink (FUTURE.md). Left: the card fader's fallback before the first Apply (1496-1508), never reached: the API answers 200 when it cannot set the level
+www/pipewire-graph.php	(inline script)	0	26	708	test	web/tests/pw-graph-streams.spec.ts	2026-12-25: A+V streams merged, drag with links, Reset Layout, a drag kept over the refresh, details closed; the details' contents are in pw-graph.spec.ts
+www/pipewire-input-mixing.php	(inline script)	0	41	650	test	web/tests/pw-input-mixing-page-edit.spec.ts	2026-11-13 and 2026-12-25: groups and members added, edited and removed, every source picker, map presets, routing, live mute and volume, hot-plugged sources, Save, Save & Apply and their refusals; test.fail a channel count change keeps the old mapping (FUTURE.md)
+www/pipewire-routing-matrix.php	(inline script)	0	29	470	test	web/tests/pw-routing-matrix-page-edit.spec.ts	2026-12-24 and 2026-12-25: routes, mutes and video sources saved for their own groups, applied in order, failed saves and applies, EQ bands added, moved and removed, presets saved, loaded and deleted with confirm, empty-matrix messages; left: iframe resize
+www/pipewire-rtsp-outputs.php	(inline script)	0	20	210	test	web/tests/pw-rtsp-outputs-page.spec.ts	2026-12-24: load and save of the settings on disk, test.fail Save after a failed load writes the defaults (FUTURE.md); 2026-12-25: the stream list
+www/pipewire-video-inputs.php	(inline script)	0	44	662	test	web/tests/pw-video-inputs-page-edit.spec.ts	2026-11-13 and 2026-12-25: sources added, edited, retyped and deleted, camera devices and controls, Save, refusals, Save & Apply to the generated config, native-mode hint, preview
 www/pipewire-video-inputs.php	(top level)	0	1	43	skip		prints yt-dlp's version where it is installed
-www/pipewire-video.php	(inline script)	0	35	551	test	web/tests/pw-video-groups-page-edit.spec.ts	2026-12-24: a group with HDMI, overlay, RTP and RTSP outputs, saved beside the others and reloaded, source and stream slots, output and group removal, the last group too, a failed save and apply; left: connector status marks, SDP link, audio node badge (Save after a failed load: FUTURE.md, "Save before the config has loaded")
-www/pixeloverlaymodels.php	(inline script)	0	72	761	test	web/tests/overlay-models-ui.spec.ts	2026-12-24: without fppd: unreadable saved models are not saved over, none saved opens empty, a failed save is reported; left: the framebuffer and submodel preview parts, the polar buffers table; 2026-12-30: Running Effects' per-model Stop and its message without fppd; test.fail: Stop on a model with an apostrophe in its name, and (fppd) a used submodel left out of the pickers after a model is saved (overlay-models-ui.spec.ts)
+www/pipewire-video.php	(inline script)	0	35	555	test	web/tests/pw-video-groups-page-edit.spec.ts	2026-12-24: a group with HDMI, overlay, RTP and RTSP outputs, saved beside the others and reloaded, source and stream slots, output and group removal, the last group too, a failed save and apply; left: connector status marks, SDP link, audio node badge (Save after a failed load: FUTURE.md, "Save before the config has loaded")
+www/pixeloverlaymodels.php	(inline script)	0	71	761	test	web/tests/overlay-models-ui.spec.ts	2026-12-24: without fppd: unreadable saved models are not saved over, none saved opens empty, a failed save is reported; left: the framebuffer and submodel preview parts, the polar buffers table; 2026-12-30: Running Effects' per-model Stop and its message without fppd; test.fail: Stop on a model with an apostrophe in its name, and (fppd) a used submodel left out of the pickers after a model is saved (overlay-models-ui.spec.ts)
 www/pixeloverlaymodels.php	(top level)	0	2	67	test	web/tests/overlay-models-framebuffer-add.spec.ts	what is left is the X11 device, which needs Xlib headers on a plain Linux, and a submodel with no parent
 www/playlistDetails.php	(top level)	0	1	11	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/playlistEditor.php	(inline script)	0	0	0	covered	web/tests/playlist-entry-editor.spec.ts	the script runs inside playlists.php, which includes this file, and www-gaps.py counts an inline script under the page served: its lines are in the playlists.php row. This row only sees direct visits to playlistEditor.php.
 www/playlistEditor.php	(top level)	0	1	11	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
-www/playlists.php	(inline script)	0	79	938	test	web/tests/playlists-rename-and-copy-to.spec.ts	partly done 2026-11-13: Rename Playlist (move, same/invalid name refusals), Copy Playlist, select mode Copy to... (section, empty target, refusals, load/save failures) (playlists-rename-and-copy-to.spec.ts); test.fail rename deletes the original after a failed save or on an empty name, rename/copy overwrite an existing playlist (FUTURE.md). Left: export summary text (210-290), LoadInitialPlaylist, history back
-www/plugin.php	(inline script)	0	74	311	test	web/tests/plugin-page-setting-groups.spec.ts	left: stopping the status poll of a tab that is hidden, which plugin pages do not start
+www/playlists.php	(inline script)	0	79	953	test	web/tests/playlists-rename-and-copy-to.spec.ts	partly done 2026-11-13: Rename Playlist (move, same/invalid name refusals), Copy Playlist, select mode Copy to... (section, empty target, refusals, load/save failures) (playlists-rename-and-copy-to.spec.ts); test.fail rename deletes the original after a failed save or on an empty name, rename/copy overwrite an existing playlist (FUTURE.md). Left: export summary text (210-290), LoadInitialPlaylist, history back
+www/plugin.php	(inline script)	0	74	318	test	web/tests/plugin-page-setting-groups.spec.ts	left: stopping the status poll of a tab that is hidden, which plugin pages do not start
 www/plugin.php	(top level)	0	5	126	test	web/tests/plugin-file-containment.spec.ts web/tests/plugin-own-files.spec.ts	js/ and css/ of a plugin linked into its page, plugin.php as the main page, If-Modified-Since; left: an icon by iconURL only
 www/plugin.php	pluginRealPath	16	0	21	test	web/tests/plugin-file-containment.spec.ts	2026-12-24: dot files, other characters, NUL, links out to a sibling, empty paths, arrays; as file= and page=
 www/pluginconfig.php	(top level)	0	1	17	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
-www/plugins.php	(inline script)	0	69	2139	test	web/tests/plugin-page-install-privacy.spec.ts web/tests/plugin-reinstall-privacy-review.spec.ts web/tests/plugin-update-all-privacy.spec.ts web/tests/plugin-install-dependency-review.spec.ts web/tests/plugin-update-answers.spec.ts web/tests/plugin-details.spec.ts web/tests/plugin-release-notes-page.spec.ts web/tests/plugin-reinstall-left-alone.spec.ts; web/tests/plugins-page-browse.spec.ts	left: InsertPluginTableItem, which nothing calls; the failed check of the installed plugins after a Reinstall; a plugin missing from the page's own list; a check stopped by a dropped connection; the icon and the web page button of a plugin window
+www/plugins.php	(inline script)	0	74	2155	test	web/tests/plugin-page-install-privacy.spec.ts web/tests/plugin-reinstall-privacy-review.spec.ts web/tests/plugin-update-all-privacy.spec.ts web/tests/plugin-install-dependency-review.spec.ts web/tests/plugin-update-answers.spec.ts web/tests/plugin-details.spec.ts web/tests/plugin-release-notes-page.spec.ts web/tests/plugin-reinstall-left-alone.spec.ts; web/tests/plugins-page-browse.spec.ts	left: InsertPluginTableItem, which nothing calls; the failed check of the installed plugins after a Reinstall; a plugin missing from the page's own list; a check stopped by a dropped connection; the icon and the web page button of a plugin window
 www/plugins.php	(top level)	0	1	23	untestable		only a player with no nproc command, which coreutils always has
 www/privacyConsent.inc	(top level)	0	1	4	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/privacyConsent.inc	RecordPrivacyConsent	108	0	19	test	web/tests/privacy-odd-answers.spec.ts	
@@ -1362,10 +1363,10 @@ www/privacyConsent.inc	PrivacyConsentDrift	181	0	12	test	web/tests/privacy-odd-a
 www/privacyConsent.inc	PrivacyConsentFor	209	0	9	test	web/tests/privacy-odd-answers.spec.ts	
 www/privacyDisclosures.inc	(top level)	0	1	3	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
 www/privacyTable.inc	(top level)	0	1	3	untestable		only line 1, the file's opening tag, which PCOV does not mark as run
-www/proxies.php	(inline script)	0	18	319	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	
+www/proxies.php	(inline script)	0	18	315	test	web/tests/effects-and-proxies-page-outcomes.spec.ts	
 www/rebootRemoteFPP.php	(top level)	0	5	46	test	web/tests/multisync-remote-reboot-helper.spec.ts	the reboot request, the 20 second wait and the status polls until the remote answers; a refused reboot reported as done is a test.fail() (FUTURE.md); left: the 180 second timeout message (too slow to wait for)
 www/rebuildfpp.php	(top level)	0	2	51	test	web/tests/rebuild-stops-service.spec.ts	left: macOS, where launchctl does the same
-www/recurringtasks.php	(inline script)	0	21	453	test	web/tests/recurring-tasks-test-run.spec.ts	save, refusals, unreadable file guard and reload failure are tested (recurring-tasks-page.spec.ts, recurring-tasks-presets.spec.ts). Nothing worthwhile left; 2026-12-30: Test Run with the row's unsaved values, its failures, the Variable viewer, a refused save (recurring-tasks-test-run.spec.ts); test.fail: Copy to Clipboard does nothing over plain HTTP
+www/recurringtasks.php	(inline script)	0	21	454	test	web/tests/recurring-tasks-test-run.spec.ts	save, refusals, unreadable file guard and reload failure are tested (recurring-tasks-page.spec.ts, recurring-tasks-presets.spec.ts). Nothing worthwhile left; 2026-12-30: Test Run with the row's unsaved values, its failures, the Variable viewer, a refused save (recurring-tasks-test-run.spec.ts); test.fail: Copy to Clipboard does nothing over plain HTTP
 www/resetConfig.php	(top level)	0	2	99	skip		A line saying the PipeWire services restarted, which systemctl in the player cannot; reset-config-audio-backend has the reset.
 www/restartRemoteFPPD.php	(top level)	0	1	64	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: a refused mode (502, no restart) and a refused restart after the mode was set
 www/runEventScript.php	(top level)	0	1	32	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
@@ -1378,8 +1379,8 @@ www/schedulePreview.php	getItemInfo	129	1	34	test	web/tests/schedule-preview-edg
 www/schedulePreview.php	showPlaylistEnds	188	0	31	test	web/tests/schedule-preview-edges.spec.ts	
 www/scheduleentry.php	(top level)	0	2	2	skip		dead: nothing includes scheduleentry.php (the ScheduleEntry class is unused since the JSON schedule)
 www/scheduleentry.php	__construct	17	14	14	skip		dead: nothing includes scheduleentry.php (the ScheduleEntry class is unused since the JSON schedule)
-www/scheduler.php	(inline script)	0	34	959	test	web/tests/scheduler-new-entries.spec.ts web/tests/scheduler-day-mask-sun-times.spec.ts web/tests/scheduler-page-entries.spec.ts	The last two reach 115, 119, 172 and 182. Not reached: 22-32 is for .default-value fields, of which the page has none; 1010 a command set to repeat at once, which its repeat list does not offer; 1142-1143 undo a scroll offset for dragging that only Firefox gets.
-www/scriptbrowser.php	(inline script)	0	18	113	skip		deprecated page (says so; scripts live in File Manager > Scripts); script-repository.spec.ts covers the notice
+www/scheduler.php	(inline script)	0	33	973	test	web/tests/scheduler-new-entries.spec.ts web/tests/scheduler-day-mask-sun-times.spec.ts web/tests/scheduler-page-entries.spec.ts	The last two reach 115, 119, 172 and 182. Not reached: 22-32 is for .default-value fields, of which the page has none; 1010 a command set to repeat at once, which its repeat list does not offer; 1142-1143 undo a scroll offset for dragging that only Firefox gets.
+www/scriptbrowser.php	(inline script)	0	18	111	skip		deprecated page (says so; scripts live in File Manager > Scripts); script-repository.spec.ts covers the notice
 www/settings-all.php	(top level)	0	28	62	test	web/tests/settings-all-complete.spec.ts web/tests/settings-all-tabs.spec.ts	95-139 are what comes after the Time tab, where the page stops (test.fail, for FUTURE.md). Not reached besides: 13-32, a larger disk to flash to, looked for only on a Pi or BeagleBone; no page links here.
 www/settings-av.php	(top level)	0	9	39	skip		A mixer name for a player that has none set, held only while the page is drawn; on a BeagleBone asked of its sound card.
 www/settings-developer.php	(top level)	0	9	40	test	web/tests/developer-fork-saved.spec.ts	Not reached: 7-21, the current branch's remote, needs FPP's git checkout, which the web image has not.
@@ -1398,35 +1399,35 @@ www/settings-storage.php	(top level)	0	14	96	test	web/tests/settings-storage-for
 www/settings-storage.php	PrintStorageDeviceSelect	113	2	80	untestable		The free space of a second disk that is mounted: the list comes from the machine's own block devices.
 www/settings-system.php	(top level)	0	1	28	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/settings-ui.php	(top level)	0	1	26	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
-www/settings.php	(inline script)	0	35	733	test	web/tests/settings-search-edges.spec.ts	Not reached: other places a tip's text may be (434-435), bare text beside a match (461), the fallback for a tab number out of range (658), which PHP has checked already.
+www/settings.php	(inline script)	0	35	739	test	web/tests/settings-search-edges.spec.ts	Not reached: other places a tip's text may be (434-435), bare text beside a match (461), the fallback for a tab number out of range (658), which PHP has checked already.
 www/settings.php	(top level)	0	9	94	untestable		Whether a Pi or BeagleBone running from an SD card has a larger disk to flash to: looked up in the machine's root device and /dev.
 www/shutdownRemoteFPP.php	(top level)	0	6	26	test	web/tests/multisync-remote-reboot-helper.spec.ts	asked once by POST, by GET when the remote has no POST route; a refused shutdown reported as done is a test.fail() (FUTURE.md)
 www/streamRemoteJobs.php	(top level)	0	1	50	test	web/tests/remote-jobs-refused.spec.ts	2026-12-24: each refusal (method, no jobs, bad or repeated id, unknown type), with no remote contacted
-www/system-stats.php	(inline script)	0	29	644	test	web/tests/system-stats-readings.spec.ts	readings, restarts and the disk warning; the rest is the header and menu script every page carries, macOS CPU and unused statuses
+www/system-stats.php	(inline script)	0	26	646	test	web/tests/system-stats-readings.spec.ts	readings, restarts and the disk warning; the rest is the header and menu script every page carries, macOS CPU and unused statuses
 www/system-stats.php	(top level)	0	5	131	test	web/tests/system-stats-readings.spec.ts	media on its own drive; the memory gauge's colours need a player low on memory; uptime failing blanks the last boot
 www/system-stats.php	formatMemBytes	784	1	6	skip		0 B, for a reading of exactly none
-www/testing.php	(inline script)	0	36	1008	test	web/tests/testing-page-channel-fader.spec.ts	Channel Testing (testing-page-patterns-and-strings, testing-page-custom-patterns-and-sequence), Channel Fader (testing-page-channel-fader): model pick, fader bytes, clamps, sine, takeover, failure
+www/testing.php	(inline script)	0	36	1015	test	web/tests/testing-page-channel-fader.spec.ts	Channel Testing (testing-page-patterns-and-strings, testing-page-custom-patterns-and-sequence), Channel Fader (testing-page-channel-fader): model pick, fader bytes, clamps, sine, takeover, failure
 www/testing.php	(top level)	0	8	82	skip		Dead: the labels and names it sets are used nowhere since the page's test code moved into fppd (b8ea269c2), and no page offers useRGBLabels.
-www/troubleshooting.php	(inline script)	0	44	637	skip		one generated handler for each command, the same but for its name: troubleshooting-failures.spec.ts and troubleshooting-page.spec.ts test it. Those left are commands of a Pi, a Beagle or a display, and answers no test waited for; the rest is the header script every page carries
+www/troubleshooting.php	(inline script)	0	45	635	skip		one generated handler for each command, the same but for its name: troubleshooting-failures.spec.ts and troubleshooting-page.spec.ts test it. Those left are commands of a Pi, a Beagle or a display, and answers no test waited for; the rest is the header script every page carries
 www/troubleshootingHelper.php	(top level)	0	3	43	untestable		the second clock of a Beagle or Pi 5
 www/troubleshootingText.php	(top level)	0	11	67	skip		the second clock of a Beagle or Pi 5, and the note on a command that ran over 20 s
 www/universeentry.php	(top level)	0	1	2	skip		2026-12-24: only the class line; both pages that include it are tested
 www/universeentry.php	__construct	13	10	10	skip		2026-12-24: dead: channelinputs.php and channeloutputs.php include the file, but nothing makes a UniverseEntry
 www/upgradeCapeFirmware.php	(top level)	0	3	80	test	web/tests/cape-firmware-file-checks.spec.ts	what is left needs the upload folder to be outside itself (253) and the uncountable line 1
-www/upgradeCapeFirmware.php	capeFirmwareUrlIsPublic	17	22	73	test	cape-firmware-url-guard.spec.ts	every refusal rule, public accepted; test.fail NAT64/6to4
-www/upgradeCapeFirmware.php	capeFirmwareResolveUrl	141	3	18	test	web/tests/cape-firmware-redirects.spec.ts	
+www/upgradeCapeFirmware.php	capeFirmwareUrlIsPublic	17	7	73	test	cape-firmware-url-guard.spec.ts	every refusal rule, public accepted; test.fail NAT64/6to4
+www/upgradeCapeFirmware.php	capeFirmwareResolveUrl	141	0	18	test	web/tests/cape-firmware-redirects.spec.ts	
 www/upgradeOS.php	(top level)	0	5	160	test	web/tests/upgrade-os-keep-fpp.spec.ts	2026-12-24: keepOptFPP on and off, a stale upgradeOS-part1.sh, the unwrapped failure text; left: a success (it reboots), an invalid mirror URL
 www/upgradeOS.php	logStage	81	0	3	covered		auto: every line reached
 www/upgradeOS.php	downloadImage	88	25	25	skip		dead: only caller commented out (wget replaced PHP curl)
 www/upgradeOS.php	progress	416	15	15	skip		dead: curl progress callback of downloadImage
 www/upgradefpp.php	(top level)	0	11	43	test	upgradefpp-run.spec.ts	run, verdicts, log, version filter, lock; the non-wrapped HTML half is dead ($wrapped starts at 1)
-www/variables.php	(inline script)	0	52	422	test	web/tests/variables-page-row-actions.spec.ts	Clear, Delete (confirm and cancel), odd names, eye popup with fresh value, load error; sorting and MQTT table left
-www/vban-config.php	(inline script)	0	29	393	test	web/tests/pw-vban-page-edit.spec.ts	2026-12-24: add and edit every field, saved beside the others and reloaded, delete with confirm, test.fail deleting the last stream cannot be saved (FUTURE.md), a refused save, a failed apply; left: status badges and the live poll, the interface list (Save after a failed load: FUTURE.md, "Save before the config has loaded")
+www/variables.php	(inline script)	0	52	420	test	web/tests/variables-page-row-actions.spec.ts	Clear, Delete (confirm and cancel), odd names, eye popup with fresh value, load error; sorting and MQTT table left
+www/vban-config.php	(inline script)	0	29	389	test	web/tests/pw-vban-page-edit.spec.ts	2026-12-24: add and edit every field, saved beside the others and reloaded, delete with confirm, test.fail deleting the last stream cannot be saved (FUTURE.md), a refused save, a failed apply; left: status badges and the live poll, the interface list (Save after a failed load: FUTURE.md, "Save before the config has loaded")
 www/virtualdisplay.php	(inline script)	0	50	279	test	web/tests/virtualdisplay-background-fit.spec.ts web/tests/virtualdisplay-frames.spec.ts	the same virtualdisplaybody.php script as virtualdisplaywrapper.php's, where these run it; the rest is the header script every page carries
 www/virtualdisplaybody.php	(top level)	0	0	71	covered		auto: every line reached
 www/virtualdisplaybody3d.php	(top level)	0	5	169	test	web/tests/virtualdisplay-3d-camera.spec.ts	what is left: $standalone unset, which the one page that includes it never leaves, and the lowest of several mesh objects, which is only logged
-www/virtualdisplaywrapper.php	(inline script)	0	22	341	test	web/tests/virtualdisplay-background-fit.spec.ts web/tests/virtualdisplay-frames.spec.ts	the rest is the header and menu script every page carries
-www/virtualdisplaywrapper3d.php	(inline script)	0	138	1996	test	web/tests/virtualdisplay-3d-controls.spec.ts web/tests/virtualdisplay-3d-camera.spec.ts web/tests/virtualdisplay-3d.spec.ts	the jump to 1,966 lines is real: virtualdisplay-3d.spec.ts was the first to open the page with a pixel map, which is when virtualdisplaybody3d.php's script is sent. What is left is mostly fallbacks for old browsers, Three.js not loading, slow or stale streams, and console messages
+www/virtualdisplaywrapper.php	(inline script)	0	22	340	test	web/tests/virtualdisplay-background-fit.spec.ts web/tests/virtualdisplay-frames.spec.ts	the rest is the header and menu script every page carries
+www/virtualdisplaywrapper3d.php	(inline script)	0	138	1995	test	web/tests/virtualdisplay-3d-controls.spec.ts web/tests/virtualdisplay-3d-camera.spec.ts web/tests/virtualdisplay-3d.spec.ts	the jump to 1,966 lines is real: virtualdisplay-3d.spec.ts was the first to open the page with a pixel map, which is when virtualdisplaybody3d.php's script is sent. What is left is mostly fallbacks for old browsers, Three.js not loading, slow or stale streams, and console messages
 www/virtualdisplaywrapper3d.php	(top level)	0	0	42	test	web/tests/virtualdisplay-3d-controls.spec.ts	
 www/warningHelper.php	(top level)	0	1	3	skip		Only line 1 is listed, the opening tag, which PCOV takes for a line of code; the rest of the file is reached.
 www/win/index.php	(top level)	0	1	47	test	web/tests/wled-json.spec.ts	the XML frame and its headers; T=0, 1 and 2 by GET and POST; a running effect counts as on
