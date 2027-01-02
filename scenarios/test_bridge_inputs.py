@@ -8,11 +8,15 @@ behind fppd would get.
 """
 
 import os
+import statistics
 import time
 
 import pytest
 
+import throw_plugin
+from capture import UdpCapture
 from fseq import solid_frames, write_fseq
+from multisync import PORT as SYNC_PORT, parse_sync
 from packets import (ARTNET_PORT, DDP_PORT, E131_PORT, Sender, artdmx, ddp, e131, send)
 from show import ddp_output, playlist, sequence_entry
 from udp import Listener
@@ -263,6 +267,104 @@ def test_bridging_while_playing_from_a_second_sender_adds_and_others(fppd):
                 time.sleep(1)
                 raised = [w for w in warnings(fppd) if w.endswith("while a sequence is running; ignored")]
                 assert raised == [both], raised
+
+
+@pytest.mark.parametrize("input_starts, settings", [
+    ("after the sequence", {}),
+    ("before the sequence", {}),
+    ("before the sequence", {"bridgeDataPriority": "Prioritize Sequence"}),
+], ids=["after the sequence", "before the sequence", "before the sequence, no warning"])
+def test_a_starting_sequence_has_its_channels_at_once(fppd, input_starts, settings):
+    """E1.31 is streaming in when a sequence starts: the sequence is on all
+    its channels from the start, as it is when the stream begins later (the
+    control). The input is back once the sequence has stopped.
+
+    Regression: input accepted before the sequence started was copied over
+    each frame until its timeout ran out, so channels 101-200 stood still in
+    the old input for the first 4 s here. Fixed by 0a25be3fdc.
+    """
+    setup(fppd, timeout=4000)
+    fppd.settings(**settings)
+    seq = play_solid_sequence(fppd, 0x03)
+    data = bytes([0xE0]) * E131_SIZE
+
+    def packets(n):
+        return [(e131(10, data, seq=n), E131_PORT)]
+
+    def bridged(f):
+        return region(f, E131_START, E131_SIZE) == data
+
+    def start():
+        fppd.command("Start Playlist", "Show", "false", "false")
+        wait_output(fppd, out, lambda f: f[0] == 0x03, "the sequence on channel 1")
+
+    with Listener(OUT_PORT) as out:
+        fppd.start()
+        if input_starts == "after the sequence":
+            start()
+        with Sender(packets):
+            if input_starts == "before the sequence":
+                wait_output(fppd, out, bridged, "the bridged data")
+                start()
+            time.sleep(1.5)
+            with out.lock:
+                shown = [(t, f) for t, f in out.packets if len(f) == CHANNELS and f[0] == 0x03]
+            fppd.command("Stop Now")
+            wait_output(fppd, out, bridged, "the bridged data after the sequence")
+    began = shown[0][0]
+    wrong = [t - began for t, f in shown if f != seq[0]]
+    # A frame that was already being put together as the sequence started may pass.
+    assert not [t for t in wrong if t > 0.15], \
+        (f"channels 101-200 showed the old input over the sequence in {len(wrong)} of {len(shown)} frames, "
+         f"until {wrong[-1]:.2f} s after it started")
+
+
+PROCESSING_MS = 25
+
+
+@pytest.mark.parametrize("input_starts", ["after the sequence", "before the sequence"])
+def test_old_input_does_not_delay_the_frames_of_a_sequence(fppd, input_starts):
+    """E1.31 is streaming in when a sequence starts. A second and a half
+    later, past the input's timeout of 1 s, each frame is ready when it is
+    due, as it is when the stream begins later (the control): it goes out
+    right behind the MultiSync packet for it. A plugin makes processing a
+    frame take 25 ms, which is how much later a frame goes out that is
+    processed only then.
+
+    Regression: the first fix for old input over a sequence (0a25be3fdc) also
+    kept that input from expiring, so all frames of the sequence were
+    processed when they were due. Fixed by 877f4a820e.
+    """
+    setup(fppd)
+    fppd.settings(MultiSyncEnabled="1", MultiSyncRemotes="127.0.0.2", DisableFakeNetworkBridges="1")
+    throw_plugin.install(fppd, source="channeldataplugin.cpp", name="fpp-chdata")
+    play_solid_sequence(fppd, 0x03)
+    data = bytes([0xE0]) * E131_SIZE
+
+    def start():
+        fppd.command("Start Playlist", "Show", "false", "false")
+        wait_output(fppd, out, lambda f: f[0] == 0x03, "the sequence on channel 1")
+
+    with Listener(OUT_PORT) as out, UdpCapture(SYNC_PORT, "127.0.0.2") as wire:
+        fppd.start()
+        assert fppd.get(f"/chdata/arm?ms={PROCESSING_MS}") == "armed"
+        if input_starts == "after the sequence":
+            start()
+        with Sender(lambda n: [(e131(10, data, seq=n), E131_PORT)]):
+            if input_starts == "before the sequence":
+                wait_output(fppd, out, lambda f: region(f, E131_START, E131_SIZE) == data, "the bridged data")
+                start()
+            time.sleep(1.5)
+            since = time.monotonic()
+            time.sleep(4)
+        syncs = [t for t, _, _, p in wire.snapshot() if t > since and (s := parse_sync(t, p)) and s.action == "sync"]
+        with out.lock:
+            sent = [t for t, _ in out.packets]
+    late = [min(t for t in sent if t > sync) - sync for sync in syncs[:-1]]
+    assert len(late) >= 5, f"only {len(syncs)} sync packets in 4 s"
+    behind = statistics.median(late) * 1000
+    assert behind < PROCESSING_MS, \
+        f"frames went out {behind:.0f} ms after they were due: they were processed only then"
 
 
 def test_bridged_data_over_a_playing_sequence(fppd):
