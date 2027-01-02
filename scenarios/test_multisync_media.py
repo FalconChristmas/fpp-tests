@@ -154,9 +154,10 @@ def test_a_songs_sequence_is_opened_on_the_remotes_ahead_of_its_start(fppd, audi
 
 
 def test_resuming_a_song_starts_it_again_on_the_remotes(fppd, audio):
-    """A playlist playing a song on a MultiSync master is paused and resumed:
-    remotes are told to stop the song at the pause and to start it again at
-    the resume, and the position they get next carries on from the pause."""
+    """A playlist plays a song on a MultiSync master: remotes are told to
+    start it. Then it is paused and resumed: they are told to stop the song
+    at the pause and to start it again at the resume, and the position they
+    get next carries on from the pause."""
     write_tone_wav(os.path.join(fppd.media, "music", "Song.wav"), 30)
     fppd.write("playlists/Song.json", playlist("Song", [{
         "type": "media", "enabled": 1, "playOnce": 0, "mediaName": "Song.wav"}]))
@@ -170,6 +171,7 @@ def test_resuming_a_song_starts_it_again_on_the_remotes(fppd, audio):
         fppd.command("Start Playlist", "Song", "false", "false")
         fppd.wait_for(lambda: any(s.seconds >= 3 for s in sent(cap, "sync", 0)), timeout=15,
                       what="the song to play for 3 s")
+        first = sent(cap, "start", 0)
         paused = time.monotonic()
         fppd.command("Pause Playlist")
         fppd.wait_for(lambda: sent(cap, "stop", paused), timeout=5, what="the media stop at the pause")
@@ -179,6 +181,7 @@ def test_resuming_a_song_starts_it_again_on_the_remotes(fppd, audio):
         fppd.wait_for(lambda: sent(cap, "sync", resumed), timeout=10, what="a media sync after the resume")
         starts, syncs = sent(cap, "start", resumed), sent(cap, "sync", resumed)
     fppd.command("Stop Now")
+    assert [s.filename for s in first] == ["Song.wav"], f"media starts sent as the song began: {first}"
     assert [s.filename for s in starts] == ["Song.wav"], f"media starts sent at the resume: {starts}"
     assert starts[0].time <= syncs[0].time, "the remotes were told a position before the start"
     assert 2.5 <= syncs[0].seconds <= 6, f"the song resumed at {syncs[0].seconds:.1f} s on the remotes"
