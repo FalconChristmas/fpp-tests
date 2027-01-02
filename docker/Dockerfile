@@ -49,6 +49,11 @@ RUN for f in /etc/php/*/cli/php.ini; do \
         sed -i -e "s/^short_open_tag.*/short_open_tag = On/" "$f"; \
     done
 
+# Which lines of FPP's PHP ran: for run.sh --flavor coverage, which turns it on
+# (scripts/php-coverage.sh), and run-web.sh --www-coverage. Off otherwise.
+RUN apt-get update && apt-get install -y --no-install-recommends php8.4-pcov \
+    && phpdismod pcov && rm -rf /var/lib/apt/lists/*
+
 # FPP's makefiles skip the OLED/cape/RTC tools when this marker exists, and
 # fppd takes its PLATFORM_DOCKER paths.
 RUN mkdir -p /etc/fpp && touch /etc/fpp/container

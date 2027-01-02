@@ -15,6 +15,9 @@ PHP's lines are what PCOV counts as executable. JS's are lines with code in
 them, from V8's coverage of the scripts Chromium loaded. Scripts inside PHP
 pages are counted on their own, by the text of each line, as PHP makes their
 contents differ from load to load; a page no test opened has none to count.
+A RAW from a coverage run of the scenarios (run.sh, coverage/www/raw) adds the
+PHP under scripts/ that they ran; the web runs' php-lines.json says how many
+lines there are.
 Third-party code is left out of the totals; VENDORED_* says which.
 """
 

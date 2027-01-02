@@ -205,7 +205,8 @@ its counts on the dashboard next to the scenarios', on every pull request here, 
 from the Actions tab for any fpp ref (`suites` picks scenarios, web or both).
 The nightly also runs it once more as the `web-coverage` job, with `--www-coverage` and in
 shards of its own so the recording can't change the `web` job's results; `web-coverage-results`
-adds the shards together, and the dashboard shows the PHP and JS totals, their trend, and the
+adds the shards together, with the PHP under fpp's `scripts/` that the scenarios' coverage shards
+ran (`scripts/php-coverage.sh`), and the dashboard shows the PHP and JS totals, their trend, and the
 per-file report (`coverage/www/summary.txt`). A dispatch with flavor `coverage` runs it too.
 Its fppd is the coverage build, and the code the pages reached in it is added to the scenarios'
 in the fppd coverage report, so that report says what neither suite reaches.

@@ -9,7 +9,8 @@
 # --fpp     the fpp git checkout to export from (default ../fpp)
 # --ref     any commit-ish in that checkout (default HEAD)
 # --flavor  make target to build (default asan); coverage also writes
-#           coverage/ in the artifacts (scripts/coverage-report.sh)
+#           coverage/ in the artifacts (scripts/coverage-report.sh), and the
+#           lines run of the PHP in fpp's scripts/ to coverage/www/raw/
 # --nopch   fail if fpp doesn't build without its precompiled header, rather
 #           than falling back to it (which old commits need); CI uses it on
 #           fpp master
@@ -110,12 +111,14 @@ INNER='exec 8< "$FPP_TREE" && flock -s 8 || exit 1
         mount -t overlay overlay -o "lowerdir=$FPP_TREE/www,upperdir=/tmp/www-layer/upper,workdir=/tmp/www-layer/work" "$FPP_TREE/www" ||
         echo "warning: www/ is shared with other runs of this commit; their warnings files can mix" >&2
     cd /tests || exit 1
+    if [ "$FPP_FLAVOR" = coverage ]; then /tests/scripts/php-coverage.sh start "$FPP_TREE" || exit 1; fi
     junit="$1"; report="$2"; shift 2
     if [ $# -eq 0 ]; then set -- scenarios; fi
     python3 -m pytest -p no:cacheprovider --junitxml="$junit" "$@"; rc=$?
     if [ "$FPP_FLAVOR" = coverage ] && [ "$report" = report ]; then
         /tests/scripts/coverage-report.sh "$FPP_TREE" /artifacts/coverage
     fi
+    if [ "$FPP_FLAVOR" = coverage ]; then /tests/scripts/php-coverage.sh collect "$FPP_TREE"; fi
     find /artifacts -mindepth 1 ! -path /artifacts/web ! -path "/artifacts/web/*" \
         -exec chown -h "$HOST_OWNER" {} +
     exit $rc'

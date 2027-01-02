@@ -221,6 +221,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # The lines run of the PHP in fpp's scripts/, for web-coverage-results.
+      - name: Upload the PHP coverage
+        if: always() && env.FLAVOR == 'coverage'
+        uses: actions/upload-artifact@v7
+        with:
+          name: www-coverage-raw-scenarios-${{ matrix.shard }}
+          path: artifacts/coverage/www/raw/
+          if-no-files-found: ignore
+          retention-days: 3
+
   # The scenarios only a device can run, on real hardware through
   # run-local.sh: the ones the last nightly's ASan run skipped
   # (scripts/device-tests.py; taken from the previous night so this runs
@@ -879,8 +889,9 @@ jobs:
   # The web-coverage shards' raw coverage added together into one report,
   # coverage/www/ on the dashboard: totals.json (what the dashboard reads),
   # summary.txt (every file, most unreached lines first) and summary.md.
+  # The PHP under scripts/ that the scenarios' coverage shards ran counts too.
   web-coverage-results:
-    needs: [ref, web, web-coverage]
+    needs: [ref, web, web-coverage, scenarios]
     if: always() && needs.web-coverage.result != 'skipped'
     runs-on: ubuntu-24.04
     steps:

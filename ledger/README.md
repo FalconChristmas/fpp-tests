@@ -66,7 +66,8 @@ disagrees should change the outcome and rewrite the note.
 
 `www-gaps.tsv` is the other half of the web work: not commits, but the code
 under fpp's `www/` (and the PHP under `scripts/` the pages run) that no web
-test reaches, from the nightly's `--www-coverage` run. One row per function
+test reaches, from the nightly's `--www-coverage` run. What the scenarios run
+of `scripts/` counts as reached too. One row per function
 with a line no test ran, and one per page for the script inside it
 (`(inline script)`).
 
