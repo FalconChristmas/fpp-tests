@@ -6,9 +6,11 @@ import datetime
 import os
 import time
 
+import pytest
+
 from fseq import solid_frames, write_fseq
 from show import status
-from test_schedule_calendar import YEAR, ZONE, entry, items
+from test_schedule_calendar import TZ, YEAR, ZONE, entry, items
 from test_scheduler import reload_schedule
 
 
@@ -294,6 +296,32 @@ def test_sunset_is_worked_out_for_the_day_each_item_runs(fppd):
     of_day = [d.hour * 3600 + d.minute * 60 + d.second for d in starts]
     assert all(b > a for a, b in zip(of_day, of_day[1:])), starts
     assert all(b - a < 180 for a, b in zip(of_day, of_day[1:])), starts
+
+
+@pytest.mark.parametrize("zone, lat, lon, month, times", [
+    ("America/Denver", "39.74", "-104.99", 6,
+     {"Dawn": "04:59", "SunRise": "05:32", "SunSet": "20:31", "Dusk": "21:04"}),
+    ("Australia/Sydney", "-33.87", "151.21", 12,
+     {"Dawn": "05:12", "SunRise": "05:41", "SunSet": "20:05", "Dusk": "20:35"}),
+], ids=["Denver", "Sydney"])
+def test_dawn_sunrise_sunset_and_dusk_are_the_almanacs(fppd, zone, lat, lon, month, times):
+    """Entries at Dawn, SunRise, SunSet and Dusk on the 21st of June in Denver
+    and of December in Sydney start at the almanac's times, to three minutes:
+    SunSet when the sun sets, and Dusk half an hour later."""
+    from zoneinfo import ZoneInfo
+    day = f"{YEAR}-{month:02d}-21"
+    fppd.settings(Latitude=lat, Longitude=lon)
+    fppd.write("playlists/Show.json", {"name": "Show", "repeat": 0, "loopCount": 0,
+                                       "leadIn": [], "leadOut": [], "mainPlaylist": []})
+    fppd.write("config/schedule.json", [entry(7, name, name, endTimeOffset=5, startDate=day, endDate=day)
+                                        for name in times])
+    fppd.start(fake_time=f"{day} 00:10:00", tz=zone)
+    got = {i["id"]: datetime.datetime.fromtimestamp(i["startTime"], ZoneInfo(zone))
+           for i in fppd.get("/fppd/schedule")["schedule"]["items"]}
+    assert len(got) == 4, got
+    for i, (name, hm) in enumerate(times.items()):
+        want = datetime.datetime.fromisoformat(f"{day} {hm}").replace(tzinfo=ZoneInfo(zone))
+        assert abs((got[i] - want).total_seconds()) <= 180, f"{name} on {day} is {hm}; scheduled for {got[i]}"
 
 
 def test_a_sunset_to_sunrise_entry_runs_through_a_weekend(fppd):
