@@ -137,7 +137,8 @@ test('editing a command on an input changes that command in place', async ({ pag
   const modal = await openEdit(page);
   const rows = modal.locator('#gpioModal_rising_list .gpio-cmd-row');
   await expect(rows).toHaveCount(2);
-  await rows.nth(1).locator('button[title="Edit"]').click();
+  // Not by title: SetupToolTips() takes it away when gpio.php's command check answers.
+  await rows.nth(1).getByRole('button', { name: 'Edit' }).click();
 
   const editor = page.locator('#commandEditorPopup');
   await expect(editor.locator('#editorCommand')).toHaveValue('OLED Navigation', { timeout: 15_000 });

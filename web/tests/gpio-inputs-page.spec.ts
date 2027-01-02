@@ -57,6 +57,8 @@ async function opened(page: Page) {
     return m && m._isShown && !m._isTransitioning;
   });
 }
+// Find a row's buttons by role and name, not title: SetupToolTips() takes the
+// title away when gpio.php's command check answers.
 const cmdRows = (page: Page, edge: string) => modal(page).locator(`#gpioModal_${edge}_list .gpio-cmd-row`);
 
 test('commands reordered and removed in the edit dialog are saved in that order, the rest of the input unchanged', async ({ page, request }) => {
@@ -68,11 +70,11 @@ test('commands reordered and removed in the edit dialog are saved in that order,
   await opened(page);
   await expect(cmdRows(page, 'rising')).toHaveCount(3);
   // The first command can't go up, nor the last down.
-  await expect(cmdRows(page, 'rising').nth(0).locator('button[title="Move up"]')).toBeDisabled();
-  await expect(cmdRows(page, 'rising').nth(2).locator('button[title="Move down"]')).toBeDisabled();
-  await cmdRows(page, 'rising').nth(0).locator('button[title="Move down"]').click();
-  await cmdRows(page, 'rising').nth(2).locator('button[title="Move up"]').click();
-  await cmdRows(page, 'falling').nth(0).locator('button[title="Remove"]').click();
+  await expect(cmdRows(page, 'rising').nth(0).getByRole('button', { name: 'Move up' })).toBeDisabled();
+  await expect(cmdRows(page, 'rising').nth(2).getByRole('button', { name: 'Move down' })).toBeDisabled();
+  await cmdRows(page, 'rising').nth(0).getByRole('button', { name: 'Move down' }).click();
+  await cmdRows(page, 'rising').nth(2).getByRole('button', { name: 'Move up' }).click();
+  await cmdRows(page, 'falling').nth(0).getByRole('button', { name: 'Remove' }).click();
   await expect(cmdRows(page, 'falling')).toHaveCount(1);
   await modal(page).locator('button[onclick="saveGPIOModal()"]').click();
   await expect(modal(page)).toBeHidden();
@@ -92,7 +94,7 @@ test('Cancel in the edit dialog leaves the input as it was', async ({ page, requ
   const cards = await openPage(page, 1);
   await cards.first().locator('button', { hasText: 'Edit' }).click();
   await opened(page);
-  await cmdRows(page, 'rising').nth(0).locator('button[title="Remove"]').click();
+  await cmdRows(page, 'rising').nth(0).getByRole('button', { name: 'Remove' }).click();
   await modal(page).locator('#gpioModalDesc').fill('fpp-tests changed');
   await modal(page).locator('#gpioModalEnabled').uncheck();
   await modal(page).locator('button', { hasText: 'Cancel' }).click();

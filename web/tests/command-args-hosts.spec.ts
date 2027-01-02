@@ -68,7 +68,7 @@ const TYPES: Record<string, ArgType> = {
       // dialog, over the editor.
       const row = a.scope.locator('.condListRow');
       await expect(row).toHaveCount(1);
-      await row.locator('button[title=Edit]').click();
+      await row.getByRole('button', { name: 'Edit' }).click();
       const editor = page.locator('.modal:has(.modal-title:text-is("Edit Condition"))').last();
       await expect(editor).toBeVisible();
       await settled(editor);
@@ -366,7 +366,8 @@ const gpio: Host = {
   },
   async reopen(page) {
     const modal = await openGpioEdit(page);
-    await modal.locator('#gpioModal_rising_list button[title=Edit]').click();
+    // Not by title: SetupToolTips() takes it away when gpio.php's command check answers.
+    await modal.locator('#gpioModal_rising_list').getByRole('button', { name: 'Edit' }).click();
     await expect(page.locator('#commandEditorPopup #btnSaveEditorCommand')).toHaveValue('Save Command', { timeout: 15_000 });
     return dialogArgs(page);
   },
