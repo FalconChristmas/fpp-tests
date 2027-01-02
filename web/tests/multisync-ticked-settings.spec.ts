@@ -65,7 +65,11 @@ test('what Copy Show Files copies is what was ticked on the page', async ({ page
   for (const k of COPY) await expect(page.locator(`#${k}`)).toBeChecked({ checked: want[k] === '1' });
 
   // The copy job goes by them (this player's own address refuses rsync at once).
+  // `request` has been idle since the setup, about as long as Apache keeps an
+  // idle connection (5 s), so the POST can go out just as Apache closes it.
+  // maxRetries is for that only (ECONNRESET), not for an answer that is wrong.
   const log = await (await request.post('/streamRemoteJobs.php', {
+    maxRetries: 2,
     headers: { 'Content-Type': 'application/json' },
     data: JSON.stringify({ jobs: [{ id: 'c', type: 'copyFiles', ip: playerAddress().ip }] }), timeout: 120_000 })).text();
   const copied = [...log.matchAll(/Syncing (\w+) dir/g)].map((m) => m[1]);
